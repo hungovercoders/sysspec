@@ -453,3 +453,21 @@ export function renamedSince(ref: string): Map<string, string> {
   }
   return moved;
 }
+
+/** Where a service is in its life. A draft is not yet anyone's
+ * dependency: it has no release tags, cannot be pinned, and changes
+ * without the version gates. Published is the default. A deprecated
+ * service still holds every gate, and says so to whoever reads it. */
+export type ServiceStatus = "draft" | "published" | "deprecated";
+export const SERVICE_STATUSES: ServiceStatus[] = ["draft", "published", "deprecated"];
+export function serviceStatus(manifestText: string | null): ServiceStatus | null {
+  if (manifestText === null) return null;
+  let doc: any;
+  try {
+    doc = parseYaml(manifestText);
+  } catch {
+    return "published";
+  }
+  const status = doc?.status;
+  return status === "draft" || status === "deprecated" ? status : "published";
+}

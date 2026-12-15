@@ -30,8 +30,8 @@ first one.
 | Tool | Use | Narrowing parameters |
 | --- | --- | --- |
 | `get_system()` | The system as a whole: name, domain, event namespace, summary, hosted endpoint. | none |
-| `list_services()` | Discovery, with each service's pinned version. Start here. | none |
-| `get_service(name)` | Artifact index + produce/consume edges + version, and the service level objectives (`slos`) with their targets. No file contents. | none |
+| `list_services()` | Discovery, with each service's pinned version and lifecycle `status` (`draft`, `published`, `deprecated`). Start here. | none |
+| `get_service(name)` | Artifact index + produce/consume edges + version and lifecycle `status`, and the service level objectives (`slos`) with their targets. No file contents. | none |
 | `get_message_schema(service, message)` | One event payload, the cheap call. | omit `message` to list message and schema names |
 | `get_operation(service, operation_id)` | One OpenAPI operation with parameters, request body and responses, `$ref`s resolved. | `method` + `path` instead of `operation_id`; neither lists operations; `max_bytes` |
 | `get_data_contract(service)` | An ODCS contract read as tables and columns, with its reader `context`. | `path` for one contract; `table` for one table's columns and relationships |

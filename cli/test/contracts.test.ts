@@ -186,3 +186,23 @@ test("againstNull hands the suite its environment and returns its exit code", as
     await againstNull(9198, 30, [process.execPath, "-e", script], { BASE_URL: "http://127.0.0.1:9198" }),
   ).toBe(7);
 });
+
+test("pinning and fetching a deprecated service warn with what its consumers should do", () => {
+  writeFileSync(
+    path.join(repo, "specs/orders/service.yaml"),
+    "name: orders\nsummary: last\nstatus: deprecated\ndeprecation: >\n  Use checkout instead;\n  orders is switched off in June.\n",
+  );
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "deprecate");
+  git(repo, "tag", "orders/v1.3.0");
+  expect(pin("orders", repo, lock)).toBe(0);
+  const warning = "warning: orders is deprecated - Use checkout instead; orders is switched off in June.";
+  expect(logs).toContain(warning);
+  logs.length = 0;
+  expect(fetch(null, lock, path.join(work, ".contracts"))).toBe(0);
+  expect(logs).toContain(warning);
+  // A release that is not deprecated says nothing.
+  logs.length = 0;
+  pin("orders@1.2.0", null, lock);
+  expect(logs.join("\n")).not.toMatch(/deprecated/);
+});

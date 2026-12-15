@@ -70,7 +70,9 @@ export function createServer(source: SpecSource): McpServer {
     {
       description:
         "List every service in the specs with its domain, owner, version and\n" +
-        "summary. The version is the one consumers pin (<service>/v<version>).\n\n" +
+        "summary. The version is the one consumers pin (<service>/v<version>).\n" +
+        "status is draft (not released, cannot be pinned), published, or\n" +
+        "deprecated (deprecation says what its consumers should do).\n\n" +
         "Start here. Returns no artifact contents — use get_service next.",
       inputSchema: {},
     },

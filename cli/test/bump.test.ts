@@ -213,3 +213,44 @@ test("behaviourChanges: a removed and a renamed scenario read as removed; a Back
 test("--level must be a level", () => {
   expect(() => bump("huge")).toThrow(/patch, minor or major/);
 });
+
+const setStatus = (status: string | null) => {
+  const f = "specs/orders/service.yaml";
+  const text = read(f).replace(/^status: .*\n/m, "");
+  writeFileSync(file(f), status ? text.replace("summary: >", `status: ${status}\nsummary: >`) : text);
+};
+
+test("a draft changes without the version gates or a bump, until it is published", () => {
+  setStatus("draft");
+  git("add", "-A");
+  git("commit", "-q", "-m", "draft");
+  git("branch", "-f", "base");
+  // Breaking and unbumped: nothing is published, so nothing is broken.
+  const f = "specs/orders/contracts/openapi.v1.yaml";
+  writeFileSync(file(f), read(f).replace("[id, total]", "[id]"));
+  expect(versionGate("base", "specs")).toBe(0);
+  expect(compatGate("base", null, "specs")).toBe(0);
+  const before = read("specs/orders/service.yaml");
+  expect(bump()).toBe(0);
+  expect(read("specs/orders/service.yaml")).toBe(before);
+  expect(logs.join("\n")).toMatch(/draft, not versioned yet: orders[\s\S]*draft, nothing to bump: orders/);
+
+  // Leaving draft is the first publication; the next change pays in full.
+  setStatus(null);
+  expect(versionGate("base", "specs")).toBe(0);
+  expect(logs.join("\n")).toMatch(/published for the first time: orders @ 2\.1\.0/);
+  git("add", "-A");
+  git("commit", "-q", "-m", "publish");
+  git("branch", "-f", "base");
+  writeFileSync(file(f), read(f).replace("description: ok", "description: fine"));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(versionGate("base", "specs")).toBe(1);
+});
+
+test("a published service cannot return to draft", () => {
+  setStatus("draft");
+  const errs: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
+  expect(versionGate("base", "specs")).toBe(1);
+  expect(errs.join("\n")).toMatch(/orders: a published service cannot return to draft - its releases are pinned/);
+});

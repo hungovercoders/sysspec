@@ -13,6 +13,7 @@ import {
   artifactMeta,
   artifacts,
   DEFAULT_MAX_BYTES,
+  lifecycle,
   read,
   service,
   serviceSlos,
@@ -542,8 +543,24 @@ export async function impact(source: SpecSource, args: ImpactArgs): Promise<obje
     );
   }
   const svc = await service(source, args.service);
-  if (operation !== null) return operationImpact(source, svc, operation);
-  return message !== null ? messageImpact(source, svc, message) : columnImpact(source, svc, col!);
+  const out =
+    operation !== null
+      ? await operationImpact(source, svc, operation)
+      : message !== null
+        ? await messageImpact(source, svc, message)
+        : await columnImpact(source, svc, col!);
+  // A change to a service on its way out, or not yet released, reads differently.
+  const life = lifecycle(svc.manifest);
+  if (life.status === "published") return out;
+  return {
+    ...out,
+    service_status: life.status,
+    ...(life.deprecation !== undefined ? { deprecation: life.deprecation } : {}),
+    lifecycle_note:
+      life.status === "deprecated"
+        ? "This service is deprecated: its consumers are being asked to move, so prefer retiring over extending it."
+        : "This service is a draft: nothing is released or pinned yet, so it changes without version bumps.",
+  };
 }
 
 // --------------------------------------------------------------------------

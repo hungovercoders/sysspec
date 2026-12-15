@@ -133,6 +133,9 @@ export interface Service {
   name: string;
   title: string;
   version: string | null;
+  /** draft: not released yet, cannot be pinned. deprecated: on its way out. */
+  status: 'draft' | 'published' | 'deprecated';
+  deprecation: string;
   domain: string;
   owner: string;
   summary: string;

@@ -545,6 +545,34 @@ describe.each(sources)("%s source", (_label, makeSource) => {
 
   // -- discovery sanity ------------------------------------------------------
 
+  test("lifecycle_status_shows_in_listings_and_in_impact", async () => {
+    const list: any[] = (await listServices(source)) as any[];
+    expect(list.every((s) => s.status === "published" && s.deprecation === undefined)).toBe(true);
+    expect((await impact(source, { service: "orders", operation: "get_order_v4" }) as any).service_status).toBeUndefined();
+
+    const withStatus = (extra: Record<string, unknown>): SpecSource => {
+      const wrapped = Object.create(source) as SpecSource;
+      wrapped.loadServices = async () => {
+        const all = new Map(await source.loadServices());
+        const orders = all.get("orders")!;
+        all.set("orders", { ...orders, manifest: { ...orders.manifest, ...extra } });
+        return all;
+      };
+      return wrapped;
+    };
+    const old = withStatus({ status: "deprecated", deprecation: "Use checkout instead.\n" });
+    expect(((await listServices(old)) as any[]).find((s) => s.name === "orders")).toMatchObject({
+      status: "deprecated",
+      deprecation: "Use checkout instead.",
+    });
+    expect(await getService(old, "orders")).toMatchObject({ status: "deprecated" });
+    const out: any = await impact(old, { service: "orders", message: "order_placed_v2" });
+    expect(out).toMatchObject({ service_status: "deprecated", deprecation: "Use checkout instead." });
+    expect(out.lifecycle_note).toMatch(/deprecated/);
+    const draft: any = await impact(withStatus({ status: "draft" }), { service: "orders", operation: "get_order_v4" });
+    expect(draft.service_status).toBe("draft");
+  });
+
   test("list_services_returns_orders_and_payments", async () => {
     const out: any = await listServices(source);
     const names = out.map((s: any) => s.name);

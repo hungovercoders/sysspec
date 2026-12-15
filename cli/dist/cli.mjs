@@ -7634,7 +7634,18 @@ function renamedSince(ref) {
   }
   return moved;
 }
-var import_yaml, Exit, LOOSE_RE, ORG_RE, CONTRACT_PREFIX, CONTRACTS_SUBDIR, FEATURES_SUBDIR;
+function serviceStatus(manifestText) {
+  if (manifestText === null) return null;
+  let doc;
+  try {
+    doc = (0, import_yaml.parse)(manifestText);
+  } catch {
+    return "published";
+  }
+  const status = doc?.status;
+  return status === "draft" || status === "deprecated" ? status : "published";
+}
+var import_yaml, Exit, LOOSE_RE, ORG_RE, CONTRACT_PREFIX, CONTRACTS_SUBDIR, FEATURES_SUBDIR, SERVICE_STATUSES;
 var init_util = __esm({
   "src/util.ts"() {
     "use strict";
@@ -7653,6 +7664,7 @@ var init_util = __esm({
     };
     CONTRACTS_SUBDIR = "contracts";
     FEATURES_SUBDIR = "features";
+    SERVICE_STATUSES = ["draft", "published", "deprecated"];
   }
 });
 
@@ -19563,6 +19575,8 @@ function buildData(manifests, specs2, mocks) {
       name,
       title: m.title,
       version: m.version ?? null,
+      status: m.status === "draft" || m.status === "deprecated" ? m.status : "published",
+      deprecation: m.status === "deprecated" ? clean(m.deprecation ?? "") : "",
       domain: m.domain,
       owner: m.owner,
       summary: clean(m.summary),
@@ -19653,14 +19667,14 @@ var init_docs_data = __esm({
 import {
   accessSync,
   constants as constants2,
-  mkdtempSync as mkdtempSync2,
+  mkdtempSync as mkdtempSync3,
   readdirSync as readdirSync5,
   readFileSync as readFileSync9,
   rmSync as rmSync5,
   statSync as statSync2,
   writeFileSync as writeFileSync5
 } from "fs";
-import { tmpdir as tmpdir2 } from "os";
+import { tmpdir as tmpdir3 } from "os";
 import path7 from "path";
 function readYaml(file) {
   return (0, import_yaml8.parse)(readFileSync9(file, "utf-8")) ?? {};
@@ -20042,7 +20056,7 @@ async function checkDiagrams(specsDir, docsDir, siteDir = "docs-site") {
   }
   const [config, env] = browserEnv();
   let failures = 0;
-  const tmp = mkdtempSync2(path7.join(tmpdir2(), "sysspec-mmd-"));
+  const tmp = mkdtempSync3(path7.join(tmpdir3(), "sysspec-mmd-"));
   try {
     const configFile = path7.join(tmp, "puppeteer.json");
     writeFileSync5(configFile, JSON.stringify(config));
@@ -20767,6 +20781,23 @@ function runGate(base, specsDir, allowMissingBase = false) {
     const service = serviceDir.split("/").pop();
     const manifestText = readFileSync2(manifestPath, "utf-8");
     const baseText = blob(mb, manifestPath);
+    const statusNow = serviceStatus(manifestText);
+    const statusBefore = serviceStatus(baseText);
+    if (statusNow === "draft") {
+      if (statusBefore !== null && statusBefore !== "draft") {
+        failures.push(
+          `${service}: a ${statusBefore} service cannot return to draft - its releases are pinned`
+        );
+      } else {
+        console.log(`draft, not versioned yet: ${service}`);
+      }
+      continue;
+    }
+    if (statusBefore === "draft") {
+      console.log(`published for the first time: ${service} @ ${serviceVersion(manifestText)}`);
+      checked += 1;
+      continue;
+    }
     const now = manifestVersions(manifestText);
     const before = manifestVersions(baseText);
     let artifactBumped = false;
@@ -20978,6 +21009,10 @@ function runGate2(base, only, specsDir, allowMissingBase = false) {
     if (only && serviceDir.split("/").pop() !== only) continue;
     const manifestText = readFileSync3(manifestPath, "utf-8");
     const baseManifestText = blob(mb, manifestPath);
+    if (serviceStatus(manifestText) === "draft" || serviceStatus(baseManifestText) === "draft") {
+      console.log(`draft until this change, nothing published to break: ${serviceDir}`);
+      continue;
+    }
     const now = manifestVersions(manifestText);
     const before = manifestVersions(baseManifestText);
     let svcBreaking = false;
@@ -21128,6 +21163,10 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
     const baseManifest = blob(mb, manifestPath);
     if (baseManifest === null) continue;
     let manifest = read(manifestPath);
+    if (serviceStatus(manifest) === "draft" || serviceStatus(baseManifest) === "draft") {
+      console.log(`draft, nothing to bump: ${service}`);
+      continue;
+    }
     const before = manifestVersions(baseManifest);
     const artifacts = ((0, import_yaml4.parseDocument)(manifest).toJS() ?? {}).artifacts ?? [];
     let owed = null;
@@ -21242,11 +21281,13 @@ import {
   chmodSync,
   existsSync,
   lstatSync,
+  mkdtempSync as mkdtempSync2,
   readdirSync as readdirSync4,
   readFileSync as readFileSync7,
   rmSync as rmSync3,
   writeFileSync as writeFileSync3
 } from "fs";
+import { tmpdir as tmpdir2 } from "os";
 import path5 from "path";
 
 // src/mocks.ts
@@ -21833,7 +21874,7 @@ function pin(target, repoFlag, lockFile) {
   const tags = releaseTags(repo, service);
   if (tags.size === 0) {
     throw new Exit(
-      `no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - a service is tagged when a change to it merges`
+      `no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - a service is tagged when a change to it merges, and a draft service (status: draft) is not released, so it cannot be pinned`
     );
   }
   let version;
@@ -21853,7 +21894,28 @@ function pin(target, repoFlag, lockFile) {
   writeFileSync3(lockFile, lockText(lock));
   ignore(path5.dirname(lockFile));
   console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
+  const note = deprecationAt(repo, service, lock.sha);
+  if (note !== null) warnDeprecated(service, note);
   return 0;
+}
+var warnDeprecated = (service, note) => console.log(`warning: ${service} is deprecated${note ? ` - ${note}` : ""}`);
+function deprecationOf(manifestText) {
+  if (serviceStatus(manifestText) !== "deprecated") return null;
+  const note = (0, import_yaml6.parse)(manifestText)?.deprecation;
+  return typeof note === "string" ? note.trim().replace(/\s+/g, " ") : "";
+}
+function deprecationAt(repo, service, sha) {
+  const tmp = mkdtempSync2(path5.join(tmpdir2(), "sysspec-pin-"));
+  try {
+    const git2 = (...args) => run(["git", "-C", tmp, ...args]).status === 0;
+    const ok = run(["git", "init", "-q", tmp]).status === 0 && git2("remote", "add", "origin", repoUrl(repo)) && git2("sparse-checkout", "set", "--no-cone", `/specs/${service}/service.yaml`) && git2("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha) && git2("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
+    const manifest = path5.join(tmp, "specs", service, "service.yaml");
+    return ok && isFile(manifest) ? deprecationOf(readFileSync7(manifest, "utf-8")) : null;
+  } catch {
+    return null;
+  } finally {
+    rmSync3(tmp, { recursive: true, force: true });
+  }
 }
 function checkPin(repoFlag, lockFile) {
   const lock = readLock(lockFile);
@@ -21907,6 +21969,8 @@ function fetch2(repoFlag, lockFile, dir = CONTRACTS_DIR) {
     throw new Exit(`${lock.service}/v${lock.version} has no specs/${lock.service}/service.yaml`);
   }
   chmodTree(path5.join(dir, "specs"), false);
+  const note = deprecationOf(readFileSync7(path5.join(specs2, "service.yaml"), "utf-8"));
+  if (note !== null) warnDeprecated(lock.service, note);
   console.log(`fetched ${lock.service}/v${lock.version} (${lock.sha.slice(0, 12)}) into ${dir}/, read-only`);
   return 0;
 }
@@ -22671,6 +22735,17 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
   const version = manifest.version;
   if (!/^\d+\.\d+\.\d+$/.test(version ? String(version) : "")) {
     problems.push(`${name}: manifest needs a top-level semver version, got ${pyRepr(version ?? null)}`);
+  }
+  const status = manifest.status;
+  if (status !== void 0 && !SERVICE_STATUSES.includes(status)) {
+    problems.push(`${name}: status must be one of ${SERVICE_STATUSES.join(", ")}, got ${pyRepr(String(status))}`);
+  }
+  const deprecation = manifest.deprecation;
+  if (status === "deprecated" && (typeof deprecation !== "string" || !deprecation.trim())) {
+    problems.push(`${name}: a deprecated service says what its consumers should do, in deprecation`);
+  }
+  if (status !== "deprecated" && deprecation !== void 0) {
+    problems.push(`${name}: deprecation is set, but status is not deprecated`);
   }
   const declared = new Set(artifacts.map((a) => a.path));
   let sent = /* @__PURE__ */ new Set();

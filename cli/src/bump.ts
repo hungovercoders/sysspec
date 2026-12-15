@@ -32,6 +32,7 @@ import {
   parseSemver,
   renamedSince,
   splitLines,
+  serviceStatus,
 } from "./util.js";
 import { GATED_KINDS, listManifests, manifestVersions, serviceVersion } from "./versioning.js";
 
@@ -112,6 +113,10 @@ export function runBump(
     const baseManifest = blob(mb, manifestPath);
     if (baseManifest === null) continue; // a new service declares its own first versions
     let manifest = read(manifestPath);
+    if (serviceStatus(manifest) === "draft" || serviceStatus(baseManifest) === "draft") {
+      console.log(`draft, nothing to bump: ${service}`);
+      continue;
+    }
     const before = manifestVersions(baseManifest);
     const artifacts: any[] = (parseDocument(manifest).toJS() ?? {}).artifacts ?? [];
     let owed: Level | null = null;

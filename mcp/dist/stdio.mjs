@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.4.0",
+  version: "1.5.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -30196,6 +30196,10 @@ function splitLines(text) {
   if (lines.length && lines[lines.length - 1] === "") lines.pop();
   return lines;
 }
+function lifecycle(m) {
+  const status = m.status === "draft" || m.status === "deprecated" ? m.status : "published";
+  return status === "deprecated" ? { status, deprecation: summaryOf(m.deprecation) } : { status };
+}
 async function listServices(source) {
   const out = [];
   for (const svc of (await source.loadServices()).values()) {
@@ -30206,6 +30210,7 @@ async function listServices(source) {
       domain: m.domain ?? "",
       owner: m.owner ?? "",
       version: m.version != null ? String(m.version) : null,
+      ...lifecycle(m),
       summary: summaryOf(m.summary),
       artifact_count: artifacts(svc).length
     });
@@ -30252,6 +30257,7 @@ async function getService(source, name) {
     domain: m.domain ?? "",
     owner: m.owner ?? "",
     version: m.version != null ? String(m.version) : null,
+    ...lifecycle(m),
     summary: summaryOf(m.summary),
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
@@ -31081,8 +31087,15 @@ async function impact(source, args) {
     );
   }
   const svc = await service(source, args.service);
-  if (operation !== null) return operationImpact(source, svc, operation);
-  return message !== null ? messageImpact(source, svc, message) : columnImpact(source, svc, col);
+  const out = operation !== null ? await operationImpact(source, svc, operation) : message !== null ? await messageImpact(source, svc, message) : await columnImpact(source, svc, col);
+  const life = lifecycle(svc.manifest);
+  if (life.status === "published") return out;
+  return {
+    ...out,
+    service_status: life.status,
+    ...life.deprecation !== void 0 ? { deprecation: life.deprecation } : {},
+    lifecycle_note: life.status === "deprecated" ? "This service is deprecated: its consumers are being asked to move, so prefer retiring over extending it." : "This service is a draft: nothing is released or pinned yet, so it changes without version bumps."
+  };
 }
 function nullableToUnion(node) {
   if (Array.isArray(node)) return node.map(nullableToUnion);
@@ -31197,7 +31210,7 @@ function createServer(source) {
   registerTool(
     "list_services",
     {
-      description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\n\nStart here. Returns no artifact contents \u2014 use get_service next.",
+      description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.",
       inputSchema: {}
     },
     async () => run(() => listServices(source))

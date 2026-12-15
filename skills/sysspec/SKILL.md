@@ -26,7 +26,10 @@ Every `get_artifact` response tells you which class it is. Believe it.
 
 ## Order of operations
 
-1. `list_services()` tells you what exists.
+1. `list_services()` tells you what exists, and each service's `status`:
+   a `draft` is not released and cannot be pinned; a `deprecated` one says
+   in `deprecation` what its consumers should do, so do not build on it
+   without telling the user.
 2. `get_service(name)` gives the artifact index, the produce/consume
    edges and the service level objectives (`slos`: how available and how
    quick it must be). It returns no file contents, so it is cheap.

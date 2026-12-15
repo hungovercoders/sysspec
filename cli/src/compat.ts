@@ -30,6 +30,7 @@ import {
   renamedSince,
   run,
   splitLines,
+  serviceStatus,
 } from "./util.js";
 import {
   GATED_KINDS,
@@ -245,6 +246,10 @@ export function runGate(
 
     const manifestText = readFileSync(manifestPath, "utf-8");
     const baseManifestText = blob(mb, manifestPath);
+    if (serviceStatus(manifestText) === "draft" || serviceStatus(baseManifestText) === "draft") {
+      console.log(`draft until this change, nothing published to break: ${serviceDir}`);
+      continue;
+    }
     const now = manifestVersions(manifestText);
     const before = manifestVersions(baseManifestText);
     let svcBreaking = false;
