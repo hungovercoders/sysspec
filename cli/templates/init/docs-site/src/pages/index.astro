@@ -28,8 +28,15 @@ const lastRelease = services
   .filter(Boolean)
   .sort()
   .at(-1);
+
+// "On this page": the sections below, in order.
+const headings = [
+  { depth: 2, slug: 'services', text: 'Services' },
+  { depth: 2, slug: 'message-flow', text: 'Message flow' },
+];
 ---
 <StarlightPage
+  headings={headings}
   frontmatter={{
     title: system.title,
     description: system.summary || undefined,
@@ -105,7 +112,7 @@ const lastRelease = services
     {lastRelease && <span><strong>{lastRelease}</strong> last release</span>}
   </div>
 
-  <h2>Services</h2>
+  <h2 id="services">Services</h2>
   <div class="sc-artifacts">
     {services.map((s) => (
       <div class="sc-artifact-card">
@@ -127,7 +134,7 @@ const lastRelease = services
     ))}
   </div>
 
-  <h2>Message flow</h2>
+  <h2 id="message-flow">Message flow</h2>
   <p class="sc-graph-hint">
     Producer → channel → consumer, left to right down the page; colour
     follows the domain. Click a node to trace its connections, double-click
