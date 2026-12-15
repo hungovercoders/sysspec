@@ -48,6 +48,7 @@ in order:
 | `docs:build` | the generated docs site builds `--strict` |
 | `docs:diagrams` | every mermaid diagram in the generated site parses (mermaid-cli, headless Chromium) |
 | `site:build` | the sysspec website (`website/`, the tool's own docs) builds |
+| `site:check` | both built sites hold up in a browser: every internal link and anchor resolves, no page scrolls sideways at 390, 768 or 1440 wide, no console error, no request to a host other than the site's own, and no serious accessibility violation (axe, WCAG 2 A and AA) in either theme |
 | `check:commits` | conventional commit messages |
 | `check:compat` | breaking contract changes carry major bumps on both artifact and service, checked with oasdiff for OpenAPI, structurally for AsyncAPI, and `datacontract breaking` for ODCS |
 | `check:intent` | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |

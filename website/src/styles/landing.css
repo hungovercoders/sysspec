@@ -161,6 +161,9 @@
 }
 @media (max-width: 64rem) {
   .ss-hero { grid-template-columns: minmax(0, 1fr); padding-top: 2rem; }
+  /* In one column the hero's glow would reach past the page's edge and
+     make it scroll sideways; keep it inside. */
+  .ss-hero-visual::before { inset: -12% 0; }
   .ss-duo, .ss-steps, .ss-grid, .ss-links { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

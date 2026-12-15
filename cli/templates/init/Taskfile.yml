@@ -36,6 +36,7 @@ tasks:
       - task: check:intent
       - task: docs:build
       - task: docs:diagrams
+      - task: docs:check
 
   check:version:
     desc: Gated artifacts must bump their manifest versions when they change
@@ -109,6 +110,11 @@ tasks:
       - |
         if [ -n "$CI" ]; then npm ci; else npm install; fi
       - npm run build
+
+  docs:check:
+    desc: The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host
+    cmds:
+      - npx -y {{.SYSSPEC}} site check --dir site
 
   docs:serve:
     desc: Serve the docs site locally with live reload

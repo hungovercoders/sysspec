@@ -1,0 +1,306 @@
+/** `sysspec site check` - the quality gate for a built site (the catalog,
+ * or any static site): what a build cannot tell you.
+ *
+ * Two halves. The static half reads the built HTML: every internal link
+ * and anchor resolves. The browser half loads every page in Chromium:
+ * no sideways scroll at phone, tablet and desktop widths, no console
+ * error, no request to a host other than the site's own, and no serious
+ * accessibility violation (axe, WCAG 2 A and AA) in either theme.
+ *
+ * Playwright and axe-core are not bundled. They are used where they
+ * already resolve; otherwise the command runs itself again under npx at
+ * the pinned versions, as the other gates run their tools.
+ */
+
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import http from "node:http";
+import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { AXE_CORE, PLAYWRIGHT } from "./pins.js";
+import { Exit, run } from "./util.js";
+
+export const WIDTHS = [390, 768, 1440];
+const THEMES = ["light", "dark"] as const;
+const CHILD = "SYSSPEC_SITE_CHECK_CHILD";
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".xml": "application/xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".yaml": "text/yaml; charset=utf-8",
+  ".yml": "text/yaml; charset=utf-8",
+  ".wasm": "application/wasm",
+};
+
+/** `/docs/` for any spelling of a base path; `/` for none. */
+export function normalBase(base: string | undefined): string {
+  const trimmed = (base ?? "/").replace(/^\/+|\/+$/g, "");
+  return trimmed ? `/${trimmed}/` : "/";
+}
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir).sort()) {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) walk(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+/** Every page of a built site as its URL path under `base`. */
+export function sitePages(dir: string, base = "/"): string[] {
+  return walk(dir)
+    .filter((f) => f.endsWith(".html") && path.basename(f) !== "404.html")
+    .map((f) => {
+      const rel = path.relative(dir, f).split(path.sep).join("/");
+      return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
+    });
+}
+
+/** The file a URL path of the site is served from, or null. */
+export function resolveFile(dir: string, base: string, urlPath: string): string | null {
+  let p: string;
+  try {
+    p = decodeURIComponent(urlPath);
+  } catch {
+    return null;
+  }
+  if (!p.startsWith(base)) {
+    if (`${p}/` !== base) return null;
+    p = base;
+  }
+  const rel = p.slice(base.length);
+  const full = path.join(dir, rel);
+  if (!full.startsWith(dir)) return null;
+  const candidates = rel === "" || rel.endsWith("/") ? [path.join(full, "index.html")] : [full, path.join(full, "index.html")];
+  for (const c of candidates) {
+    if (existsSync(c) && statSync(c).isFile()) return c;
+  }
+  return null;
+}
+
+const idsOf = (html: string): Set<string> =>
+  new Set([...html.matchAll(/\s(?:id|name)\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]));
+
+/** Internal links and anchors that lead nowhere, as `page: problem`. */
+export function brokenLinks(dir: string, base = "/"): string[] {
+  const problems: string[] = [];
+  const ids = new Map<string, Set<string>>();
+  const idsFor = (file: string) => {
+    if (!ids.has(file)) ids.set(file, idsOf(readFileSync(file, "utf-8")));
+    return ids.get(file)!;
+  };
+  for (const page of sitePages(dir, base)) {
+    const file = resolveFile(dir, base, page)!;
+    const html = readFileSync(file, "utf-8");
+    const seen = new Set<string>();
+    for (const m of html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']*)["']/g)) {
+      const href = m[1].replace(/&amp;/g, "&");
+      if (seen.has(href)) continue;
+      seen.add(href);
+      if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")) continue;
+      const url = new URL(href, `http://site${page}`);
+      const target = resolveFile(dir, base, url.pathname);
+      if (!target) {
+        problems.push(`${page}: link to ${href} - no such page`);
+        continue;
+      }
+      const hash = decodeURIComponent(url.hash.slice(1));
+      if (hash && target.endsWith(".html") && !idsFor(target).has(hash)) {
+        problems.push(`${page}: link to ${href} - no element with id "${hash}"`);
+      }
+    }
+  }
+  return problems;
+}
+
+function serve(dir: string, base: string): Promise<http.Server> {
+  const server = http.createServer((req, res) => {
+    const file = resolveFile(dir, base, new URL(req.url ?? "/", "http://site").pathname);
+    if (!file) {
+      res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      return;
+    }
+    res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
+    res.end(readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+
+/** Where a module might already be installed: here, NODE_PATH, and
+ * beside any `playwright` on PATH (how npx -p makes it available). */
+function moduleRoots(): string[] {
+  const roots = [path.join(process.cwd(), "noop.js")];
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    const bin = path.join(dir, "playwright");
+    if (existsSync(bin)) roots.push(realpathSync(bin));
+  }
+  return roots;
+}
+
+function resolveModule(id: string): string | null {
+  for (const root of moduleRoots()) {
+    try {
+      return createRequire(root).resolve(id);
+    } catch {
+      /* next root */
+    }
+  }
+  return null;
+}
+
+interface Tools {
+  chromium: any;
+  axeSource: string;
+}
+
+function loadTools(): Tools | null {
+  const pw = resolveModule("playwright");
+  const axe = resolveModule("axe-core/axe.min.js");
+  if (!pw || !axe) return null;
+  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync(axe, "utf-8") };
+}
+
+async function browserProblems(tools: Tools, origin: string, pages: string[]): Promise<string[]> {
+  const problems: string[] = [];
+  let browser: any;
+  try {
+    browser = await tools.chromium.launch();
+  } catch (e) {
+    throw new Exit(
+      `site check: Chromium did not start - run 'npx -y ${PLAYWRIGHT} install chromium' and retry\n${String(e).split("\n")[0]}`,
+    );
+  }
+  try {
+    for (const theme of THEMES) {
+      for (const width of WIDTHS) {
+        const context = await browser.newContext({
+          viewport: { width, height: 900 },
+          colorScheme: theme,
+          reducedMotion: "reduce",
+        });
+        // One pass carries the checks that do not depend on width.
+        const full = width === WIDTHS[WIDTHS.length - 1];
+        for (const pagePath of pages) {
+          const where = `${pagePath} (${width}px, ${theme})`;
+          const page = await context.newPage();
+          const outside = new Set<string>();
+          const errors: string[] = [];
+          page.on("request", (r: any) => {
+            const u = new URL(r.url());
+            if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
+          });
+          page.on("pageerror", (e: any) => errors.push(String(e).split("\n")[0]));
+          page.on("console", (m: any) => {
+            if (m.type() === "error") errors.push(m.text().split("\n")[0]);
+          });
+          // Outside requests are counted, never made: the gate gives the
+          // same answer with or without a network.
+          await context.route(
+            (u: URL) => /^https?:$/.test(u.protocol) && u.origin !== origin,
+            (route: any) => route.abort(),
+          );
+          await page.goto(origin + pagePath, { waitUntil: "load" });
+          await page.waitForLoadState("networkidle").catch(() => {});
+          const overflow: number = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          );
+          if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
+          if (full && theme === THEMES[0]) {
+            for (const host of [...outside].sort()) {
+              problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
+            }
+            for (const e of [...new Set(errors)].filter((e) => !/net::ERR_FAILED/.test(e))) {
+              problems.push(`${pagePath}: console error - ${e}`);
+            }
+          }
+          if (full) {
+            await page.addScriptTag({ content: tools.axeSource });
+            const violations: any[] = await page.evaluate(async () => {
+              const result = await (window as any).axe.run(document, {
+                runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
+              });
+              return result.violations
+                .filter((v: any) => v.impact === "serious" || v.impact === "critical")
+                .map((v: any) => ({
+                  id: v.id,
+                  help: v.help,
+                  count: v.nodes.length,
+                  first: v.nodes[0]?.target?.join(" ") ?? "",
+                }));
+            });
+            for (const v of violations) {
+              problems.push(
+                `${pagePath} (${theme}): accessibility - ${v.id}: ${v.help} (${v.count} element(s), first: ${v.first})`,
+              );
+            }
+          }
+          await page.close();
+        }
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  return problems;
+}
+
+export async function runSiteCheck(dirArg: string, baseArg: string | undefined, linksOnly: boolean): Promise<number> {
+  const dir = path.resolve(dirArg);
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+    throw new Exit(`site check: ${dirArg} is not a built site - build it first`);
+  }
+  const base = normalBase(baseArg);
+  const pages = sitePages(dir, base);
+  if (!pages.length) throw new Exit(`site check: no pages under ${dirArg}`);
+
+  const problems = brokenLinks(dir, base);
+  if (!linksOnly) {
+    const tools = loadTools();
+    if (!tools) {
+      if (process.env[CHILD]) {
+        throw new Exit("site check: playwright and axe-core did not resolve under npx");
+      }
+      // Run again where the pinned tools resolve, as the other gates
+      // run theirs: nothing to install by hand.
+      const install = run(["npx", "-y", PLAYWRIGHT, "install", "chromium"], { inherit: true });
+      if (install.status !== 0) throw new Exit("site check: could not install Chromium for Playwright");
+      const again = run(
+        ["npx", "-y", "-p", PLAYWRIGHT, "-p", AXE_CORE, "node", process.argv[1], ...process.argv.slice(2)],
+        { inherit: true, env: { ...process.env, [CHILD]: "1" } },
+      );
+      return again.status;
+    }
+    const server = await serve(dir, base);
+    try {
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      problems.push(...(await browserProblems(tools, origin, pages)));
+    } finally {
+      server.close();
+    }
+  }
+
+  if (problems.length) {
+    console.error(`site check: ${problems.length} problem(s) in ${dirArg}:`);
+    for (const p of problems) console.error(`  ${p}`);
+    return 1;
+  }
+  const what = linksOnly
+    ? "every internal link resolves"
+    : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests and accessibility in both themes`;
+  console.log(`site check: ${pages.length} page(s) in ${dirArg} - ${what}`);
+  return 0;
+}

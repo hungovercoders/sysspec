@@ -79,8 +79,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path10) {
-  const res = run(["git", "show", `${ref}:${path10}`]);
+function blob(ref, path11) {
+  const res = run(["git", "show", `${ref}:${path11}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function mergeBase(base) {
@@ -373,17 +373,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path10) {
-      const ctrl = callVisitor(key, node, visitor, path10);
+    function visit_(key, node, visitor, path11) {
+      const ctrl = callVisitor(key, node, visitor, path11);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path10, ctrl);
-        return visit_(key, ctrl, visitor, path10);
+        replaceNode(key, path11, ctrl);
+        return visit_(key, ctrl, visitor, path11);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path10 = Object.freeze(path10.concat(node));
+          path11 = Object.freeze(path11.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path10);
+            const ci = visit_(i, node.items[i], visitor, path11);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -394,13 +394,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path10 = Object.freeze(path10.concat(node));
-          const ck = visit_("key", node.key, visitor, path10);
+          path11 = Object.freeze(path11.concat(node));
+          const ck = visit_("key", node.key, visitor, path11);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path10);
+          const cv = visit_("value", node.value, visitor, path11);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -421,17 +421,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path10) {
-      const ctrl = await callVisitor(key, node, visitor, path10);
+    async function visitAsync_(key, node, visitor, path11) {
+      const ctrl = await callVisitor(key, node, visitor, path11);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path10, ctrl);
-        return visitAsync_(key, ctrl, visitor, path10);
+        replaceNode(key, path11, ctrl);
+        return visitAsync_(key, ctrl, visitor, path11);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path10 = Object.freeze(path10.concat(node));
+          path11 = Object.freeze(path11.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path10);
+            const ci = await visitAsync_(i, node.items[i], visitor, path11);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -442,13 +442,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path10 = Object.freeze(path10.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path10);
+          path11 = Object.freeze(path11.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path11);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path10);
+          const cv = await visitAsync_("value", node.value, visitor, path11);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -475,23 +475,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path10) {
+    function callVisitor(key, node, visitor, path11) {
       if (typeof visitor === "function")
-        return visitor(key, node, path10);
+        return visitor(key, node, path11);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path10);
+        return visitor.Map?.(key, node, path11);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path10);
+        return visitor.Seq?.(key, node, path11);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path10);
+        return visitor.Pair?.(key, node, path11);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path10);
+        return visitor.Scalar?.(key, node, path11);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path10);
+        return visitor.Alias?.(key, node, path11);
       return void 0;
     }
-    function replaceNode(key, path10, node) {
-      const parent = path10[path10.length - 1];
+    function replaceNode(key, path11, node) {
+      const parent = path11[path11.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -1101,10 +1101,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path10, value) {
+    function collectionFromPath(schema, path11, value) {
       let v = value;
-      for (let i = path10.length - 1; i >= 0; --i) {
-        const k = path10[i];
+      for (let i = path11.length - 1; i >= 0; --i) {
+        const k = path11[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -1123,7 +1123,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path10) => path10 == null || typeof path10 === "object" && !!path10[Symbol.iterator]().next().done;
+    var isEmptyPath = (path11) => path11 == null || typeof path11 === "object" && !!path11[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -1153,11 +1153,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path10, value) {
-        if (isEmptyPath(path10))
+      addIn(path11, value) {
+        if (isEmptyPath(path11))
           this.add(value);
         else {
-          const [key, ...rest] = path10;
+          const [key, ...rest] = path11;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -1171,8 +1171,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path10) {
-        const [key, ...rest] = path10;
+      deleteIn(path11) {
+        const [key, ...rest] = path11;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -1186,8 +1186,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path10, keepScalar) {
-        const [key, ...rest] = path10;
+      getIn(path11, keepScalar) {
+        const [key, ...rest] = path11;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -1205,8 +1205,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path10) {
-        const [key, ...rest] = path10;
+      hasIn(path11) {
+        const [key, ...rest] = path11;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -1216,8 +1216,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path10, value) {
-        const [key, ...rest] = path10;
+      setIn(path11, value) {
+        const [key, ...rest] = path11;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3732,9 +3732,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path10, value) {
+      addIn(path11, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path10, value);
+          this.contents.addIn(path11, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3809,14 +3809,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path10) {
-        if (Collection.isEmptyPath(path10)) {
+      deleteIn(path11) {
+        if (Collection.isEmptyPath(path11)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path10) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path11) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3831,10 +3831,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path10, keepScalar) {
-        if (Collection.isEmptyPath(path10))
+      getIn(path11, keepScalar) {
+        if (Collection.isEmptyPath(path11))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path10, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path11, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3845,10 +3845,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path10) {
-        if (Collection.isEmptyPath(path10))
+      hasIn(path11) {
+        if (Collection.isEmptyPath(path11))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path10) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path11) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3865,13 +3865,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path10, value) {
-        if (Collection.isEmptyPath(path10)) {
+      setIn(path11, value) {
+        if (Collection.isEmptyPath(path11)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path10), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path11), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path10, value);
+          this.contents.setIn(path11, value);
         }
       }
       /**
@@ -5831,9 +5831,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path10) => {
+    visit.itemAtPath = (cst, path11) => {
       let item = cst;
-      for (const [field, index] of path10) {
+      for (const [field, index] of path11) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5842,23 +5842,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path10) => {
-      const parent = visit.itemAtPath(cst, path10.slice(0, -1));
-      const field = path10[path10.length - 1][0];
+    visit.parentCollection = (cst, path11) => {
+      const parent = visit.itemAtPath(cst, path11.slice(0, -1));
+      const field = path11[path11.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path10, item, visitor) {
-      let ctrl = visitor(item, path10);
+    function _visit(path11, item, visitor) {
+      let ctrl = visitor(item, path11);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path10.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path11.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5869,10 +5869,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path10);
+            ctrl = ctrl(item, path11);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path10) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path11) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7624,7 +7624,7 @@ var require_dist = __commonJS({
 });
 
 // src/pins.ts
-var SYSSPEC_MCP, ASYNCAPI_CLI, DATACONTRACT_CLI, SPECTRAL_CLI, GHERKIN_LINT, MERMAID_CLI;
+var SYSSPEC_MCP, ASYNCAPI_CLI, DATACONTRACT_CLI, SPECTRAL_CLI, GHERKIN_LINT, MERMAID_CLI, PLAYWRIGHT, AXE_CORE;
 var init_pins = __esm({
   "src/pins.ts"() {
     "use strict";
@@ -7634,6 +7634,8 @@ var init_pins = __esm({
     SPECTRAL_CLI = "@stoplight/spectral-cli@6.16.3";
     GHERKIN_LINT = "gherkin-lint@4.2.4";
     MERMAID_CLI = "@mermaid-js/mermaid-cli@11.16.0";
+    PLAYWRIGHT = "playwright@1.63.0";
+    AXE_CORE = "axe-core@4.14.1";
   }
 });
 
@@ -11815,8 +11817,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path10) {
-      let input = path10;
+    function removeDotSegments(path11) {
+      let input = path11;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -12225,8 +12227,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
+        const path11 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path11 && path11 !== "/" ? path11 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -12285,7 +12287,7 @@ var require_schemes = __commonJS({
       urnComponent.nss = (uuidComponent.uuid || "").toLowerCase();
       return urnComponent;
     }
-    var http2 = (
+    var http3 = (
       /** @type {SchemeHandler} */
       {
         scheme: "http",
@@ -12298,7 +12300,7 @@ var require_schemes = __commonJS({
       /** @type {SchemeHandler} */
       {
         scheme: "https",
-        domainHost: http2.domainHost,
+        domainHost: http3.domainHost,
         parse: httpParse,
         serialize: httpSerialize
       }
@@ -12342,7 +12344,7 @@ var require_schemes = __commonJS({
     var SCHEMES = (
       /** @type {Record<SchemeName, SchemeHandler>} */
       {
-        http: http2,
+        http: http3,
         https,
         ws,
         wss,
@@ -18218,7 +18220,7 @@ var require_websocket = __commonJS({
     "use strict";
     var EventEmitter = __require("events");
     var https = __require("https");
-    var http2 = __require("http");
+    var http3 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
     var { randomBytes, createHash } = __require("crypto");
@@ -18760,7 +18762,7 @@ var require_websocket = __commonJS({
       }
       const defaultPort = isSecure ? 443 : 80;
       const key = randomBytes(16).toString("base64");
-      const request = isSecure ? https.request : http2.request;
+      const request = isSecure ? https.request : http3.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
       opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
@@ -19256,7 +19258,7 @@ var require_websocket_server = __commonJS({
   "node_modules/ws/lib/websocket-server.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
-    var http2 = __require("http");
+    var http3 = __require("http");
     var { Duplex } = __require("stream");
     var { createHash } = __require("crypto");
     var extension2 = require_extension();
@@ -19337,8 +19339,8 @@ var require_websocket_server = __commonJS({
           );
         }
         if (options.port != null) {
-          this._server = http2.createServer((req, res) => {
-            const body = http2.STATUS_CODES[426];
+          this._server = http3.createServer((req, res) => {
+            const body = http3.STATUS_CODES[426];
             res.writeHead(426, {
               "Content-Length": body.length,
               "Content-Type": "text/plain"
@@ -19627,7 +19629,7 @@ var require_websocket_server = __commonJS({
       this.destroy();
     }
     function abortHandshake(socket, code, message, headers) {
-      message = message || http2.STATUS_CODES[code];
+      message = message || http3.STATUS_CODES[code];
       headers = {
         Connection: "close",
         "Content-Type": "text/html",
@@ -19636,7 +19638,7 @@ var require_websocket_server = __commonJS({
       };
       socket.once("finish", socket.destroy);
       socket.end(
-        `HTTP/1.1 ${code} ${http2.STATUS_CODES[code]}\r
+        `HTTP/1.1 ${code} ${http3.STATUS_CODES[code]}\r
 ` + Object.keys(headers).map((h) => `${h}: ${headers[h]}`).join("\r\n") + "\r\n\r\n" + message
       );
     }
@@ -20414,12 +20416,12 @@ var require__2 = __commonJS({
 });
 
 // src/cli.ts
-import { realpathSync } from "fs";
+import { realpathSync as realpathSync2 } from "fs";
 import { fileURLToPath as fileURLToPath4 } from "url";
 
 // src/args.ts
 init_util();
-var PRESENCE_FLAGS = /* @__PURE__ */ new Set(["allow-missing-base"]);
+var PRESENCE_FLAGS = /* @__PURE__ */ new Set(["allow-missing-base", "links-only"]);
 var Args = class {
   constructor(argv, usage, presence = PRESENCE_FLAGS) {
     this.usage = usage;
@@ -20692,10 +20694,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line)) continue;
     const cells = line.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path10 = cells[severity + 2];
+    const path11 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path10) continue;
-    const detail = oldValue ? `${path10} (was ${oldValue})` : path10;
+    if (!path11) continue;
+    const detail = oldValue ? `${path11} (was ${oldValue})` : path11;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -20933,7 +20935,7 @@ function asyncapiAdded(baseFile, current) {
 function odcsIndex(doc) {
   const names = /* @__PURE__ */ new Map();
   const enums = /* @__PURE__ */ new Map();
-  const walk = (properties, prefix) => {
+  const walk2 = (properties, prefix) => {
     for (const p of properties ?? []) {
       if (!p?.name) continue;
       const key = `${prefix}/${p.name}`;
@@ -20941,13 +20943,13 @@ function odcsIndex(doc) {
       const legacy = (p.quality ?? []).find((q) => Array.isArray(q?.validValues));
       const vocabulary = Array.isArray(p.enum) ? p.enum.map((e) => String(e?.value ?? e)) : legacy?.validValues.map((v) => String(v));
       if (vocabulary) enums.set(key, new Set(vocabulary));
-      walk(p.properties ?? p.items?.properties ?? [], key);
+      walk2(p.properties ?? p.items?.properties ?? [], key);
     }
   };
   for (const obj of doc.schema ?? []) {
     if (!obj?.name) continue;
     names.set(obj.name, String(obj.name));
-    walk(obj.properties ?? [], String(obj.name));
+    walk2(obj.properties ?? [], String(obj.name));
   }
   return { names, enums };
 }
@@ -22096,8 +22098,263 @@ Next steps:
   return 0;
 }
 
+// src/site-check.ts
+init_pins();
+init_util();
+import { existsSync, readFileSync as readFileSync11, readdirSync as readdirSync7, realpathSync, statSync as statSync5 } from "fs";
+import http2 from "http";
+import { createRequire } from "module";
+import path10 from "path";
+var WIDTHS = [390, 768, 1440];
+var THEMES = ["light", "dark"];
+var CHILD = "SYSSPEC_SITE_CHECK_CHILD";
+var MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".xml": "application/xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".yaml": "text/yaml; charset=utf-8",
+  ".yml": "text/yaml; charset=utf-8",
+  ".wasm": "application/wasm"
+};
+function normalBase(base) {
+  const trimmed = (base ?? "/").replace(/^\/+|\/+$/g, "");
+  return trimmed ? `/${trimmed}/` : "/";
+}
+function walk(dir, out = []) {
+  for (const name of readdirSync7(dir).sort()) {
+    const full = path10.join(dir, name);
+    if (statSync5(full).isDirectory()) walk(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+function sitePages(dir, base = "/") {
+  return walk(dir).filter((f) => f.endsWith(".html") && path10.basename(f) !== "404.html").map((f) => {
+    const rel = path10.relative(dir, f).split(path10.sep).join("/");
+    return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
+  });
+}
+function resolveFile(dir, base, urlPath) {
+  let p;
+  try {
+    p = decodeURIComponent(urlPath);
+  } catch {
+    return null;
+  }
+  if (!p.startsWith(base)) {
+    if (`${p}/` !== base) return null;
+    p = base;
+  }
+  const rel = p.slice(base.length);
+  const full = path10.join(dir, rel);
+  if (!full.startsWith(dir)) return null;
+  const candidates = rel === "" || rel.endsWith("/") ? [path10.join(full, "index.html")] : [full, path10.join(full, "index.html")];
+  for (const c of candidates) {
+    if (existsSync(c) && statSync5(c).isFile()) return c;
+  }
+  return null;
+}
+var idsOf = (html) => new Set([...html.matchAll(/\s(?:id|name)\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]));
+function brokenLinks(dir, base = "/") {
+  const problems = [];
+  const ids = /* @__PURE__ */ new Map();
+  const idsFor = (file) => {
+    if (!ids.has(file)) ids.set(file, idsOf(readFileSync11(file, "utf-8")));
+    return ids.get(file);
+  };
+  for (const page of sitePages(dir, base)) {
+    const file = resolveFile(dir, base, page);
+    const html = readFileSync11(file, "utf-8");
+    const seen = /* @__PURE__ */ new Set();
+    for (const m of html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']*)["']/g)) {
+      const href = m[1].replace(/&amp;/g, "&");
+      if (seen.has(href)) continue;
+      seen.add(href);
+      if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")) continue;
+      const url = new URL(href, `http://site${page}`);
+      const target = resolveFile(dir, base, url.pathname);
+      if (!target) {
+        problems.push(`${page}: link to ${href} - no such page`);
+        continue;
+      }
+      const hash = decodeURIComponent(url.hash.slice(1));
+      if (hash && target.endsWith(".html") && !idsFor(target).has(hash)) {
+        problems.push(`${page}: link to ${href} - no element with id "${hash}"`);
+      }
+    }
+  }
+  return problems;
+}
+function serve2(dir, base) {
+  const server = http2.createServer((req, res) => {
+    const file = resolveFile(dir, base, new URL(req.url ?? "/", "http://site").pathname);
+    if (!file) {
+      res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      return;
+    }
+    res.writeHead(200, { "content-type": MIME[path10.extname(file)] ?? "application/octet-stream" });
+    res.end(readFileSync11(file));
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+function moduleRoots() {
+  const roots = [path10.join(process.cwd(), "noop.js")];
+  for (const dir of (process.env.PATH ?? "").split(path10.delimiter)) {
+    const bin = path10.join(dir, "playwright");
+    if (existsSync(bin)) roots.push(realpathSync(bin));
+  }
+  return roots;
+}
+function resolveModule(id) {
+  for (const root of moduleRoots()) {
+    try {
+      return createRequire(root).resolve(id);
+    } catch {
+    }
+  }
+  return null;
+}
+function loadTools() {
+  const pw = resolveModule("playwright");
+  const axe = resolveModule("axe-core/axe.min.js");
+  if (!pw || !axe) return null;
+  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync11(axe, "utf-8") };
+}
+async function browserProblems(tools, origin, pages) {
+  const problems = [];
+  let browser;
+  try {
+    browser = await tools.chromium.launch();
+  } catch (e) {
+    throw new Exit(
+      `site check: Chromium did not start - run 'npx -y ${PLAYWRIGHT} install chromium' and retry
+${String(e).split("\n")[0]}`
+    );
+  }
+  try {
+    for (const theme of THEMES) {
+      for (const width of WIDTHS) {
+        const context = await browser.newContext({
+          viewport: { width, height: 900 },
+          colorScheme: theme,
+          reducedMotion: "reduce"
+        });
+        const full = width === WIDTHS[WIDTHS.length - 1];
+        for (const pagePath of pages) {
+          const where = `${pagePath} (${width}px, ${theme})`;
+          const page = await context.newPage();
+          const outside = /* @__PURE__ */ new Set();
+          const errors = [];
+          page.on("request", (r) => {
+            const u = new URL(r.url());
+            if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
+          });
+          page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
+          page.on("console", (m) => {
+            if (m.type() === "error") errors.push(m.text().split("\n")[0]);
+          });
+          await context.route(
+            (u) => /^https?:$/.test(u.protocol) && u.origin !== origin,
+            (route) => route.abort()
+          );
+          await page.goto(origin + pagePath, { waitUntil: "load" });
+          await page.waitForLoadState("networkidle").catch(() => {
+          });
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth
+          );
+          if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
+          if (full && theme === THEMES[0]) {
+            for (const host of [...outside].sort()) {
+              problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
+            }
+            for (const e of [...new Set(errors)].filter((e2) => !/net::ERR_FAILED/.test(e2))) {
+              problems.push(`${pagePath}: console error - ${e}`);
+            }
+          }
+          if (full) {
+            await page.addScriptTag({ content: tools.axeSource });
+            const violations = await page.evaluate(async () => {
+              const result = await window.axe.run(document, {
+                runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] }
+              });
+              return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => ({
+                id: v.id,
+                help: v.help,
+                count: v.nodes.length,
+                first: v.nodes[0]?.target?.join(" ") ?? ""
+              }));
+            });
+            for (const v of violations) {
+              problems.push(
+                `${pagePath} (${theme}): accessibility - ${v.id}: ${v.help} (${v.count} element(s), first: ${v.first})`
+              );
+            }
+          }
+          await page.close();
+        }
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  return problems;
+}
+async function runSiteCheck(dirArg, baseArg, linksOnly) {
+  const dir = path10.resolve(dirArg);
+  if (!existsSync(dir) || !statSync5(dir).isDirectory()) {
+    throw new Exit(`site check: ${dirArg} is not a built site - build it first`);
+  }
+  const base = normalBase(baseArg);
+  const pages = sitePages(dir, base);
+  if (!pages.length) throw new Exit(`site check: no pages under ${dirArg}`);
+  const problems = brokenLinks(dir, base);
+  if (!linksOnly) {
+    const tools = loadTools();
+    if (!tools) {
+      if (process.env[CHILD]) {
+        throw new Exit("site check: playwright and axe-core did not resolve under npx");
+      }
+      const install = run(["npx", "-y", PLAYWRIGHT, "install", "chromium"], { inherit: true });
+      if (install.status !== 0) throw new Exit("site check: could not install Chromium for Playwright");
+      const again = run(
+        ["npx", "-y", "-p", PLAYWRIGHT, "-p", AXE_CORE, "node", process.argv[1], ...process.argv.slice(2)],
+        { inherit: true, env: { ...process.env, [CHILD]: "1" } }
+      );
+      return again.status;
+    }
+    const server = await serve2(dir, base);
+    try {
+      const origin = `http://127.0.0.1:${server.address().port}`;
+      problems.push(...await browserProblems(tools, origin, pages));
+    } finally {
+      server.close();
+    }
+  }
+  if (problems.length) {
+    console.error(`site check: ${problems.length} problem(s) in ${dirArg}:`);
+    for (const p of problems) console.error(`  ${p}`);
+    return 1;
+  }
+  const what = linksOnly ? "every internal link resolves" : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests and accessibility in both themes`;
+  console.log(`site check: ${pages.length} page(s) in ${dirArg} - ${what}`);
+  return 0;
+}
+
 // src/surface.ts
-import { readFileSync as readFileSync11 } from "fs";
+import { readFileSync as readFileSync12 } from "fs";
 
 // node_modules/smol-toml/dist/date.js
 var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[T ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|[-+]\d{2}:\d{2})?$/i;
@@ -22764,7 +23021,7 @@ function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   }
   const baseText = blob(mb, versionFile);
   const before = versionOf(baseText, versionFile, jsonKey);
-  const now = versionOf(readFileSync11(versionFile, "utf-8"), versionFile, jsonKey);
+  const now = versionOf(readFileSync12(versionFile, "utf-8"), versionFile, jsonKey);
   if (now === null) {
     console.error(`${versionFile} has no version string at '${jsonKey}'`);
     return 1;
@@ -22806,6 +23063,7 @@ commands:
   check version|compat|intent|surface   diff-based gates against a base ref
   lint manifest|specs|features|datacontracts
   docs data|diagrams
+  site check --dir <built site>          links, phones, accessibility, outside requests
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
   mocks up|down|load|test|watch
   contract test
@@ -22851,6 +23109,18 @@ flags:
   --site-dir <dir>    docs site (default docs-site)
   --mocks-dir <dir>   data: mock examples (default mocks)
   --docs-dir <dir>    diagrams: extra markdown docs (default docs)`,
+  site: `usage: sysspec site check [flags]
+
+  check   hold a built site to what a build cannot tell you: every
+          internal link and anchor resolves; no page scrolls sideways at
+          390, 768 or 1440 wide; no console error; no request to a host
+          other than the site's own; no serious accessibility violation
+          (axe, WCAG 2 A and AA) in the light or the dark theme
+
+flags:
+  --dir <dir>     the built site (default site)
+  --base <path>   the path the site is served under (default /)
+  --links-only    the link check alone: no browser is started`,
   init: `usage: sysspec init <dir> --org <reverse-dns> [flags]
 
 flags:
@@ -22975,6 +23245,10 @@ async function main(argv = process.argv.slice(2)) {
       return checkDiagrams(specsDir, args.get("docs-dir", "docs"), args.get("site-dir", "docs-site"));
     }
   }
+  if (command === "site" && sub === "check") {
+    args.only("dir", "base", "links-only");
+    return runSiteCheck(args.get("dir", "site"), args.get("base") ?? void 0, args.bool("links-only"));
+  }
   if (command === "mocks") {
     if (sub === "watch") {
       args.only("channel", "async-minion-url");
@@ -23029,7 +23303,7 @@ function isEntry() {
   const entry = process.argv[1];
   if (!entry) return false;
   try {
-    return realpathSync(entry) === realpathSync(fileURLToPath4(import.meta.url));
+    return realpathSync2(entry) === realpathSync2(fileURLToPath4(import.meta.url));
   } catch {
     return false;
   }
