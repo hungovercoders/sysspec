@@ -194,7 +194,10 @@ tasks:
   site:check:
     desc: Both built sites hold up in a browser - links, no sideways scroll on a phone, no console error, no request to another host, accessible in both themes
     cmds:
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir site
+      # The catalog is built under /<repo> on CI (astro.config.mjs), at / locally.
+      - |
+        base="${DOCS_SITE_BASE:-${GITHUB_REPOSITORY:+/${GITHUB_REPOSITORY#*/}}}"
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir site --base "${base:-/}"
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir website/dist
 
   site:serve:

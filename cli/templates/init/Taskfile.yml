@@ -114,7 +114,10 @@ tasks:
   docs:check:
     desc: The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host
     cmds:
-      - npx -y {{.SYSSPEC}} site check --dir site
+      # The site is built under /<repo> on CI (astro.config.mjs), at / locally.
+      - |
+        base="${DOCS_SITE_BASE:-${GITHUB_REPOSITORY:+/${GITHUB_REPOSITORY#*/}}}"
+        npx -y {{.SYSSPEC}} site check --dir site --base "${base:-/}"
 
   docs:serve:
     desc: Serve the docs site locally with live reload
