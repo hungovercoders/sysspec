@@ -154,6 +154,28 @@
 .ss-cta p { color: var(--ss-text-2); margin: 0 0 0.75rem; }
 .ss-cta .ss-actions { justify-content: center; }
 
+/* See it: the catalog, as it is */
+.ss-shot { display: block; position: relative; border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius-lg); overflow: hidden; box-shadow: var(--ss-shadow-md); background: var(--ss-surface); }
+.ss-shot img { display: block; width: 100%; height: auto; }
+.ss-shot-dark { display: none !important; }
+[data-theme='dark'] .ss-shot-light { display: none !important; }
+[data-theme='dark'] .ss-shot-dark { display: block !important; }
+.ss-shot-cta { position: absolute; right: 1rem; bottom: 1rem; padding: 0.45rem 0.85rem; border-radius: 999px; background: var(--ss-accent); color: var(--ss-on-accent); font-size: 0.8125rem; font-weight: 600; box-shadow: var(--ss-shadow-md); }
+
+/* Who it is for */
+.ss-readers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.ss-reader { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem; border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius-lg); background: var(--ss-surface); text-decoration: none; color: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
+.ss-reader:hover { border-color: var(--ss-hairline-strong); box-shadow: var(--ss-shadow-md); }
+.ss-reader h3 { margin: 0; font-size: 1.0625rem; letter-spacing: -0.02em; }
+.ss-reader p { margin: 0; color: var(--ss-text-2); font-size: 0.9375rem; line-height: 1.6; flex: 1; }
+.ss-reader span { color: var(--ss-accent-high); font-size: 0.875rem; font-weight: 600; }
+
+/* Where it fits */
+.ss-fits { border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius-lg); overflow: hidden; background: var(--ss-surface); }
+.ss-fits-row { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.6fr); gap: 1.25rem; padding: 0.9rem 1.25rem; border-top: 1px solid var(--ss-hairline); font-size: 0.9375rem; line-height: 1.55; color: var(--ss-text-2); }
+.ss-fits-row strong { color: var(--ss-text); font-weight: 600; }
+.ss-fits-head { border-top: none; background: var(--ss-surface-2); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+
 @media (max-width: 40rem) {
   .ss-muted, .ss-mono { white-space: normal; }
   .ss-gates li { grid-template-columns: auto minmax(0, 1fr); }
@@ -164,7 +186,9 @@
   /* In one column the hero's glow would reach past the page's edge and
      make it scroll sideways; keep it inside. */
   .ss-hero-visual::before { inset: -12% 0; }
-  .ss-duo, .ss-steps, .ss-grid, .ss-links { grid-template-columns: minmax(0, 1fr); }
+  .ss-duo, .ss-steps, .ss-grid, .ss-links, .ss-readers { grid-template-columns: minmax(0, 1fr); }
+  .ss-fits-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+  .ss-fits-head { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ss-btn, .ss-links a, .ss-feature { transition: none; }

@@ -5,21 +5,35 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { Code } from 'astro:components';
 import Mark from '../components/Mark.astro';
 import '../styles/landing.css';
+import { demoService } from '../lib/demo';
 import { DEMO_MCP_URL, DEMO_SITE_URL, GITHUB_URL, NPM_CLI_URL } from '../lib/links';
 
-const artifacts = [
-  { kind: 'openapi', label: 'OpenAPI', file: 'orders.openapi.yaml', v: '3.2.0' },
-  { kind: 'asyncapi', label: 'AsyncAPI', file: 'orders.asyncapi.yaml', v: '3.0.0' },
-  { kind: 'data', label: 'ODCS', file: 'orders-events.odcs.yaml', v: '1.3.0' },
-  { kind: 'feature', label: 'Gherkin', file: 'place-order.feature', v: '2.2.0' },
-];
+// The hero shows the demo suite as it is, read from specs/ at build time.
+const orders = demoService('orders');
+const artifacts = orders.artifacts;
 const gates = [
   ['check:version', 'artifact + service bumped'],
   ['check:compat', 'breaking ⇒ major'],
   ['check:intent', 'every added element named in a scenario'],
-  ['contract:test', '14 exchanges validated'],
+  ['contract:test', 'mocks and implementations held to it'],
 ];
-const tools = ['get_service("orders")', 'get_message_schema("orders", "OrderPlaced")', 'trace_channel("orders.placed.v2")'];
+const tools = [
+  `get_service("${orders.name}")`,
+  `get_message_schema("${orders.name}", "OrderPlaced")`,
+  `trace_channel("${orders.produces[0]}")`,
+];
+
+const readers = [
+  { who: 'You design the system', what: 'Write what each service must do once, in open standards, and have every change to it versioned and gated. See who consumes what before you change it.', href: '/model/', next: 'The model' },
+  { who: 'You build a service', what: 'Pin a released contract, fetch it read-only, and let one command say when you are done. Your agent reads the same specs over MCP instead of guessing from code.', href: '/implement-and-consume/', next: 'Implement or consume' },
+  { who: 'You only want to ask', what: 'Ask what an event carries, what a customer must supply, or who breaks if a field goes. The answer comes from the specs of record, with its version.', href: '/ask-the-specs/', next: 'Ask the specs' },
+];
+const fits = [
+  ['A service catalog', 'Says what exists and who owns it.', 'A catalog generated from specs that are also enforced, so it cannot describe a system that is not there.'],
+  ['Contract testing', 'Checks a provider against what consumers expect.', 'The contract comes first and lives apart from both sides; behaviour is gated with it, as Gherkin; a negative control proves the suite can fail.'],
+  ['A schema registry', 'Stores schemas and refuses incompatible ones.', 'The same refusal across HTTP, events and data, plus the rule that every new field is named in a scenario.'],
+  ['Spec-driven prompts for agents', 'Give an agent a description to build from.', 'The description is run against what the agent built, and the agent cannot edit it to pass.'],
+];
 
 const features = [
   { title: 'Versioned by gate, not by habit', body: 'Any change to a contract must bump its artifact and service version; breaking changes must take a major. CI refuses everything else, and there is no escape hatch.', icon: 'gate' },
@@ -38,7 +52,7 @@ const icons: Record<string, string> = {
   catalog: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
 };
 ---
-<StarlightPage frontmatter={{ title: 'sysspec', description: 'System specs first. AsyncAPI, OpenAPI, ODCS data contracts and Gherkin as enforceable system intent, with deterministic gates.', template: 'splash', tableOfContents: false }}>
+<StarlightPage frontmatter={{ title: 'System specs first', description: 'System specs first. AsyncAPI, OpenAPI, ODCS data contracts and Gherkin as enforceable system intent, with deterministic gates.', template: 'splash', tableOfContents: false }}>
 <div class="not-content ss-landing">
   <section class="ss-hero">
     <div class="ss-hero-copy">
@@ -61,7 +75,7 @@ const icons: Record<string, string> = {
 
     <div class="ss-hero-visual" aria-label="How sysspec works: specs, gates, agents">
       <div class="ss-panel ss-panel--specs">
-        <div class="ss-panel-head"><span>specs/orders</span><span class="ss-chip ss-chip--ok">v3.3.0 · released</span></div>
+        <div class="ss-panel-head"><span>specs/orders</span><span class="ss-chip ss-chip--ok">v{orders.version}</span></div>
         <ul class="ss-artifacts">
           {artifacts.map((a) => (
             <li>
@@ -155,6 +169,35 @@ Schema additions with no stated behaviour:
 
   <section class="ss-section">
     <div class="ss-section-head">
+      <p class="ss-kicker">See it</p>
+      <h2>The catalog every suite publishes</h2>
+      <p class="ss-sub">This is the demo suite's catalog, generated from its specs: the system as a graph, each contract rendered, every scenario readable. Yours looks the same from your first commit.</p>
+    </div>
+    <a class="ss-shot" href={DEMO_SITE_URL}>
+      <img class="ss-shot-light" src="/catalog-light.png" width="1440" height="900" loading="lazy" alt="The demo catalog: the Orders and Payments services, their channels and data products drawn as a graph of who produces and consumes what" />
+      <img class="ss-shot-dark" src="/catalog-dark.png" width="1440" height="900" loading="lazy" alt="The demo catalog: the Orders and Payments services, their channels and data products drawn as a graph of who produces and consumes what" />
+      <span class="ss-shot-cta">Open the live catalog →</span>
+    </a>
+  </section>
+
+  <section class="ss-section">
+    <div class="ss-section-head">
+      <p class="ss-kicker">Who it is for</p>
+      <h2>Start from where you stand</h2>
+    </div>
+    <div class="ss-readers">
+      {readers.map((r) => (
+        <a class="ss-reader" href={r.href}>
+          <h3>{r.who}</h3>
+          <p>{r.what}</p>
+          <span>{r.next} →</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="ss-section">
+    <div class="ss-section-head">
       <p class="ss-kicker">The loop</p>
       <h2>How it works</h2>
     </div>
@@ -184,6 +227,24 @@ Schema additions with no stated behaviour:
 
   <section class="ss-section">
     <div class="ss-section-head">
+      <p class="ss-kicker">Where it fits</p>
+      <h2>Beside the tools you already have</h2>
+      <p class="ss-sub">sysspec replaces none of these. It is the part that makes the system's intent one enforced record. It does not run your services, deploy them or monitor them.</p>
+    </div>
+    <div class="ss-fits" role="table" aria-label="How sysspec relates to other kinds of tool">
+      <div class="ss-fits-row ss-fits-head" role="row">
+        <span role="columnheader">You may have</span><span role="columnheader">It does</span><span role="columnheader">sysspec adds</span>
+      </div>
+      {fits.map(([have, does, adds]) => (
+        <div class="ss-fits-row" role="row">
+          <strong role="cell">{have}</strong><span role="cell">{does}</span><span role="cell">{adds}</span>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="ss-section">
+    <div class="ss-section-head">
       <p class="ss-kicker">Go deeper</p>
       <h2>The pieces</h2>
     </div>
@@ -195,6 +256,8 @@ Schema additions with no stated behaviour:
       <a href="/mcp/"><strong>MCP server (sysspec-mcp)</strong><span>Twelve read-only tools, stdio or a URL.</span></a>
       <a href="/plugin-and-skills/"><strong>Plugin &amp; skills</strong><span>Tools plus three journey-driving skills.</span></a>
       <a href="/gates-and-ci/"><strong>Gates and CI</strong><span><code>task ci</code> is the definition of green.</span></a>
+      <a href="/implement-and-consume/"><strong>Implement or consume</strong><span>Build a service, or a client of one, from a pin.</span></a>
+      <a href="/demo/"><strong>The live demo</strong><span>The example suite, its catalog and its endpoint.</span></a>
     </div>
   </section>
 
