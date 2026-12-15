@@ -1,0 +1,86 @@
+/**
+ * The tools with no server: the same functions the MCP server registers,
+ * over a bundled spec tree, as one call(name, args). It has no Node
+ * dependency, so a page can run it - the catalog's "Ask these specs"
+ * explorer does, which is why what a reader sees there is exactly what
+ * an agent is served.
+ */
+import { getDataContract, getOperation, impact, validatePayload } from "./contracts.js";
+import {
+  getAcceptanceCriteria,
+  getArtifact,
+  getMessageSchema,
+  getService,
+  getSystem,
+  listServices,
+  searchSpecs,
+  traceChannel,
+} from "./core.js";
+import { BundledSpecSource, type SpecsBundle } from "./source/bundle.js";
+
+export type { SpecsBundle };
+
+type Args = Record<string, any>;
+
+/** What a call came to: the tool's result, or the message it refused with
+ * - the two shapes an MCP client is handed. */
+export type ToolOutcome = { ok: true; result: unknown } | { ok: false; error: string };
+
+export const TOOL_NAMES = [
+  "get_system",
+  "list_services",
+  "get_service",
+  "get_artifact",
+  "get_message_schema",
+  "get_acceptance_criteria",
+  "trace_channel",
+  "search_specs",
+  "get_operation",
+  "get_data_contract",
+  "impact",
+  "validate_payload",
+] as const;
+
+export type ToolName = (typeof TOOL_NAMES)[number];
+
+/** An argument left empty in a form is an argument not passed. */
+function given(args: Args): Args {
+  const out: Args = {};
+  for (const [k, v] of Object.entries(args ?? {})) {
+    if (v !== undefined && v !== null && v !== "") out[k] = v;
+  }
+  return out;
+}
+
+export function createTools(bundle: SpecsBundle): {
+  names: readonly ToolName[];
+  call: (name: string, args?: Args) => Promise<ToolOutcome>;
+} {
+  const source = new BundledSpecSource(bundle);
+  const table: Record<ToolName, (a: Args) => Promise<unknown>> = {
+    get_system: () => getSystem(source),
+    list_services: () => listServices(source),
+    get_service: (a) => getService(source, a.name),
+    get_artifact: (a) => getArtifact(source, a as any),
+    get_message_schema: (a) => getMessageSchema(source, a.service, a.message),
+    get_acceptance_criteria: (a) => getAcceptanceCriteria(source, a as any),
+    trace_channel: (a) => traceChannel(source, a.address),
+    search_specs: (a) => searchSpecs(source, a as any),
+    get_operation: (a) => getOperation(source, a as any),
+    get_data_contract: (a) => getDataContract(source, a as any),
+    impact: (a) => impact(source, a as any),
+    validate_payload: (a) => validatePayload(source, a as any),
+  };
+  return {
+    names: TOOL_NAMES,
+    async call(name, args = {}) {
+      const fn = table[name as ToolName];
+      if (!fn) return { ok: false, error: `No tool ${name}. Known: ${TOOL_NAMES.join(", ")}` };
+      try {
+        return { ok: true, result: await fn(given(args)) };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    },
+  };
+}

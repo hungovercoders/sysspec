@@ -294,3 +294,59 @@
 .sc-diff--remove { color: var(--ss-warn); }
 .sc-diff--change { color: var(--ss-accent-high); }
 .sc-release-commits { margin: 0.25rem 0 1rem; }
+
+/* The tool explorer on "Ask these specs", and the answers worked at build time. */
+.sc-explorer { border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius); background: var(--ss-surface); padding: 1rem 1.125rem; margin: 1rem 0 1.5rem; }
+.sc-explorer-form { display: grid; gap: 0.75rem; }
+.sc-explorer-args { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem; }
+.sl-markdown-content .sc-explorer :is(form, div, label, p, dl, ul, details, pre) { margin-top: 0; }
+.sc-field { display: grid; gap: 0.25rem; align-content: start; font-size: 0.8125rem; color: var(--ss-text-2); min-width: 0; }
+.sc-field > span { font-family: var(--ss-font-mono); font-size: 0.78rem; color: var(--ss-text); }
+.sc-field small { color: var(--ss-text-3); font-size: 0.75rem; }
+.sc-field--wide { grid-column: 1 / -1; }
+.sc-field :is(select, input[type=text], textarea) {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.875rem;
+  color: var(--ss-text); background: var(--ss-canvas); border: 1px solid var(--ss-hairline-strong); border-radius: var(--ss-radius-sm);
+}
+.sc-field textarea { font-family: var(--ss-font-mono); font-size: 0.8125rem; line-height: 1.5; resize: vertical; }
+.sc-field input[type=checkbox] { width: 1.1rem; height: 1.1rem; }
+.sc-field :is(select, input, textarea):focus-visible, .sc-button:focus-visible, .sc-copy:focus-visible { outline: 2px solid var(--ss-accent); outline-offset: 2px; }
+.sc-explorer-asks { color: var(--ss-text-2); font-size: 0.9375rem; }
+.sc-explorer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.sc-explorer-call { font-size: 0.78rem; color: var(--ss-text-2); overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+.sc-button {
+  appearance: none; cursor: pointer; font: inherit; font-size: 0.875rem; font-weight: 600; padding: 0.5rem 1rem;
+  color: var(--ss-on-accent); background: var(--ss-accent); border: 0; border-radius: var(--ss-radius-sm);
+}
+.sc-button:hover { background: var(--ss-accent-hover); }
+.sc-explorer-out { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--ss-hairline); display: grid; gap: 0.75rem; }
+.sc-explorer-summary { display: grid; gap: 0.5rem; }
+.sc-explorer-verdict { font-weight: 650; }
+.sc-explorer-verdict--ok { color: var(--ss-ok); }
+.sc-explorer-verdict--bad { color: var(--ss-danger); }
+.sc-explorer-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; font-size: 0.9375rem; }
+.sl-markdown-content .sc-explorer-facts > * { margin-top: 0; }
+.sc-explorer-facts dt { color: var(--ss-text-2); }
+.sc-explorer-facts dd { margin: 0; color: var(--ss-text); }
+.sc-explorer-errors { margin: 0; padding-left: 1.1rem; font-size: 0.875rem; }
+.sc-explorer pre, .sc-worked pre { max-height: 24rem; overflow: auto; font-size: 0.78rem; margin: 0.5rem 0 0; }
+.sc-worked { list-style: none; margin: 0.75rem 0 1.5rem; padding: 0; display: grid; gap: 0.75rem; }
+.sc-worked > li { border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius); background: var(--ss-surface); padding: 0.875rem 1.125rem; }
+.sl-markdown-content .sc-worked > li > * + * { margin-top: 0.4rem; }
+.sc-worked-q { font-weight: 600; color: var(--ss-text); }
+.sc-worked-a { color: var(--ss-text-2); font-size: 0.9375rem; }
+.sc-worked details summary { font-size: 0.8125rem; color: var(--ss-text-2); cursor: pointer; }
+.sc-worked details code { font-size: 0.78rem; }
+.sc-copyable { position: relative; }
+.sc-copy {
+  position: absolute; top: 0.4rem; right: 0.4rem; appearance: none; cursor: pointer; font: inherit; font-size: 0.75rem;
+  padding: 0.2rem 0.55rem; color: var(--ss-text-2); background: var(--ss-surface); border: 1px solid var(--ss-hairline-strong); border-radius: var(--ss-radius-sm);
+}
+.sc-copy:hover { color: var(--ss-text); }
+.sc-clients { display: grid; gap: 0.5rem; margin: 0.75rem 0 1rem; }
+.sc-clients > details, .sc-worked > li { min-width: 0; }
+.sc-clients pre { overflow-x: auto; }
+.sc-clients > details { border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius); background: var(--ss-surface); padding: 0.5rem 0.875rem; }
+.sl-markdown-content .sc-clients > details { margin-top: 0; }
+.sc-clients summary { cursor: pointer; font-weight: 600; }
+.sc-clients pre { padding-right: 4.5rem; }

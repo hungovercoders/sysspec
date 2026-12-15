@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.5.0",
+  version: "1.6.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -28785,7 +28785,7 @@ var package_default = {
     node: ">=20"
   },
   scripts: {
-    build: "tsup",
+    build: "tsup && node scripts/copy-browser.mjs",
     test: "vitest run",
     typecheck: "node scripts/bundle-specs.mjs && tsc --noEmit"
   },

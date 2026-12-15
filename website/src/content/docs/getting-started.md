@@ -46,10 +46,10 @@ tag, which is the release hook the
   place from there.
 - A generated docs site (Astro/Starlight) rendering your services, contracts
   and system graph, deployable to GitHub Pages out of the box. It carries
-  an **Ask these specs** page: how to connect an MCP client, plus starter
-  questions drawn from your own services, events and scenarios, so
-  colleagues who will never open the repo can still
-  [interrogate it](/ask-the-specs/).
+  an **Ask these specs** page: questions about your own services answered
+  when the site is built, the tools to try in the page with no client, a
+  payload checker, and how to connect an MCP client, so colleagues who
+  will never open the repo can still [interrogate it](/ask-the-specs/).
 - The Microcks mock stack, loaded from your contracts, so consumers can build
   against mocks before any implementation exists.
 - Renovate wiring, so toolkit updates arrive as pin-bump PRs and green minors

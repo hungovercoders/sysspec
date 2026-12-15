@@ -650,6 +650,33 @@ export function collectMermaid(data: Dict): [string, string][] {
   return charts;
 }
 
+/** The spec tree in the shape sysspec-mcp's bundled source reads: each
+ * service's manifest and declared artifacts as raw text, and system.yaml. */
+export function specsBundle(manifests: Dict[], specsDir: string): Dict {
+  const text = (file: string): string | null => {
+    try {
+      return readFileSync(file, "utf-8");
+    } catch {
+      return null;
+    }
+  };
+  const services = [...manifests]
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map((m) => {
+      const root = path.resolve(specsDir, m.name);
+      const files: Record<string, string> = {};
+      for (const a of m.artifacts ?? []) {
+        const file = path.resolve(root, String(a.path));
+        // Declared artifacts only, and none that climbs out of the service.
+        if (!file.startsWith(root + path.sep)) continue;
+        const body = text(file);
+        if (body !== null) files[String(a.path)] = body;
+      }
+      return { dir: m.name, manifestYaml: text(path.join(root, "service.yaml")) ?? "", files };
+    });
+  return { services, systemYaml: text(path.join(specsDir, "system.yaml")) };
+}
+
 export function runData(specsDir: string, siteDir: string, mocksDir = "mocks"): number {
   const manifests = loadManifests(specsDir);
   if (manifests.length === 0) {
@@ -671,6 +698,13 @@ export function runData(specsDir: string, siteDir: string, mocksDir = "mocks"): 
       cpSync(source, target, { preserveTimestamps: true });
     }
   }
+
+  // The same tree as raw text, declared artifacts only: what the page's
+  // tool explorer runs the MCP tools over, with no server to ask.
+  writeFileSync(
+    path.join(path.dirname(dataFile), "specs-bundle.json"),
+    JSON.stringify(specsBundle(manifests, specsDir)) + "\n",
+  );
 
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;

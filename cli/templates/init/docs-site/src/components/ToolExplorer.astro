@@ -1,0 +1,260 @@
+---
+// The MCP tools, run in the page over the bundled specs: pick a tool,
+// choose its arguments from this suite's own names, see what an agent is
+// served. No server and no model, so it works on any catalog. With
+// `only`, the form is fixed to that one tool (the payload checker).
+import { TOOLS, type ToolSpec } from '../lib/ask';
+
+interface Props {
+  id: string;
+  choices: unknown;
+  only?: string;
+  start?: Record<string, string>;
+  run?: string;
+}
+const { id, choices, only, start = {}, run = 'Run' } = Astro.props;
+const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
+---
+<div class="sc-explorer" data-explorer data-only={only ?? ''}>
+  <script type="application/json" data-explorer-config set:html={JSON.stringify({ tools: offered, choices, start }).replace(/</g, '\\u003c')} />
+  <form class="sc-explorer-form" aria-label={only ? `Call ${only}` : 'Call a tool'}>
+    {!only && (
+      <label class="sc-field">
+        <span>Tool</span>
+        <select name="tool" id={`${id}-tool`}>
+          {offered.map((t) => <option value={t.name}>{t.name}</option>)}
+        </select>
+      </label>
+    )}
+    <p class="sc-explorer-asks" data-asks>{offered[0]?.asks}</p>
+    <div class="sc-explorer-args" data-args></div>
+    <div class="sc-explorer-actions">
+      <button type="submit" class="sc-button">{run}</button>
+      <code class="sc-explorer-call" data-call></code>
+    </div>
+  </form>
+  <div class="sc-explorer-out" data-out hidden>
+    <div data-summary role="status" aria-live="polite"></div>
+    <details data-raw-wrap>
+      <summary>The result as an agent is served it</summary>
+      <pre data-raw tabindex="0" aria-label="Tool result"></pre>
+    </details>
+  </div>
+  <noscript><p class="sc-notice">The explorer runs the tools in your browser and needs JavaScript. The worked answers above were made with the same tools when this page was built.</p></noscript>
+</div>
+
+<script>
+  type Outcome = { ok: true; result: any } | { ok: false; error: string };
+  type Arg = { name: string; from?: string; input?: string; optional?: boolean; hint?: string };
+  type Tool = { name: string; asks: string; args: Arg[] };
+
+  // The tools and the specs are fetched on first use, not with the page.
+  let loading: Promise<{ call: (n: string, a: Record<string, unknown>) => Promise<Outcome> }> | null = null;
+  const load = () =>
+    (loading ??= Promise.all([import('../lib/spec-tools.mjs'), import('../data/specs-bundle.json')]).then(
+      ([mod, bundle]) => mod.createTools((bundle as any).default ?? bundle),
+    ));
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  const list = (items: string[]) => (items.length ? items.join(', ') : 'nobody');
+
+  /** The result as a person reads it, for the tools with a plain answer. */
+  function summarise(tool: string, out: Outcome): HTMLElement {
+    const box = el('div', { class: 'sc-explorer-summary' });
+    if (!out.ok) {
+      box.append(el('p', { class: 'sc-explorer-verdict sc-explorer-verdict--bad' }, 'The tool refused'), el('p', {}, out.error));
+      return box;
+    }
+    const r = out.result;
+    const rows = (pairs: [string, string][]) => {
+      const dl = el('dl', { class: 'sc-explorer-facts' });
+      for (const [k, v] of pairs) dl.append(el('dt', {}, k), el('dd', {}, v));
+      return dl;
+    };
+    if (tool === 'trace_channel') {
+      box.append(rows([['Published by', list(r.produced_by ?? [])], ['Consumed by', list(r.consumed_by ?? [])]]));
+      if (r.note) box.append(el('p', {}, r.note));
+    } else if (tool === 'validate_payload') {
+      box.append(
+        el(
+          'p',
+          { class: `sc-explorer-verdict sc-explorer-verdict--${r.valid ? 'ok' : 'bad'}` },
+          r.valid
+            ? `Meets ${r.message} (${r.source} v${r.contract_version})`
+            : `Does not meet ${r.message} (${r.source} v${r.contract_version}): ${r.errors.length} problem(s)`,
+        ),
+      );
+      if (!r.valid) {
+        const ul = el('ul', { class: 'sc-explorer-errors' });
+        for (const e of r.errors) {
+          const li = el('li');
+          li.append(el('code', {}, e.path || '/'), document.createTextNode(` ${e.message}`));
+          ul.append(li);
+        }
+        box.append(ul);
+      }
+    } else if (tool === 'impact' && r.consumers) {
+      box.append(
+        rows([
+          ['Consumers', list(r.consumers)],
+          ['Channels', list((r.channels ?? []).map((c: any) => c.address))],
+          ['Scenarios naming it', String((r.features ?? []).reduce((n: number, f: any) => n + f.scenarios.length, 0))],
+        ]),
+      );
+      if (r.note) box.append(el('p', {}, r.note));
+    } else if (tool === 'list_services' && Array.isArray(r)) {
+      box.append(rows(r.map((s: any) => [`${s.title} v${s.version}`, `${s.owner ?? ''} - ${s.summary ?? ''}`])));
+    } else if (tool === 'search_specs') {
+      box.append(el('p', {}, `${r.hits?.length ?? 0} matching line(s)${r.truncated ? ', more not shown' : ''}.`));
+    }
+    return box;
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-explorer]')) {
+    const config = JSON.parse(root.querySelector('[data-explorer-config]')!.textContent!);
+    const toolList: Tool[] = config.tools;
+    const choices = config.choices;
+    const start: Record<string, string> = config.start ?? {};
+    const form = root.querySelector('form')!;
+    const argsBox = root.querySelector<HTMLElement>('[data-args]')!;
+    const toolSelect = form.querySelector<HTMLSelectElement>('select[name=tool]');
+    const callLine = root.querySelector<HTMLElement>('[data-call]')!;
+    const uid = Math.random().toString(36).slice(2, 8);
+    let touchedPayload = false;
+
+    const tool = () => toolList.find((t) => t.name === (toolSelect?.value ?? toolList[0].name))!;
+    const field = (name: string) => argsBox.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${name}"]`);
+    const service = () => (field('service') ?? field('name'))?.value ?? Object.keys(choices.services)[0];
+
+    const options = (arg: Arg): string[] => {
+      const svc = choices.services[service()] ?? { messages: [], operations: [], artifacts: [], contracts: [] };
+      switch (arg.from) {
+        case 'service': return Object.keys(choices.services);
+        case 'channel': return choices.channels;
+        case 'kind': return choices.kinds;
+        case 'message': return svc.messages;
+        case 'operation': return svc.operations;
+        case 'artifact': return svc.artifacts;
+        case 'contract': return svc.contracts;
+        default: return [];
+      }
+    };
+
+    const fill = (select: HTMLSelectElement, arg: Arg, keep?: string) => {
+      select.replaceChildren();
+      if (arg.optional) select.append(el('option', { value: '' }, '(not passed)'));
+      for (const o of options(arg)) select.append(el('option', { value: o }, o));
+      if (keep && [...select.options].some((o) => o.value === keep)) select.value = keep;
+    };
+
+    const values = (): Record<string, unknown> => {
+      const out: Record<string, unknown> = {};
+      for (const arg of tool().args) {
+        const f = field(arg.name);
+        if (!f) continue;
+        if (arg.input === 'bool') {
+          if ((f as HTMLInputElement).checked) out[arg.name] = true;
+        } else if (f.value !== '') out[arg.name] = f.value;
+      }
+      return out;
+    };
+
+    const describe = () => {
+      const shown = Object.entries(values()).map(([k, v]) => {
+        const text = typeof v === 'string' && v.length > 40 ? `${v.replace(/\s+/g, ' ').slice(0, 40)}…` : v;
+        return `${k}=${JSON.stringify(text)}`;
+      });
+      callLine.textContent = `${tool().name}(${shown.join(', ')})`;
+    };
+
+    const samplePayload = () => {
+      const payload = field('payload');
+      if (!payload || touchedPayload) return;
+      payload.value = choices.services[service()]?.samples?.[field('message')?.value ?? ''] ?? '{\n  \n}';
+    };
+
+    const build = () => {
+      const t = tool();
+      root.querySelector<HTMLElement>('[data-asks]')!.textContent = t.asks;
+      argsBox.replaceChildren();
+      touchedPayload = false;
+      for (const arg of t.args) {
+        const fid = `x${uid}-${arg.name}`;
+        const wrap = el('label', { class: `sc-field${arg.input === 'json' ? ' sc-field--wide' : ''}`, for: fid });
+        wrap.append(el('span', {}, arg.name + (arg.optional ? ' (optional)' : '')));
+        let input: HTMLElement;
+        if (arg.from) {
+          input = el('select', { name: arg.name, id: fid });
+        } else if (arg.input === 'json') {
+          input = el('textarea', { name: arg.name, id: fid, rows: '12', spellcheck: 'false' });
+          input.addEventListener('input', () => (touchedPayload = true));
+        } else if (arg.input === 'bool') {
+          input = el('input', { name: arg.name, id: fid, type: 'checkbox' });
+        } else {
+          input = el('input', { name: arg.name, id: fid, type: 'text', autocomplete: 'off' });
+        }
+        wrap.append(input);
+        if (arg.hint) wrap.append(el('small', {}, arg.hint));
+        argsBox.append(wrap);
+      }
+      // Lists that depend on the service are filled once it has a value.
+      for (const arg of t.args) {
+        const f = field(arg.name);
+        if (f instanceof HTMLSelectElement) fill(f, arg, start[arg.name]);
+      }
+      for (const arg of t.args) {
+        const f = field(arg.name);
+        if (f && !(f instanceof HTMLSelectElement) && start[arg.name] && arg.input !== 'bool') f.value = start[arg.name];
+      }
+      samplePayload();
+      describe();
+    };
+
+    argsBox.addEventListener('change', (event) => {
+      const changed = (event.target as HTMLElement).getAttribute('name');
+      if (changed === 'service' || changed === 'name') {
+        for (const arg of tool().args) {
+          const f = field(arg.name);
+          if (f instanceof HTMLSelectElement && arg.from && arg.from !== 'service') fill(f, arg, f.value);
+        }
+      }
+      if (changed === 'service' || changed === 'message') {
+        touchedPayload = false;
+        samplePayload();
+      }
+      describe();
+    });
+    argsBox.addEventListener('input', describe);
+    toolSelect?.addEventListener('change', () => {
+      root.querySelector<HTMLElement>('[data-out]')!.hidden = true;
+      build();
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const out = root.querySelector<HTMLElement>('[data-out]')!;
+      const summary = root.querySelector<HTMLElement>('[data-summary]')!;
+      const raw = root.querySelector<HTMLElement>('[data-raw]')!;
+      const t = tool();
+      let outcome: Outcome;
+      try {
+        outcome = await (await load()).call(t.name, values());
+      } catch (err) {
+        outcome = { ok: false, error: `The tools could not be loaded: ${err instanceof Error ? err.message : err}` };
+      }
+      summary.replaceChildren(summarise(t.name, outcome));
+      raw.textContent = outcome.ok ? JSON.stringify(outcome.result, null, 2) : outcome.error;
+      const plain = summary.textContent !== '';
+      root.querySelector<HTMLDetailsElement>('[data-raw-wrap]')!.open = !plain;
+      out.hidden = false;
+    });
+
+    build();
+  }
+</script>
