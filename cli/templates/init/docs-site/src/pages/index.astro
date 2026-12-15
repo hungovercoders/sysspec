@@ -119,7 +119,9 @@ const headings = [
         <span class="sc-kind-label">{s.domain}</span>
         <h3>
           <a href={withBase(`/services/${s.name}/`)}>{s.title}</a>
-          {s.ahead && (
+          {s.status === 'draft' && <>{' '}<span class="sc-chip">draft</span></>}
+          {s.status === 'deprecated' && <>{' '}<span class="sc-chip sc-chip--warn">deprecated</span></>}
+          {s.ahead && s.status !== 'draft' && (
             <>
               {' '}<span class="sc-chip sc-chip--gated">spec ahead of release</span>
             </>

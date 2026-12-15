@@ -221,7 +221,7 @@ has the whole loop.
 
 | Command | What it does |
 | --- | --- |
-| `pin <service>[@version] --repo <owner/repo>` | Writes `contracts.lock`: the newest `<service>/v<x.y.z>` tag, or the one named, and the commit it names. `--repo` also takes a git URL or path, and defaults to the repo the lock already names. |
+| `pin <service>[@version] --repo <owner/repo>` | Writes `contracts.lock`: the newest `<service>/v<x.y.z>` tag, or the one named, and the commit it names. `--repo` also takes a git URL or path, and defaults to the repo the lock already names. Warns when the service is deprecated; a draft has no release tag to pin. |
 | `pin --check` | Changes nothing; fails unless the lock's sha is the commit its tag names. |
 | `fetch` | Checks out `specs/<service>` and `mocks/` at the pinned commit into `.contracts/` (`--dir`), specs write-protected. `--lock` names another lock file. |
 | `verify --base-url <url> --rest-endpoint <url> --async-endpoint <url> -- <suite>` | An implementation: contract tests, the suite, the suite against the null service, schemathesis. |

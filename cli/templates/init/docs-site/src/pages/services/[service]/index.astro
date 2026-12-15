@@ -90,8 +90,10 @@ const headings = [
     <span>{service.domain}</span>
     <span class="sc-sep">·</span>
     <code>{service.owner}</code>
+    {service.status === 'draft' && <span class="sc-chip">draft</span>}
+    {service.status === 'deprecated' && <span class="sc-chip sc-chip--warn">deprecated</span>}
     {pin && !service.ahead && <span class="sc-chip sc-chip--ok">released {pin.tag}</span>}
-    {service.ahead && <span class="sc-chip sc-chip--warn">spec ahead of release</span>}
+    {service.ahead && service.status !== 'draft' && <span class="sc-chip sc-chip--warn">spec ahead of release</span>}
     {service.implementation_repo && (
       <>
         <span class="sc-sep">·</span>
@@ -101,7 +103,18 @@ const headings = [
   </p>
   <p class="sc-summary">{service.summary}</p>
 
-  {service.ahead && (
+  {service.status === 'deprecated' && (
+    <p class="sc-notice">
+      <strong>Deprecated.</strong> {service.deprecation}
+    </p>
+  )}
+  {service.status === 'draft' && (
+    <p class="sc-notice">
+      <strong>Draft.</strong> This service is not released yet: it has no
+      release tags, cannot be pinned, and may change without a version bump.
+    </p>
+  )}
+  {service.ahead && service.status !== 'draft' && (
     <p class="sc-notice">
       This spec is at <strong>v{service.version}</strong>, ahead of the last
       release{pin && <> (<code>{pin.tag}</code>)</>}, so it is the surface the

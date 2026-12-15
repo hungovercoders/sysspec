@@ -10,7 +10,7 @@ produces and consumes, so the spec suite is a graph rather than a folder:
 specs/
 ├── system.yaml          the system these services add up to
 └── <service>/
-    ├── service.yaml      manifest: version, artifacts, produces, consumes
+    ├── service.yaml      manifest: version, status, artifacts, produces, consumes
     ├── contracts/        a file per live major: openapi.v<N>.yaml,
     │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
     ├── features/         acceptance criteria, tagged @operation:<id>
@@ -82,6 +82,21 @@ specs, and they are the ones most at risk of being softened to make a test
 pass, so they get the same protection as a schema. If an implementation
 disagrees with a gated artifact, the implementation is wrong; adjusting the
 artifact is always a finding, not a fix.
+
+## Lifecycle
+
+`status:` in `service.yaml` says where a service is in its life. Leave it
+out and the service is `published`.
+
+| Status | What it means |
+| --- | --- |
+| `draft` | Not yet anyone's dependency. It gets no release tags and cannot be pinned, and `check:version`, `check:compat` and `bump` leave it alone, so it can be iterated on freely. Every lint still applies. |
+| `published` | The default. Every gate applies. |
+| `deprecated` | On its way out. Every gate still applies, and `deprecation:` says what consumers should do. The catalog, `list_services`, `impact` and `sysspec pin` / `fetch` all show it. |
+
+Leaving draft is a deliberate change: remove `status: draft` and that
+merge is the first release. A published service cannot return to draft,
+because its releases are already pinned.
 
 ## Versioned change
 

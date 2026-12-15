@@ -84,6 +84,13 @@ function splitLines(text: string): string[] {
 // Discovery
 // --------------------------------------------------------------------------
 
+/** Where a service is in its life: `status` always, and what a
+ * deprecated service asks of its consumers. */
+export function lifecycle(m: Record<string, any>): { status: string; deprecation?: string } {
+  const status = m.status === "draft" || m.status === "deprecated" ? m.status : "published";
+  return status === "deprecated" ? { status, deprecation: summaryOf(m.deprecation) } : { status };
+}
+
 export async function listServices(source: SpecSource): Promise<object[]> {
   const out = [];
   for (const svc of (await source.loadServices()).values()) {
@@ -94,6 +101,7 @@ export async function listServices(source: SpecSource): Promise<object[]> {
       domain: m.domain ?? "",
       owner: m.owner ?? "",
       version: m.version != null ? String(m.version) : null,
+      ...lifecycle(m),
       summary: summaryOf(m.summary),
       artifact_count: artifacts(svc).length,
     });
@@ -159,6 +167,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
     domain: m.domain ?? "",
     owner: m.owner ?? "",
     version: m.version != null ? String(m.version) : null,
+    ...lifecycle(m),
     summary: summaryOf(m.summary),
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],

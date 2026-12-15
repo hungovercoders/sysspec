@@ -355,3 +355,15 @@ test("an SLO file on disk the manifest does not declare is drift", () => {
   writeFileSync(path.join(specs, "orders", "slos", "stray.yaml"), SLO);
   expect(drift()).toContain("file on disk but not in manifest: slos/stray.yaml");
 });
+
+test("status is draft, published or deprecated, and a deprecated service says what to do", () => {
+  edit("orders/service.yaml", /^summary:/m, "status: retired\nsummary:");
+  expect(drift()).toContain("status must be one of draft, published, deprecated, got 'retired'");
+  edit("orders/service.yaml", "status: retired", "status: deprecated");
+  expect(drift()).toContain("a deprecated service says what its consumers should do, in deprecation");
+  edit("orders/service.yaml", "status: deprecated", "status: deprecated\ndeprecation: Use checkout instead.");
+  captureErr();
+  expect(runLint("orders", specs)).toBe(0);
+  edit("orders/service.yaml", "status: deprecated\n", "");
+  expect(drift()).toContain("deprecation is set, but status is not deprecated");
+});

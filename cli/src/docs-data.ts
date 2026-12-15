@@ -509,6 +509,8 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
       name,
       title: m.title,
       version: m.version ?? null,
+      status: m.status === "draft" || m.status === "deprecated" ? m.status : "published",
+      deprecation: m.status === "deprecated" ? clean(m.deprecation ?? "") : "",
       domain: m.domain,
       owner: m.owner,
       summary: clean(m.summary),

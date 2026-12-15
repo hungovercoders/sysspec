@@ -17,17 +17,19 @@ import {
   chmodSync,
   existsSync,
   lstatSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import * as mocks from "./mocks.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS } from "./pins.js";
-import { artifactFiles, compareVersions, Exit, isDir, isFile, parseSemver, run } from "./util.js";
+import { artifactFiles, compareVersions, Exit, isDir, isFile, parseSemver, run, serviceStatus } from "./util.js";
 
 export const CONTRACTS_DIR = ".contracts";
 const IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
@@ -124,7 +126,8 @@ export function pin(target: string | undefined, repoFlag: string | null, lockFil
   const tags = releaseTags(repo, service);
   if (tags.size === 0) {
     throw new Exit(
-      `no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - a service is tagged when a change to it merges`,
+      `no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - a service is tagged when a change to it merges, ` +
+        "and a draft service (status: draft) is not released, so it cannot be pinned",
     );
   }
   let version: string;
@@ -146,7 +149,41 @@ export function pin(target: string | undefined, repoFlag: string | null, lockFil
   writeFileSync(lockFile, lockText(lock));
   ignore(path.dirname(lockFile));
   console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
+  const note = deprecationAt(repo, service, lock.sha);
+  if (note !== null) warnDeprecated(service, note);
   return 0;
+}
+
+const warnDeprecated = (service: string, note: string) =>
+  console.log(`warning: ${service} is deprecated${note ? ` - ${note}` : ""}`);
+
+/** What a manifest says of its service's deprecation: the note, or null
+ * when it is not deprecated. */
+function deprecationOf(manifestText: string): string | null {
+  if (serviceStatus(manifestText) !== "deprecated") return null;
+  const note = (parse(manifestText) as any)?.deprecation;
+  return typeof note === "string" ? note.trim().replace(/\s+/g, " ") : "";
+}
+
+/** The same, read from the repo at a commit: only the manifest is
+ * fetched. Best effort - a pin is still a pin where this cannot be read. */
+function deprecationAt(repo: string, service: string, sha: string): string | null {
+  const tmp = mkdtempSync(path.join(tmpdir(), "sysspec-pin-"));
+  try {
+    const git = (...args: string[]) => run(["git", "-C", tmp, ...args]).status === 0;
+    const ok =
+      run(["git", "init", "-q", tmp]).status === 0 &&
+      git("remote", "add", "origin", repoUrl(repo)) &&
+      git("sparse-checkout", "set", "--no-cone", `/specs/${service}/service.yaml`) &&
+      git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha) &&
+      git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
+    const manifest = path.join(tmp, "specs", service, "service.yaml");
+    return ok && isFile(manifest) ? deprecationOf(readFileSync(manifest, "utf-8")) : null;
+  } catch {
+    return null;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 /** `sysspec pin --check`: the lock still names the commit its tag names.
@@ -211,6 +248,8 @@ export function fetch(repoFlag: string | null, lockFile: string, dir = CONTRACTS
     throw new Exit(`${lock.service}/v${lock.version} has no specs/${lock.service}/service.yaml`);
   }
   chmodTree(path.join(dir, "specs"), false);
+  const note = deprecationOf(readFileSync(path.join(specs, "service.yaml"), "utf-8"));
+  if (note !== null) warnDeprecated(lock.service, note);
   console.log(`fetched ${lock.service}/v${lock.version} (${lock.sha.slice(0, 12)}) into ${dir}/, read-only`);
   return 0;
 }

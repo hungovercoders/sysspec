@@ -43,6 +43,7 @@ import {
   pyRepr,
   pySorted,
   serviceDirs,
+  SERVICE_STATUSES,
 } from "./util.js";
 
 const SPEC_SUFFIXES = new Set([".yaml", ".yml", ".feature"]);
@@ -404,6 +405,18 @@ function lintService(
   const version = manifest.version;
   if (!/^\d+\.\d+\.\d+$/.test(version ? String(version) : "")) {
     problems.push(`${name}: manifest needs a top-level semver version, got ${pyRepr(version ?? null)}`);
+  }
+
+  const status = manifest.status;
+  if (status !== undefined && !SERVICE_STATUSES.includes(status)) {
+    problems.push(`${name}: status must be one of ${SERVICE_STATUSES.join(", ")}, got ${pyRepr(String(status))}`);
+  }
+  const deprecation = manifest.deprecation;
+  if (status === "deprecated" && (typeof deprecation !== "string" || !deprecation.trim())) {
+    problems.push(`${name}: a deprecated service says what its consumers should do, in deprecation`);
+  }
+  if (status !== "deprecated" && deprecation !== undefined) {
+    problems.push(`${name}: deprecation is set, but status is not deprecated`);
   }
 
   const declared = new Set(artifacts.map((a) => a.path));

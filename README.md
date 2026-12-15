@@ -200,7 +200,7 @@ Twelve read-only tools, the same ones behind both uses above:
 | Tool | Use |
 | --- | --- |
 | `get_system()` | The system as a whole: name, domain, event namespace, summary. |
-| `list_services()` | Discovery, with the version each service is pinned at. Start here. |
+| `list_services()` | Discovery, with the version each service is pinned at and its lifecycle status. Start here. |
 | `get_service(name)` | Artifact index, produce/consume edges and service level objectives. No file contents. |
 | `get_message_schema(service, message)` | One event payload, the cheap call. |
 | `get_operation(service, operation_id)` | One OpenAPI operation, `$ref`s resolved. |

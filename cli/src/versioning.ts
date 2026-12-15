@@ -21,6 +21,7 @@ import {
   pyRepr,
   renamedSince,
   splitLines,
+  serviceStatus,
 } from "./util.js";
 
 export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
@@ -131,6 +132,25 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
     // Baseline from the merge-base, matching the diff scope above — the
     // base ref's head may have moved past it.
     const baseText = blob(mb, manifestPath);
+    const statusNow = serviceStatus(manifestText);
+    const statusBefore = serviceStatus(baseText);
+    if (statusNow === "draft") {
+      if (statusBefore !== null && statusBefore !== "draft") {
+        failures.push(
+          `${service}: a ${statusBefore} service cannot return to draft - its releases are pinned`,
+        );
+      } else {
+        console.log(`draft, not versioned yet: ${service}`);
+      }
+      continue;
+    }
+    if (statusBefore === "draft") {
+      // Leaving draft is the first publication: there is no release to
+      // have bumped from, and from here every gate applies.
+      console.log(`published for the first time: ${service} @ ${serviceVersion(manifestText)}`);
+      checked += 1;
+      continue;
+    }
     const now = manifestVersions(manifestText);
     const before = manifestVersions(baseText);
 
