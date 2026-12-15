@@ -1,13 +1,20 @@
 ---
 // Starlight `SiteTitle` override: the inline mark plus a typographic
-// wordmark, so both follow the theme tokens (an <img> logo cannot).
+// wordmark, so both follow the theme tokens (an <img> logo cannot), and
+// the three places a visitor is most likely to want next.
 import Mark from './Mark.astro';
+import { DEMO_SITE_URL } from '../lib/links';
 const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 ---
 <a href={siteTitleHref} class="ss-site-title" translate="no">
   <Mark size={26} />
   <span class="ss-wordmark">{siteTitle}</span>
 </a>
+<nav class="ss-top-nav" aria-label="Main">
+  <a href="/getting-started/">Docs</a>
+  <a href="/ask-the-specs/">Ask the specs</a>
+  <a href={DEMO_SITE_URL}>Demo</a>
+</nav>
 
 <style>
   .ss-site-title {
@@ -22,5 +29,27 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
     font-size: 1.125rem;
     letter-spacing: -0.03em;
     line-height: 1;
+  }
+  .ss-top-nav {
+    display: none;
+    align-items: center;
+    gap: 1.25rem;
+    margin-inline-start: 1.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .ss-top-nav a {
+    color: var(--ss-text-2);
+    text-decoration: none;
+  }
+  .ss-top-nav a:hover {
+    color: var(--ss-text);
+  }
+  /* The sidebar's menu carries these links below this width. */
+  @media (min-width: 64rem) {
+    .ss-top-nav {
+      display: inline-flex;
+    }
   }
 </style>
