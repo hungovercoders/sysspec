@@ -104,6 +104,22 @@ template sees it. With two templates that is worth paying.
 | #94: conventions become a default ruleset a suite can replace, not rules of the tool | A suite that does not use CloudEvents or minor-unit money passes its gates |
 | #76: a mock tier that needs no Docker. Microcks stays as the deep tier | `sysspec init` reaches a green `task ci` on a machine without Docker |
 
+## 5. The two sites
+
+What a visitor sees first is the catalog and the website, and both
+undersell the tool. These run beside the work above, not after it.
+
+| Change | Done when |
+| --- | --- |
+| #103: a quality gate for both sites - phones, dark mode, accessibility, no third-party requests | A pull request that breaks either site that way fails `task ci` |
+| #96: one rendering of each contract; the embedded viewers go | A contract page is readable in both themes and calls no other host |
+| #97: a system graph that can be read, at two services and at twenty | "What happens after an order is placed?" is answered from the graph |
+| #98: navigate by contract element - cross-links, channel pages, a field index | A scenario reaches the operation and events it exercises in one click |
+| #99: release pages, contract diffs and a what's-new feed | A consumer sees what a `contracts.lock` bump means on one page |
+| #100: ask the specs in the page, with no model - a tool explorer, worked answers, a payload checker | Someone with only a browser gets a correct answer from the page |
+| #101: a landing page that shows the product, generated from the demo suite | A visitor sees a catalog and a failing gate near the top, on a phone too |
+| #102: docs that end in a result - a tutorial, paths by reader, generated reference | No reference page can disagree with the tool |
+
 ## Order
 
 1. Section 0. The dialect comes first: everything shared depends on it.
@@ -112,6 +128,8 @@ template sees it. With two templates that is worth paying.
    one product. The Cloudflare template is read before the protocol is fixed.
 3. Section 1, then section 2.
 4. Section 4, as adopters ask for each part.
+5. Section 5 alongside: the gate (#103) and the embedded viewers (#96)
+   first, since they are faults a visitor meets today.
 
 ## Decisions that are the owner's
 
