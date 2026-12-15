@@ -18,32 +18,19 @@ service's name; a consumer may pin more than one.
   guarantees, `get_message_schema(<name>, <Message>)` the event shapes, and
   `trace_channel(<address>)` who else is on a channel.
 - **CI, and anything needing reproducible paths**, pins a released surface
-  in `contracts.lock`, exactly as an implementation repo does (see
-  `skills/implement-service/SKILL.md` step 2 for how to pick the tag, write
-  the lock, and fetch). The fetch is identical, mock stack included:
-
-  ```yaml
-  contracts:fetch:
-    desc: Fetch the pinned contract surface and mock stack into read-only .contracts/
-    cmds:
-      - |
-        sha=$(awk '/^sha:/{print $2}' contracts.lock)
-        chmod -R u+w .contracts 2>/dev/null || true
-        rm -rf .contracts && git init -q .contracts
-        git -C .contracts remote add origin https://github.com/__SPECS_REPO__
-        git -C .contracts sparse-checkout set specs/<service> mocks cli
-        git -C .contracts fetch -q --depth 1 origin "$sha"
-        git -C .contracts checkout -q FETCH_HEAD
-        chmod -R a-w .contracts/specs
-  ```
-
-  Root files (`Taskfile.yml`) ride along with a cone-mode sparse checkout,
-  so the specs' own mock tasks run from the pin, with no copies:
+  in `contracts.lock`, exactly as an implementation repo does, with the
+  `sysspec` CLI (the npm package, at one pinned version):
 
   ```sh
-  task -d .contracts mocks:load SERVICE=<service>   # start stack, load pinned specs + examples
-  task -d .contracts mocks:down
+  npx -y sysspec@<version> pin <service> --repo <owner/specs-repo>   # writes contracts.lock
+  npx -y sysspec@<version> fetch                                      # read-only .contracts/
+  npx -y sysspec@<version> mocks load --service <service> \
+    --specs-dir .contracts/specs --mocks-dir .contracts/mocks        # the pinned mocks, up
+  npx -y sysspec@<version> mocks down
   ```
+
+  Wrap `fetch` and `verify` (phase 3) as the tasks `contracts:fetch` and
+  `contracts:verify`; never write the lock or the checkout by hand.
 
 ## Ground rules
 
@@ -81,14 +68,14 @@ codes, payload shapes, event semantics.
 
 ## Phase 2. Build against the mocks
 
-- `task -d .contracts mocks:load SERVICE=<service>`, then point the client at
-  the pinned mocks (title and version come from the spec's `info` block):
+- Load the pinned mocks (`sysspec mocks load`, above), then point the client at
+  them (title and version come from the spec's `info` block):
   - REST mocks answer at `http://localhost:8585/rest/<Title>/<version>/...`
     with fixture data included, so list and detail screens render
     real-looking aggregates.
   - Events arrive on `ws://localhost:8081/api/ws/<Title>/<version>/<operation>`,
     where the async-minion emits the example CloudEvents on a schedule. Run
-    `task -d .contracts mocks:watch CHANNEL=<Title>/<version>/<operation>`
+    `sysspec mocks watch --channel <Title>/<version>/<operation>`
     to eyeball them.
 - Generate types from `.contracts/specs/<service>/openapi/*.yaml` and the
   message payload schemas in the AsyncAPI file; wire the client through
@@ -98,8 +85,18 @@ codes, payload shapes, event semantics.
 
 ## Phase 3. Verify (the consumer's definition of done)
 
-The suite must run headlessly against the mock stack (this is also the
-`contracts:verify` task the sync loop calls):
+One command runs the suite headlessly against the pinned mocks and then
+proves it can fail (this is the `contracts:verify` task the sync loop
+calls):
+
+```sh
+npx -y sysspec@<version> verify --against-mocks -- <suite command>
+```
+
+It starts the stack, loads the pinned specs and examples, and runs the
+suite with `SYSSPEC_REST_URL` (also `BASE_URL`) and `SYSSPEC_EVENTS_URL`
+pointing at the mocks; then runs it again against the null service. What
+the suite must cover:
 
 1. **Client flows against the REST mocks.** Every call the consumer makes
    is exercised against Microcks, with responses parsed through the
@@ -111,15 +108,12 @@ The suite must run headlessly against the mock stack (this is also the
 3. **Idempotence.** Replaying the same envelope `id` must not double-apply.
    The features promise at-least-once delivery, so this is contract rather
    than hygiene.
-4. **Falsifiability.** Prove the suite *can* fail. A verify suite whose
-   checks are empty shells passes forever and verifies nothing. Run it once
-   against the CLI's null service, which answers `200 {}` to every request
-   and emits no events, and require zero passes (when the runner emits
-   cucumber-format JSON:
-   `BASE_URL=http://localhost:9099 task -d .contracts null:run
-   RESULTS=<file> -- <suite cmd>`); or, minimally, run it with the mock
-   stack down and confirm everything fails. Anything that stays green
-   against a service answering `200 {}` to everything is not a check.
+4. **Falsifiability.** A verify suite whose checks are empty shells
+   passes forever and verifies nothing, so `sysspec verify` replays it
+   against the null service, which answers `200 {}` to every request and
+   emits no events. With cucumber JSON written to `$SYSSPEC_RESULTS`,
+   zero scenarios may pass; without it, the suite as a whole must exit
+   non-zero. So the suite must take its URLs from the environment.
 
 Green here proves the consumer satisfies the pinned surface's examples and
 schemas, and the lock records exactly which surface that was. It does not
@@ -127,10 +121,9 @@ prove the real service behaves; that is the *service's* verification loop.
 
 ## Phase 4. Wire the consumer's CI
 
-mise-action → `task contracts:fetch` → `task -d .contracts mocks:load
-SERVICE=<service>` → the phase 3 suite → `task -d .contracts mocks:down`.
-Everything resolves against `.contracts/`, so CI verifies exactly the
-surface the lock names.
+mise-action → `task contracts:fetch` → `task contracts:verify` →
+`sysspec mocks down`. Everything resolves against `.contracts/`, so CI
+verifies exactly the surface the lock names.
 
 ## Phase 5. Stay current
 
@@ -138,8 +131,9 @@ Identical machinery to implementations: the specs publishes
 `<service>/v<version>` tags, Renovate bumps `contracts.lock`, and the
 templates in `skills/implement-service/templates/` (`renovate.json`,
 `contract-converge.yml`) drive the loop. Copy them in and substitute the
-service name and specs owner/repo (`__SERVICE__`, `__SPECS_REPO__`), then
-define `contracts:verify` as the phase 3 suite. Additive minors go green
+service name and specs owner/repo (`__SERVICE__`, `__SPECS_REPO__`), and
+replace the gates step's start-the-implementation lines with nothing: a
+consumer's `contracts:verify` is `sysspec verify --against-mocks`. Additive minors go green
 and auto-merge, bringing new mocks and new fixtures with no human involved.
 A red run or a major bump means the surface moved under you, and only then
 does an agent wake to converge the consumer, with the failing suite as its
@@ -147,13 +141,13 @@ scope.
 
 ## Done when
 
-- [ ] `contracts.lock` pins the intended release tag and its commit sha
+- [ ] `contracts.lock`, written by `sysspec pin`, pins the intended release tag
 - [ ] `task contracts:fetch` produces a read-only `.contracts/` (gitignored)
 - [ ] every call and handler runs against the pinned mocks, responses and
       payloads validated through the generated types and schemas
 - [ ] replaying an envelope `id` does not double-apply
-- [ ] the suite is falsifiable, with zero checks passing against the null
-      service (or with the mock stack down)
-- [ ] CI runs fetch → mocks up → the phase 3 suite → mocks down on every push
+- [ ] `task contracts:verify` is green: the suite passes against the pinned
+      mocks and fails against the null service
+- [ ] CI runs fetch → verify → mocks down on every push
 - [ ] `renovate.json` + `contract-converge.yml` installed with the
       placeholders substituted

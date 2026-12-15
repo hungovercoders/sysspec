@@ -54,6 +54,7 @@ in order:
 | `check:intent` | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |
 | `check:init` | the init scaffold passes its own lint, version, and docs gates |
 | `check:null` | the falsifiability gate self-test: a hollow suite goes red, an honest all-failing one green |
+| `check:verify` | `fetch` and `verify` self-test, as a consumer repo runs them: this commit pinned and fetched, a suite that passes against its mocks and fails against the null service, and a suite that checks nothing flagged (in the mocks group: needs Docker) |
 | `mocks:load` / `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green |
 
 Scope most tasks to one service with `SERVICE=<name>`.

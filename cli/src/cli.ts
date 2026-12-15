@@ -11,6 +11,7 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Args } from "./args.js";
 import * as compat from "./compat.js";
+import * as contracts from "./contracts.js";
 import { checkDiagrams } from "./docs-gen.js";
 import { runData } from "./docs-data.js";
 import * as intent from "./intent.js";
@@ -35,6 +36,11 @@ commands:
   mocks up|down|load|test|watch
   contract test
   null run --results <file> -- <suite command>
+
+in the repository of an implementation or a consumer:
+  pin <service>[@version] --repo <owner/repo>   write contracts.lock
+  fetch                                         the pinned surface, read-only, into .contracts/
+  verify --base-url <url> -- <suite command>    the definition of done
 
 sysspec <command> --help shows a command's flags; sysspec --version its version.`;
 
@@ -120,6 +126,54 @@ flags:
   --microcks-url <url>      default http://localhost:8585
   --rest-endpoint <url>     the implementation's REST base URL
   --async-endpoint <url>    the implementation's broker endpoint`,
+  pin: `usage: sysspec pin <service>[@version] [flags]
+       sysspec pin --check
+
+  Writes contracts.lock: the service's newest release tag (or the version
+  named) and the commit that tag names. Also keeps .contracts/ out of git.
+
+flags:
+  --repo <owner/repo>   the spec repo, or a git URL or path (default: the
+                        repo the lock already names)
+  --lock <file>         default contracts.lock
+  --check               change nothing: fail unless the lock's sha is the
+                        commit its tag names`,
+  fetch: `usage: sysspec fetch [flags]
+
+  Checks out specs/<service> and mocks/ at the pinned commit into
+  .contracts/, replacing what is there, with the specs write-protected.
+
+flags:
+  --repo <owner/repo>   default: the repo the lock names
+  --lock <file>         default contracts.lock
+  --dir <dir>           default .contracts`,
+  verify: `usage: sysspec verify --base-url <url> [flags] -- <suite command>
+       sysspec verify --against-mocks [flags] -- <suite command>
+
+  An implementation (--base-url): contract tests replay every operation
+  against it; the suite passes against it; the suite fails, every
+  scenario, against a service that answers 200 {}; schemathesis fuzzes
+  its OpenAPI.
+  A consumer (--against-mocks): the suite passes against the pinned
+  mocks, and fails against the service that answers 200 {}.
+
+  The suite command reads BASE_URL and writes cucumber JSON to
+  $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
+  SYSSPEC_EVENTS_URL.
+
+flags:
+  --base-url <url>         how this machine reaches the implementation
+  --rest-endpoint <url>    how the mock stack's containers reach it
+  --async-endpoint <url>   where they hear its events (ws://, kafka://, ...)
+  --against-mocks          verify a consumer
+  --results <file>         cucumber JSON the suite writes (default .null-results.json)
+  --null-port <n>          default 9099
+  --timeout <s>            per suite run (default 300)
+  --lock <file>            default contracts.lock
+  --dir <dir>              the fetch (default .contracts)
+  --compose-file <file>    the mock stack (default: bundled)
+  --microcks-url <url>     default http://localhost:8585
+  --async-minion-url <url> default http://localhost:8081`,
   null: `usage: sysspec null run --results <file> [flags] -- <suite command>
 
   Runs the suite against a service that answers 200 {} to everything:
@@ -152,6 +206,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   // whole line, then read the command words from what is left.
   const args = new Args(argv, "sysspec");
   const [command, sub, ...extra] = args.positional;
+  // These take no subcommand: a word after them is a mistake, except
+  // pin's <service>.
+  if ((command === "fetch" || command === "verify") && sub) extra.unshift(sub);
   const usage = `sysspec ${command ?? ""} ${sub ?? ""}`.trim();
   args.usage = usage;
   // Stray words must not be silently ignored: `lint specs orders` would
@@ -270,6 +327,44 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       args.get("rest-endpoint"),
       args.get("async-endpoint"),
     );
+  }
+  if (command === "pin") {
+    args.only("repo", "lock", "check");
+    const lock = args.get("lock", "contracts.lock")!;
+    if (args.bool("check")) {
+      if (sub) throw new Exit("sysspec pin --check: takes no service - it checks the lock as written");
+      return contracts.checkPin(args.get("repo"), lock);
+    }
+    return contracts.pin(sub, args.get("repo"), lock);
+  }
+  if (command === "fetch") {
+    args.only("repo", "lock", "dir");
+    return contracts.fetch(
+      args.get("repo"),
+      args.get("lock", "contracts.lock")!,
+      args.get("dir", contracts.CONTRACTS_DIR)!,
+    );
+  }
+  if (command === "verify") {
+    args.only(
+      "base-url", "rest-endpoint", "async-endpoint", "against-mocks", "results", "null-port",
+      "timeout", "lock", "dir", "compose-file", "microcks-url", "async-minion-url",
+    );
+    return contracts.verify({
+      lockFile: args.get("lock", "contracts.lock")!,
+      dir: args.get("dir", contracts.CONTRACTS_DIR)!,
+      againstMocks: args.bool("against-mocks"),
+      baseUrl: args.get("base-url"),
+      restEndpoint: args.get("rest-endpoint"),
+      asyncEndpoint: args.get("async-endpoint"),
+      results: args.get("results", ".null-results.json")!,
+      nullPort: args.int("null-port", 9099),
+      timeout: args.int("timeout", 300),
+      microcksUrl: args.get("microcks-url", "http://localhost:8585")!,
+      minionUrl: args.get("async-minion-url", "http://localhost:8081")!,
+      composeFile: args.get("compose-file"),
+      suite: tail,
+    });
   }
   if (command === "null" && sub === "run") {
     args.only("port", "results", "timeout");

@@ -15,3 +15,7 @@ export const MERMAID_CLI = "@mermaid-js/mermaid-cli@11.16.0";
 // runs axe-core in the page; both are fetched by npx when not installed.
 export const PLAYWRIGHT = "playwright@1.63.0";
 export const AXE_CORE = "axe-core@4.14.1";
+
+// `sysspec verify` fuzzes an implementation against its OpenAPI with
+// schemathesis, the toolchain's other Python tool, also run via uvx.
+export const SCHEMATHESIS = "schemathesis==4.36.1";

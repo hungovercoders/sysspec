@@ -1,16 +1,18 @@
 # Installed into the implementation repo by the implement-service skill
-# (step 6). Replace every __SERVICE__ with the service name and every
-# __SPECS_REPO__ with the spec repo's owner/repo when copying.
+# (step 6). Replace every __SERVICE__ with the service name, every
+# __SPECS_REPO__ with the spec repo's owner/repo and every __SYSSPEC__
+# with the pinned CLI command your Taskfile uses (npx -y sysspec@<version>)
+# when copying.
 #
 # The pull half of the contract sync loop: Renovate bumps contracts.lock
 # when the spec repo tags a new __SERVICE__/v<x.y.z>; this workflow runs the
 # deterministic gates against the new pin and wakes an agent ONLY when
 # they are red. Green minors auto-merge with no agent involved.
 #
-# Assumes the repo carries `task contracts:fetch` (pin fetcher) and
-# `task contracts:verify` (contract tests + strict features + null-service
-# negative control + schemathesis, resolved against .contracts/) as defined
-# in the skill's step 2. contracts:verify holds the RUNNING implementation
+# Assumes the repo carries `task contracts:fetch` (sysspec fetch) and
+# `task contracts:verify` (sysspec verify: contract tests + strict features
+# + null-service negative control + schemathesis, resolved against
+# .contracts/) as defined in the skill's step 2. contracts:verify holds the RUNNING implementation
 # to the contracts, so the gates step below must start your service first -
 # replace its start/wait lines with your stack's equivalents (mirror your
 # ci.yml); against nothing the gates are red and a legitimate pin bump
@@ -61,25 +63,19 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
 
+      - uses: jdx/mise-action@v2
+
       - name: Verify the lock against the spec tag
         id: lock
         run: |
-          version=$(awk '/^version:/{print $2}' contracts.lock)
-          sha=$(awk '/^sha:/{print $2}' contracts.lock)
-          tag_sha=$(git ls-remote https://github.com/__SPECS_REPO__ "refs/tags/$version" | cut -f1)
-          [ -n "$tag_sha" ] || { echo "::error::tag $version does not exist in the spec repo"; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ "$sha" = "$tag_sha" ]; then
+          echo "version=$(awk '/^version:/{print $2}' contracts.lock)" >> "$GITHUB_OUTPUT"
+          # The lock's sha must be the commit its tag names. A mismatch is
+          # red; the agent fixes the sha line (never the version) and pushes.
+          if __SYSSPEC__ pin --check --repo __SPECS_REPO__; then
             echo "sha_ok=true" >> "$GITHUB_OUTPUT"
           else
-            # Lightweight tags make the tag sha the commit sha, so a mismatch
-            # means the lock digest is stale or wrong - red; the agent fixes
-            # the sha line (never the version) and pushes.
-            echo "::warning::lock sha $sha != tag commit $tag_sha"
             echo "sha_ok=false" >> "$GITHUB_OUTPUT"
           fi
-
-      - uses: jdx/mise-action@v2
 
       - name: Fetch pinned contracts and run the gates
         id: gates
@@ -92,8 +88,8 @@ jobs:
           #   npm ci
           #   (npx tsx src/server.ts > service.log 2>&1 &)
           #   for i in $(seq 1 30); do curl -fsS localhost:3000/healthz > /dev/null 2>&1 && break; sleep 1; done
-          task -d .contracts mocks:up
-          gw=$(docker network inspect mocks_default --format '{{(index .IPAM.Config 0).Gateway}}')
+          __SYSSPEC__ mocks up
+          gw=$(docker network inspect sysspec_default --format '{{(index .IPAM.Config 0).Gateway}}')
           task contracts:verify \
             BASE_URL=http://localhost:3000 \
             REST_ENDPOINT=http://$gw:3000 \
@@ -149,9 +145,9 @@ jobs:
             never regenerate.
 
             1. If the verify step reported a lock sha mismatch, correct ONLY
-               the sha line of contracts.lock to the tag's commit sha
-               (git ls-remote the spec repo for refs/tags/${{ steps.lock.outputs.version }}).
-               Never change the version line.
+               the sha line of contracts.lock to the commit the step named
+               for ${{ steps.lock.outputs.version }}. Never change the
+               version line.
             2. Run `task contracts:fetch`, then diff .contracts/ against the
                previous pin (fetch it from the base branch's contracts.lock)
                to scope your changes; leave everything the contract diff does

@@ -1,0 +1,416 @@
+/** The pull side of a spec repo: what an implementation or a consumer of
+ * one service runs in its own repository.
+ *
+ *   pin     write contracts.lock - the release tag of a service and the
+ *           commit that tag names
+ *   fetch   check that commit's contract surface out, read-only, into
+ *           .contracts/
+ *   verify  hold a running implementation (or a consumer's suite) to it
+ *
+ * verify runs with this CLI against the fetched specs: the pin decides
+ * what is verified, the installed CLI decides how.
+ */
+
+import { spawn } from "node:child_process";
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { parse } from "yaml";
+import * as mocks from "./mocks.js";
+import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
+import { SCHEMATHESIS } from "./pins.js";
+import { compareVersions, Exit, globYaml, isDir, isFile, parseSemver, run } from "./util.js";
+
+export const CONTRACTS_DIR = ".contracts";
+const IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
+const SERVICE_RE = /^[a-z0-9][a-z0-9-]*$/;
+const SHA_RE = /^[a-f0-9]{40}$/;
+
+export interface Lock {
+  repo: string | null;
+  service: string;
+  version: string;
+  sha: string;
+}
+
+/** `owner/repo` is GitHub shorthand; a URL or a path is used as given. */
+export function repoUrl(repo: string): string {
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) && !isDir(repo) ? `https://github.com/${repo}` : repo;
+}
+
+export function readLock(file: string): Lock {
+  if (!isFile(file)) {
+    throw new Exit(`${file} not found - write it with 'sysspec pin <service> --repo <owner/repo>'`);
+  }
+  let doc: Record<string, unknown>;
+  try {
+    doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Record<string, unknown>;
+  } catch (err) {
+    throw new Exit(`${file} is not valid YAML: ${(err as Error).message}`);
+  }
+  const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(doc.version ?? ""));
+  if (!m || !parseSemver(m[2])) {
+    throw new Exit(`${file}: version must be a release tag, <service>/v<x.y.z>`);
+  }
+  const sha = String(doc.sha ?? "");
+  if (!SHA_RE.test(sha)) throw new Exit(`${file}: sha must be a full 40-character commit sha`);
+  return { repo: doc.repo ? String(doc.repo) : null, service: m[1], version: m[2], sha };
+}
+
+/** version and sha stay on adjacent lines, in that order: the Renovate
+ * manager that moves the pin matches the pair. */
+export function lockText(lock: Lock): string {
+  return (
+    "# contract pin - version is the spec repo's release tag, sha its commit\n" +
+    (lock.repo ? `repo: ${lock.repo}\n` : "") +
+    `version: ${lock.service}/v${lock.version}\n` +
+    `sha: ${lock.sha}\n`
+  );
+}
+
+/** Every `<service>/v<semver>` tag in the repo with the commit it names.
+ * An annotated tag is listed twice; the peeled line (`^{}`) is the commit. */
+export function releaseTags(repo: string, service: string): Map<string, string> {
+  const res = run(["git", "ls-remote", "--tags", repoUrl(repo), `refs/tags/${service}/v*`]);
+  if (res.status !== 0) {
+    throw new Exit(`cannot list the tags of ${repoUrl(repo)}: ${res.stderr.trim()}`);
+  }
+  const tags = new Map<string, string>();
+  const peeled = new Map<string, string>();
+  for (const line of res.stdout.split("\n")) {
+    const [sha, ref] = line.trim().split(/\s+/);
+    if (!sha || !ref) continue;
+    const isPeeled = ref.endsWith("^{}");
+    const version = ref.replace(/\^\{\}$/, "").slice(`refs/tags/${service}/v`.length);
+    if (!parseSemver(version)) continue;
+    (isPeeled ? peeled : tags).set(version, sha);
+  }
+  for (const [version, sha] of peeled) tags.set(version, sha);
+  return tags;
+}
+
+function requireRepo(flag: string | null, lockFile: string, usage: string): string {
+  if (flag) return flag;
+  if (isFile(lockFile)) {
+    const repo = readLock(lockFile).repo;
+    if (repo) return repo;
+  }
+  throw new Exit(`${usage}: --repo <owner/repo> is required - ${lockFile} does not name the spec repo`);
+}
+
+function ignore(dir: string): void {
+  const file = path.join(dir, ".gitignore");
+  const have = existsSync(file) ? readFileSync(file, "utf-8") : "";
+  const lines = new Set(have.split("\n").map((l) => l.trim()));
+  const missing = IGNORED.filter((l) => !lines.has(l) && !lines.has(l.replace(/\/$/, "")));
+  if (missing.length === 0) return;
+  appendFileSync(file, (have && !have.endsWith("\n") ? "\n" : "") + missing.join("\n") + "\n");
+}
+
+/** `sysspec pin <service>[@version]`: the newest release, or the one named. */
+export function pin(target: string | undefined, repoFlag: string | null, lockFile: string): number {
+  if (!target) throw new Exit("sysspec pin: a service is required - sysspec pin <service>[@version]");
+  const [service, wanted] = target.split("@");
+  if (!SERVICE_RE.test(service)) throw new Exit(`sysspec pin: '${service}' is not a service name`);
+  const repo = requireRepo(repoFlag, lockFile, "sysspec pin");
+  const tags = releaseTags(repo, service);
+  if (tags.size === 0) {
+    throw new Exit(
+      `no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - a service is tagged when a change to it merges`,
+    );
+  }
+  let version: string;
+  if (wanted) {
+    version = wanted.replace(/^v/, "");
+    if (!tags.has(version)) {
+      throw new Exit(
+        `${service}/v${version} is not a release tag in ${repoUrl(repo)} - released: ` +
+          [...tags.keys()].sort((a, b) => compareVersions(a, b) ?? 0).join(", "),
+      );
+    }
+  } else {
+    // A pre-release is pinned only by name.
+    const stable = [...tags.keys()].filter((v) => parseSemver(v)!.pre.length === 0);
+    const pool = stable.length ? stable : [...tags.keys()];
+    version = pool.sort((a, b) => compareVersions(b, a) ?? 0)[0];
+  }
+  const lock: Lock = { repo, service, version, sha: tags.get(version)! };
+  writeFileSync(lockFile, lockText(lock));
+  ignore(path.dirname(lockFile));
+  console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
+  return 0;
+}
+
+/** `sysspec pin --check`: the lock still names the commit its tag names.
+ * A tag that was cut again, or a sha edited by hand, is red. */
+export function checkPin(repoFlag: string | null, lockFile: string): number {
+  const lock = readLock(lockFile);
+  const repo = requireRepo(repoFlag, lockFile, "sysspec pin --check");
+  const sha = releaseTags(repo, lock.service).get(lock.version);
+  const tag = `${lock.service}/v${lock.version}`;
+  if (!sha) {
+    console.log(`pin: ${tag} is not a release tag in ${repoUrl(repo)}`);
+    return 1;
+  }
+  if (sha !== lock.sha) {
+    console.log(`pin: ${lockFile} has sha ${lock.sha}, but ${tag} names ${sha}`);
+    return 1;
+  }
+  console.log(`pin ok: ${tag} at ${sha}`);
+  return 0;
+}
+
+function chmodTree(dir: string, writable: boolean): void {
+  if (!existsSync(dir)) return;
+  const walk = (p: string): void => {
+    const st = lstatSync(p);
+    if (st.isSymbolicLink()) return;
+    if (st.isDirectory()) {
+      // A directory must be writable before its entries can be changed,
+      // and is made read-only only after them.
+      if (writable) chmodSync(p, 0o755);
+      for (const entry of readdirSync(p)) walk(path.join(p, entry));
+      if (!writable) chmodSync(p, 0o555);
+    } else {
+      chmodSync(p, writable ? 0o644 : 0o444);
+    }
+  };
+  walk(dir);
+}
+
+function gitIn(dir: string, ...args: string[]): string {
+  const res = run(["git", "-C", dir, ...args]);
+  if (res.status !== 0) throw new Exit(`git ${args.join(" ")} failed: ${res.stderr.trim()}`);
+  return res.stdout;
+}
+
+/** `sysspec fetch`: the pinned commit's `specs/<service>` and `mocks`,
+ * checked out by sha - a tag cut again cannot change what is built
+ * against - with the specs write-protected. */
+export function fetch(repoFlag: string | null, lockFile: string, dir = CONTRACTS_DIR): number {
+  const lock = readLock(lockFile);
+  const repo = requireRepo(repoFlag, lockFile, "sysspec fetch");
+  chmodTree(dir, true);
+  rmSync(dir, { recursive: true, force: true });
+  const init = run(["git", "init", "-q", dir]);
+  if (init.status !== 0) throw new Exit(`git init ${dir} failed: ${init.stderr.trim()}`);
+  gitIn(dir, "remote", "add", "origin", repoUrl(repo));
+  gitIn(dir, "sparse-checkout", "set", "--no-cone", `/specs/${lock.service}/`, "/mocks/");
+  gitIn(dir, "fetch", "-q", "--depth", "1", "origin", lock.sha);
+  gitIn(dir, "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
+  const specs = path.join(dir, "specs", lock.service);
+  if (!isFile(path.join(specs, "service.yaml"))) {
+    throw new Exit(`${lock.service}/v${lock.version} has no specs/${lock.service}/service.yaml`);
+  }
+  chmodTree(path.join(dir, "specs"), false);
+  console.log(`fetched ${lock.service}/v${lock.version} (${lock.sha.slice(0, 12)}) into ${dir}/, read-only`);
+  return 0;
+}
+
+/** The fetch is the pin: anything else under .contracts/ is stale. */
+function fetched(lock: Lock, dir: string): void {
+  const head = isDir(path.join(dir, ".git")) ? run(["git", "-C", dir, "rev-parse", "HEAD"]) : null;
+  if (!head || head.status !== 0 || head.stdout.trim() !== lock.sha) {
+    throw new Exit(
+      `${dir}/ is not the pinned ${lock.service}/v${lock.version} - run 'sysspec fetch' first`,
+    );
+  }
+}
+
+function runSuite(cmd: string[], env: NodeJS.ProcessEnv, timeout: number): Promise<number> {
+  return new Promise((resolve) => {
+    const child = spawn(cmd[0], cmd.slice(1), { stdio: "inherit", env: { ...process.env, ...env } });
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      console.log(`verify: the suite exceeded ${timeout}s`);
+      resolve(1);
+    }, timeout * 1000);
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code ?? 1);
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      console.log(`verify: cannot run '${cmd[0]}': ${err.message}`);
+      resolve(1);
+    });
+  });
+}
+
+export interface VerifyOptions {
+  lockFile: string;
+  dir?: string;
+  againstMocks: boolean;
+  baseUrl: string | null;
+  restEndpoint: string | null;
+  asyncEndpoint: string | null;
+  results: string;
+  nullPort: number;
+  timeout: number;
+  microcksUrl: string;
+  minionUrl: string;
+  composeFile: string | null;
+  suite: string[];
+}
+
+interface Surface {
+  openapi: string[];
+  asyncSends: number;
+  rest: string | null;
+  events: string | null;
+}
+
+function surface(specs: string, opts: VerifyOptions): Surface {
+  const openapi = globYaml(path.join(specs, "openapi"));
+  const docs = (files: string[]) =>
+    files.map((f) => (parse(readFileSync(f, "utf-8")) ?? {}) as Record<string, any>);
+  const asyncDocs = docs(globYaml(path.join(specs, "asyncapi")));
+  const mockPath = (doc: Record<string, any>) => {
+    const [title, version] = mocks.info(doc);
+    return `${title.replaceAll(" ", "+")}/${version}`;
+  };
+  const first = docs(openapi)[0];
+  return {
+    openapi,
+    asyncSends: asyncDocs.reduce((n, d) => n + mocks.sendOperations(d).length, 0),
+    rest: first ? `${opts.microcksUrl}/rest/${mockPath(first)}` : null,
+    events: asyncDocs[0]
+      ? `${opts.minionUrl.replace(/^http/, "ws")}/api/ws/${mockPath(asyncDocs[0])}`
+      : null,
+  };
+}
+
+type Verdict = "pass" | "FAIL" | "not run";
+
+/** `sysspec verify`: the definition of done for the repo that holds a
+ * contracts.lock. Every check runs; one red check is a red verify. */
+export async function verify(opts: VerifyOptions): Promise<number> {
+  const dir = opts.dir ?? CONTRACTS_DIR;
+  const lock = readLock(opts.lockFile);
+  fetched(lock, dir);
+  const specsDir = path.join(dir, "specs");
+  const mocksDir = path.join(dir, "mocks");
+  const sfc = surface(path.join(specsDir, lock.service), opts);
+  const nullUrl = `http://127.0.0.1:${opts.nullPort}`;
+  const usage = "sysspec verify";
+
+  if (opts.suite.length === 0) {
+    throw new Exit(`${usage}: the suite command is required after -- (it reads BASE_URL)`);
+  }
+  if (opts.againstMocks) {
+    if (opts.baseUrl || opts.restEndpoint || opts.asyncEndpoint) {
+      throw new Exit(`${usage}: --against-mocks takes no --base-url, --rest-endpoint or --async-endpoint`);
+    }
+  } else {
+    if (!opts.baseUrl) throw new Exit(`${usage}: --base-url is required (or --against-mocks for a consumer)`);
+    if (sfc.openapi.length && !opts.restEndpoint) {
+      throw new Exit(
+        `${usage}: --rest-endpoint is required - how the mock stack's containers reach the implementation`,
+      );
+    }
+    if (sfc.asyncSends && !opts.asyncEndpoint) {
+      throw new Exit(
+        `${usage}: --async-endpoint is required - ${lock.service} publishes events, and the contract test listens for them`,
+      );
+    }
+  }
+
+  const verdicts: [string, Verdict, string][] = [];
+  const step = async (name: string, fn: () => Promise<number>): Promise<void> => {
+    console.log(`\nverify: ${name}`);
+    let rc: number;
+    try {
+      rc = await fn();
+    } catch (err) {
+      if (!(err instanceof Exit)) throw err;
+      console.log(err.message);
+      rc = 1;
+    }
+    verdicts.push([name, rc === 0 ? "pass" : "FAIL", ""]);
+  };
+  const load = () =>
+    mocks.load(
+      lock.service, specsDir, mocksDir, opts.microcksUrl, opts.minionUrl,
+      mocks.composeFile(opts.composeFile),
+    );
+
+  if (opts.againstMocks) {
+    const env = {
+      BASE_URL: sfc.rest ?? "",
+      SYSSPEC_REST_URL: sfc.rest ?? "",
+      SYSSPEC_EVENTS_URL: sfc.events ?? "",
+      SYSSPEC_RESULTS: opts.results,
+    };
+    await step("the suite against the pinned mocks", async () => {
+      await load();
+      return runSuite(opts.suite, env, opts.timeout);
+    });
+    await step("negative control - the suite against a service that answers 200 {}", async () => {
+      const nullEnv = {
+        ...env,
+        BASE_URL: nullUrl,
+        SYSSPEC_REST_URL: nullUrl,
+        SYSSPEC_EVENTS_URL: nullUrl.replace("http", "ws"),
+      };
+      rmSync(opts.results, { force: true });
+      const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, nullEnv);
+      if (rc === null) return 1;
+      if (existsSync(opts.results)) return checkNull(opts.results);
+      // No cucumber JSON to count scenarios in: the suite must at least
+      // go red as a whole against a service that does nothing.
+      console.log(
+        rc !== 0
+          ? `null run: no cucumber JSON at ${opts.results}, but the suite failed against the null service`
+          : "null run: the suite passed against a service that answers 200 {} - it checks nothing",
+      );
+      return rc !== 0 ? 0 : 1;
+    });
+  } else {
+    const env = { BASE_URL: opts.baseUrl!, SYSSPEC_RESULTS: opts.results };
+    await step("contract tests - every operation replayed against the implementation", async () => {
+      await load();
+      return mocks.contract(
+        lock.service, specsDir, opts.microcksUrl, opts.restEndpoint, opts.asyncEndpoint,
+      );
+    });
+    await step("the bound feature suite", () => runSuite(opts.suite, env, opts.timeout));
+    await step("negative control - the suite against a service that answers 200 {}", () =>
+      runNull(opts.nullPort, opts.results, opts.timeout, opts.suite, { ...env, BASE_URL: nullUrl }),
+    );
+    if (sfc.openapi.length) {
+      await step("schema fuzz", async () => {
+        let rc = 0;
+        for (const file of sfc.openapi) {
+          const res = run(
+            ["uvx", "--from", SCHEMATHESIS, "schemathesis", "run", file, "--url", opts.baseUrl!],
+            { inherit: true },
+          );
+          rc ||= res.status;
+        }
+        return rc;
+      });
+    } else {
+      verdicts.push(["schema fuzz", "not run", `${lock.service} has no OpenAPI`]);
+    }
+  }
+
+  console.log(`\nverify: ${lock.service}/v${lock.version}`);
+  for (const [name, verdict, why] of verdicts) {
+    console.log(`  ${verdict.padEnd(7)} ${name}${why ? ` - ${why}` : ""}`);
+  }
+  const red = verdicts.filter(([, v]) => v === "FAIL").length;
+  console.log(
+    red
+      ? `verify: ${red} of ${verdicts.length} checks failed`
+      : `verify ok: this repository satisfies ${lock.service}/v${lock.version}`,
+  );
+  return red ? 1 : 0;
+}

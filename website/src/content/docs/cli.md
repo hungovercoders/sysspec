@@ -19,6 +19,11 @@ commands:
   contract test
   null run --results <file> -- <suite command>
 
+in the repository of an implementation or a consumer:
+  pin <service>[@version] --repo <owner/repo>   write contracts.lock
+  fetch                                         the pinned surface, read-only, into .contracts/
+  verify --base-url <url> -- <suite command>    the definition of done
+
 sysspec <command> --help shows a command's flags; sysspec --version its version.
 ```
 
@@ -190,10 +195,30 @@ Everything after `--` in
 <suite command>` is the suite command, run with the null service listening
 on `--port`.
 
+### In an implementation or consumer repo (`pin`, `fetch`, `verify`)
+
+These three run in the repository that builds against a spec repo, not in
+the spec repo itself. [contracts.lock and .contracts/](/contracts-lock/)
+has the whole loop.
+
+| Command | What it does |
+| --- | --- |
+| `pin <service>[@version] --repo <owner/repo>` | Writes `contracts.lock`: the newest `<service>/v<x.y.z>` tag, or the one named, and the commit it names. `--repo` also takes a git URL or path, and defaults to the repo the lock already names. |
+| `pin --check` | Changes nothing; fails unless the lock's sha is the commit its tag names. |
+| `fetch` | Checks out `specs/<service>` and `mocks/` at the pinned commit into `.contracts/` (`--dir`), specs write-protected. `--lock` names another lock file. |
+| `verify --base-url <url> --rest-endpoint <url> --async-endpoint <url> -- <suite>` | An implementation: contract tests, the suite, the suite against the null service, schemathesis. |
+| `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, then against the null service. |
+
+The suite command reads `BASE_URL` and writes cucumber JSON to
+`$SYSSPEC_RESULTS` (`--results`, default `.null-results.json`); against
+mocks it also gets `SYSSPEC_REST_URL` and `SYSSPEC_EVENTS_URL`. Other
+`verify` flags: `--null-port` (9099), `--timeout` (300 seconds per suite
+run), `--lock`, `--dir`, `--compose-file`, `--microcks-url`, `--async-minion-url`.
+
 ## Pinned external tools
 
 The CLI fetches its external linters at pinned versions (Spectral,
-gherkin-lint, datacontract-cli via uvx, the AsyncAPI CLI, mermaid-cli), so a
+gherkin-lint, datacontract-cli and schemathesis via uvx, the AsyncAPI CLI, mermaid-cli), so a
 scaffolded repo needs only node and mise. See
 [`cli/README.md`](https://github.com/hungovercoders/sysspec/blob/main/cli/README.md)
 for the development loop.

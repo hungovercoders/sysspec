@@ -117,11 +117,10 @@ your session, then ask for what you want ("implement orders", "build a UI
 against payments") and the matching skill drives the loop:
 
 - **`implement-service`** builds the real thing: a new repo that pins a
-  released `<service>/v<version>` tag in `contracts.lock`, fetches that
-  surface read-only into `.contracts/` (spec repo toolchain included, so
-  the Microcks mock stack runs straight from the pin), binds the feature
-  files strictly, and proves itself with one command,
-  `task contracts:verify`, the same locally and in CI.
+  released `<service>/v<version>` tag in `contracts.lock` (`sysspec pin`),
+  fetches that surface read-only into `.contracts/` (`sysspec fetch`),
+  binds the feature files strictly, and proves itself with one command,
+  `sysspec verify`, the same locally and in CI.
 - **`consume-service`** builds a consumer (a UI, client, or downstream
   system) against the pinned mocks, before or without the real service
   existing.

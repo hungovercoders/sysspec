@@ -12,56 +12,63 @@ pieces of machinery.
 
 Merges to the spec repo's main publish each changed service as a
 lightweight git tag `<service>/v<version>`. A consuming repo records one
-of those in a `contracts.lock` at its root:
+of those in a `contracts.lock` at its root, written by the CLI:
+
+```bash
+sysspec pin orders --repo <owner>/<specs-repo>   # the newest release; orders@3.3.0 names one
+```
 
 ```yaml
 # contract pin - version is the spec repo's release tag, sha its commit
+repo: <owner>/<specs-repo>
 version: orders/v3.3.0
 sha: 0f6c49430651f7bb5c99efc6a85e8f26cf8ee1f1
 ```
 
 The **sha, not the tag, is what gets checked out**, so a re-cut tag cannot
-silently change what you build against. Find both with:
-
-```bash
-git ls-remote https://github.com/<owner>/<specs-repo> "refs/tags/orders/v*"
-```
+silently change what you build against. `sysspec pin --check` fails when
+the sha is no longer the commit the tag names.
 
 ## The fetch
 
-A `contracts:fetch` task sparse-checks-out `specs/<service>`, `mocks/` and
-`cli/` at the pinned sha into `.contracts/` (gitignored), then
-write-protects the specs:
+`sysspec fetch` checks out `specs/<service>` and `mocks/` at the pinned
+sha into `.contracts/` (gitignored), then write-protects the specs:
 
-- **Read-only by construction.** Every run wipes and re-fetches, so a
-  local edit cannot survive, and `chmod a-w` blocks casual ones.
-- **The toolchain rides the pin.** The spec repo's `Taskfile.yml` and
-  committed CLI bundle come along, so `task -d .contracts mocks:load
-  SERVICE=<service>` runs the spec repo's own mock orchestration at the
-  pinned version with nothing installed. When this site and your pin
-  disagree, `task -d .contracts --list` shows what the pin actually
-  provides, and the pin wins.
+- **Read-only by construction.** Every fetch wipes and re-fetches, so a
+  local edit cannot survive, and the file modes block casual ones.
+- **The pin decides what, the CLI decides how.** The contracts and mock
+  examples come from the pin; the commands that load and verify them are
+  the `sysspec` version your repo pins, so one CLI release behaves the
+  same against every pin.
 
 ## The verification
 
-`task contracts:verify` is the definition of done, identical locally and
-in CI:
+`sysspec verify` is the definition of done, identical locally and in CI.
+It refuses to run unless `.contracts/` is the commit the lock names, runs
+every check even after a red one, and ends with a verdict per check:
 
-1. **Contract tests.** `task -d .contracts contract:test` holds the
-   running implementation (its `REST_ENDPOINT`/`ASYNC_ENDPOINT`) to the
-   pinned contracts through Microcks.
-2. **Strict-bound scenarios.** Every pinned feature-file scenario runs
-   against the implementation, with no pending or unbound steps.
-3. **The negative control.** The same suite replayed against the CLI's
+```bash
+sysspec verify --base-url http://localhost:3000 \
+  --rest-endpoint http://host.docker.internal:3000 \
+  --async-endpoint ws://host.docker.internal:3001/events \
+  -- <suite command>
+```
+
+1. **Contract tests.** Microcks replays every operation of the pinned
+   contracts against the running implementation (`--rest-endpoint`,
+   `--async-endpoint`: how the mock stack's containers reach it).
+2. **Strict-bound scenarios.** The suite command runs with `BASE_URL` set
+   to `--base-url`: every pinned feature-file scenario, with no pending or
+   unbound steps.
+3. **The negative control.** The same command replayed against the CLI's
    null service (`200 {}` to everything, no events) must fail entirely,
    because a suite that stays green against nothing verifies nothing.
 4. **Schema fuzz.** For services with an OpenAPI surface, schemathesis
    checks declared-but-unexampled paths still honour the schemas.
 
-Consumers run the same shape against the pinned mocks instead of a real
-service, exercising flows against the REST mocks, feeding handlers real
-envelopes, checking idempotence on the envelope `id`, and running the
-negative control.
+Consumers run `sysspec verify --against-mocks -- <suite command>`: the
+suite against the pinned mocks (`SYSSPEC_REST_URL`, `SYSSPEC_EVENTS_URL`),
+then against the null service.
 
 ## Staying current
 

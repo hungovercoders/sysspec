@@ -13,21 +13,22 @@ drives the loop.
 
 A new repo that:
 
-1. Pins a released `<service>/v<version>` tag in `contracts.lock`.
-2. Fetches that surface read-only into `.contracts/`, spec repo toolchain
-   included, so the Microcks mock stack runs straight from the pin.
+1. Pins a released `<service>/v<version>` tag in `contracts.lock`
+   (`sysspec pin`).
+2. Fetches that surface read-only into `.contracts/` (`sysspec fetch`).
 3. Binds the feature files strictly: each scenario maps to a test, and the
-   falsifiability gate (`null run`) proves the suite would go red against a
-   service that does nothing.
-4. Proves itself with one command, `task contracts:verify`, the same
-   locally and in CI.
+   negative control proves the suite would go red against a service that
+   does nothing.
+4. Proves itself with one command, `sysspec verify`, the same locally and
+   in CI.
 
 ## consume-service builds against mocks
 
 A consumer (a UI, client, or downstream system) built against the pinned
 Microcks mocks, before or without the real service existing. The mocks are
 generated from the same gated contracts, so when the real service ships,
-the consumer already speaks its language.
+the consumer already speaks its language. Its one command is
+`sysspec verify --against-mocks`.
 
 ## Staying in sync
 
