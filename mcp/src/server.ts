@@ -136,7 +136,9 @@ export function createServer(source: SpecSource): McpServer {
       description:
         "Return Gherkin acceptance criteria for a service — narrowly.\n\n" +
         'Start with names_only=true to see the scenario index, then fetch one\n' +
-        'scenario (scenario="substring of its title") or one file (path=...).\n' +
+        'scenario (scenario="substring of its title"), one file (path=...) or\n' +
+        'the scenarios of one operation (operation="place_order_v4": exactly\n' +
+        "those tagged @operation:<it>; get_operation lists the ids).\n" +
         "Only omit all filters when you are about to implement the whole service.\n\n" +
         "A scenario= match comes back in matched[] as {name, gherkin}. A\n" +
         "scenario inside a Rule also has rule_index: rules[rule_index] is that\n" +
@@ -153,6 +155,7 @@ export function createServer(source: SpecSource): McpServer {
         service: z.string(),
         path: z.string().nullable().optional(),
         scenario: z.string().nullable().optional(),
+        operation: z.string().nullable().optional(),
         names_only: z.boolean().default(false),
         max_bytes: MAX_BYTES,
       },
@@ -240,8 +243,11 @@ export function createServer(source: SpecSource): McpServer {
       description:
         "Who and what a change would reach. Pass exactly one of:\n" +
         "- message= an AsyncAPI message: its channels, their producers and\n" +
-        "  consumers, every scenario (in any service) naming it or its channel,\n" +
-        "  and the data contracts that record the stream;\n" +
+        "  consumers, the operations that carry it and the scenarios tagged\n" +
+        "  with them (scenarios), every scenario in any service naming it or\n" +
+        "  its channel (features), and the data contracts that record the stream;\n" +
+        "- operation= an operationId or AsyncAPI operation: where it is\n" +
+        "  declared, and exactly the scenarios tagged @operation:<it>;\n" +
         "- column= '<table>.<column>' in one of the service's data contracts:\n" +
         "  every ODCS relationship pointing at it, and the scenarios naming it.\n\n" +
         "Use before changing a contract: what is listed is what you break.",
@@ -249,6 +255,7 @@ export function createServer(source: SpecSource): McpServer {
         service: z.string(),
         message: z.string().nullable().optional(),
         column: z.string().nullable().optional(),
+        operation: z.string().nullable().optional(),
       },
     },
     async (args) => run(() => impact(source, args)),

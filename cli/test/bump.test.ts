@@ -9,6 +9,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { increment, levelOf, runBump, setScalar } from "../src/bump.js";
+import { runGate as compatGate } from "../src/compat.js";
+import { behaviourChanges } from "../src/features.js";
 import { runGate as versionGate } from "../src/versioning.js";
 
 test("increment and levelOf", () => {
@@ -38,9 +40,9 @@ info:
   title: Orders API
   version: 1.0.0
 paths:
-  /orders/{id}:
+  /v1/orders/{id}:
     get:
-      operationId: getOrder
+      operationId: get_order_v1
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -54,6 +56,18 @@ paths:
                 properties:
                   id: { type: string }
                   total: { type: integer }
+${extra}`;
+
+const rules = (limit = "10", extra = "") => `Feature: Rules
+
+  @operation:get_order_v1
+  Scenario: An order holds at most a number of lines
+    When an order of more than ${limit} lines is placed
+    Then it is rejected
+
+  Scenario: An order is fetched
+    When the order is fetched
+    Then it is returned
 ${extra}`;
 
 const git = (...args: string[]) =>
@@ -72,7 +86,7 @@ const read = (rel: string) => readFileSync(file(rel), "utf-8");
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), "sysspec-bump-"));
   cwd = process.cwd();
-  mkdirSync(file("specs/orders/openapi"), { recursive: true });
+  mkdirSync(file("specs/orders/contracts"), { recursive: true });
   mkdirSync(file("specs/orders/features"));
   mkdirSync(file("mocks"));
   writeFileSync(
@@ -84,14 +98,18 @@ summary: >
   folded.
 artifacts:
   - kind: openapi
-    path: openapi/orders.openapi.yaml
+    path: contracts/openapi.v1.yaml
     version: 1.0.0
   - kind: feature
     path: features/place.feature
     version: "1.4.2"
+  - kind: feature
+    path: features/rules.feature
+    version: 3.0.0
 `,
   );
-  writeFileSync(file("specs/orders/openapi/orders.openapi.yaml"), openapi());
+  writeFileSync(file("specs/orders/features/rules.feature"), rules());
+  writeFileSync(file("specs/orders/contracts/openapi.v1.yaml"), openapi());
   writeFileSync(file("specs/orders/features/place.feature"), "Feature: place\n");
   writeFileSync(file("mocks/orders.rest.examples.yaml"), "metadata:\n  name: Orders API\n  version: 1.0.0\n");
   writeFileSync(file("mocks/orders.events.examples.yaml"), "metadata:\n  name: Orders\n  version: 1.0.0\n");
@@ -130,28 +148,66 @@ test("a feature change takes --level, the service follows, and only the numbers 
 });
 
 test("a compatible contract change is a minor in the manifest, the contract and its examples", () => {
-  writeFileSync(file("specs/orders/openapi/orders.openapi.yaml"), openapi("                  note: { type: string }\n"));
+  writeFileSync(file("specs/orders/contracts/openapi.v1.yaml"), openapi("                  note: { type: string }\n"));
   expect(bump()).toBe(0);
   expect(read("specs/orders/service.yaml")).toMatch(/version: 2\.2\.0[\s\S]*version: 1\.1\.0[\s\S]*"1\.4\.2"/);
-  expect(read("specs/orders/openapi/orders.openapi.yaml")).toContain("  version: 1.1.0\n");
+  expect(read("specs/orders/contracts/openapi.v1.yaml")).toContain("  version: 1.1.0\n");
   expect(read("mocks/orders.rest.examples.yaml")).toContain("version: 1.1.0");
   expect(read("mocks/orders.events.examples.yaml")).toContain("version: 1.0.0");
   expect(versionGate("base", "specs")).toBe(0);
 });
 
-test("a breaking change is a major whatever --level says, and lifts an earlier smaller bump", () => {
-  writeFileSync(file("specs/orders/openapi/orders.openapi.yaml"), openapi("                  note: { type: string }\n"));
-  bump("patch");
-  expect(read("specs/orders/service.yaml")).toMatch(/version: 2\.1\.1[\s\S]*version: 1\.0\.1/);
+test("a breaking change to a contract file is refused: it is the next major's file to make", () => {
+  const f = "specs/orders/contracts/openapi.v1.yaml";
+  writeFileSync(file(f), read(f).replace("[id, total]", "[id]"));
+  const before = read("specs/orders/service.yaml");
+  expect(() => bump()).toThrow(/breaking, and a file holds one major - make it in specs\/orders\/contracts\/openapi\.v2\.yaml/);
+  expect(read("specs/orders/service.yaml")).toBe(before);
+});
+
+test("a changed scenario is existing behaviour changed: at least a minor, and compat says which operation", () => {
+  const f = "specs/orders/features/rules.feature";
+  writeFileSync(file(f), rules("20"));
+  const errs: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
+  // A patch by hand is refused by the compat gate...
+  const manifest = read("specs/orders/service.yaml");
+  writeFileSync(file("specs/orders/service.yaml"), manifest.replace("version: 3.0.0", "version: 3.0.1").replace("version: 2.1.0 ", "version: 2.1.1 "));
+  expect(compatGate("base", null, "specs")).toBe(1);
+  expect(errs.join("\n")).toMatch(
+    /existing behaviour changed, which needs at least a minor bump \(version 3\.0\.0 -> 3\.0\.1\)[\s\S]*changed: An order holds at most a number of lines \(get_order_v1\)/,
+  );
+  // ...and bump writes the minor, even when asked for a patch.
+  writeFileSync(file("specs/orders/service.yaml"), manifest);
+  expect(bump("patch")).toBe(0);
+  expect(read("specs/orders/service.yaml")).toMatch(/version: 2\.2\.0[\s\S]*version: 3\.1\.0/);
+  expect(compatGate("base", null, "specs")).toBe(0);
+  expect(logs.join("\n")).toMatch(/existing behaviour changed \(3\.0\.0 -> 3\.1\.0\)/);
+});
+
+test("an added scenario, a new tag and reflowed text are not changed behaviour", () => {
+  const f = "specs/orders/features/rules.feature";
   writeFileSync(
-    file("specs/orders/openapi/orders.openapi.yaml"),
-    read("specs/orders/openapi/orders.openapi.yaml").replace("[id, total]", "[id]"),
+    file(f),
+    rules("10", "\n  Scenario: A new rule\n    Then something new holds\n")
+      .replace("  Scenario: An order is fetched", "  # a note\n  @operation:get_order_v1\n  Scenario: An order is fetched")
+      .replace("    Then it is returned", "      Then  it is returned"),
   );
   expect(bump("patch")).toBe(0);
-  expect(read("specs/orders/service.yaml")).toMatch(/version: 3\.0\.0[\s\S]*version: 2\.0\.0/);
-  expect(read("specs/orders/openapi/orders.openapi.yaml")).toContain("  version: 2.0.0\n");
-  expect(read("mocks/orders.rest.examples.yaml")).toContain("version: 2.0.0");
-  expect(logs.join("\n")).toMatch(/takes a major, whatever --level says/);
+  expect(read("specs/orders/service.yaml")).toMatch(/version: 3\.0\.1/);
+  expect(compatGate("base", null, "specs")).toBe(0);
+  expect(logs.join("\n")).toMatch(/no existing scenario changed/);
+});
+
+test("behaviourChanges: a removed and a renamed scenario read as removed; a Background is behaviour too", () => {
+  const before = "Feature: f\n  Background:\n    Given a\n  Scenario: one\n    Then x\n  Scenario: two\n    Then y\n";
+  const now = "Feature: f\n  Background:\n    Given b\n  Scenario: uno\n    Then x\n";
+  expect(behaviourChanges(before, now)).toEqual([
+    { name: "Background", what: "changed", operations: [] },
+    { name: "one", what: "removed", operations: [] },
+    { name: "two", what: "removed", operations: [] },
+  ]);
+  expect(behaviourChanges(before, before)).toEqual([]);
 });
 
 test("--level must be a level", () => {

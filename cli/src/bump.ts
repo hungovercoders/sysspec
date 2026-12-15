@@ -19,6 +19,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isScalar, parseDocument } from "yaml";
 import { CLASSIFIERS, nextMajorFile, removeTmp, writeTmp } from "./compat.js";
+import { behaviourChanges } from "./features.js";
 import {
   blob,
   contractName,
@@ -147,7 +148,14 @@ export function runBump(
             "leave this file as published; nothing was bumped",
         );
       }
-      const to: Level = isBreaking ? "major" : asked;
+      // An existing scenario changed or removed is existing behaviour
+      // changed: at least a minor, whatever --level says.
+      const behaviour =
+        kind === "feature" && behaviourChanges(baseText, readFileSync(full, "utf-8")).length > 0;
+      if (behaviour && asked === "patch") {
+        console.log(`behaviour changed: ${full} takes at least a minor`);
+      }
+      const to: Level = isBreaking ? "major" : behaviour && asked === "patch" ? "minor" : asked;
       if (isBreaking && asked !== "major") {
         console.log(`breaking: ${full} takes a major, whatever --level says`);
       }

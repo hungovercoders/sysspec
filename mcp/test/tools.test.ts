@@ -335,6 +335,67 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.note).toContain("payments");
   });
 
+  test("impact_of_an_operation_lists_exactly_its_tagged_scenarios", async () => {
+    const http: any = await impact(source, { service: "orders", operation: "get_order_v4" });
+    expect(http).toMatchObject({ kind: "http", method: "GET", path: "/v4/orders/{order_id}" });
+    expect(http.features).toEqual([
+      {
+        path: "features/place-order.feature",
+        scenarios: ["An order can be fetched by its id", "Fetching an unknown order returns 404"],
+      },
+    ]);
+    const event: any = await impact(source, { service: "orders", operation: "publish_order_placed_v2" });
+    expect(event).toMatchObject({
+      kind: "event",
+      action: "send",
+      channel: "orders.placed.v2",
+      messages: ["order_placed_v2"],
+      consumed_by: ["payments"],
+    });
+    expect(event.features[0].scenarios).toContain("Order events are CloudEvents envelopes");
+    expect(event.features[0].scenarios).not.toContain("Fetching an unknown order returns 404");
+    await expect(impact(source, { service: "orders", operation: "nope_v1" })).rejects.toThrow(
+      /No operation 'nope_v1'.*get_order_v4/,
+    );
+    await expect(impact(source, { service: "orders", operation: "get_order_v4", message: "x" })).rejects.toThrow(
+      /exactly one/,
+    );
+  });
+
+  test("impact_of_a_message_names_its_operations_and_their_scenarios", async () => {
+    const out: any = await impact(source, { service: "orders", message: "order_cancelled_v2" });
+    expect(out.operations).toEqual(["publish_order_cancelled_v2"]);
+    expect(out.scenarios[0].scenarios).toEqual([
+      "Cancellation is a CloudEvents envelope too",
+      "An order is only cancelled for a declared reason",
+    ]);
+  });
+
+  test("get_acceptance_criteria_by_operation_is_exact", async () => {
+    const out: any = await getAcceptanceCriteria(source, { service: "orders", operation: "get_order_v4" });
+    expect(out.features).toHaveLength(1);
+    expect(out.features[0].matched.map((m: any) => m.name)).toEqual([
+      "An order can be fetched by its id",
+      "Fetching an unknown order returns 404",
+    ]);
+    expect(out.features[0].matched[0].operations).toEqual(["get_order_v4"]);
+    const names: any = await getAcceptanceCriteria(source, {
+      service: "orders",
+      operation: "get_order_v4",
+      names_only: true,
+    });
+    expect(names.features[0].scenarios).toHaveLength(2);
+    const narrowed: any = await getAcceptanceCriteria(source, {
+      service: "orders",
+      operation: "get_order_v4",
+      scenario: "unknown",
+    });
+    expect(narrowed.features[0].matched.map((m: any) => m.name)).toEqual(["Fetching an unknown order returns 404"]);
+    await expect(
+      getAcceptanceCriteria(source, { service: "orders", operation: "nope_v1" }),
+    ).rejects.toThrow(/No scenario tagged @operation:nope_v1.*place_order_v4/);
+  });
+
   test("impact_of_a_column_follows_odcs_relationships_across_services", async () => {
     const out: any = await impact(source, { service: "orders", column: "order_placed_events.order_id" });
     const found = out.relationships.map((r: any) => `${r.service}:${r.id}`);

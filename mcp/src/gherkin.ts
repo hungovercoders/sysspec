@@ -1,6 +1,9 @@
 export interface Scenario {
   name: string;
   gherkin: string;
+  /** The operations the scenario is tagged with (`@operation:<id>`), its
+   * Feature's tags included: the exact link from a sentence to a contract. */
+  operations: string[];
   /** For a scenario inside a Rule: the Rule line, its description and
    * its Background - context the scenario needs, like the file header. */
   rule?: string;
@@ -37,6 +40,22 @@ function docstringLines(lines: string[]): boolean[] {
     if (stripped && !stripped.startsWith("#")) lastStep = STEP_RE.test(stripped);
   }
   return data;
+}
+
+/** The operation ids on the tag lines of a block of Gherkin - tag lines
+ * only, so an `@operation:` in a comment or a step is not a tag. */
+export function operationTags(block: string): string[] {
+  const ids: string[] = [];
+  for (const line of block.split("\n")) {
+    const stripped = line.trim();
+    if (!stripped.startsWith("@")) {
+      // Tags come before the keyword line; past it, nothing is a tag.
+      if (stripped && !stripped.startsWith("#")) break;
+      continue;
+    }
+    for (const m of stripped.matchAll(/@operation:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids;
 }
 
 /** Split a .feature file into (header, scenarios). The header is
@@ -94,10 +113,18 @@ export function splitGherkin(text: string): { header: string; scenarios: Scenari
       if (!rule || rule.end !== null) closeRunning(blockStart(i));
     }
   }
+  const header = text_(0, headerEnd);
+  const featureTags = operationTags(header);
   return {
-    header: text_(0, headerEnd),
+    header,
     scenarios: spans.map((s) => {
-      const out: Scenario = { name: s.name, gherkin: text_(s.start, s.end) };
+      const gherkin = text_(s.start, s.end);
+      const own = operationTags(gherkin);
+      const out: Scenario = {
+        name: s.name,
+        gherkin,
+        operations: [...featureTags, ...own.filter((id) => !featureTags.includes(id))],
+      };
       if (s.rule !== undefined) out.rule = s.rule;
       return out;
     }),

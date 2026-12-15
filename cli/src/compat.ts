@@ -18,6 +18,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse, stringify } from "yaml";
+import { behaviourChanges } from "./features.js";
 import { ASYNCAPI_CLI, DATACONTRACT_CLI } from "./pins.js";
 import {
   blob,
@@ -25,6 +26,7 @@ import {
   majorOf,
   mergeBase,
   missingBase,
+  parseSemver,
   renamedSince,
   run,
   splitLines,
@@ -256,6 +258,38 @@ export function runGate(
         console.log(`new artifact, nothing to compare: ${full}`);
         continue;
       }
+      if (kind === "feature") {
+        // No schema changed, but a stated rule did: existing behaviour
+        // changed. Whether a consumer can observe it - and so whether it
+        // is a major - is a person's call, made in the open; less than a
+        // minor says nothing happened.
+        const changes = behaviourChanges(baseText, readFileSync(full, "utf-8"));
+        if (changes.length === 0) {
+          console.log(`no existing scenario changed: ${full}`);
+          continue;
+        }
+        checked += 1;
+        const versionBefore = before.get(was.slice(serviceDir.length + 1))?.[1] ?? null;
+        const list = changes
+          .map(
+            (c) =>
+              `    ${c.what}: ${c.name}` +
+              (c.operations.length ? ` (${c.operations.join(", ")})` : " (no operation tagged)"),
+          )
+          .join("\n");
+        const a = parseSemver(versionBefore ?? "");
+        const b = parseSemver(versionNow ?? "");
+        const atLeastMinor = !a || !b || b.core[0] > a.core[0] || (b.core[0] === a.core[0] && b.core[1] > a.core[1]);
+        if (atLeastMinor) {
+          console.log(`existing behaviour changed (${versionBefore} -> ${versionNow}): ${full}\n${list}`);
+        } else {
+          failures.push(
+            `${full}: existing behaviour changed, which needs at least a minor bump ` +
+              `(version ${versionBefore} -> ${versionNow}); a major if a consumer can observe it\n${list}`,
+          );
+        }
+        continue;
+      }
       const classify = CLASSIFIERS[kind];
       if (classify === undefined) {
         console.log(`unclassified (${kind}) - version gate only: ${full}`);
@@ -312,7 +346,7 @@ export function runGate(
 
   if (failures.length) {
     console.error(
-      "\nBreaking contract changes without a major bump:\n  " + failures.join("\n  "),
+      "\nContract changes without the bump they need:\n  " + failures.join("\n  "),
     );
     return 1;
   }
