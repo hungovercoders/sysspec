@@ -1,4 +1,5 @@
 ---
+import { elementLinks } from '../lib/specs';
 import type { GherkinStep } from '../lib/specs';
 
 interface Props {
@@ -6,13 +7,20 @@ interface Props {
 }
 const { steps } = Astro.props;
 
-/** Step text split so quoted values and <placeholders> render as code. */
+/** Step text split so quoted values and <placeholders> render as code,
+ * and every name that is a contract element - an operation, a channel, a
+ * message - is a link to it, quoted or not. */
+const NAME = /([A-Za-z_][\w.-]*[A-Za-z0-9_])/;
 const segments = (text: string) =>
-  text.split(/("[^"]*"|<[^<>\s]+>)/).map((part) =>
-    part.startsWith('"') || part.startsWith('<')
-      ? { code: part.replace(/^"|"$/g, '') }
-      : { text: part },
-  );
+  text.split(/("[^"]*"|<[^<>\s]+>)/).flatMap((part) => {
+    if (part.startsWith('"') || part.startsWith('<')) {
+      const code = part.replace(/^"|"$/g, '');
+      return [{ code, href: elementLinks[code] }];
+    }
+    return part
+      .split(NAME)
+      .map((word) => (elementLinks[word] ? { code: word, href: elementLinks[word] } : { text: word }));
+  });
 ---
 <!-- Safari/VoiceOver deliberately drops list semantics from lists styled
      with list-style: none (as .sc-scenario ul is); the explicit role
@@ -41,7 +49,11 @@ const segments = (text: string) =>
       <li>
         <span class={`sc-kw sc-kw--${step.phase}`}>{step.keyword}</span>
         {segments(step.text ?? '').map((s) =>
-          'code' in s ? <code>{s.code}</code> : <>{s.text}</>,
+          'code' in s ? (
+            s.href ? <a href={s.href}><code>{s.code}</code></a> : <code>{s.code}</code>
+          ) : (
+            <>{s.text}</>
+          ),
         )}
       </li>
     );

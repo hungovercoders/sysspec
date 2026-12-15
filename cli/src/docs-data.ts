@@ -38,6 +38,7 @@ import {
   STEP_RE,
   surfaceIndex,
 } from "./docs-gen.js";
+import { scenarios as scenarioTags } from "./features.js";
 import { sloSummary } from "./slo.js";
 import { Exit, pyJson, pyRepr, pySorted, splitLines } from "./util.js";
 
@@ -311,6 +312,10 @@ export function structuredSteps(blockLines: string[]): Dict[] {
       out.push({ keyword, phase, text: rest });
     } else if (line.startsWith("Examples:")) {
       out.push({ heading: "Examples" });
+    } else if (line.startsWith("@")) {
+      // A tag line belongs to the scenario after it, where its
+      // operations are shown; it is not a sentence of this one.
+      continue;
     } else if (line.startsWith("#")) {
       out.push({ comment: line.replace(/^[# ]+/, "") });
     } else {
@@ -323,6 +328,7 @@ export function structuredSteps(blockLines: string[]): Dict[] {
 
 export function featureData(a: Dict, source: string): Dict {
   const [title, description, background, scenarios] = parseFeature(source);
+  const tagged = scenarioTags(source);
   const prose = description.map((line) => line.trim());
   while (prose.length && !prose[0]) prose.shift();
   while (prose.length && !prose[prose.length - 1]) prose.pop();
@@ -330,7 +336,12 @@ export function featureData(a: Dict, source: string): Dict {
     title: title || stem(a.path),
     description: prose,
     background: structuredSteps(background),
-    scenarios: scenarios.map(([t, lines]) => ({ title: t, steps: structuredSteps(lines) })),
+    scenarios: scenarios.map(([t, lines]) => ({
+      title: t,
+      // The operations a scenario is tagged for: what it proves.
+      operations: tagged.get(t)?.operations ?? [],
+      steps: structuredSteps(lines),
+    })),
   };
 }
 

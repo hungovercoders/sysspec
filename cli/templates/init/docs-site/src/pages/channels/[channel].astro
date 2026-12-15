@@ -1,0 +1,156 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Code } from 'astro:components';
+import Mermaid from '../../components/Mermaid.astro';
+import SchemaTable from '../../components/SchemaTable.astro';
+import {
+  allChannels,
+  anchor,
+  channelInContract,
+  scenariosNaming,
+  scenariosProving,
+  serviceByName,
+  slug,
+  withBase,
+} from '../../lib/specs';
+import type { Channel } from '../../lib/specs';
+
+export function getStaticPaths() {
+  return allChannels.map((c) => ({ params: { channel: slug(c.address) }, props: { channel: c } }));
+}
+
+interface Props {
+  channel: Channel;
+}
+const { channel: c } = Astro.props;
+
+// Tagged scenarios prove the publishing operation; any other scenario
+// that names the channel or its message - a consumer's, say - depends on it.
+const proving = c.operation_id ? scenariosProving(c.producer, c.operation_id) : [];
+const naming = scenariosNaming([c.address, ...c.messages.map((m) => m.name)]).filter(
+  (s) => !proving.some((p) => p.href === s.href),
+);
+
+const prettyJson = (payload: unknown): string => {
+  try {
+    return JSON.stringify(JSON.parse(String(payload)), null, 2);
+  } catch {
+    return String(payload);
+  }
+};
+
+const headings = [
+  { depth: 2, slug: 'who', text: 'Who produces and consumes it' },
+  ...c.messages.map((m) => ({ depth: 2, slug: anchor(m.name), text: m.name })),
+  ...(proving.length + naming.length ? [{ depth: 2, slug: 'scenarios', text: 'Scenarios' }] : []),
+  ...(c.examples.length ? [{ depth: 2, slug: 'examples', text: 'Examples' }] : []),
+];
+---
+<StarlightPage
+  frontmatter={{
+    title: c.address,
+    description: c.description || `The ${c.address} channel: its producer, consumers and message.`,
+  }}
+  headings={headings}
+>
+  <p class="sc-page-meta">
+    <span>Channel</span>
+    <span class="sc-sep">·</span>
+    <a href={withBase(`/services/${c.producer}/`)}>{c.producer_title}</a>
+    {c.artifact_version && (
+      <>
+        <span class="sc-sep">·</span>
+        <span class="sc-version">contract v{c.artifact_version}</span>
+      </>
+    )}
+  </p>
+  {c.description && <p class="sc-summary">{c.description}</p>}
+
+  <h2 id="who">Who produces and consumes it</h2>
+  <div class="sc-table-wrap"><table class="sc-table">
+    <tbody>
+      <tr>
+        <th scope="row">Produced by</th>
+        <td>
+          <a href={withBase(`/services/${c.producer}/`)}>{c.producer_title}</a>
+          {c.operation_id && <> · operation <code>{c.operation_id}</code></>}
+        </td>
+      </tr>
+      <tr>
+        <th scope="row">Consumed by</th>
+        <td>
+          {c.consumers.length === 0 && <>No consumer in the specs yet.</>}
+          {c.consumers.map((n, i) => (
+            <>
+              {i > 0 && ', '}
+              <a href={withBase(`/services/${n}/`)}>{serviceByName[n]?.title ?? n}</a>
+            </>
+          ))}
+        </td>
+      </tr>
+      <tr>
+        <th scope="row">Declared in</th>
+        <td><a href={channelInContract(c.address)}><code>{c.artifact_path}</code></a></td>
+      </tr>
+      {(c.bindings ?? []).length > 0 && (
+        <tr>
+          <th scope="row">Bound to</th>
+          <td>{c.bindings!.map((b, i) => <>{i > 0 && ', '}<code>{b}</code></>)}</td>
+        </tr>
+      )}
+    </tbody>
+  </table></div>
+  <Mermaid chart={c.sequence_mermaid} />
+
+  {c.messages.map((m) => (
+    <>
+      <h2 id={anchor(m.name)}>{m.name}</h2>
+      {m.title && <p>{m.title}</p>}
+      {m.description && <p>{m.description}</p>}
+      {m.event_type && (
+        <p class="sc-event-type">
+          Event type <code>{m.event_type}</code>
+          {m.content_type && <> · <code>{m.content_type}</code></>}
+        </p>
+      )}
+      <h3>Payload</h3>
+      <SchemaTable rows={m.data_rows} />
+      {m.envelope_rows.length > 0 && (
+        <details>
+          <summary>Envelope</summary>
+          <SchemaTable rows={m.envelope_rows} />
+        </details>
+      )}
+    </>
+  ))}
+
+  {proving.length + naming.length > 0 && <h2 id="scenarios">Scenarios</h2>}
+  {proving.length > 0 && (
+    <>
+      <p>Proving that it is published:</p>
+      <ul>{proving.map((s) => <li><a href={s.href}>{s.title}</a></li>)}</ul>
+    </>
+  )}
+  {naming.length > 0 && (
+    <>
+      <p>Naming it elsewhere, so depending on it:</p>
+      <ul>
+        {naming.map((s) => (
+          <li><a href={s.href}>{s.title}</a> <span class="sc-opt">· {s.service_title}</span></li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {c.examples.length > 0 && (
+    <>
+      <h2 id="examples">Examples</h2>
+      {c.examples.map((e) => (
+        <>
+          <h3>{e.case}</h3>
+          <Code code={prettyJson(e.payload)} lang="json" />
+        </>
+      ))}
+    </>
+  )}
+</StarlightPage>

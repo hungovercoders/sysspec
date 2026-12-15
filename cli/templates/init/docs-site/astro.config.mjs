@@ -90,6 +90,12 @@ export default defineConfig({
         { label: 'Ask these specs', link: '/ask/' },
         { label: 'Drive an implementation', link: '/implementing/' },
         { label: 'Build a consumer', link: '/consuming/' },
+        // The system by element, not by file: every channel and every
+        // field, wherever it is declared.
+        ...((specs.services ?? []).some((s) => (s.channels ?? []).length)
+          ? [{ label: 'Channels', link: '/channels/' }]
+          : []),
+        { label: 'Fields', link: '/fields/' },
         ...serviceGroups,
       ],
     }),

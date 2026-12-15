@@ -91,14 +91,15 @@
                 "keyword": "Given",
                 "phase": "given",
                 "text": "the customer \"c-1001\" exists"
-              },
-              {
-                "prose": "@operation:place_order_v3 @operation:publish_order_placed_v2"
               }
             ],
             "scenarios": [
               {
                 "title": "A valid order is accepted and its event is guaranteed",
+                "operations": [
+                  "place_order_v3",
+                  "publish_order_placed_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "When",
@@ -124,14 +125,15 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "an \"order_placed_v2\" event is guaranteed to be published for the order"
-                  },
-                  {
-                    "prose": "@operation:place_order_v3 @operation:publish_order_placed_v2"
                   }
                 ]
               },
               {
                 "title": "The order and its event succeed or fail together",
+                "operations": [
+                  "place_order_v3",
+                  "publish_order_placed_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -157,14 +159,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "no order ever exists without its \"order_placed_v2\" event"
-                  },
-                  {
-                    "prose": "@operation:place_order_v3"
                   }
                 ]
               },
               {
                 "title": "Replaying an idempotency key returns the original order",
+                "operations": [
+                  "place_order_v3"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -190,14 +192,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "no second \"order_placed_v2\" event is published"
-                  },
-                  {
-                    "prose": "@operation:place_order_v3"
                   }
                 ]
               },
               {
                 "title": "A conflicting body on a used idempotency key is rejected",
+                "operations": [
+                  "place_order_v3"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -213,14 +215,14 @@
                     "keyword": "Then",
                     "phase": "then",
                     "text": "the response status is 409"
-                  },
-                  {
-                    "prose": "@operation:publish_order_placed_v2"
                   }
                 ]
               },
               {
                 "title": "Order events are CloudEvents envelopes",
+                "operations": [
+                  "publish_order_placed_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "When",
@@ -256,14 +258,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "handlers dedupe on the envelope id, not the natural key"
-                  },
-                  {
-                    "prose": "@operation:publish_order_cancelled_v2"
                   }
                 ]
               },
               {
                 "title": "Cancellation is a CloudEvents envelope too",
+                "operations": [
+                  "publish_order_cancelled_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -284,14 +286,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "its data carries the order_id, cancelled_at and reason"
-                  },
-                  {
-                    "prose": "@operation:publish_order_cancelled_v2"
                   }
                 ]
               },
               {
                 "title": "An order is only cancelled for a declared reason",
+                "operations": [
+                  "publish_order_cancelled_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -340,6 +342,7 @@
               },
               {
                 "title": "A settled payment marks the order paid",
+                "operations": [],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -360,14 +363,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "replaying the same envelope id does not change the order again"
-                  },
-                  {
-                    "prose": "@operation:get_order_v3"
                   }
                 ]
               },
               {
                 "title": "An order can be fetched by its id",
+                "operations": [
+                  "get_order_v3"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -388,14 +391,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "the order carries the order_id, customer_id, status and total_pence"
-                  },
-                  {
-                    "prose": "@operation:get_order_v3"
                   }
                 ]
               },
               {
                 "title": "Fetching an unknown order returns 404",
+                "operations": [
+                  "get_order_v3"
+                ],
                 "steps": [
                   {
                     "keyword": "When",
@@ -406,14 +409,14 @@
                     "keyword": "Then",
                     "phase": "then",
                     "text": "the response status is 404"
-                  },
-                  {
-                    "prose": "@operation:place_order_v3"
                   }
                 ]
               },
               {
                 "title": "Orders must have at least one valid line",
+                "operations": [
+                  "place_order_v3"
+                ],
                 "steps": [
                   {
                     "keyword": "When",
@@ -1678,6 +1681,9 @@
             "scenarios": [
               {
                 "title": "Settlement emits exactly one event",
+                "operations": [
+                  "publish_payment_settled_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -1698,14 +1704,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "the event data amount_pence is 2500"
-                  },
-                  {
-                    "prose": "@operation:publish_payment_settled_v2"
                   }
                 ]
               },
               {
                 "title": "Settlement events are CloudEvents envelopes",
+                "operations": [
+                  "publish_payment_settled_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -1746,14 +1752,14 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "handlers dedupe on the envelope id"
-                  },
-                  {
-                    "prose": "@operation:publish_payment_settled_v2"
                   }
                 ]
               },
               {
                 "title": "Duplicate settlement callbacks are idempotent",
+                "operations": [
+                  "publish_payment_settled_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",
@@ -1769,14 +1775,14 @@
                     "keyword": "Then",
                     "phase": "then",
                     "text": "no second \"payment_settled_v2\" event is published"
-                  },
-                  {
-                    "prose": "@operation:publish_payment_settled_v2"
                   }
                 ]
               },
               {
                 "title": "A reversal after authorisation does not emit settlement",
+                "operations": [
+                  "publish_payment_settled_v2"
+                ],
                 "steps": [
                   {
                     "keyword": "Given",

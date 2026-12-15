@@ -1,0 +1,43 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { allChannels, channelHref, serviceByName, system, withBase } from '../../lib/specs';
+
+const channels = [...allChannels].sort((a, b) => a.address.localeCompare(b.address));
+---
+<StarlightPage
+  frontmatter={{
+    title: 'Channels',
+    description: `Every event channel in ${system.title}: who produces it, who consumes it and what it carries.`,
+  }}
+>
+  <p>
+    Every channel in the system, whichever service declares it. A channel
+    has one producer; anything may consume it.
+  </p>
+  {channels.length === 0 && <p>No service publishes an event yet.</p>}
+  {channels.length > 0 && (
+    <div class="sc-table-wrap"><table class="sc-table">
+      <thead>
+        <tr><th>Channel</th><th>Produced by</th><th>Consumed by</th><th>Carries</th></tr>
+      </thead>
+      <tbody>
+        {channels.map((c) => (
+          <tr>
+            <td><a href={channelHref(c.address)}><code>{c.address}</code></a></td>
+            <td><a href={withBase(`/services/${c.producer}/`)}>{c.producer_title}</a></td>
+            <td>
+              {c.consumers.length === 0 && <span class="sc-opt">no one yet</span>}
+              {c.consumers.map((n, i) => (
+                <>
+                  {i > 0 && ', '}
+                  <a href={withBase(`/services/${n}/`)}>{serviceByName[n]?.title ?? n}</a>
+                </>
+              ))}
+            </td>
+            <td>{c.messages.map((m, i) => <>{i > 0 && ', '}<code>{m.name}</code></>)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+</StarlightPage>
