@@ -22358,7 +22358,7 @@ ${checked} changed spec(s) checked for stated intent.`);
 // src/lint.ts
 var import__ = __toESM(require__2(), 1);
 var import_yaml10 = __toESM(require_dist(), 1);
-import { readFileSync as readFileSync11, statSync as statSync3 } from "fs";
+import { readFileSync as readFileSync11, rmSync as rmSync6, statSync as statSync3, writeFileSync as writeFileSync6 } from "fs";
 import path9 from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
 init_pins();
@@ -22367,10 +22367,47 @@ var DC_RULESET_NAME = ".spectral-datacontracts.yaml";
 var TEMPLATES = path9.join(path9.dirname(fileURLToPath2(import.meta.url)), "..", "templates");
 var DC_RULESET_DEFAULT = path9.join(TEMPLATES, "spectral", "datacontracts.yaml");
 var ODCS_SCHEMA = path9.join(TEMPLATES, "odcs", "odcs-json-schema-v3.2.0.json");
-function spectral(files, ruleset = null) {
-  const args = ["npx", "-y", SPECTRAL_CLI, "lint", ...files, "--fail-severity=warn"];
-  if (ruleset !== null) args.push("--ruleset", ruleset);
-  return run(args, { inherit: true }).status;
+var RULESET_NAME = ".spectral.yaml";
+var HOUSE_RULESETS = {
+  "sysspec:house": path9.join(TEMPLATES, "spectral", "house.yaml"),
+  "sysspec:house-datacontracts": DC_RULESET_DEFAULT
+};
+var RESOLVED_NAME = ".spectral.sysspec-resolved.yaml";
+function resolveRuleset(text) {
+  let found = false;
+  const resolved = text.replace(/(["']?)(sysspec:[a-z-]+)\1/g, (whole, _q, name) => {
+    const file = HOUSE_RULESETS[name];
+    if (file === void 0) {
+      throw new Exit(`${name} is not a ruleset sysspec ships - known: ${Object.keys(HOUSE_RULESETS).join(", ")}`);
+    }
+    found = true;
+    return JSON.stringify(file);
+  });
+  return found ? resolved : null;
+}
+function spectral(files, suiteRuleset, fallback) {
+  let ruleset = fallback;
+  let written = null;
+  if (isFile(suiteRuleset)) {
+    ruleset = suiteRuleset;
+    const resolved = resolveRuleset(
+      // A comment may name the ruleset without extending it.
+      readFileSync11(suiteRuleset, "utf-8").replace(/^\s*#.*$/gm, "")
+    );
+    if (resolved !== null) {
+      written = path9.join(path9.dirname(suiteRuleset), RESOLVED_NAME);
+      writeFileSync6(written, resolved);
+      ruleset = written;
+    }
+  }
+  try {
+    return run(
+      ["npx", "-y", SPECTRAL_CLI, "lint", ...files, "--fail-severity=warn", "--ruleset", ruleset],
+      { inherit: true }
+    ).status;
+  } finally {
+    if (written !== null) rmSync6(written, { force: true });
+  }
 }
 function specs(only, specsDir) {
   const files = [];
@@ -22383,7 +22420,7 @@ function specs(only, specsDir) {
     console.error(`no specs found for '${only || "*"}'`);
     return 1;
   }
-  return spectral(files);
+  return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
 }
 function features(only, specsDir) {
   const dirs = serviceDirs2(specsDir, only).map((d) => path9.join(d, "features")).filter((d) => {
@@ -22450,9 +22487,10 @@ function datacontracts(only, specsDir) {
     }).status;
     if (rc) return rc;
   }
-  const ruleset = isFile(DC_RULESET_NAME) ? DC_RULESET_NAME : DC_RULESET_DEFAULT;
-  console.log(`checking data contract naming against ${ruleset}`);
-  return spectral(files, ruleset);
+  console.log(
+    `checking data contract naming against ${isFile(DC_RULESET_NAME) ? DC_RULESET_NAME : "the default ruleset"}`
+  );
+  return spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT);
 }
 
 // src/manifest-lint.ts
@@ -22615,8 +22653,8 @@ function lintSystem(specsDir) {
     problems.push(`${where}: name must be lower-kebab-case, got ${pyRepr(manifest.name)}`);
   }
   const org = manifest.org;
-  if (org !== void 0 && org !== null && !ORG_RE.test(String(org))) {
-    problems.push(`${where}: org must be reverse-DNS (e.g. com.acme), got ${pyRepr(String(org))}`);
+  if (org !== void 0 && org !== null && !/^\S+$/.test(String(org))) {
+    problems.push(`${where}: org must be a name without spaces (e.g. com.acme), got ${pyRepr(String(org))}`);
   }
   const mcp = manifest.mcp;
   if (mcp !== void 0 && mcp !== null && !MCP_URL_RE.test(String(mcp).trim())) {
@@ -22945,7 +22983,7 @@ function runLint(only, specsDir) {
 // src/scaffold.ts
 init_pins();
 init_util();
-import { chmodSync as chmodSync2, mkdirSync as mkdirSync3, readdirSync as readdirSync8, readFileSync as readFileSync13, statSync as statSync4, writeFileSync as writeFileSync6 } from "fs";
+import { chmodSync as chmodSync2, mkdirSync as mkdirSync3, readdirSync as readdirSync8, readFileSync as readFileSync13, statSync as statSync4, writeFileSync as writeFileSync7 } from "fs";
 import path11 from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var RENAMES = {
@@ -22993,7 +23031,7 @@ function copy(node, target, subs, rel = "") {
         text = text.replaceAll(key, value);
       }
       mkdirSync3(path11.dirname(out), { recursive: true });
-      writeFileSync6(out, text);
+      writeFileSync7(out, text);
       chmodSync2(out, statSync4(source).mode & 511);
       written.push(out);
     }

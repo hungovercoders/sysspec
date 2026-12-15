@@ -260,6 +260,7 @@ tasks:
       - task: check:cli:dist
       - task: test:cli
       - task: check:init
+      - task: check:conventions
       - task: check:null
 
   ci:mcp:
@@ -301,6 +302,30 @@ tasks:
         $sysspec check version --allow-missing-base
         $sysspec docs data
         $sysspec docs diagrams
+        cd / && rm -rf "$tmp"
+
+  check:conventions:
+    desc: The gates hold the dialect, not the house's preferences - a suite with other conventions passes them all, and fails the house rules it does not take
+    cmds:
+      - |
+        tmp=$(mktemp -d)
+        sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
+        cp -r {{.ROOT_DIR}}/cli/test/fixtures/other-conventions/. "$tmp"
+        cd "$tmp"
+        git init -q . && git -c user.email=ci@example.com -c user.name=ci commit -q --allow-empty -m "chore: empty"
+        git branch -f base
+        git add -A && git -c user.email=ci@example.com -c user.name=ci commit -qm "feat: the ledger"
+        $sysspec lint specs
+        $sysspec lint features
+        $sysspec lint manifest
+        $sysspec check version --base base
+        $sysspec check compat --base base
+        $sysspec check intent --base base
+        $sysspec docs data
+        printf 'extends:\n  - sysspec:house\n' > .spectral.yaml
+        if $sysspec lint specs >/dev/null 2>&1; then
+          echo "check:conventions: camelCase contracts passed the house rules"; exit 1
+        fi
         cd / && rm -rf "$tmp"
 
   check:null:

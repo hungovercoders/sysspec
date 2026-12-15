@@ -1,0 +1,54 @@
+openapi: 3.1.0
+info:
+  title: Ledger API
+  version: 1.0.0
+  description: Posting entries to the ledger.
+  contact:
+    name: team-finance
+
+tags:
+  - name: entries
+    description: Ledger entries.
+
+paths:
+  /v1/entries:
+    post:
+      operationId: postEntry_v1
+      summary: Post an entry
+      description: Records an entry against an account.
+      tags: [entries]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryRequest'
+      responses:
+        '201':
+          description: The entry was posted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          description: The entry has no amount, or a currency the ledger does not hold.
+
+components:
+  schemas:
+    EntryRequest:
+      type: object
+      required: [accountId, amount, currencyCode]
+      additionalProperties: false
+      properties:
+        accountId: { type: string }
+        amount: { type: number, multipleOf: 0.01 }
+        currencyCode: { type: string, enum: [GBP, EUR] }
+    Entry:
+      type: object
+      required: [entryId, accountId, amount, currencyCode]
+      additionalProperties: false
+      properties:
+        entryId: { type: string }
+        accountId: { type: string }
+        amount: { type: number, multipleOf: 0.01 }
+        currencyCode: { type: string, enum: [GBP, EUR] }

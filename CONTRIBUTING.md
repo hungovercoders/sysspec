@@ -80,12 +80,15 @@ you do change one deliberately:
    sentence like everything else.
 4. Conventions (channel naming, payload rules, money, idempotency) live in
    `skills/sysspec/SKILL.md`. Attribute names and enumerated values are
-   `lower_snake_case` everywhere. `.spectral.yaml` holds the rules for the
-   specs, and `lint:datacontracts` applies the equivalent ruleset to the
-   ODCS files (neither the JSON Schema nor datacontract-cli has a hook for
-   house rules, so Spectral does that third). A spec suite that wants a
-   different rule for its data contracts overrides the bundled ruleset with
-   its own `.spectral-datacontracts.yaml` at the repo root.
+   `lower_snake_case` everywhere. These are house rules, and they ship
+   as the default rulesets (`cli/templates/spectral/house.yaml` for the
+   specs, `datacontracts.yaml` for ODCS; neither the JSON Schema nor
+   datacontract-cli has a hook for house rules, so Spectral does that
+   third). A suite's `.spectral.yaml` extends them as `sysspec:house`,
+   turns single rules off, or replaces them; `.spectral-datacontracts.yaml`
+   does the same with `sysspec:house-datacontracts`. What the tool needs,
+   the dialect, is in `lint:manifest` and is not configurable.
+   `check:conventions` keeps a suite with other conventions green.
 5. Data contracts are ODCS **3.2** (`apiVersion: v3.2.0`). Declare a
    controlled vocabulary as `enum`, never as a `validValues` quality rule;
    declare foreign keys as `relationships`, which `lint:manifest` resolves

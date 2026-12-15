@@ -1,0 +1,29 @@
+apiVersion: sysspec/v1
+kind: Service
+name: ledger
+title: Ledger
+version: 1.0.0
+domain: Finance
+owner: team-finance
+summary: >
+  Posts entries to the ledger over HTTP and announces each one as a
+  plain JSON event.
+
+artifacts:
+  - kind: openapi
+    path: contracts/openapi.v1.yaml
+    version: 1.0.0
+    summary: Posting an entry.
+
+  - kind: asyncapi
+    path: contracts/asyncapi.v1.yaml
+    version: 1.0.0
+    summary: Entries, as they are posted.
+
+  - kind: feature
+    path: features/post-entry.feature
+    version: 1.0.0
+    summary: Acceptance criteria for posting an entry.
+
+produces:
+  - ledger/entryPosted
