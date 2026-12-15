@@ -126,7 +126,11 @@ direction of every declared version, whether or not its file changed:
   naming rules.
 - `lint manifest` checks manifests ⇄ contracts ⇄ spec graph consistency,
   semver versions, and that feature references resolve to real messages and
-  channels.
+  channels. It also holds the names of
+  [a file per live major](/model/#a-file-per-live-major): the file name and
+  the major of its version, `/v<N>` paths, `_v<N>` operation ids, `_v<M>`
+  messages and their operations, `-v<N>` data contract ids, and that every
+  operation has a scenario tagged `@operation:<id>`.
 
 All four take `--specs-dir` (default `specs`) and `--service <name>` to
 scope to one service.

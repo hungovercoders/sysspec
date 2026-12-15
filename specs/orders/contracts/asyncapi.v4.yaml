@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Orders
-  version: 3.0.0
+  version: 4.0.0
   description: >
     Events emitted by the Orders aggregate as CloudEvents 1.0 structured
     envelopes. Consumers must not assume ordering across channels, only
@@ -17,41 +17,41 @@ info:
 defaultContentType: application/cloudevents+json
 
 channels:
-  orderPlaced:
+  order_placed:
     address: orders.placed.v2
     bindings:
       ws: {}
     messages:
-      OrderPlaced:
-        $ref: '#/components/messages/OrderPlaced'
-  orderCancelled:
+      order_placed_v2:
+        $ref: '#/components/messages/order_placed_v2'
+  order_cancelled:
     address: orders.cancelled.v2
     bindings:
       ws: {}
     messages:
-      OrderCancelled:
-        $ref: '#/components/messages/OrderCancelled'
+      order_cancelled_v2:
+        $ref: '#/components/messages/order_cancelled_v2'
 
 operations:
-  publishOrderPlaced:
+  publish_order_placed_v2:
     action: send
     description: Emitted when an order is accepted and persisted.
     channel:
-      $ref: '#/channels/orderPlaced'
+      $ref: '#/channels/order_placed'
     messages:
-      - $ref: '#/channels/orderPlaced/messages/OrderPlaced'
-  publishOrderCancelled:
+      - $ref: '#/channels/order_placed/messages/order_placed_v2'
+  publish_order_cancelled_v2:
     action: send
     description: Emitted when an order is cancelled, with the reason.
     channel:
-      $ref: '#/channels/orderCancelled'
+      $ref: '#/channels/order_cancelled'
     messages:
-      - $ref: '#/channels/orderCancelled/messages/OrderCancelled'
+      - $ref: '#/channels/order_cancelled/messages/order_cancelled_v2'
 
 components:
   messages:
-    OrderPlaced:
-      name: OrderPlaced
+    order_placed_v2:
+      name: order_placed_v2
       title: Order placed
       payload:
         type: object
@@ -74,8 +74,8 @@ components:
               customer_id: { type: string, format: uuid }
               placed_at: { type: string, format: date-time }
               total_pence: { type: integer, minimum: 0 }
-    OrderCancelled:
-      name: OrderCancelled
+    order_cancelled_v2:
+      name: order_cancelled_v2
       title: Order cancelled
       payload:
         type: object

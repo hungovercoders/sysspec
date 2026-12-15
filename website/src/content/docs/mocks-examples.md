@@ -53,7 +53,7 @@ payload:
 
 ```yaml
 operations:
-  'SEND publishOrderPlaced':
+  'SEND publish_order_placed_v2':
     placed:
       eventMessage:
         payload: |-

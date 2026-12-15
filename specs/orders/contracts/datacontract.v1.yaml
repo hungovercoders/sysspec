@@ -1,8 +1,8 @@
 apiVersion: v3.2.0
 kind: DataContract
-id: orders-events-history
+id: orders-events-history-v1
 name: Order events history
-version: 1.3.0
+version: 1.4.0
 status: active
 domain: Commerce
 tenant: hungovercoders
@@ -63,7 +63,7 @@ schema:
     logicalType: object
     physicalName: order_placed_events
     physicalType: table
-    description: One row per OrderPlaced event on orders.placed.v2.
+    description: One row per order_placed_v2 event on orders.placed.v2.
     properties:
       - name: event_id
         logicalType: string
@@ -124,7 +124,7 @@ schema:
     logicalType: object
     physicalName: order_cancelled_events
     physicalType: table
-    description: One row per OrderCancelled event on orders.cancelled.v2.
+    description: One row per order_cancelled_v2 event on orders.cancelled.v2.
     # Declared, not inferred: a cancellation always refers to an order this
     # record already carries. The catalog draws the ER edge from this.
     relationships:

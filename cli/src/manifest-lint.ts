@@ -27,20 +27,30 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 export { serviceDirs } from "./util.js";
-import { globYaml, isDir, isFile, ORG_RE, pyRepr, pySorted, serviceDirs } from "./util.js";
+import {
+  artifactFiles,
+  contractName,
+  CONTRACT_PREFIX,
+  CONTRACTS_SUBDIR,
+  FEATURES_SUBDIR,
+  isDir,
+  isFile,
+  majorOf,
+  operationTags,
+  ORG_RE,
+  parseSemver,
+  pyRepr,
+  pySorted,
+  serviceDirs,
+} from "./util.js";
 
-const KIND_DIRS: [string, string][] = [
-  ["asyncapi", "asyncapi"],
-  ["openapi", "openapi"],
-  ["data-contract", "data-contracts"],
-  ["feature", "features"],
-];
 const SPEC_SUFFIXES = new Set([".yaml", ".yml", ".feature"]);
 
-// Quoted PascalCase with at least two humps: "OrderPlaced" but not "Placed",
-// "SKU-RED" or "c-1001". Quoted dotted address ending .v<major>.
-const MESSAGE_RE = /"([A-Z][a-z0-9]*(?:[A-Z][a-z0-9]*)+)"/g;
+// A quoted message name, lower_snake_case ending _v<major>:
+// "order_placed_v2". Quoted dotted address ending .v<major>.
+const MESSAGE_RE = /"([a-z][a-z0-9]*(?:_[a-z0-9]+)*_v\d+)"/g;
 const CHANNEL_RE = /"([a-z0-9]+(?:\.[a-z0-9-]+)*\.v\d+)"/g;
+const HTTP_METHODS = ["get", "put", "post", "delete", "patch", "head", "options"];
 
 function readYaml(file: string): Record<string, any> {
   return (parse(readFileSync(file, "utf-8")) ?? {}) as Record<string, any>;
@@ -64,7 +74,7 @@ function messageIndex(
   const own = new Map<string, Set<string>>();
   for (const d of dirs) {
     const names = new Set<string>();
-    for (const spec of globYaml(path.join(d, "asyncapi"))) {
+    for (const spec of artifactFiles(d, "asyncapi")) {
       const doc = readYaml(spec);
       for (const name of Object.keys(doc.components?.messages ?? {})) names.add(name);
       for (const channel of Object.values(doc.channels ?? {}) as any[]) {
@@ -252,6 +262,122 @@ export function lintSystem(specsDir: string): string[] {
   return problems;
 }
 
+/** The CloudEvents type a message's payload fixes (`type: { const }`),
+ * looked for in the payload, its allOf members and local $refs. */
+function eventType(doc: Record<string, any>, schema: any, depth = 0): string | undefined {
+  if (!schema || typeof schema !== "object" || depth > 6) return undefined;
+  if (typeof schema.$ref === "string" && schema.$ref.startsWith("#/")) {
+    const target = schema.$ref
+      .slice(2)
+      .split("/")
+      .reduce((node: any, key: string) => node?.[key], doc);
+    return eventType(doc, target, depth + 1);
+  }
+  const direct = schema.properties?.type?.const;
+  if (typeof direct === "string") return direct;
+  for (const member of Array.isArray(schema.allOf) ? schema.allOf : []) {
+    const found = eventType(doc, member, depth + 1);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** What the dialect asks of one contract file beyond its own format: the
+ * names that let two majors of it live side by side. Returns the problems
+ * and the operation ids the file declares. */
+export function dialectProblems(
+  kind: string,
+  rel: string,
+  version: unknown,
+  doc: Record<string, any>,
+): { problems: string[]; operations: string[] } {
+  const problems: string[] = [];
+  const operations: string[] = [];
+  const prefix = CONTRACT_PREFIX[kind];
+  const named = contractName(kind, rel);
+  if (!named) {
+    problems.push(
+      `${rel} is not a contract's path: a contract is ${CONTRACTS_SUBDIR}/${prefix}.v<major>.yaml ` +
+        `(or ${prefix}.<name>.v<major>.yaml), the major of the version it declares`,
+    );
+  }
+  const semver = parseSemver(String(version ?? ""));
+  if (named && semver && semver.core[0] !== named.major) {
+    problems.push(
+      `${rel} declares version ${version}; a file holds one major, so it is ` +
+        `${rel.replace(/\.v\d+\.yaml$/, `.v${semver.core[0]}.yaml`)}, or its version is ${named.major}.x.x`,
+    );
+  }
+  const major = named?.major ?? (semver ? semver.core[0] : null);
+
+  if (kind === "openapi") {
+    const base = `/v${major}`;
+    for (const [route, item] of Object.entries<Record<string, any>>(doc.paths ?? {})) {
+      if (major !== null && route !== base && !route.startsWith(`${base}/`)) {
+        problems.push(`${rel}: path ${route} does not start ${base}/ - each major is served under its own prefix`);
+      }
+      for (const method of HTTP_METHODS.filter((m) => item?.[m])) {
+        const id = item[method].operationId;
+        if (typeof id !== "string" || !id) {
+          problems.push(`${rel}: ${method.toUpperCase()} ${route} has no operationId`);
+          continue;
+        }
+        operations.push(id);
+        if (major !== null && !id.endsWith(`_v${major}`)) {
+          problems.push(
+            `${rel}: operationId ${id} does not end _v${major} ` +
+              `(${id.replace(/_v\d+$/, "")}_v${major}) - it names a handler and a tag beside other majors'`,
+          );
+        }
+      }
+    }
+  }
+
+  if (kind === "asyncapi") {
+    const messages: Record<string, any> = doc.components?.messages ?? {};
+    const majorOfMessage = (name: string): string | undefined => {
+      const type = eventType(doc, messages[name]?.payload);
+      return type === undefined ? undefined : /\.v(\d+)$/.exec(type)?.[1];
+    };
+    for (const name of Object.keys(messages)) {
+      const m = majorOfMessage(name);
+      if (m !== undefined && !name.endsWith(`_v${m}`)) {
+        problems.push(
+          `${rel}: message ${name} has a type ending .v${m}, so its name ends _v${m} ` +
+            `(${name.replace(/_v\d+$/, "")}_v${m})`,
+        );
+      }
+    }
+    for (const [id, op] of Object.entries<Record<string, any>>(doc.operations ?? {})) {
+      operations.push(id);
+      const majors = new Set<string>();
+      for (const ref of Array.isArray(op?.messages) ? op.messages : []) {
+        const name = String(ref?.$ref ?? "").split("/").pop() ?? "";
+        const m = majorOfMessage(name);
+        if (m !== undefined) majors.add(m);
+      }
+      if (majors.size > 1) {
+        problems.push(
+          `${rel}: operation ${id} carries messages of more than one version ` +
+            `(${[...majors].map((m) => `v${m}`).join(", ")}); give each version an operation of its own`,
+        );
+      }
+      const [m] = majors;
+      if (majors.size === 1 && !id.endsWith(`_v${m}`)) {
+        problems.push(
+          `${rel}: operation ${id} carries v${m} messages, so its name ends _v${m} ` +
+            `(${id.replace(/_v\d+$/, "")}_v${m})`,
+        );
+      }
+    }
+  }
+
+  if (kind === "data-contract" && major !== null && !String(doc.id ?? "").endsWith(`-v${major}`)) {
+    problems.push(`${rel}: id ${pyRepr(String(doc.id ?? ""))} does not end -v${major}`);
+  }
+  return { problems, operations };
+}
+
 function lintService(
   serviceDir: string,
   producedBy: Map<string, Set<string>>,
@@ -283,11 +409,32 @@ function lintService(
   let sent = new Set<string>();
   let received = new Set<string>();
 
+  // Operation ids across every contract of the service: each names one
+  // handler and one tag, so each is declared once.
+  const operationIds = new Map<string, { kind: string; path: string }>();
+
   for (const a of artifacts) {
     const file = path.join(serviceDir, a.path);
     if (!isFile(file)) {
       problems.push(`${name}: declared artifact missing on disk: ${a.path}`);
       continue;
+    }
+    if (a.kind === "feature" && !String(a.path).startsWith(`${FEATURES_SUBDIR}/`)) {
+      problems.push(`${name}: ${a.path} is a feature, so it is kept under ${FEATURES_SUBDIR}/`);
+    }
+    if (a.kind in CONTRACT_PREFIX) {
+      const found = dialectProblems(a.kind, a.path, a.version, readYaml(file));
+      for (const problem of found.problems) problems.push(`${name}: ${problem}`);
+      for (const id of found.operations) {
+        const first = operationIds.get(id);
+        if (first === undefined) {
+          operationIds.set(id, a);
+          // An event two AsyncAPI majors both carry is one operation, held in
+          // both; any other repeat is two things under one name.
+        } else if (!(a.kind === "asyncapi" && first.kind === "asyncapi" && first.path !== a.path)) {
+          problems.push(`${name}: operation ${id} is declared more than once (${first.path}, ${a.path})`);
+        }
+      }
     }
     if (a.kind === "asyncapi" || a.kind === "openapi") {
       const doc = readYaml(file);
@@ -316,14 +463,24 @@ function lintService(
     }
   }
 
-  for (const [kind, subdir] of KIND_DIRS) {
+  for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR]) {
     const dir = path.join(serviceDir, subdir);
     if (!isDir(dir)) continue;
     for (const f of readdirSync(dir).sort()) {
       const rel = path.join(subdir, f);
       if (SPEC_SUFFIXES.has(path.extname(f)) && !declared.has(rel)) {
-        problems.push(`${name}: ${kind} file on disk but not in manifest: ${rel}`);
+        problems.push(`${name}: file on disk but not in manifest: ${rel}`);
       }
+    }
+  }
+  // Where contracts were kept before contracts/: read from nowhere now, so said loudly.
+  for (const old of ["asyncapi", "openapi", "data-contracts"]) {
+    const dir = path.join(serviceDir, old);
+    if (isDir(dir) && readdirSync(dir).some((f) => SPEC_SUFFIXES.has(path.extname(f)))) {
+      problems.push(
+        `${name}: ${old}/ is not read: contracts are kept in ${CONTRACTS_SUBDIR}/, a file per major ` +
+          "(openapi.v<N>.yaml, asyncapi.v<N>.yaml, datacontract.v<N>.yaml)",
+      );
     }
   }
 
@@ -369,14 +526,29 @@ function lintService(
   }
   const allowedChannels = new Set([...produces, ...consumes]);
 
-  const featuresDir = path.join(serviceDir, "features");
+  const featuresDir = path.join(serviceDir, FEATURES_SUBDIR);
   const featureFiles = isDir(featuresDir)
     ? readdirSync(featuresDir)
         .filter((f) => f.endsWith(".feature"))
         .sort()
     : [];
+  // Every operation is covered by a scenario tagged with it, and every
+  // tag names an operation this service declares.
+  const tagged = new Set<string>();
   for (const f of featureFiles) {
-    const rel = path.join("features", f);
+    const rel = path.join(FEATURES_SUBDIR, f);
+    for (const id of operationTags(readFileSync(path.join(featuresDir, f), "utf-8"))) {
+      tagged.add(id);
+      if (!operationIds.has(id)) {
+        problems.push(`${name}: ${rel} is tagged @operation:${id}, which no contract of ${name} declares`);
+      }
+    }
+  }
+  for (const id of operationIds.keys()) {
+    if (!tagged.has(id)) problems.push(`${name}: operation ${id} has no scenario tagged @operation:${id}`);
+  }
+  for (const f of featureFiles) {
+    const rel = path.join(FEATURES_SUBDIR, f);
     const text = readFileSync(path.join(featuresDir, f), "utf-8");
     for (const token of pySorted([...findAll(MESSAGE_RE, text)].filter((t) => !allowedMessages.has(t)))) {
       problems.push(

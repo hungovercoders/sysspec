@@ -2,9 +2,9 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Orders API
-  version: 3.2.0
+  version: 4.0.0
 operations:
-  'POST /orders':
+  'POST /v4/orders':
     placed:
       request:
         headers:
@@ -26,7 +26,7 @@ operations:
             "status": "placed",
             "total_pence": 2500
           }
-  'GET /orders/{order_id}':
+  'GET /v4/orders/{order_id}':
     placed:
       request:
         parameters:

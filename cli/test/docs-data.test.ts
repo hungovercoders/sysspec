@@ -44,7 +44,7 @@ test("docs data emits byte-identical specs.json to the golden snapshot", () => {
 });
 
 test("docs data copies raw artifacts under public/specs", () => {
-  const copied = path.join(tmp, "site", "public", "specs", "orders", "openapi", "orders.openapi.yaml");
-  const original = path.join(tmp, "specs", "orders", "openapi", "orders.openapi.yaml");
+  const copied = path.join(tmp, "site", "public", "specs", "orders", "contracts", "openapi.v3.yaml");
+  const original = path.join(tmp, "specs", "orders", "contracts", "openapi.v3.yaml");
   expect(readFileSync(copied, "utf-8")).toBe(readFileSync(original, "utf-8"));
 });

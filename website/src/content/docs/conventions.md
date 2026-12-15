@@ -23,10 +23,13 @@ linters (`lint:specs`, `lint:datacontracts`, `lint:manifest`), not advisory.
   case-insensitive hyphenated identifiers rather than payload attributes,
   so the Spectral snake_case rule is scoped to path and query parameters
   only.
-- Document-local identifiers keep their own conventions: message names
-  `PascalCase` and past tense (`OrderPlaced`, `PaymentSettled`), channel and
-  operation keys and OpenAPI `operationId`s `camelCase`, channel addresses
-  dotted lowercase.
+- The names two majors of a contract would share are `lower_snake_case`
+  too, and carry their version: OpenAPI `operationId`s end `_v<N>`, the
+  major of their file (`place_order_v4`); AsyncAPI messages are past tense
+  and end `_v<M>`, the major of the event's type (`order_placed_v2`), as
+  do the operations that carry them (`publish_order_placed_v2`). Channel
+  keys are `lower_snake_case`, schema names `PascalCase`, channel
+  addresses dotted lowercase. See [a file per live major](/model/#a-file-per-live-major).
 - Channel addresses: `<service>.<event>.v<major>`, lowercase, dot separated
   (`orders.placed.v2`). The major version lives in the address; minor changes
   never change it.

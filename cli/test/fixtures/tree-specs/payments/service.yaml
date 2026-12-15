@@ -11,19 +11,19 @@ summary: >
 
 artifacts:
   - kind: asyncapi
-    path: asyncapi/payments.asyncapi.yaml
+    path: contracts/asyncapi.v2.yaml
     version: 2.0.0
     gated: true
     summary: Payment lifecycle events.
 
   - kind: data-contract
-    path: data-contracts/payments-daily.odcs.yaml
+    path: contracts/datacontract.daily.v1.yaml
     version: 1.0.0
     gated: true
     summary: Daily settled-payments table for finance reconciliation.
 
   - kind: data-contract
-    path: data-contracts/payments-events.odcs.yaml
+    path: contracts/datacontract.events.v1.yaml
     version: 1.3.0
     gated: true
     summary: Append-only historical record of the settlement events.

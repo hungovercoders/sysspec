@@ -18,7 +18,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse, stringify } from "yaml";
 import { asyncapiChanges, removeTmp, writeTmp } from "./compat.js";
-import { blob, git, isDigits, mergeBase, missingBase, run, splitLines } from "./util.js";
+import {
+  blob,
+  git,
+  isDigits,
+  mergeBase,
+  missingBase,
+  renamedSince,
+  run,
+  splitLines,
+} from "./util.js";
 import { listManifests, manifestVersions } from "./versioning.js";
 
 const BACKTICK = /`([^`]+)`/g;
@@ -239,6 +248,7 @@ export function runGate(
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
 
   const failures: string[] = [];
   let checked = 0;
@@ -265,7 +275,8 @@ export function runGate(
       const extract = ADDED[kind];
       if (!changed.has(full) || extract === undefined) continue;
       checked += 1;
-      const baseText = blob(mb, full) ?? emptyBase(kind, readFileSync(full, "utf-8"));
+      const baseText =
+        blob(mb, moved.get(full) ?? full) ?? emptyBase(kind, readFileSync(full, "utf-8"));
       const baseFile = writeTmp(baseText, path.extname(rel));
       let tokens: string[];
       try {

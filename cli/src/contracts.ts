@@ -27,7 +27,7 @@ import { parse } from "yaml";
 import * as mocks from "./mocks.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS } from "./pins.js";
-import { compareVersions, Exit, globYaml, isDir, isFile, parseSemver, run } from "./util.js";
+import { artifactFiles, compareVersions, Exit, isDir, isFile, parseSemver, run } from "./util.js";
 
 export const CONTRACTS_DIR = ".contracts";
 const IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
@@ -269,10 +269,10 @@ interface Surface {
 }
 
 function surface(specs: string, opts: VerifyOptions): Surface {
-  const openapi = globYaml(path.join(specs, "openapi"));
+  const openapi = artifactFiles(specs, "openapi");
   const docs = (files: string[]) =>
     files.map((f) => (parse(readFileSync(f, "utf-8")) ?? {}) as Record<string, any>);
-  const asyncDocs = docs(globYaml(path.join(specs, "asyncapi")));
+  const asyncDocs = docs(artifactFiles(specs, "asyncapi"));
   const mockPath = (doc: Record<string, any>) => {
     const [title, version] = mocks.info(doc);
     return `${title.replaceAll(" ", "+")}/${version}`;

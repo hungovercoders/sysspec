@@ -7,7 +7,7 @@ import Ajv from "ajv/dist/2019.js";
 import { parse } from "yaml";
 import { serviceDirs } from "./mocks.js";
 import { DATACONTRACT_CLI, GHERKIN_LINT, SPECTRAL_CLI } from "./pins.js";
-import { globYaml, isFile, run } from "./util.js";
+import { artifactFiles, isFile, run } from "./util.js";
 
 // The data-contract gate is three checks over the same files, because no
 // one tool does the job:
@@ -40,7 +40,7 @@ export function specs(only: string | null, specsDir: string): number {
   const files: string[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     for (const kind of ["asyncapi", "openapi"]) {
-      files.push(...globYaml(path.join(d, kind)));
+      files.push(...artifactFiles(d, kind));
     }
   }
   if (files.length === 0) {
@@ -112,7 +112,7 @@ export function validateOdcs(files: string[]): number {
 export function datacontracts(only: string | null, specsDir: string): number {
   const files: string[] = [];
   for (const d of serviceDirs(specsDir, only)) {
-    files.push(...globYaml(path.join(d, "data-contracts")));
+    files.push(...artifactFiles(d, "data-contract"));
   }
   if (files.length === 0) {
     console.log(`no data contracts for '${only || "*"}'`);

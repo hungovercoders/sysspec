@@ -46,9 +46,9 @@ const contract = (property: string) =>
 describe("odcs schema validation", () => {
   test("the shipped contracts satisfy the vendored schema", () => {
     for (const file of [
-      "orders/data-contracts/orders-events.odcs.yaml",
-      "payments/data-contracts/payments-events.odcs.yaml",
-      "payments/data-contracts/payments-daily.odcs.yaml",
+      "orders/contracts/datacontract.v1.yaml",
+      "payments/contracts/datacontract.events.v1.yaml",
+      "payments/contracts/datacontract.daily.v1.yaml",
     ]) {
       const source = path.join(here, "..", "..", "specs", file);
       expect(check(readFileSync(source, "utf-8")), file).toEqual([]);

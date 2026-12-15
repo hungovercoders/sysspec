@@ -36,7 +36,7 @@ Every `get_artifact` response tells you which class it is. Believe it.
    - `get_acceptance_criteria(service, names_only=true)` for the scenario
      index; then `scenario="..."` or `path="..."` for just the ones you
      need. Omit all filters only when implementing the whole service.
-   - `get_operation(service, operation_id="placeOrder")` for one REST
+   - `get_operation(service, operation_id="place_order_v4")` for one REST
      operation with its request and responses resolved inline
    - `get_data_contract(service, table="...")` for one table of a data
      contract as columns, enums and relationships; without `table` it
@@ -84,10 +84,25 @@ and the scenario wins on behaviour. Raise the conflict either way.
   (`contract-*-snake-case` in `.spectral.yaml`) and a Spectral ruleset over
   the ODCS files, which `lint:datacontracts` runs alongside the vendored
   ODCS 3.2 JSON Schema and datacontract-cli.
-- Document-local identifiers are *not* attributes and keep their own
-  conventions: message names `PascalCase`, channel and operation keys and
-  OpenAPI `operationId`s `camelCase`, channel addresses dotted lowercase.
-  Nor are free-form string values gated. A `const` like
+- **A contract is a file per live major**:
+  `contracts/openapi.v<N>.yaml`, `asyncapi.v<N>.yaml`,
+  `datacontract.v<N>.yaml` (a second of a kind takes a name,
+  `datacontract.daily.v1.yaml`), N the major of the version the file
+  declares. What two majors would share a name in carries the version:
+  paths start `/v<N>`, `operationId`s are `lower_snake_case` ending `_v<N>`
+  (`place_order_v4`), a message and its operations end `_v<M>`, the major
+  of the event's type, and an ODCS `id` ends `-v<N>`. Channel keys are
+  `lower_snake_case`, schema names `PascalCase`, channel addresses dotted
+  lowercase. `lint:manifest` and Spectral hold all of it.
+- **A breaking change is a new file beside the old one**
+  (`openapi.v5.yaml`), never a major bumped in place; the old major stays
+  as published until it is retired, and removing it is a major of the
+  service. `sysspec bump` refuses to bump a breaking change and says which
+  file to make.
+- **Every operation has a scenario tagged `@operation:<id>`**, HTTP and
+  event alike, and every tag names a real operation. Tag a scenario with
+  each operation it exercises.
+- Free-form string values are not gated. A `const` like
   `com.hungovercoders.orders.placed.v2` or `application/json` is an
   identifier, and only `enum` members are treated as a controlled
   vocabulary.
@@ -103,8 +118,10 @@ and the scenario wins on behaviour. Raise the conflict either way.
   `additionalProperties: false` and an explicit `required`.
 - Money is an integer in minor units, suffixed `_pence`. Never a float.
 - Identifiers are `format: uuid`. Timestamps `format: date-time`, UTC.
-- Message names are `PascalCase`, past tense (`OrderPlaced`,
-  `PaymentSettled`).
+- Message names are `lower_snake_case`, past tense, ending `_v<M>`, the
+  major of the event's type (`order_placed_v2`, `payment_settled_v2`); the
+  operation that publishes one is `publish_<message>`
+  (`publish_order_placed_v2`).
 - Delivery is at-least-once; handlers dedupe on the envelope `id`. The
   natural key in `data` (`order_id`, `payment_id`) identifies the aggregate,
   not the event.

@@ -140,17 +140,22 @@ the lock or the checkout by hand.
 
 The contracts land under `.contracts/specs/orders/`:
 
-- `openapi/*.yaml` holds the synchronous interface, its paths, status
-  codes and schemas
-- `asyncapi/*.yaml` holds the events produced and consumed, their channels,
-  envelopes and payloads
+- `contracts/openapi.v<N>.yaml` holds the synchronous interface of one
+  major, its paths (under `/v<N>`), status codes and schemas
+- `contracts/asyncapi.v<N>.yaml` holds the events produced and consumed,
+  their channels, envelopes and payloads
+- `contracts/datacontract*.v<N>.yaml` holds the data products the service
+  must expose
 - `features/*.feature` holds the acceptance criteria, and every scenario
-  must pass, bound
-- `data-contracts/*.yaml` holds the data products the service must expose
+  must pass, bound. Each is tagged `@operation:<id>` with the operations
+  it exercises, which is also how you name the handler for each
+
+A service may keep more than one major of a contract live at once; an
+implementation serves every file that is there.
 
 In interactive sessions, also use the `sysspec` MCP tools to explore.
 `list_services()`, `get_service(orders)`, `get_acceptance_criteria(orders)`,
-`get_message_schema(orders, OrderPlaced)` and `trace_channel(<address>)`
+`get_message_schema(orders, order_placed_v2)` and `trace_channel(<address>)`
 will tell you what exists and who you would break. Everything you build and
 everything CI runs still resolves against the fetched files, never a
 remembered copy.
@@ -214,7 +219,7 @@ schemathesis run on the host); `REST_ENDPOINT`/`ASYNC_ENDPOINT` are how the
 container, so a service on the host is `host.docker.internal`, and the
 `ASYNC_ENDPOINT` scheme is your chosen transport from the interview. For a
 WebSocket endpoint the CLI appends `/<operation>` for each send
-operation's test (`.../events/publishOrderPlaced`, ...), so each operation
+operation's test (`.../events/publish_order_placed_v2`, ...), so each operation
 is validated on its own path. Either serve each channel at a path naming
 its operation or channel address, or ignore the path and send everything.
 Broker endpoints (`kafka://`, `mqtt://`, `amqp://`) are used verbatim, so

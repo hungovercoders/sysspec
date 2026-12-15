@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.2.0",
+  version: "1.2.1",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -30271,7 +30271,7 @@ async function getArtifact(source, args) {
     total_bytes: totalBytes
   };
   if (truncated) {
-    out.note = `Truncated at ${max_bytes} of ${totalBytes} bytes. Narrow with section= (e.g. '/components/messages/OrderPlaced', '/paths/~1orders/post') or raise max_bytes.`;
+    out.note = `Truncated at ${max_bytes} of ${totalBytes} bytes. Narrow with section= (e.g. '/components/messages/order_placed_v2', '/paths/~1orders/post') or raise max_bytes.`;
   }
   return out;
 }
@@ -31111,7 +31111,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "search_specs",
     {
-      description: "Search artifact contents (and service manifests) across services.\n\nRanked: every word of the query counts, camelCase and snake_case are\nsplit, so 'order placed' finds OrderPlaced and orders.placed.v2, and\nexact matches lead. Returns matching lines only (each capped at 200\nchars) with a score and, in YAML files, the JSON pointer of the line \u2014\npass it to get_artifact(section=...). Narrow with kind= (asyncapi,\nopenapi, data-contract, feature, doc, manifest) and service=; raise\nlimit (max 100) only if truncated is true and you need more.",
+      description: "Search artifact contents (and service manifests) across services.\n\nRanked: every word of the query counts, camelCase and snake_case are\nsplit, so 'order placed' finds order_placed_v2 and orders.placed.v2, and\nexact matches lead. Returns matching lines only (each capped at 200\nchars) with a score and, in YAML files, the JSON pointer of the line \u2014\npass it to get_artifact(section=...). Narrow with kind= (asyncapi,\nopenapi, data-contract, feature, doc, manifest) and service=; raise\nlimit (max 100) only if truncated is true and you need more.",
       inputSchema: {
         query: external_exports.string(),
         kind: external_exports.string().nullable().optional(),

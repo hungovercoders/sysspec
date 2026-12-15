@@ -5,9 +5,10 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { constants } from "node:os";
 import path from "node:path";
+import { parse as parseYaml } from "yaml";
 
 /** An error whose message is printed plainly, without a stack trace. */
 export class Exit extends Error {
@@ -387,4 +388,68 @@ export function serviceDirs(specsDir: string): string[] {
     .sort()
     .map((d) => path.join(specsDir, d))
     .filter((d) => isFile(path.join(d, "service.yaml")));
+}
+
+/** The dialect: a service keeps a file per live major of each contract,
+ * `contracts/<prefix>[.<name>].v<N>.yaml`, where N is the major of the
+ * version the file declares. The optional name tells apart two contracts
+ * of one kind (two data products, say). */
+export const CONTRACT_PREFIX: Record<string, string> = {
+  openapi: "openapi",
+  asyncapi: "asyncapi",
+  "data-contract": "datacontract",
+};
+export const CONTRACTS_SUBDIR = "contracts";
+export const FEATURES_SUBDIR = "features";
+
+/** The name and major a contract artifact's path carries, or null when
+ * the path is not the dialect's. */
+export function contractName(
+  kind: string,
+  rel: string,
+): { name: string | null; major: number } | null {
+  const prefix = CONTRACT_PREFIX[kind];
+  if (!prefix) return null;
+  const m = new RegExp(
+    `^${CONTRACTS_SUBDIR}/${prefix}(?:\\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*))?\\.v(0|[1-9][0-9]*)\\.yaml$`,
+  ).exec(rel.split(path.sep).join("/"));
+  return m ? { name: m[1] ?? null, major: Number(m[2]) } : null;
+}
+
+/** The files of one kind a service's manifest declares, in manifest
+ * order, that exist. The manifest, not a directory listing, says what a
+ * service's artifacts are. */
+export function artifactFiles(serviceDir: string, kind: string): string[] {
+  let manifest: Record<string, any>;
+  try {
+    manifest = (parseYaml(readFileSync(path.join(serviceDir, "service.yaml"), "utf-8")) ?? {}) as Record<string, any>;
+  } catch {
+    return [];
+  }
+  const artifacts: any[] = Array.isArray(manifest.artifacts) ? manifest.artifacts : [];
+  return artifacts
+    .filter((a) => a?.kind === kind && typeof a.path === "string")
+    .map((a) => path.join(serviceDir, a.path))
+    .filter(isFile);
+}
+
+/** The operation ids a feature file's scenarios are tagged with
+ * (`@operation:<id>`), read from tag lines only, never from a comment. */
+export function operationTags(feature: string): string[] {
+  return feature
+    .split("\n")
+    .filter((line) => line.trim().startsWith("@"))
+    .flatMap((line) => [...line.matchAll(/@operation:([\w.-]+)/g)].map((m) => m[1]));
+}
+
+/** Files renamed since `ref`, new path -> the path it was published at.
+ * A contract that moved is the same contract: the diff gates hold it to
+ * what was published of it, wherever that was kept. */
+export function renamedSince(ref: string): Map<string, string> {
+  const moved = new Map<string, string>();
+  for (const line of gitLines("diff", "-M", "--name-status", "--diff-filter=R", ref)) {
+    const [, from, to] = line.split("\t");
+    if (from && to) moved.set(to, from);
+  }
+  return moved;
 }

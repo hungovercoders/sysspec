@@ -1,6 +1,6 @@
 apiVersion: v3.2.0
 kind: DataContract
-id: payments-daily-settled
+id: payments-daily-settled-v1
 name: Daily settled payments
 version: 1.0.0
 status: active
@@ -53,7 +53,7 @@ schema:
     relationships:
       - id: derived_from_settlement_event
         from: settled_payments.payment_id
-        to: ./payments-events.odcs.yaml#/schema/payment_settled_events/properties/payment_id
+        to: ./datacontract.events.v1.yaml#/schema/payment_settled_events/properties/payment_id
     properties:
       - name: payment_id
         logicalType: string
@@ -67,7 +67,7 @@ schema:
         required: true
         relationships:
           - id: settles_order
-            to: ../../orders/data-contracts/orders-events.odcs.yaml#/schema/order_placed_events/properties/order_id
+            to: ../../orders/contracts/datacontract.v1.yaml#/schema/order_placed_events/properties/order_id
       - name: settled_at
         logicalType: date
         physicalType: timestamp

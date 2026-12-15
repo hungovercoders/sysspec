@@ -331,7 +331,7 @@ tasks:
         version=$(awk '/^version:/{print $2}' {{.ROOT_DIR}}/specs/orders/service.yaml | tr -d '"')
         printf 'repo: %s\nversion: orders/v%s\nsha: %s\n' "{{.ROOT_DIR}}" "$version" "$(git -C {{.ROOT_DIR}} rev-parse HEAD)" > contracts.lock
         $sysspec fetch
-        suite='curl -fsS "$BASE_URL/orders/11111111-1111-1111-1111-111111111111" | grep -q "\"status\""'
+        suite='curl -fsS "$BASE_URL/v4/orders/11111111-1111-1111-1111-111111111111" | grep -q "\"status\""'
         $sysspec verify --against-mocks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- sh -c "$suite"
         if $sysspec verify --against-mocks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- true; then
           echo "check:verify: a suite that checks nothing was NOT flagged"; exit 1
@@ -356,7 +356,7 @@ tasks:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs mocks load {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
   mocks:watch:
-    desc: 'Watch a mock event channel (CHANNEL=<Title>/<version>/<operation>, e.g. Orders/3.0.0/publishOrderPlaced)'
+    desc: 'Watch a mock event channel (CHANNEL=<Title>/<version>/<operation>, e.g. Orders/4.0.0/publish_order_placed_v2)'
     cmds:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs mocks watch --channel {{.CHANNEL}}
 

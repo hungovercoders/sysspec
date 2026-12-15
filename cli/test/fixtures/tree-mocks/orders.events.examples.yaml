@@ -4,7 +4,7 @@ metadata:
   name: Orders
   version: 3.0.0
 operations:
-  'SEND publishOrderPlaced':
+  'SEND publish_order_placed_v2':
     placed:
       eventMessage:
         payload: |-
@@ -23,7 +23,7 @@ operations:
               "total_pence": 2500
             }
           }
-  'SEND publishOrderCancelled':
+  'SEND publish_order_cancelled_v2':
     cancelled:
       eventMessage:
         payload: |-
