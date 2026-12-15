@@ -16,9 +16,9 @@ const flow = `flowchart TD
     tag["merge to main cuts<br/>&lt;service&gt;/vX.Y.Z"]
   end
   subgraph consumer["Consumer repo (UI, client, downstream system)"]
-    lock["contracts.lock<br/>pins the tag + its commit sha"]
-    fetch["task contracts:fetch<br/>read-only .contracts/ (specs + mocks + cli)"]
-    mocks["task -d .contracts mocks:load<br/>pinned mocks up, fixtures included"]
+    lock["sysspec pin<br/>contracts.lock: the tag + its commit sha"]
+    fetch["sysspec fetch<br/>read-only .contracts/ (specs + mocks)"]
+    mocks["sysspec mocks load<br/>pinned mocks up, fixtures included"]
     build["build<br/>generate types from the fetched specs"]
     verify{"verify against the mocks"}
     done(["consumer satisfies<br/>the pinned surface"])
@@ -64,16 +64,17 @@ const headings = [
   <p>
     The consumer records which released surface it builds against in a
     <code> contracts.lock</code> and fetches it read-only into
-    <code> .contracts/</code>, using the same lock and <code>contracts:fetch</code>
-    the implementation journey uses, mock stack included, so the mocks a
-    consumer sees are versioned by the pin. A consumer may pin more than
-    one service.
+    <code> .contracts/</code>, with the same <code>sysspec pin</code> and
+    <code> sysspec fetch</code> the implementation journey uses, mock
+    examples included, so the mocks a consumer sees are versioned by the
+    pin. A consumer of several services keeps a lock and a directory for
+    each (<code>--lock</code>, <code>--dir</code>).
   </p>
 
   <h2 id="2-stand-up-the-pinned-mocks">2. Stand up the pinned mocks</h2>
-  <pre><code>{`task -d .contracts mocks:load SERVICE=<service>   # stack up + pinned specs loaded
-task -d .contracts mocks:watch CHANNEL=<Title>/<version>/<operation>
-task -d .contracts mocks:down`}</code></pre>
+  <pre><code>{`sysspec mocks load --service <service> --specs-dir .contracts/specs --mocks-dir .contracts/mocks
+sysspec mocks watch --channel <Title>/<version>/<operation>
+sysspec mocks down`}</code></pre>
   <p>
     Point the client at the mocks (title and version come from the spec's
     <code> info</code> block):
@@ -119,10 +120,10 @@ task -d .contracts mocks:down`}</code></pre>
       at-least-once delivery, so this is contract rather than hygiene.
     </li>
     <li>
-      <strong>Falsifiability.</strong> Prove the suite can fail by running it
-      once against the CLI's null service
-      (<code>task -d .contracts null:run …</code>) or, minimally, with the
-      mock stack down, and require zero passes. A check that stays green
+      <strong>Falsifiability.</strong>
+      <code> sysspec verify --against-mocks -- &lt;suite command&gt;</code> runs
+      the suite against the pinned mocks and then against the CLI's null
+      service, where it must fail. A check that stays green
       against a service answering <code>200 {'{}'}</code> to everything
       verifies nothing.
     </li>

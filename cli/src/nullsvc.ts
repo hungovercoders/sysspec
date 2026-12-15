@@ -99,22 +99,19 @@ export function check(results: string): number {
   return 0;
 }
 
-export async function runNull(
+/** Serve the null service and run the suite against it: the suite's exit
+ * code, or null when it could not be run to an end (bind failure, timeout). */
+export async function againstNull(
   port: number,
-  results: string,
   timeout: number,
   cmd: string[],
-): Promise<number> {
-  if (cmd.length === 0) {
-    console.log("null run: no suite command after --");
-    return 1;
-  }
-  rmSync(results, { force: true });
+  env: NodeJS.ProcessEnv = {},
+): Promise<number | null> {
   let server: Server;
   try {
     server = await serve(port);
   } catch {
-    return 1;
+    return null;
   }
   console.log(
     `null service answering 200 {} on http://127.0.0.1:${port}` +
@@ -122,7 +119,10 @@ export async function runNull(
   );
   try {
     const returncode = await new Promise<number | null>((resolve) => {
-      const child = spawn(cmd[0], cmd.slice(1), { stdio: "inherit" });
+      const child = spawn(cmd[0], cmd.slice(1), {
+        stdio: "inherit",
+        env: { ...process.env, ...env },
+      });
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
         resolve(null); // timed out
@@ -141,12 +141,28 @@ export async function runNull(
         `null run: suite exceeded ${timeout}s against the null` +
           " service - likely an event await with no client timeout",
       );
-      return 1;
+      return null;
     }
     console.log(`null run: suite exited ${returncode} (non-zero expected here)`);
+    return returncode;
   } finally {
     server.close();
     server.closeAllConnections?.();
   }
+}
+
+export async function runNull(
+  port: number,
+  results: string,
+  timeout: number,
+  cmd: string[],
+  env: NodeJS.ProcessEnv = {},
+): Promise<number> {
+  if (cmd.length === 0) {
+    console.log("null run: no suite command after --");
+    return 1;
+  }
+  rmSync(results, { force: true });
+  if ((await againstNull(port, timeout, cmd, env)) === null) return 1;
   return check(results);
 }

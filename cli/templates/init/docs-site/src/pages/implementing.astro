@@ -19,10 +19,10 @@ const flow = `flowchart TD
     tag["merge to main cuts<br/>&lt;service&gt;/vX.Y.Z"]
   end
   subgraph impl["Implementation repo"]
-    lock["contracts.lock<br/>pins the tag + its commit sha"]
-    fetch["task contracts:fetch<br/>read-only .contracts/ (specs + mocks + cli)"]
+    lock["sysspec pin<br/>contracts.lock: the tag + its commit sha"]
+    fetch["sysspec fetch<br/>read-only .contracts/ (specs + mocks)"]
     build["build<br/>bind the feature files, strict"]
-    verify{"task contracts:verify"}
+    verify{"sysspec verify"}
     done(["implementation satisfies<br/>the pinned surface"])
   end
   tag -->|"pin the newest tag"| lock
@@ -66,23 +66,23 @@ const headings = [
     A merge to the spec repo's main publishes each changed service as a
     lightweight git tag <code>&lt;service&gt;/v&lt;version&gt;</code>. The
     implementation records which surface it satisfies in a
-    <code> contracts.lock</code> at its root:
+    <code> contracts.lock</code> at its root, written by
+    <code> sysspec pin &lt;service&gt; --repo &lt;owner/specs-repo&gt;</code>:
   </p>
-  <pre><code>{`# contract pin - version is the specs release tag, sha its commit
+  <pre><code>{`# contract pin - version is the spec repo's release tag, sha its commit
+repo: <owner/specs-repo>
 version: <service>/v<version>
 sha: <commit sha of that tag>`}</code></pre>
 
   <h2 id="2-fetch-read-only-never-vendor">2. Fetch read-only, never vendor</h2>
   <p>
-    A <code>contracts:fetch</code> task sparse-checks-out
+    <code>sysspec fetch</code> checks out
     <code> specs/&lt;service&gt;</code> at the pinned <em>sha</em> into a
     write-protected <code>.contracts/</code> directory, along with the spec
-    repo's <code>mocks/</code> and <code>cli/</code>, so the whole toolchain
-    is versioned by the pin. Every run re-fetches, so a local edit cannot
-    survive, and the sha rather than the tag is what gets checked out, so a
-    re-cut tag cannot silently change what you build against. The Microcks mock stack then runs straight from the pin:
-    <code> task -d .contracts mocks:load</code>, nothing copied or
-    installed.
+    repo's <code>mocks/</code> examples. Every fetch replaces what is
+    there, so a local edit cannot survive, and the sha rather than the tag
+    is what gets checked out, so a re-cut tag cannot silently change what
+    you build against.
   </p>
 
   <h2 id="3-build-with-the-specs-in-context-over-mcp">3. Build with the specs in context, over MCP</h2>
@@ -120,22 +120,21 @@ sha: <commit sha of that tag>`}</code></pre>
 
   <h2 id="5-verify-the-definition-of-done">5. Verify (the definition of done)</h2>
   <p>
-    One task, <code>contracts:verify</code>, run with the implementation
-    up. It chains four checks:
+    One command, <code>sysspec verify --base-url … --rest-endpoint … --async-endpoint … -- &lt;suite command&gt;</code>,
+    run with the implementation up. It runs four checks and ends with a
+    verdict for each:
   </p>
   <ol>
     <li>
       <strong>Contract tests.</strong>
-      <code> task -d .contracts contract:test SERVICE=&lt;name&gt; REST_ENDPOINT=… ASYNC_ENDPOINT=…</code>
-      has Microcks replay every spec operation against the running
+      Microcks replays every spec operation against the running
       implementation and validates the real responses and emitted events
       against the schemas.
     </li>
     <li><strong>The bound scenario suite</strong> against the running implementation.</li>
     <li>
       <strong>The negative control.</strong>
-      <code> task -d .contracts null:run …</code> replays the same suite
-      against a null service the CLI serves, answering <code>200 {'{}'}</code>
+      The same suite is replayed against a null service the CLI serves, answering <code>200 {'{}'}</code>
       to every request and emitting no events; red unless zero scenarios
       pass. Strict mode catches unbound steps, this catches bound-but-empty
       ones: a suite is only trustworthy if it is fully red against a
@@ -145,8 +144,8 @@ sha: <commit sha of that tag>`}</code></pre>
     </li>
     <li>
       <strong>Schema fuzz.</strong>
-      <code> uvx schemathesis run .contracts/specs/&lt;name&gt;/openapi/*.yaml --url …</code>
-      for declared-but-unexampled paths.
+      schemathesis against the pinned OpenAPI, for declared-but-unexampled
+      paths.
     </li>
   </ol>
   <p>

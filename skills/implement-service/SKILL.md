@@ -17,9 +17,9 @@ A **new repository**, separate from the spec repo, that looks like this:
 
 ```
 orders-service/
-├── contracts.lock          # which released contract surface this repo satisfies
-├── .contracts/             # read-only fetch of that surface (gitignored, regenerated)
-├── Taskfile.yml            # contracts:fetch and contracts:verify (defined below)
+├── contracts.lock          # which released contract surface this repo satisfies (sysspec pin)
+├── .contracts/             # read-only fetch of that surface (sysspec fetch; gitignored)
+├── Taskfile.yml            # contracts:fetch and contracts:verify, one sysspec command each
 ├── src/                    # your implementation; language, storage, framework all yours
 ├── steps/                  # step definitions binding the pinned feature files
 ├── renovate.json           # pulls future contract releases into contracts.lock
@@ -42,11 +42,10 @@ your running implementation. Nothing in the spec repo changes.
 - **The lock** is `contracts.lock`, which records the tag and its commit
   sha. It is the single source of truth for which surface this
   implementation satisfies.
-- **The Microcks stack** is a docker-compose stack orchestrated by the spec
-  repo's CLI, and it plays two segregated roles. The `mocks:*` tasks serve
-  mocks of the contracts for consumers and spec conformance, while
-  `contract:test` uses the same engine to hold a real implementation to the
-  contracts. You run both from the pinned fetch and install nothing else.
+- **The Microcks stack** is a docker-compose stack the `sysspec` CLI
+  starts. For consumers it serves mocks of the contracts; for you it is the
+  engine that replays every contract operation against your running
+  service. `sysspec verify` starts and loads it; you install nothing else.
 - **Strict binding** runs the feature files against your service through
   step definitions you write. Strict means an unbound or pending step fails
   the build, so every sentence in the contract is enforced or the suite is
@@ -98,79 +97,48 @@ first.
 
 ## Step 2. Scaffold and pin
 
-Create the repository, then pin the newest released surface.
-
-**Find the tag and its sha** (lightweight tags, so the listed sha *is* the
-commit sha the lock wants):
-
-```sh
-git ls-remote https://github.com/hungovercoders/sysspec "refs/tags/orders/v*"
-# 6c4e1fc2e735f2491fe67c7f31390ced024d5d2a  refs/tags/orders/v3.1.0
-# (illustrative output - pin the highest version listed for your service)
-```
-
-**Write `contracts.lock`** at the repo root from that line:
-
-```yaml
-# contract pin - version is the spec repo's release tag, sha its commit
-version: orders/v3.1.0
-sha: 6c4e1fc2e735f2491fe67c7f31390ced024d5d2a
-```
-
-**Write the two tasks** the whole loop runs on (and gitignore `.contracts/`
-and `.null-results.json`):
+Create the repository, then let the CLI do the three mechanical things.
+It is the `sysspec` npm package; pin its version once, in the Taskfile,
+and run every command through that pin:
 
 ```yaml
 version: '3'
 
 vars:
-  SERVICE: orders
-  SPECS_REPO: hungovercoders/sysspec
+  SYSSPEC: npx -y sysspec@<version>   # the CLI release; Renovate moves it
 
 tasks:
   contracts:fetch:
-    desc: Fetch the pinned contract surface and its toolchain into read-only .contracts/
+    desc: Fetch the pinned contract surface into read-only .contracts/
     cmds:
-      - |
-        sha=$(awk '/^sha:/{print $2}' contracts.lock)
-        chmod -R u+w .contracts 2>/dev/null || true
-        rm -rf .contracts && git init -q .contracts
-        git -C .contracts remote add origin https://github.com/{{.SPECS_REPO}}
-        git -C .contracts sparse-checkout set specs/{{.SERVICE}} mocks cli
-        git -C .contracts fetch -q --depth 1 origin "$sha"
-        git -C .contracts checkout -q FETCH_HEAD
-        chmod -R a-w .contracts/specs
+      - '{{.SYSSPEC}} fetch'
 
   contracts:verify:
     desc: The definition of done - run with the implementation up (see Step 4 for the URLs)
     cmds:
-      - task -d .contracts contract:test SERVICE={{.SERVICE}} REST_ENDPOINT={{.REST_ENDPOINT}} ASYNC_ENDPOINT={{.ASYNC_ENDPOINT}}
-      - BASE_URL={{.BASE_URL}} npx cucumber-js .contracts/specs/{{.SERVICE}}/features --require steps/
-      - BASE_URL=http://localhost:9099 task -d .contracts null:run RESULTS={{.ROOT_DIR}}/.null-results.json -- npx cucumber-js {{.ROOT_DIR}}/.contracts/specs/{{.SERVICE}}/features --require {{.ROOT_DIR}}/steps/ --format json:{{.ROOT_DIR}}/.null-results.json
-      # only for services with an openapi/ surface - drop this line for event-only services
-      - uvx schemathesis run .contracts/specs/{{.SERVICE}}/openapi/*.yaml --url {{.BASE_URL}}
+      - >-
+        {{.SYSSPEC}} verify
+        --base-url {{.BASE_URL}}
+        --rest-endpoint {{.REST_ENDPOINT}}
+        --async-endpoint {{.ASYNC_ENDPOINT}}
+        -- npx cucumber-js .contracts/specs/orders/features --require steps/ --format json:.null-results.json
 ```
 
-The sparse checkout brings the contracts plus the spec repo's `mocks/`
-examples, `cli/` (the committed CLI bundle runs with nothing but node)
-and root `Taskfile.yml`, all at the pinned sha, so
-`task -d .contracts mocks:...` runs the spec repo's own mock orchestration,
-versioned by the pin, with nothing copied or installed. The specs are
-write-protected and `.contracts/` is regenerated on every fetch: consumable,
-never editable, and the sha (not the tag) is checked out, so a re-cut tag
-cannot silently change what you build against.
+Then:
 
-One consequence, spelled out: **the pinned toolchain is authoritative over
-this skill.** The task names here are the spec repo's main as of this
-skill's writing; an older pin may name them differently or lack newer gates
-(at `orders/v3.1.0`, for example, the contract test was `mocks:contract`
-and the toolchain had no `null:run`). When the skill and your pin disagree,
-`task -d .contracts --list` shows what the pin actually provides. Follow
-the pin, and mirror a missing gate in your own repo rather than skipping
-it.
+```sh
+npx -y sysspec@<version> pin orders --repo hungovercoders/sysspec
+task contracts:fetch
+```
 
-Run `task contracts:fetch` now. The contracts land under
-`.contracts/specs/orders/`:
+`sysspec pin` finds the newest `orders/v<x.y.z>` tag (`orders@3.1.0` pins
+a named one), writes `contracts.lock` with the tag and the commit it
+names, and gitignores `.contracts/`. `sysspec fetch` checks out
+`specs/orders` and `mocks/` at that *commit* - a tag cut again cannot
+change what you build against - and write-protects the specs. Never write
+the lock or the checkout by hand.
+
+The contracts land under `.contracts/specs/orders/`:
 
 - `openapi/*.yaml` holds the synchronous interface, its paths, status
   codes and schemas
@@ -193,7 +161,7 @@ Read the specs and features before scaffolding; generate or hand-write from
 the contract files. Internals are free; the surface is not.
 
 The example files under `.contracts/mocks/` are not only mock fixtures:
-`contract:test` replays each REST example against your real service and
+the contract test replays each REST example against your real service and
 expects the example's exact response status. An example that fetches a
 well-known id expecting 200 means your implementation must hold that
 state, so seed the example fixtures at startup (idempotently, behind an env
@@ -234,6 +202,11 @@ task contracts:verify \
   ASYNC_ENDPOINT=ws://host.docker.internal:3001/events
 ```
 
+The suite command after `--` is yours; `sysspec verify` runs it twice,
+once with `BASE_URL` set to `--base-url` and once against the null
+service, so it must read `BASE_URL` and write cucumber JSON to
+`.null-results.json` (`$SYSSPEC_RESULTS`).
+
 Two views of the same running service, and mixing them up is the classic
 failure: `BASE_URL` is how *your machine* reaches it (the feature suite and
 schemathesis run on the host); `REST_ENDPOINT`/`ASYNC_ENDPOINT` are how the
@@ -243,30 +216,25 @@ container, so a service on the host is `host.docker.internal`, and the
 WebSocket endpoint the CLI appends `/<operation>` for each send
 operation's test (`.../events/publishOrderPlaced`, ...), so each operation
 is validated on its own path. Either serve each channel at a path naming
-its operation or channel address, or ignore the path and send everything. Keep
-a path on the base URL itself (`/events` above): older pins (from before
-the TypeScript CLI rewrite) use the endpoint verbatim, and Microcks' WS consumer rejects a bare
-`ws://host:port` with the opaque "found no suitable MessageConsumptionTask
-implementation for endpoint". Broker endpoints (`kafka://`, `mqtt://`,
-`amqp://`) are used verbatim, so the topic in the endpoint is the
-subscription, and one shared topic for an aggregate's lifecycle events is
-a legitimate topology (ordering is per aggregate id; the channel split is
-logical, not physical). Note the trade-off: on a shared topic every test
-window sees every event type, so per-operation segregation needs
-per-channel topics or a filtered view to point the test at.
+its operation or channel address, or ignore the path and send everything.
+Broker endpoints (`kafka://`, `mqtt://`, `amqp://`) are used verbatim, so
+the topic in the endpoint is the subscription, and one shared topic for an
+aggregate's lifecycle events is a legitimate topology (ordering is per
+aggregate id; the channel split is logical, not physical). Note the
+trade-off: on a shared topic every test window sees every event type, so
+per-operation segregation needs per-channel topics or a filtered view to
+point the test at.
 
 What each check proves, in order:
 
-1. **Contract tests** (`contract:test`). Microcks replays every operation
-   in the OpenAPI and AsyncAPI against your service and validates the real
-   responses and emitted events against the schemas. (The first run starts
-   the Microcks stack, which the runner needs even when testing a real
-   service; `task -d .contracts mocks:down` stops it. The `mocks:*` tasks
-   themselves are for consumers and the spec repo's own conformance
-   checks; as an implementer, `contract:test` is the only one you invoke.)
+1. **Contract tests.** Microcks replays every operation in the OpenAPI
+   and AsyncAPI against your service and validates the real responses and
+   emitted events against the schemas. (The run starts the Microcks stack,
+   which the runner needs even when testing a real service;
+   `sysspec mocks down` stops it.)
 2. **The bound feature suite.** Every acceptance scenario passes against
    the running service, strict, with no unbound steps.
-3. **The negative control** (`null:run`). The same suite is replayed against
+3. **The negative control.** The same suite is replayed against
    a null service the CLI serves, which answers `200 {}` to every request
    and emits no events (event awaits just time out). Red unless **zero**
    scenarios pass, naming any that do. Green against your real service
@@ -282,7 +250,8 @@ What each check proves, in order:
 4. **Schema fuzz** (`schemathesis`). Declared-but-unexampled paths still
    honour the schemas.
 
-Loop on red until all four are green. Green means the repo demonstrably
+Every check runs even when an earlier one is red, and the last lines say
+which passed. Loop on red until all four are green. Green means the repo demonstrably
 satisfies the surface named in `contracts.lock`. That is the claim the
 lock makes, and this is the command that backs it.
 
@@ -308,14 +277,16 @@ publishes a new `<service>/v<version>` tag, Renovate opens a PR here bumping
   on the same branch, with the failing checks as its scope.
 
 Copy in the `renovate.json` and `contract-converge.yml` templates bundled
-beside this skill, substitute `__SERVICE__` and `__SPECS_REPO__`, and see
+beside this skill, substitute `__SERVICE__`, `__SPECS_REPO__` and
+`__SYSSPEC__` (the pinned CLI command from your Taskfile), and see
 their headers for the one-time repository settings. The converge workflow
-calls the same `task contracts:fetch` and `task contracts:verify` you
-defined in Step 2, so nothing new exists only in CI.
+runs `sysspec pin --check` (the lock's sha is still the commit its tag
+names) and then the same `task contracts:fetch` and
+`task contracts:verify`, so nothing new exists only in CI.
 
 ## Done when
 
-- [ ] `contracts.lock` pins the intended release tag and its commit sha
+- [ ] `contracts.lock`, written by `sysspec pin`, pins the intended release tag
 - [ ] `task contracts:fetch` produces a read-only `.contracts/` (gitignored)
 - [ ] every feature file scenario is bound, strict, with no pending steps
 - [ ] the suite is falsifiable, with zero scenarios passing against the

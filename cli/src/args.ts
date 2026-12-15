@@ -6,7 +6,7 @@ import { Exit } from "./util.js";
 
 /** Flags that never take a value: they must not swallow the word after
  * them (`--allow-missing-base version` is a flag and a subcommand). */
-export const PRESENCE_FLAGS = new Set(["allow-missing-base", "links-only"]);
+export const PRESENCE_FLAGS = new Set(["allow-missing-base", "links-only", "check", "against-mocks"]);
 
 export class Args {
   private flags = new Map<string, string | true>();

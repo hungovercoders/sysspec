@@ -1,0 +1,188 @@
+/** pin, fetch and verify against a local spec repo: the lock names the
+ * newest release and its commit, the fetch is that commit and nothing
+ * else, read-only, and verify refuses anything that is not the pin.
+ */
+
+import { execFileSync } from "node:child_process";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { main } from "../src/cli.js";
+import { checkPin, fetch, lockText, pin, readLock, releaseTags, verify } from "../src/contracts.js";
+import { againstNull } from "../src/nullsvc.js";
+
+let tmp: string;
+let repo: string;
+let work: string;
+let lock: string;
+let logs: string[];
+const shas: Record<string, string> = {};
+
+function git(dir: string, ...args: string[]): string {
+  return execFileSync("git", ["-C", dir, ...args], {
+    encoding: "utf-8",
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com",
+      GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com",
+    },
+  }).trim();
+}
+
+function release(tag: string, summary: string, annotated = false): void {
+  writeFileSync(path.join(repo, "specs/orders/service.yaml"), `name: orders\nsummary: ${summary}\n`);
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", tag);
+  if (annotated) git(repo, "tag", "-a", tag, "-m", tag);
+  else git(repo, "tag", tag);
+  shas[tag] = git(repo, "rev-parse", "HEAD");
+}
+
+beforeEach(() => {
+  tmp = mkdtempSync(path.join(tmpdir(), "sysspec-contracts-"));
+  repo = path.join(tmp, "specs-repo");
+  work = path.join(tmp, "impl");
+  lock = path.join(work, "contracts.lock");
+  for (const d of ["specs/orders/features", "specs/payments", "mocks", "cli"]) {
+    mkdirSync(path.join(repo, d), { recursive: true });
+  }
+  mkdirSync(work);
+  git(repo, "init", "-q", "-b", "main");
+  writeFileSync(path.join(repo, "specs/orders/features/place.feature"), "Feature: place\n");
+  writeFileSync(path.join(repo, "specs/payments/service.yaml"), "name: payments\n");
+  writeFileSync(path.join(repo, "mocks/orders.examples.yaml"), "examples: {}\n");
+  writeFileSync(path.join(repo, "cli/unused.txt"), "not part of the surface\n");
+  release("orders/v1.0.0", "first");
+  release("orders/v1.2.0", "second", true);
+  release("orders/v2.0.0-rc.1", "candidate");
+  release("payments/v9.0.0", "another service");
+  logs = [];
+  vi.spyOn(console, "log").mockImplementation((m) => logs.push(String(m)));
+});
+
+afterEach(() => {
+  execFileSync("chmod", ["-R", "u+w", tmp]);
+  rmSync(tmp, { recursive: true, force: true });
+  vi.restoreAllMocks();
+});
+
+test("releaseTags lists one service's tags; an annotated tag names its commit", () => {
+  const tags = releaseTags(repo, "orders");
+  expect([...tags.keys()].sort()).toEqual(["1.0.0", "1.2.0", "2.0.0-rc.1"]);
+  expect(tags.get("1.2.0")).toBe(shas["orders/v1.2.0"]);
+});
+
+test("pin writes the newest stable release, version and sha on adjacent lines", () => {
+  expect(pin("orders", repo, lock)).toBe(0);
+  expect(readLock(lock)).toEqual({ repo, service: "orders", version: "1.2.0", sha: shas["orders/v1.2.0"] });
+  expect(readFileSync(lock, "utf-8")).toMatch(
+    new RegExp(`version: orders/v1\\.2\\.0\\nsha: ${shas["orders/v1.2.0"]}\\n`),
+  );
+  expect(readFileSync(path.join(work, ".gitignore"), "utf-8")).toBe(
+    ".contracts/\n.null-results.json\n.sysspec/\n",
+  );
+});
+
+test("pin takes a version, reuses the lock's repo, and leaves .gitignore alone the second time", () => {
+  pin("orders", repo, lock);
+  expect(pin("orders@2.0.0-rc.1", null, lock)).toBe(0);
+  expect(readLock(lock).sha).toBe(shas["orders/v2.0.0-rc.1"]);
+  expect(readFileSync(path.join(work, ".gitignore"), "utf-8").match(/\.contracts\//g)).toHaveLength(1);
+});
+
+test("pin refuses a version that was never released, a service with no tag, and a missing repo", () => {
+  expect(() => pin("orders@7.0.0", repo, lock)).toThrow(/not a release tag.*1\.0\.0, 1\.2\.0/);
+  expect(() => pin("shipping", repo, lock)).toThrow(/no shipping\/v<x\.y\.z> release tag/);
+  expect(() => pin("orders", null, lock)).toThrow(/--repo <owner\/repo> is required/);
+  expect(existsSync(lock)).toBe(false);
+});
+
+test("pin --check is red when the sha is not the commit the tag names", () => {
+  pin("orders", repo, lock);
+  expect(checkPin(null, lock)).toBe(0);
+  writeFileSync(
+    lock,
+    lockText({ repo, service: "orders", version: "1.2.0", sha: shas["orders/v1.0.0"] }),
+  );
+  expect(checkPin(null, lock)).toBe(1);
+  expect(logs.at(-1)).toMatch(/but orders\/v1\.2\.0 names/);
+});
+
+test("readLock names what is wrong with a lock", () => {
+  expect(() => readLock(lock)).toThrow(/sysspec pin/);
+  writeFileSync(lock, "version: orders\nsha: abc\n");
+  expect(() => readLock(lock)).toThrow(/release tag/);
+  writeFileSync(lock, "version: orders/v1.0.0\nsha: abc\n");
+  expect(() => readLock(lock)).toThrow(/40-character/);
+});
+
+test("fetch checks out the pinned commit's service and mocks only, specs read-only, and again", () => {
+  pin("orders@1.0.0", repo, lock);
+  const dir = path.join(work, ".contracts");
+  expect(fetch(null, lock, dir)).toBe(0);
+  const manifest = path.join(dir, "specs/orders/service.yaml");
+  expect(readFileSync(manifest, "utf-8")).toContain("summary: first");
+  expect(existsSync(path.join(dir, "mocks/orders.examples.yaml"))).toBe(true);
+  expect(existsSync(path.join(dir, "specs/payments"))).toBe(false);
+  expect(existsSync(path.join(dir, "cli"))).toBe(false);
+  if (process.getuid?.() !== 0) {
+    expect(() => accessSync(manifest, constants.W_OK)).toThrow();
+  }
+  expect(readFileSync(manifest, "utf-8")).toBeTruthy();
+
+  pin("orders", null, lock);
+  expect(fetch(null, lock, dir)).toBe(0);
+  expect(readFileSync(manifest, "utf-8")).toContain("summary: second");
+});
+
+const opts = () => ({
+  lockFile: lock,
+  dir: path.join(work, ".contracts"),
+  againstMocks: false,
+  baseUrl: "http://localhost:3000",
+  restEndpoint: null,
+  asyncEndpoint: null,
+  results: path.join(work, ".null-results.json"),
+  nullPort: 9197,
+  timeout: 30,
+  microcksUrl: "http://localhost:8585",
+  minionUrl: "http://localhost:8081",
+  composeFile: null,
+  suite: ["true"],
+});
+
+test("verify refuses a .contracts/ that is not the pin, and a run with nothing to hold", async () => {
+  pin("orders@1.0.0", repo, lock);
+  await expect(verify(opts())).rejects.toThrow(/run 'sysspec fetch' first/);
+  fetch(null, lock, opts().dir);
+  pin("orders", null, lock);
+  await expect(verify(opts())).rejects.toThrow(/not the pinned orders\/v1\.2\.0/);
+  fetch(null, lock, opts().dir);
+  await expect(verify({ ...opts(), suite: [] })).rejects.toThrow(/suite command is required/);
+  await expect(verify({ ...opts(), baseUrl: null })).rejects.toThrow(/--base-url is required/);
+  await expect(verify({ ...opts(), againstMocks: true })).rejects.toThrow(/takes no --base-url/);
+});
+
+test("the commands take their flags and reject stray words", async () => {
+  expect(await main(["pin", "orders", "--repo", repo, "--lock", lock])).toBe(0);
+  expect(await main(["pin", "--check", "--lock", lock])).toBe(0);
+  await expect(main(["fetch", "orders", "--lock", lock])).rejects.toThrow(/unexpected argument 'orders'/);
+  await expect(main(["pin", "orders", "--rpeo", repo])).rejects.toThrow(/unknown flag --rpeo/);
+});
+
+test("againstNull hands the suite its environment and returns its exit code", async () => {
+  const script = `process.exit(process.env.BASE_URL === "http://127.0.0.1:9198" ? 7 : 0)`;
+  expect(
+    await againstNull(9198, 30, [process.execPath, "-e", script], { BASE_URL: "http://127.0.0.1:9198" }),
+  ).toBe(7);
+});

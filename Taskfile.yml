@@ -276,6 +276,7 @@ tasks:
       - task: mocks:load
       - task: contract:test
       - task: mocks:test
+      - task: check:verify
 
   check:init:
     desc: The init scaffold must pass its own gates
@@ -312,6 +313,23 @@ tasks:
         node {{.ROOT_DIR}}/cli/dist/cli.mjs null run --port 9909 --results "$tmp/r.json" -- \
           sh -c "curl -fsS -X PATCH -d probe http://127.0.0.1:9909/any/path | grep -qx '{}' && cp '$tmp/honest.json' '$tmp/r.json' && exit 1"
         rm -rf "$tmp"
+
+  check:verify:
+    desc: Self-test fetch and verify as a consumer repo runs them - this commit pinned, its mocks loaded, a suite that must pass against them and fail against the null service (needs Docker)
+    cmds:
+      - |
+        sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
+        tmp=$(mktemp -d)
+        cd "$tmp"
+        version=$(awk '/^version:/{print $2}' {{.ROOT_DIR}}/specs/orders/service.yaml | tr -d '"')
+        printf 'repo: %s\nversion: orders/v%s\nsha: %s\n' "{{.ROOT_DIR}}" "$version" "$(git -C {{.ROOT_DIR}} rev-parse HEAD)" > contracts.lock
+        $sysspec fetch
+        suite='curl -fsS "$BASE_URL/orders/11111111-1111-1111-1111-111111111111" | grep -q "\"status\""'
+        $sysspec verify --against-mocks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- sh -c "$suite"
+        if $sysspec verify --against-mocks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- true; then
+          echo "check:verify: a suite that checks nothing was NOT flagged"; exit 1
+        fi
+        cd / && chmod -R u+w "$tmp" && rm -rf "$tmp"
 
   mocks:up:
     desc: Start the Microcks mock stack

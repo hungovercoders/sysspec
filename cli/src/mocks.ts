@@ -115,7 +115,7 @@ export function info(doc: Dict): [string, string] {
   return [String(i.title), String(i.version)];
 }
 
-function sendOperations(doc: Dict): string[] {
+export function sendOperations(doc: Dict): string[] {
   return Object.entries<Dict>(doc.operations ?? {})
     .filter(([, op]) => op?.action === "send")
     .map(([name]) => name);
