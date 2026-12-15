@@ -203,7 +203,7 @@ export function odcsBreaking(baseFile: string, current: string): [boolean, strin
   return [true, (detail.length ? detail.join("\n") : output).trim()];
 }
 
-const CLASSIFIERS: Record<string, (base: string, current: string) => [boolean, string]> = {
+export const CLASSIFIERS: Record<string, (base: string, current: string) => [boolean, string]> = {
   openapi: openapiBreaking,
   asyncapi: asyncapiBreaking,
   "data-contract": odcsBreaking,

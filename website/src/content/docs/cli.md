@@ -12,6 +12,7 @@ usage: sysspec <command> <subcommand> [flags]
 
 commands:
   check version|compat|intent|surface   diff-based gates against a base ref
+  bump [--level patch|minor|major]       write the version bumps a spec change owes
   lint manifest|specs|features|datacontracts
   docs data|diagrams
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
@@ -167,6 +168,19 @@ commit.
 `--system` and `--domain` are what make one catalog recognisably its own
 rather than a generic "System specs"; both land in `specs/system.yaml` and
 can be edited there afterwards. See [Getting started](/getting-started/).
+
+### `bump`
+
+`sysspec bump` writes the versions `check version` and `check compat` ask
+for, so nobody works them out. For every gated artifact changed since
+`--base` and not yet bumped it takes a major when the change is breaking
+(the same classifiers as `check compat`), otherwise `--level` (default
+`minor`), and writes that number to `service.yaml`, to the contract's own
+`info.version` (ODCS `version`) and to the mock example files that name
+it; the service version takes the largest bump among its artifacts. Only
+the version scalars change: comments, quoting and layout stay as they
+were. Run it again and it reports nothing to bump. Flags: `--level`,
+`--base`, `--specs-dir`, `--mocks-dir`, `--service`.
 
 ### `mocks` and `contract test`
 

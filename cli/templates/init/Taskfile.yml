@@ -38,6 +38,13 @@ tasks:
       - task: docs:diagrams
       - task: docs:check
 
+  bump:
+    desc: 'Write the version bumps a spec change owes - a major when breaking, else a minor (task bump -- --level patch)'
+    cmds:
+      - |
+        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
+        npx -y {{.SYSSPEC}} bump --base "$base" {{.CLI_ARGS}}
+
   check:version:
     desc: Gated artifacts must bump their manifest versions when they change
     cmds:

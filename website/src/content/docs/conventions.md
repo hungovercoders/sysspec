@@ -61,7 +61,8 @@ linters (`lint:specs`, `lint:datacontracts`, `lint:manifest`), not advisory.
   match.
 - Every manifest carries a top-level `version:`, the version of the
   service's whole contract surface, which is what consumers pin. Any gated
-  artifact bump bumps it; a breaking change bumps its major.
+  artifact bump bumps it; a breaking change bumps its major. `sysspec bump`
+  writes all of these numbers from the diff.
 - Merges to main publish each changed service's contract surface as a
   lightweight tag `<service>/v<version>`.
 
