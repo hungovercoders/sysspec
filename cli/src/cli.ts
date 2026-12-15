@@ -20,6 +20,7 @@ import * as linters from "./lint.js";
 import { runLint as manifestLint } from "./manifest-lint.js";
 import * as mocks from "./mocks.js";
 import { runNull } from "./nullsvc.js";
+import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
 import { ownVersion, runInit } from "./scaffold.js";
 import { runSiteCheck } from "./site-check.js";
 import * as surface from "./surface.js";
@@ -43,6 +44,8 @@ in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
   fetch                                         the pinned surface, read-only, into .contracts/
   verify --base-url <url> -- <suite command>    the definition of done
+  proxy --target <url>                          hold a suite's exchanges to the contract, and record them
+  evidence check                                what the recorded run reached
 
 sysspec <command> --help shows a command's flags; sysspec --version its version.`;
 
@@ -167,21 +170,32 @@ flags:
   verify: `usage: sysspec verify --base-url <url> [flags] -- <suite command>
        sysspec verify --against-mocks [flags] -- <suite command>
 
-  An implementation (--base-url): contract tests replay every operation
-  against it; the suite passes against it; the suite fails, every
-  scenario, against a service that answers 200 {}; schemathesis fuzzes
-  its OpenAPI.
+  An implementation (--base-url): the suite passes against it, run
+  through a recording proxy that holds every exchange to the contract;
+  the run record shows every documented response returned, every
+  published event seen and every received message delivered; the suite
+  fails, every scenario, against a service that answers 200 {};
+  schemathesis fuzzes its OpenAPI. With --rest-endpoint or
+  --async-endpoint the mock examples are replayed against it too.
   A consumer (--against-mocks): the suite passes against the pinned
   mocks, and fails against the service that answers 200 {}.
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
-  SYSSPEC_EVENTS_URL.
+  SYSSPEC_EVENTS_URL. Against an implementation it gets
+  SYSSPEC_EVIDENCE_URL: POST { operation, payload } to
+  $SYSSPEC_EVIDENCE_URL/delivered for each message it delivers, and to
+  /published for an event seen on a transport the proxy cannot listen to.
 
 flags:
   --base-url <url>         how this machine reaches the implementation
-  --rest-endpoint <url>    how the mock stack's containers reach it
-  --async-endpoint <url>   where they hear its events (ws://, kafka://, ...)
+  --events-url <ws-url>    where its events can be listened for, one
+                           socket per send operation at <url>/<operation>
+  --proxy-port <n>         the recording proxy (default 9098)
+  --record <file>          the run record (default .sysspec/run-record.json)
+  --rest-endpoint <url>    replay the mock examples too: how the mock
+                           stack's containers reach the implementation
+  --async-endpoint <url>   and where they hear its events (ws://, kafka://, ...)
   --against-mocks          verify a consumer
   --results <file>         cucumber JSON the suite writes (default .null-results.json)
   --null-port <n>          default 9099
@@ -191,6 +205,31 @@ flags:
   --compose-file <file>    the mock stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
   --async-minion-url <url> default http://localhost:8081`,
+  proxy: `usage: sysspec proxy --target <url> [flags]
+
+  Serves a recording proxy until interrupted: point a suite's base URL
+  at it, in any language. Every exchange is held to the contract and
+  added to the run record, which 'sysspec evidence check' then reads.
+
+flags:
+  --target <url>        the implementation (required)
+  --port <n>            default 9098
+  --record <file>       default .sysspec/run-record.json
+  --events-url <ws-url> listen for each published event at <url>/<operation>
+  --service-dir <dir>   the service's specs (default: the pinned fetch)
+  --lock <file>         default contracts.lock
+  --dir <dir>           the fetch (default .contracts)`,
+  evidence: `usage: sysspec evidence check [flags]
+
+  Reads a run record: fails unless every exchange was valid, every
+  response the contract documents was returned, every event it says is
+  published was seen and every message it says is received was delivered.
+
+flags:
+  --record <file>       default .sysspec/run-record.json
+  --service-dir <dir>   the service's specs (default: the pinned fetch)
+  --lock <file>         default contracts.lock
+  --dir <dir>           the fetch (default .contracts)`,
   null: `usage: sysspec null run --results <file> [flags] -- <suite command>
 
   Runs the suite against a service that answers 200 {} to everything:
@@ -225,7 +264,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   const [command, sub, ...extra] = args.positional;
   // These take no subcommand: a word after them is a mistake, except
   // pin's <service>.
-  if ((command === "fetch" || command === "verify") && sub) extra.unshift(sub);
+  if ((command === "fetch" || command === "verify" || command === "proxy") && sub) extra.unshift(sub);
   const usage = `sysspec ${command ?? ""} ${sub ?? ""}`.trim();
   args.usage = usage;
   // Stray words must not be silently ignored: `lint specs orders` would
@@ -378,6 +417,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "verify") {
     args.only(
       "base-url", "rest-endpoint", "async-endpoint", "against-mocks", "results", "null-port",
+      "events-url", "proxy-port", "record",
       "timeout", "lock", "dir", "compose-file", "microcks-url", "async-minion-url",
     );
     return contracts.verify({
@@ -387,6 +427,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       baseUrl: args.get("base-url"),
       restEndpoint: args.get("rest-endpoint"),
       asyncEndpoint: args.get("async-endpoint"),
+      eventsUrl: args.get("events-url"),
+      proxyPort: args.int("proxy-port", 9098),
+      record: args.get("record", DEFAULT_RECORD)!,
       results: args.get("results", ".null-results.json")!,
       nullPort: args.int("null-port", 9099),
       timeout: args.int("timeout", 300),
@@ -395,6 +438,32 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       composeFile: args.get("compose-file"),
       suite: tail,
     });
+  }
+  if (command === "proxy" || (command === "evidence" && sub === "check")) {
+    args.only("target", "port", "record", "events-url", "service-dir", "lock", "dir");
+    const contract = readContract(
+      contracts.contractDir(
+        args.get("service-dir"),
+        args.get("lock", "contracts.lock")!,
+        args.get("dir", contracts.CONTRACTS_DIR)!,
+      ),
+    );
+    const record = args.get("record", DEFAULT_RECORD)!;
+    if (command === "evidence") return checkEvidence(contract, record);
+    const proxy = await startProxy({
+      target: args.require("target"),
+      port: args.int("port", 9098),
+      contract,
+      recordFile: record,
+      eventsUrl: args.get("events-url"),
+    });
+    console.log(`recording proxy on ${proxy.url} -> ${args.get("target")}, run record in ${record} (Ctrl-C to stop)`);
+    await new Promise<void>((resolve) => {
+      process.once("SIGINT", resolve);
+      process.once("SIGTERM", resolve);
+    });
+    await proxy.close();
+    return 0;
   }
   if (command === "null" && sub === "run") {
     args.only("port", "results", "timeout");

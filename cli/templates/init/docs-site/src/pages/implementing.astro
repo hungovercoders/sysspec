@@ -120,18 +120,28 @@ sha: <commit sha of that tag>`}</code></pre>
 
   <h2 id="5-verify-the-definition-of-done">5. Verify (the definition of done)</h2>
   <p>
-    One command, <code>sysspec verify --base-url … --rest-endpoint … --async-endpoint … -- &lt;suite command&gt;</code>,
-    run with the implementation up. It runs four checks and ends with a
+    One command, <code>sysspec verify --base-url … --events-url … -- &lt;suite command&gt;</code>,
+    run with the implementation up. It runs these checks and ends with a
     verdict for each:
   </p>
   <ol>
     <li>
-      <strong>Contract tests.</strong>
-      Microcks replays every spec operation against the running
-      implementation and validates the real responses and emitted events
-      against the schemas.
+      <strong>The bound scenario suite, through a recording proxy.</strong>
+      The suite's base URL is a proxy in front of the implementation. It
+      holds every response to the contract as it passes and writes a run
+      record of what the scenarios reached.
     </li>
-    <li><strong>The bound scenario suite</strong> against the running implementation.</li>
+    <li>
+      <strong>Evidence.</strong>
+      The run record must show every documented response returned, every
+      published event seen and every received message delivered. A
+      response no scenario reaches is a gap in the spec, and it fails here.
+    </li>
+    <li>
+      <strong>Contract tests</strong>, when asked for with
+      <code>--rest-endpoint</code> or <code>--async-endpoint</code>:
+      Microcks replays the mock examples against the implementation.
+    </li>
     <li>
       <strong>The negative control.</strong>
       The same suite is replayed against a null service the CLI serves, answering <code>200 {'{}'}</code>

@@ -24,6 +24,8 @@ in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
   fetch                                         the pinned surface, read-only, into .contracts/
   verify --base-url <url> -- <suite command>    the definition of done
+  proxy --target <url>                          hold a suite's exchanges to the contract, and record them
+  evidence check                                what the recorded run reached
 
 sysspec <command> --help shows a command's flags; sysspec --version its version.
 ```
@@ -224,12 +226,16 @@ has the whole loop.
 | `pin <service>[@version] --repo <owner/repo>` | Writes `contracts.lock`: the newest `<service>/v<x.y.z>` tag, or the one named, and the commit it names. `--repo` also takes a git URL or path, and defaults to the repo the lock already names. Warns when the service is deprecated; a draft has no release tag to pin. |
 | `pin --check` | Changes nothing; fails unless the lock's sha is the commit its tag names. |
 | `fetch` | Checks out `specs/<service>` and `mocks/` at the pinned commit into `.contracts/` (`--dir`), specs write-protected. `--lock` names another lock file. |
-| `verify --base-url <url> --rest-endpoint <url> --async-endpoint <url> -- <suite>` | An implementation: contract tests, the suite, the suite against the null service, schemathesis. |
+| `verify --base-url <url> [--events-url <ws-url>] -- <suite>` | An implementation: the suite run through the recording proxy, the evidence gate over the run record, the suite against the null service, schemathesis. With `--rest-endpoint` / `--async-endpoint`, the mock examples are replayed against it too. |
+| `proxy --target <url>` | Serves the recording proxy on its own (`--port`, default 9098) until interrupted: point any suite's base URL at it. Every exchange is held to the contract and added to the run record (`--record`, default `.sysspec/run-record.json`). `--service-dir specs/<service>` reads a spec repo's own specs instead of the pinned fetch. |
+| `evidence check` | Reads the run record: fails unless every exchange was valid, every documented response was returned, every published event was seen and every received message was delivered. |
 | `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, then against the null service. |
 
 The suite command reads `BASE_URL` and writes cucumber JSON to
 `$SYSSPEC_RESULTS` (`--results`, default `.null-results.json`); against
-mocks it also gets `SYSSPEC_REST_URL` and `SYSSPEC_EVENTS_URL`. Other
+mocks it also gets `SYSSPEC_REST_URL` and `SYSSPEC_EVENTS_URL`, and
+against an implementation `SYSSPEC_EVIDENCE_URL` (see
+[the run record](/contracts-lock/#the-run-record)). Other
 `verify` flags: `--null-port` (9099), `--timeout` (300 seconds per suite
 run), `--lock`, `--dir`, `--compose-file`, `--microcks-url`, `--async-minion-url`.
 

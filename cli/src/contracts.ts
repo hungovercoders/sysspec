@@ -29,6 +29,7 @@ import { parse } from "yaml";
 import * as mocks from "./mocks.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS } from "./pins.js";
+import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
 import { artifactFiles, compareVersions, Exit, isDir, isFile, parseSemver, run, serviceStatus } from "./util.js";
 
 export const CONTRACTS_DIR = ".contracts";
@@ -291,6 +292,10 @@ export interface VerifyOptions {
   baseUrl: string | null;
   restEndpoint: string | null;
   asyncEndpoint: string | null;
+  /** ws(s)://... where each published event can be listened for, at /<operation>. */
+  eventsUrl?: string | null;
+  proxyPort?: number;
+  record?: string;
   results: string;
   nullPort: number;
   timeout: number;
@@ -350,16 +355,6 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     }
   } else {
     if (!opts.baseUrl) throw new Exit(`${usage}: --base-url is required (or --against-mocks for a consumer)`);
-    if (sfc.openapi.length && !opts.restEndpoint) {
-      throw new Exit(
-        `${usage}: --rest-endpoint is required - how the mock stack's containers reach the implementation`,
-      );
-    }
-    if (sfc.asyncSends && !opts.asyncEndpoint) {
-      throw new Exit(
-        `${usage}: --async-endpoint is required - ${lock.service} publishes events, and the contract test listens for them`,
-      );
-    }
   }
 
   const verdicts: [string, Verdict, string][] = [];
@@ -413,16 +408,51 @@ export async function verify(opts: VerifyOptions): Promise<number> {
       return rc !== 0 ? 0 : 1;
     });
   } else {
-    const env = { BASE_URL: opts.baseUrl!, SYSSPEC_RESULTS: opts.results };
-    await step("contract tests - every operation replayed against the implementation", async () => {
-      await load();
-      return mocks.contract(
-        lock.service, specsDir, opts.microcksUrl, opts.restEndpoint, opts.asyncEndpoint,
-      );
+    const contract = readContract(path.join(specsDir, lock.service));
+    const recordFile = opts.record ?? DEFAULT_RECORD;
+    // Replaying the mock examples needs the implementation to hold their
+    // state, so it is run when asked for; the proxy holds every exchange
+    // of the suite to the contract either way.
+    const replay = "contract tests - the mock examples replayed against the implementation";
+    if (opts.restEndpoint || opts.asyncEndpoint) {
+      await step(replay, async () => {
+        await load();
+        return mocks.contract(
+          lock.service, specsDir, opts.microcksUrl, opts.restEndpoint, opts.asyncEndpoint,
+        );
+      });
+    } else {
+      verdicts.push([replay, "not run", "no --rest-endpoint or --async-endpoint; the proxy holds the suite's exchanges to the contract"]);
+    }
+    await step("the bound feature suite, through the recording proxy", async () => {
+      rmSync(recordFile, { force: true });
+      const proxy = await startProxy({
+        target: opts.baseUrl!,
+        port: opts.proxyPort ?? 9098,
+        contract,
+        recordFile,
+        eventsUrl: opts.eventsUrl,
+      });
+      console.log(`recording proxy on ${proxy.url} -> ${opts.baseUrl}, run record in ${recordFile}`);
+      try {
+        return await runSuite(
+          opts.suite,
+          { BASE_URL: proxy.url, SYSSPEC_EVIDENCE_URL: `${proxy.url}/__sysspec`, SYSSPEC_RESULTS: opts.results },
+          opts.timeout,
+        );
+      } finally {
+        await proxy.close();
+      }
     });
-    await step("the bound feature suite", () => runSuite(opts.suite, env, opts.timeout));
+    await step("evidence - every exchange valid, every documented response, event and message reached", async () =>
+      checkEvidence(contract, recordFile),
+    );
     await step("negative control - the suite against a service that answers 200 {}", () =>
-      runNull(opts.nullPort, opts.results, opts.timeout, opts.suite, { ...env, BASE_URL: nullUrl }),
+      runNull(opts.nullPort, opts.results, opts.timeout, opts.suite, {
+        BASE_URL: nullUrl,
+        SYSSPEC_EVIDENCE_URL: `${nullUrl}/__sysspec`,
+        SYSSPEC_RESULTS: opts.results,
+      }),
     );
     if (sfc.openapi.length) {
       await step("schema fuzz", async () => {
@@ -452,4 +482,18 @@ export async function verify(opts: VerifyOptions): Promise<number> {
       : `verify ok: this repository satisfies ${lock.service}/v${lock.version}`,
   );
   return red ? 1 : 0;
+}
+
+/** The directory of the service a command works against: the one named,
+ * or the pinned fetch. */
+export function contractDir(serviceDir: string | null, lockFile: string, dir = CONTRACTS_DIR): string {
+  if (serviceDir) {
+    if (!isFile(path.join(serviceDir, "service.yaml"))) {
+      throw new Exit(`${serviceDir} holds no service.yaml - --service-dir is a service's directory, e.g. specs/orders`);
+    }
+    return serviceDir;
+  }
+  const lock = readLock(lockFile);
+  fetched(lock, dir);
+  return path.join(dir, "specs", lock.service);
 }
