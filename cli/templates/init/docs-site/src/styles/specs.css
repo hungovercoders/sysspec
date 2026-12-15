@@ -171,8 +171,6 @@
 .mermaid { background: var(--ss-surface); border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius); padding: 0.75rem; display: flex; justify-content: center; margin: 1rem 0; }
 .mermaid svg { max-width: 100%; height: auto; }
 .mermaid:not([data-processed]) { font-family: var(--ss-font-mono); font-size: 0.75rem; color: var(--ss-text-3); white-space: pre; overflow: auto; }
-.scalar-host, .asyncapi-host { border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius); overflow: hidden; margin-top: 1rem; }
-[data-theme='dark'] .asyncapi-host { background: #ffffff; padding: 0.5rem 1rem; }
 /* React Flow draws every edge in its own absolutely-positioned <svg>
    that carries no width of its own. Starlight's global `svg { max-width:
    100% }` resolves that against a zero-width parent, clamping the svg to
@@ -256,3 +254,20 @@
 .sl-markdown-content .sc-table-wrap > * + * { margin-top: 0; }
 .sl-markdown-content .sc-table thead th { background: var(--ss-surface-2); }
 .sc-op-id { font-family: var(--ss-font-mono); font-size: 0.8125rem; color: var(--ss-text-3); font-weight: 500; }
+
+/* A contract's own rendering: what it says about itself, each response's
+   body, and the file as written. No embedded viewer restyles the page. */
+.sc-field-note { display: block; margin-top: 0.15rem; font-size: 0.75rem; line-height: 1.4; color: var(--ss-text-3); max-width: 44ch; }
+.sc-about { margin-top: 1rem; }
+.sc-about-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--ss-text-2); }
+.sc-about-chip { padding: 0.1rem 0.5rem; border: 1px solid var(--ss-hairline); border-radius: 999px; font-family: var(--ss-font-mono); font-size: 0.75rem; background: var(--ss-surface-2); }
+.sc-about h4 { font-size: 0.75rem !important; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ss-text-3); margin: 1.25rem 0 0.4rem !important; }
+.sc-response { margin-top: 0.6rem; }
+.sc-response > summary { font-size: 0.8125rem; color: var(--ss-text-2); }
+.sc-response > summary .sc-status { font-family: var(--ss-font-mono); font-weight: 600; }
+.sc-response > summary .sc-status--2 { color: var(--ss-ok); }
+.sc-response > summary .sc-status--4 { color: var(--ss-warn); }
+.sc-response > summary .sc-status--5 { color: var(--ss-danger); }
+.sc-response > summary code { margin-left: 0.4rem; font-size: 0.75rem; }
+.sc-deprecated { margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; background: color-mix(in srgb, var(--ss-warn) 16%, transparent); color: var(--ss-warn); }
+.sc-op-security, .sc-channel-meta, .sc-raw-links { font-size: 0.8125rem; color: var(--ss-text-2); }

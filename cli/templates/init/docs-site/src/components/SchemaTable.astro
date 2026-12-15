@@ -14,7 +14,10 @@ const { rows } = Astro.props;
     <tbody>
       {rows.map((r) => (
         <tr>
-          <td><code>{r.field}</code></td>
+          <td>
+            <code>{r.field}</code>
+            {r.description && <span class="sc-field-note">{r.description}</span>}
+          </td>
           <td>{r.type}</td>
           <td>{r.required ? <span class="sc-req">required</span> : <span class="sc-opt">optional</span>}</td>
           <td>{r.constraints || '—'}</td>

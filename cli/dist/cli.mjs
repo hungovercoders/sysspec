@@ -7642,6 +7642,7 @@ var docs_data_exports = {};
 __export(docs_data_exports, {
   buildData: () => buildData,
   collectMermaid: () => collectMermaid,
+  contractAbout: () => contractAbout,
   featureData: () => featureData,
   flattenSchema: () => flattenSchema,
   releaseTags: () => releaseTags,
@@ -7671,7 +7672,8 @@ function flattenSchema(properties, required, prefix = "", doc = null, depth = 0)
       field: `${prefix}${prop}`,
       type,
       required: (required ?? []).includes(prop),
-      constraints: constraints.join("; ")
+      constraints: constraints.join("; "),
+      description: clean(schema.description ?? "")
     });
     if (schema.type === "object" && depth < 2) {
       rows.push(
@@ -7687,6 +7689,36 @@ function flattenSchema(properties, required, prefix = "", doc = null, depth = 0)
     }
   }
   return rows;
+}
+function contractAbout(doc) {
+  const info2 = doc.info ?? {};
+  const contact = info2.contact ?? {};
+  const servers = Array.isArray(doc.servers) ? doc.servers.map((s) => ({
+    name: null,
+    url: s.url ?? "",
+    protocol: null,
+    description: clean(s.description ?? "")
+  })) : Object.entries(doc.servers ?? {}).map(([name, s]) => ({
+    name,
+    url: [s.host, s.pathname].filter(Boolean).join(""),
+    protocol: s.protocol ?? null,
+    description: clean(s.description ?? "")
+  }));
+  const schemes = Object.entries(doc.components?.securitySchemes ?? {}).map(([name, s]) => ({
+    name,
+    type: [s.type, s.scheme, s.bearerFormat].filter(Boolean).join(" \xB7 "),
+    in: s.in ? `${s.in} ${s.name ?? ""}`.trim() : null,
+    description: clean(s.description ?? "")
+  }));
+  return {
+    title: info2.title ?? "",
+    description: clean(info2.description ?? ""),
+    spec: doc.openapi ? `OpenAPI ${doc.openapi}` : doc.asyncapi ? `AsyncAPI ${doc.asyncapi}` : "",
+    content_type: doc.defaultContentType ?? null,
+    contact: [contact.name, contact.email, contact.url].filter(Boolean),
+    servers,
+    security_schemes: schemes
+  };
 }
 function httpOperations(m, specs2, restExamples) {
   const ops = [];
@@ -7706,14 +7738,32 @@ function httpOperations(m, specs2, restExamples) {
             name: p.name ?? null,
             in: p.in ?? null,
             type,
-            required: Boolean(p.required)
+            required: Boolean(p.required),
+            description: clean(p.description ?? "")
           });
         }
         const request = jsonBodySchema(doc, op.requestBody ?? {});
-        const responses = Object.entries(op.responses ?? {}).map(([status, r]) => ({
-          status: String(status),
-          description: clean((r ?? {}).description ?? "")
-        }));
+        const responses = Object.entries(op.responses ?? {}).map(([status, raw]) => {
+          const r = deref(doc, raw ?? {});
+          const body = jsonBodySchema(doc, r);
+          const content = r.content ?? {};
+          return {
+            status: String(status),
+            description: clean(r.description ?? ""),
+            content_type: Object.keys(content)[0] ?? null,
+            rows: Object.keys(body).length ? flattenSchema(body.properties ?? {}, body.required ?? [], "", doc) : [],
+            headers: Object.entries(r.headers ?? {}).map(([name, h]) => {
+              const header = deref(doc, h ?? {});
+              const schema = deref(doc, header.schema ?? {});
+              return {
+                name,
+                type: schema.format ? `${schema.type ?? "\u2014"} (${schema.format})` : schema.type ?? "\u2014",
+                required: Boolean(header.required),
+                description: clean(header.description ?? "")
+              };
+            })
+          };
+        });
         let responseBody = null;
         for (const [status, r] of Object.entries(op.responses ?? {})) {
           if (String(status).startsWith("2")) {
@@ -7744,6 +7794,8 @@ function httpOperations(m, specs2, restExamples) {
           description: clean(op.description ?? ""),
           artifact_path: a.path,
           artifact_version: a.version ?? null,
+          deprecated: Boolean(op.deprecated),
+          security: securityNames(op.security ?? doc.security),
           parameters,
           request_rows: Object.keys(request).length ? flattenSchema(request.properties ?? {}, request.required ?? [], "", doc) : [],
           responses,
@@ -7770,6 +7822,8 @@ function channelEntry(address, info2, consumers, examples) {
     messages.push({
       name: msgName,
       title: message.title ?? "",
+      description: clean(message.description ?? message.summary ?? ""),
+      content_type: message.contentType ?? info2.content_type ?? null,
       event_type: ((doc ? deref(doc, props.type ?? {}) : props.type) ?? {}).const ?? null,
       data_rows: flattenSchema(data.properties ?? {}, data.required ?? [], "", doc),
       envelope_rows: flattenSchema(envelope, payload.required ?? [], "", doc)
@@ -7782,6 +7836,8 @@ function channelEntry(address, info2, consumers, examples) {
     artifact_path: info2.artifact_path,
     artifact_version: info2.artifact_version,
     description: info2.description,
+    operation_id: info2.op_name,
+    bindings: info2.bindings ?? [],
     consumers: consuming.map((c) => c.name),
     sequence_mermaid: unfence(channelSequence(address, info2, consuming, messages)),
     messages,
@@ -7967,6 +8023,9 @@ function buildData(manifests, specs2, mocks) {
         entry.odcs = odcs;
         const er = odcsEr(odcs);
         if (er.length) entry.er_mermaid = unfence(er);
+      } else if (a.kind === "openapi" || a.kind === "asyncapi") {
+        entry.text = readFileSync3(source, "utf-8");
+        entry.about = contractAbout(readYaml(source));
       } else if (a.kind === "feature") {
         entry.text = readFileSync3(source, "utf-8");
         entry.feature = featureData(a, entry.text);
@@ -8057,7 +8116,7 @@ function runData(specsDir, siteDir, mocksDir = "mocks") {
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;
 }
-var import_yaml3, stem;
+var import_yaml3, stem, securityNames;
 var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
@@ -8065,6 +8124,7 @@ var init_docs_data = __esm({
     init_util();
     import_yaml3 = __toESM(require_dist(), 1);
     stem = (p) => path3.basename(p).replace(/\.[^.]*$/, "");
+    securityNames = (requirements) => Array.isArray(requirements) ? [...new Set(requirements.flatMap((r) => Object.keys(r ?? {})))] : [];
   }
 });
 
@@ -8130,6 +8190,8 @@ function channelIndex(manifests, specs2) {
           artifact_version: a.version ?? null,
           op_name: opKey,
           description: clean(op.description ?? ""),
+          bindings: Object.keys(channel.bindings ?? {}),
+          content_type: doc.defaultContentType ?? null,
           doc,
           messages: Object.keys(channel.messages ?? {}).map((name) => [
             name,

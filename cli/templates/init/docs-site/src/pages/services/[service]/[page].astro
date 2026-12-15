@@ -3,13 +3,13 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { Aside } from '@astrojs/starlight/components';
 import { Code } from 'astro:components';
 import { marked } from 'marked';
-import AsyncApi from '../../../components/AsyncApi.astro';
+import ContractAbout from '../../../components/ContractAbout.astro';
 import ContractOfRecord from '../../../components/ContractOfRecord.astro';
 import GherkinSteps from '../../../components/GherkinSteps.astro';
 import Mermaid from '../../../components/Mermaid.astro';
 import OdcsContract from '../../../components/OdcsContract.astro';
-import OpenApi from '../../../components/OpenApi.astro';
 import ParamsTable from '../../../components/ParamsTable.astro';
+import RawContract from '../../../components/RawContract.astro';
 import SchemaTable from '../../../components/SchemaTable.astro';
 import SpecPanel from '../../../components/SpecPanel.astro';
 import { anchor, artifactUrl, serviceByName, services, slug, withBase } from '../../../lib/specs';
@@ -78,7 +78,7 @@ const title = changelog
     : titles[artifact!.kind] ?? docTitle;
 
 // Channels this AsyncAPI artifact publishes, rendered as site-owned
-// markup (searchable, linkable) above the embedded contract viewer.
+// markup (searchable, linkable): the page's one rendering of them.
 const artifactChannels =
   artifact?.kind === 'asyncapi'
     ? service.channels.filter((c) => c.artifact_path === artifact.path)
@@ -114,7 +114,7 @@ const headings = changelog
       ? [
           ...(artifactOps.length ? [{ depth: 2, slug: 'operations', text: 'Operations' }] : []),
           ...artifactOps.map((o) => ({ depth: 3, slug: anchor(o.op_id), text: o.op_id })),
-          { depth: 2, slug: 'rendered-contract', text: 'Full rendered contract' },
+          { depth: 2, slug: 'raw-contract', text: 'The contract as written' },
         ]
       : artifact?.kind === 'asyncapi'
         ? [
@@ -126,7 +126,7 @@ const headings = changelog
                 text: m.name,
               })),
             ]),
-            { depth: 2, slug: 'rendered-contract', text: 'Full rendered contract' },
+            { depth: 2, slug: 'raw-contract', text: 'The contract as written' },
           ]
         : [];
 
@@ -221,18 +221,24 @@ const description = changelog
     <ContractOfRecord service={service.name} artifact={artifact} />
   )}
 
+  {artifact?.about && <ContractAbout about={artifact.about} version={artifact.version} />}
+
   {artifactOps.length > 0 && <h2 id="operations">Operations</h2>}
   {artifactOps.map((o) => (
     <section class="sc-op">
       <h3 id={anchor(o.op_id)}>
         <span class={`sc-method sc-method--${o.method.toLowerCase()}`}>{o.method}</span>
         <code>{o.path}</code> <span class="sc-op-id">· {o.op_id}</span>
+        {o.deprecated && <span class="sc-deprecated">deprecated</span>}
       </h3>
       <p>
         <span class="sc-op-kind">{o.kind === 'query' ? 'Query' : 'Command'}</span>{' '}
         {o.summary && <>— {o.summary}{o.summary.endsWith('.') ? '' : '.'}</>}
       </p>
       {o.description && <p>{o.description}</p>}
+      {(o.security ?? []).length > 0 && (
+        <p class="sc-op-security">Sign-in: {o.security!.map((n, i) => <>{i > 0 && ', '}<code>{n}</code></>)}</p>
+      )}
       <ParamsTable params={o.parameters} />
       {o.request_rows.length > 0 && (
         <>
@@ -254,12 +260,30 @@ const description = changelog
           ))}
         </tbody>
       </table></div>
-      {o.response_body && o.response_body.rows.length > 0 && (
-        <>
-          <h4><code>{o.response_body.status}</code> body</h4>
-          <SchemaTable rows={o.response_body.rows} />
-        </>
-      )}
+      {o.responses.filter((r) => (r.rows ?? []).length > 0 || (r.headers ?? []).length > 0).map((r) => (
+        <details class="sc-response" open={r.status.startsWith('2')}>
+          <summary>
+            <span class={`sc-status sc-status--${r.status[0]}`}>{r.status}</span> body
+            {r.content_type && <code>{r.content_type}</code>}
+          </summary>
+          {(r.headers ?? []).length > 0 && (
+            <div class="sc-table-wrap"><table class="sc-table">
+              <thead><tr><th>Header</th><th>Type</th><th>Required</th><th>For</th></tr></thead>
+              <tbody>
+                {r.headers!.map((h) => (
+                  <tr>
+                    <td><code>{h.name}</code></td>
+                    <td>{h.type}</td>
+                    <td>{h.required ? <span class="sc-req">required</span> : <span class="sc-opt">optional</span>}</td>
+                    <td>{h.description || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table></div>
+          )}
+          <SchemaTable rows={r.rows ?? []} />
+        </details>
+      ))}
       {o.examples.length > 0 && (
         <details>
           <summary>Examples (Microcks fixtures)</summary>
@@ -280,8 +304,6 @@ const description = changelog
       )}
     </section>
   ))}
-  {artifact?.kind === 'openapi' && <h2 id="rendered-contract">Full rendered contract</h2>}
-  {artifact?.kind === 'openapi' && <OpenApi url={artifactUrl(service.name, artifact)} />}
 
   {artifactChannels.map((c) => (
     <section class="sc-channel">
@@ -303,13 +325,25 @@ const description = changelog
           <> — no consumer in the specs yet.</>
         )}
       </p>
+      {(c.operation_id || (c.bindings ?? []).length > 0) && (
+        <p class="sc-channel-meta">
+          {c.operation_id && <>Operation <code>{c.operation_id}</code> · send</>}
+          {(c.bindings ?? []).length > 0 && (
+            <> · bound to {c.bindings!.map((b, i) => <>{i > 0 && ', '}<code>{b}</code></>)}</>
+          )}
+        </p>
+      )}
       <Mermaid chart={c.sequence_mermaid} />
       {c.messages.map((m) => (
         <div class="sc-message">
           <h3 id={anchor(`${c.address}-${m.name}`)}>{m.name}</h3>
           {m.title && <p>{m.title}</p>}
+          {m.description && <p>{m.description}</p>}
           {m.event_type && (
-            <p class="sc-event-type">Event type <code>{m.event_type}</code></p>
+            <p class="sc-event-type">
+              Event type <code>{m.event_type}</code>
+              {m.content_type && <> · <code>{m.content_type}</code></>}
+            </p>
           )}
           <h4>Payload (<code>data</code>)</h4>
           <SchemaTable rows={m.data_rows} />
@@ -334,8 +368,13 @@ const description = changelog
       )}
     </section>
   ))}
-  {artifact?.kind === 'asyncapi' && <h2 id="rendered-contract">Full rendered contract</h2>}
-  {artifact?.kind === 'asyncapi' && <AsyncApi url={artifactUrl(service.name, artifact)} />}
+  {artifact && (artifact.kind === 'openapi' || artifact.kind === 'asyncapi') && artifact.text && (
+    <RawContract
+      text={artifact.text}
+      url={artifactUrl(service.name, artifact)}
+      filename={artifact.path.split('/').pop()!}
+    />
+  )}
   {artifact?.kind === 'data-contract' && (
     <OdcsContract odcs={artifact.odcs} erMermaid={artifact.er_mermaid} />
   )}

@@ -116,6 +116,8 @@ export function channelIndex(
           artifact_version: a.version ?? null,
           op_name: opKey,
           description: clean(op.description ?? ""),
+          bindings: Object.keys(channel.bindings ?? {}),
+          content_type: doc.defaultContentType ?? null,
           doc,
           messages: Object.keys(channel.messages ?? {}).map((name) => [
             name,
