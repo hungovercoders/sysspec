@@ -18,9 +18,10 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isScalar, parseDocument } from "yaml";
-import { CLASSIFIERS, removeTmp, writeTmp } from "./compat.js";
+import { CLASSIFIERS, nextMajorFile, removeTmp, writeTmp } from "./compat.js";
 import {
   blob,
+  contractName,
   Exit,
   git,
   isFile,
@@ -28,6 +29,7 @@ import {
   mergeBase,
   missingBase,
   parseSemver,
+  renamedSince,
   splitLines,
 } from "./util.js";
 import { GATED_KINDS, listManifests, manifestVersions, serviceVersion } from "./versioning.js";
@@ -97,6 +99,7 @@ export function runBump(
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
   const writes = new Map<string, string>();
   const read = (file: string) => writes.get(file) ?? readFileSync(file, "utf-8");
   let bumped = 0;
@@ -118,8 +121,9 @@ export function runBump(
     for (const [rel, [kind, versionNow]] of manifestVersions(manifest)) {
       const full = `${serviceDir}/${rel}`;
       if (!changed.has(full) || !GATED_KINDS.has(kind)) continue;
-      const versionBefore = before.get(rel)?.[1] ?? null;
-      const baseText = blob(mb, full);
+      const was = moved.get(full) ?? full;
+      const versionBefore = before.get(was.slice(serviceDir.length + 1))?.[1] ?? null;
+      const baseText = blob(mb, was);
       if (versionBefore === null || baseText === null) {
         console.log(`new: ${full} @ ${versionNow}`);
         raise("minor");
@@ -133,6 +137,15 @@ export function runBump(
           raise(levelOf(versionBefore, versionNow ?? versionBefore));
           continue;
         }
+      }
+      if (isBreaking && contractName(kind, rel)) {
+        // A file holds one major: a breaking change is not a number to
+        // write but a new file beside this one, which is the author's to make.
+        throw new Exit(
+          `${full}: this change is breaking, and a file holds one major - make it in ` +
+            `${nextMajorFile(full)} (a copy, with /v<N> paths and _v<N> names moved on) and ` +
+            "leave this file as published; nothing was bumped",
+        );
       }
       const to: Level = isBreaking ? "major" : asked;
       if (isBreaking && asked !== "major") {

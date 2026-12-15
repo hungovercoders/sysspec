@@ -11,11 +11,39 @@ specs/
 ├── system.yaml          the system these services add up to
 └── <service>/
     ├── service.yaml      manifest: version, artifacts, produces, consumes
-    ├── asyncapi/  openapi/  data-contracts/  features/
+    ├── contracts/        a file per live major: openapi.v<N>.yaml,
+    │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
+    └── features/         acceptance criteria, tagged @operation:<id>
 ```
 
 `service.yaml` is the single source of truth for an artifact's version, so
 there is no second place to forget to update.
+
+## A file per live major
+
+A contract file holds one major of one contract, and its name says which:
+`contracts/openapi.v4.yaml` declares a `4.x.x` version. Whatever two
+majors of a contract would share a name in carries the version, so both
+can be served, published and kept side by side:
+
+| In | The name that carries the version |
+| --- | --- |
+| OpenAPI | every path starts `/v<N>`; every `operationId` ends `_v<N>` (`place_order_v4`) |
+| AsyncAPI | an event's own version is its type's `.v<M>`; its message and the operations that carry it end `_v<M>` (`order_placed_v2`, `publish_order_placed_v2`) |
+| ODCS | the contract's `id` ends `-v<N>` |
+
+A second contract of one kind in a service takes a name:
+`datacontract.daily.v1.yaml` beside `datacontract.events.v1.yaml`.
+
+A compatible change is made in the file and bumps its minor. A breaking
+change is not a bump in place: it is a new file, `openapi.v5.yaml`, beside
+the old one, which stays as published until it is retired. Removing a
+published file is a major of the service. `lint:manifest` holds the names;
+`check:compat` and `check:version` hold the rest.
+
+Every operation, HTTP or event, has at least one scenario tagged
+`@operation:<its id>`, and every tag names an operation the service
+declares. The tag is what ties a sentence to the contract.
 
 ## The system
 
@@ -81,3 +109,27 @@ work at them.
 
 See [Gates and CI](/gates-and-ci/) for how each rule is enforced, and
 [Conventions](/conventions/) for the house rules the linters apply.
+
+## Moving a suite to a file per live major
+
+Suites written before sysspec 0.13 kept contracts as
+`asyncapi/<name>.asyncapi.yaml`, `openapi/<name>.openapi.yaml` and
+`data-contracts/<name>.odcs.yaml`, with camelCase operation ids and
+PascalCase message names. `lint:manifest` now says, for each file, what it
+should be called. To move one service:
+
+1. `git mv` each contract to `contracts/<kind>.v<N>.yaml`, N the major it
+   declares, and update its `path:` in `service.yaml`. The gates follow a
+   moved file to what was published of it, so its history is kept.
+2. Put the OpenAPI paths under `/v<N>` and end each `operationId` `_v<N>`;
+   rename each AsyncAPI message and operation to `lower_snake_case` ending
+   `_v<M>`, the major of the event's type; end each ODCS `id` `-v<N>`.
+   `check:compat` calls the path and name changes breaking, so each of
+   those contracts becomes its next major, and so does the service.
+3. Tag every scenario with the operations it exercises, and use the new
+   names where a sentence quotes a message.
+4. Move the mock example files' operation names and versions with them.
+
+Anyone pinned to an older `<service>/v*` tag keeps what they pinned: tags
+are commits, and the old layout is still there. Their next pin is a major,
+and the new paths and names are what that major changed.

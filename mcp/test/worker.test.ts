@@ -80,7 +80,7 @@ describe("cloudflare adapter", () => {
     };
     const verdict = await call("validate_payload", {
       service: "orders",
-      message: "OrderPlaced",
+      message: "order_placed_v2",
       payload: { specversion: "1.0" },
     });
     expect(verdict.valid).toBe(false);

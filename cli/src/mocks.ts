@@ -8,7 +8,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Exit, isFile, run, serviceDirs as allServiceDirs } from "./util.js";
+import { artifactFiles, Exit, isFile, run, serviceDirs as allServiceDirs } from "./util.js";
 import { parse } from "yaml";
 
 type Dict = Record<string, any>;
@@ -94,17 +94,7 @@ export function serviceDirs(specsDir: string, only: string | null): string[] {
 }
 
 function specDocs(serviceDir: string, kind: string): [string, Dict][] {
-  const dir = path.join(serviceDir, kind);
-  let files: string[] = [];
-  try {
-    files = readdirSync(dir)
-      .filter((f) => /\.ya?ml$/.test(f))
-      .sort()
-      .map((f) => path.join(dir, f));
-  } catch {
-    return [];
-  }
-  return files.map((f) => [f, (parse(readFileSync(f, "utf-8")) ?? {}) as Dict]);
+  return artifactFiles(serviceDir, kind).map((f) => [f, (parse(readFileSync(f, "utf-8")) ?? {}) as Dict]);
 }
 
 export function info(doc: Dict): [string, string] {

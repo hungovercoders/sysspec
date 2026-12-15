@@ -19,7 +19,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse, stringify } from "yaml";
 import { ASYNCAPI_CLI, DATACONTRACT_CLI } from "./pins.js";
-import { blob, git, majorOf, mergeBase, missingBase, run, splitLines } from "./util.js";
+import {
+  blob,
+  git,
+  majorOf,
+  mergeBase,
+  missingBase,
+  renamedSince,
+  run,
+  splitLines,
+} from "./util.js";
 import {
   GATED_KINDS,
   listManifests,
@@ -203,6 +212,11 @@ export function odcsBreaking(baseFile: string, current: string): [boolean, strin
   return [true, (detail.length ? detail.join("\n") : output).trim()];
 }
 
+/** Where a breaking change to a contract file goes: the next major's file. */
+export function nextMajorFile(file: string): string {
+  return file.replace(/\.v(\d+)\.yaml$/, (_, n) => `.v${Number(n) + 1}.yaml`);
+}
+
 export const CLASSIFIERS: Record<string, (base: string, current: string) => [boolean, string]> = {
   openapi: openapiBreaking,
   asyncapi: asyncapiBreaking,
@@ -218,6 +232,7 @@ export function runGate(
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
 
   const failures: string[] = [];
   let checked = 0;
@@ -235,7 +250,8 @@ export function runGate(
     for (const [rel, [kind, versionNow]] of now) {
       const full = `${serviceDir}/${rel}`;
       if (!changed.has(full) || !GATED_KINDS.has(kind)) continue;
-      const baseText = blob(mb, full);
+      const was = moved.get(full) ?? full;
+      const baseText = blob(mb, was);
       if (baseText === null) {
         console.log(`new artifact, nothing to compare: ${full}`);
         continue;
@@ -260,13 +276,14 @@ export function runGate(
       }
 
       svcBreaking = true;
-      const versionBefore = before.get(rel)?.[1] ?? null;
+      const versionBefore = before.get(was.slice(serviceDir.length + 1))?.[1] ?? null;
       if (majorOf(versionNow) > majorOf(versionBefore)) {
         console.log(`breaking ok (major bump ${versionBefore} -> ${versionNow}): ${full}`);
       } else {
         failures.push(
           `${full}: breaking change requires a major bump ` +
-            `(version ${versionBefore} -> ${versionNow})\n` +
+            `(version ${versionBefore} -> ${versionNow}) - and a file holds one major, ` +
+            `so make the change in ${nextMajorFile(full)} and leave this one as published\n` +
             splitLines(detail)
               .slice(0, 20)
               .map((line) => `    ${line}`)

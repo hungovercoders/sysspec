@@ -2,7 +2,16 @@
  * and each drift class is detected when introduced.
  */
 
-import { cpSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +49,7 @@ test("the shipped tree lints clean", () => {
 
 test("a declared artifact missing on disk is drift", () => {
   const errs = captureErr();
-  unlinkSync(path.join(specs, "orders", "openapi", "orders.openapi.yaml"));
+  unlinkSync(path.join(specs, "orders", "contracts", "openapi.v3.yaml"));
   expect(runLint("orders", specs)).toBe(1);
   expect(errs.join("\n")).toContain("declared artifact missing on disk");
 });
@@ -55,9 +64,9 @@ test("a gated file on disk but not in the manifest is drift", () => {
 test("a feature referencing an unknown message is drift", () => {
   const errs = captureErr();
   const f = path.join(specs, "orders", "features", "place-order.feature");
-  writeFileSync(f, readFileSync(f, "utf-8") + '\n# see "PhantomThing"\n');
+  writeFileSync(f, readFileSync(f, "utf-8") + '\n# see "phantom_thing_v1"\n');
   expect(runLint("orders", specs)).toBe(1);
-  expect(errs.join("\n")).toContain('references message "PhantomThing"');
+  expect(errs.join("\n")).toContain('references message "phantom_thing_v1"');
 });
 
 test("consuming an unproduced channel is drift", () => {
@@ -78,7 +87,7 @@ test("unknown service name fails", () => {
 
 test("a relationship pointing at a column that does not exist is drift", () => {
   const errs = captureErr();
-  const f = path.join(specs, "payments", "data-contracts", "payments-events.odcs.yaml");
+  const f = path.join(specs, "payments", "contracts", "datacontract.events.v1.yaml");
   writeFileSync(f, readFileSync(f, "utf-8").replace("properties/order_id", "properties/nope"));
   expect(runLint(null, specs)).toBe(1);
   expect(errs.join("\n")).toContain("does not exist");
@@ -86,15 +95,15 @@ test("a relationship pointing at a column that does not exist is drift", () => {
 
 test("a relationship pointing at a contract that is not there is drift", () => {
   const errs = captureErr();
-  const f = path.join(specs, "payments", "data-contracts", "payments-events.odcs.yaml");
-  writeFileSync(f, readFileSync(f, "utf-8").replace("orders-events.odcs.yaml", "gone.odcs.yaml"));
+  const f = path.join(specs, "payments", "contracts", "datacontract.events.v1.yaml");
+  writeFileSync(f, readFileSync(f, "utf-8").replace("orders/contracts/datacontract.v1.yaml", "orders/contracts/gone.yaml"));
   expect(runLint(null, specs)).toBe(1);
   expect(errs.join("\n")).toContain("no contract at");
 });
 
 test("a data contract whose own version drifts from the manifest is drift", () => {
   const errs = captureErr();
-  const f = path.join(specs, "orders", "data-contracts", "orders-events.odcs.yaml");
+  const f = path.join(specs, "orders", "contracts", "datacontract.v1.yaml");
   writeFileSync(f, readFileSync(f, "utf-8").replace(/^version: .*$/m, "version: 9.9.9"));
   expect(runLint("orders", specs)).toBe(1);
   expect(errs.join("\n")).toContain("!= manifest version");
@@ -208,4 +217,65 @@ test("produces that is not a list is a lint problem, not a crash", () => {
   writeFileSync(f, text.replace(/^produces:\s*\n(?:\s+-.*\n)+/m, "produces:\n  orders.placed.v2: true\n"));
   expect(() => runLint("orders", specs)).not.toThrow();
   expect(errs.join("\n")).toContain("orders: produces must be a list of channel addresses");
+});
+
+// --- the dialect: a file per live major, names that carry their version ---
+
+const edit = (rel: string, from: string | RegExp, to: string) => {
+  const f = path.join(specs, rel);
+  const before = readFileSync(f, "utf-8");
+  const after = before.replace(from, to);
+  expect(after).not.toBe(before);
+  writeFileSync(f, after);
+};
+const drift = (only: string | null = "orders") => {
+  const errs = captureErr();
+  expect(runLint(only, specs)).toBe(1);
+  return errs.join("\n");
+};
+
+test("a contract whose version is another major than its file name is drift", () => {
+  edit("orders/contracts/openapi.v3.yaml", /^  version: 3\.\d+\.\d+$/m, "  version: 4.0.0");
+  edit("orders/service.yaml", /(path: contracts\/openapi\.v3\.yaml\n    version: )3\.\d+\.\d+/, "$14.0.0");
+  expect(drift()).toContain("a file holds one major, so it is contracts/openapi.v4.yaml, or its version is 3.x.x");
+});
+
+test("a path outside its major's prefix and an operationId without its suffix are drift", () => {
+  edit("orders/contracts/openapi.v3.yaml", "  /v3/orders:", "  /orders:");
+  edit("orders/contracts/openapi.v3.yaml", "operationId: get_order_v3", "operationId: get_order");
+  const out = drift();
+  expect(out).toContain("path /orders does not start /v3/");
+  expect(out).toContain("operationId get_order does not end _v3 (get_order_v3)");
+});
+
+test("a message and its operation carry the version of the event's type", () => {
+  edit("orders/contracts/asyncapi.v3.yaml", /order_placed_v2/g, "order_placed_v1");
+  const out = drift();
+  expect(out).toContain("message order_placed_v1 has a type ending .v2, so its name ends _v2 (order_placed_v2)");
+  expect(out).toContain("operation publish_order_placed_v1 carries v2 messages, so its name ends _v2");
+});
+
+test("an operation no scenario is tagged with, and a tag that names no operation, are drift", () => {
+  edit("orders/features/place-order.feature", /@operation:get_order_v3/g, "@operation:fetch_order_v3");
+  const out = drift();
+  expect(out).toContain("operation get_order_v3 has no scenario tagged @operation:get_order_v3");
+  expect(out).toContain("is tagged @operation:fetch_order_v3, which no contract of orders declares");
+});
+
+test("a contract kept under another name, or in the directories of before, is drift", () => {
+  mkdirSync(path.join(specs, "orders", "openapi"));
+  writeFileSync(path.join(specs, "orders", "openapi", "orders.openapi.yaml"), "openapi: 3.0.3\n");
+  edit("orders/service.yaml", "path: contracts/datacontract.v1.yaml", "path: contracts/orders-events.odcs.yaml");
+  renameSync(
+    path.join(specs, "orders", "contracts", "datacontract.v1.yaml"),
+    path.join(specs, "orders", "contracts", "orders-events.odcs.yaml"),
+  );
+  const out = drift();
+  expect(out).toContain("openapi/ is not read: contracts are kept in contracts/");
+  expect(out).toContain("contracts/orders-events.odcs.yaml is not a contract's path");
+});
+
+test("a data contract's id carries its major, and a second contract of a kind takes a name", () => {
+  edit("payments/contracts/datacontract.daily.v1.yaml", /^id: (.*)-v1$/m, "id: $1");
+  expect(drift("payments")).toContain("does not end -v1");
 });

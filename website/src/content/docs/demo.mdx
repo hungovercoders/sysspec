@@ -32,10 +32,10 @@ claude mcp add sysspec --scope project --transport http https://demo.sysspec.dev
 
 Then ask things like:
 
-- "What fields are on OrderPlaced?"
+- "What fields are on order_placed_v2?"
 - "Who consumes payments.settled.v2?"
 - "What does a customer have to supply to place an order?"
-- Ask it to drop `customer_id` from OrderPlaced, and it should refuse and
+- Ask it to drop `customer_id` from order_placed_v2, and it should refuse and
   cite the consumers
 
 You do not need to be building anything to get value from that endpoint;

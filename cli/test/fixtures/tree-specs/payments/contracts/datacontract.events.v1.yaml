@@ -1,6 +1,6 @@
 apiVersion: v3.2.0
 kind: DataContract
-id: payments-events-history
+id: payments-events-history-v1
 name: Payment events history
 version: 1.3.0
 status: active
@@ -55,7 +55,7 @@ schema:
     logicalType: object
     physicalName: payment_settled_events
     physicalType: table
-    description: One row per PaymentSettled event on payments.settled.v2.
+    description: One row per payment_settled_v2 event on payments.settled.v2.
     properties:
       - name: event_id
         logicalType: string
@@ -95,7 +95,7 @@ schema:
         # between two services' data products explicit.
         relationships:
           - id: settles_order
-            to: ../../orders/data-contracts/orders-events.odcs.yaml#/schema/order_placed_events/properties/order_id
+            to: ../../orders/contracts/datacontract.v1.yaml#/schema/order_placed_events/properties/order_id
       - name: settled_at
         logicalType: date
         physicalType: timestamp

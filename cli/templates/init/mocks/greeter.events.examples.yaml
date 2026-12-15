@@ -4,7 +4,7 @@ metadata:
   name: Greeter
   version: 1.0.0
 operations:
-  'SEND publishGreeterGreeted':
+  'SEND publish_greeter_greeted_v1':
     greeted:
       eventMessage:
         payload: |-

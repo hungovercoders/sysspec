@@ -20,22 +20,22 @@ channels:
     bindings:
       ws: {}
     messages:
-      GreeterGreeted:
-        $ref: '#/components/messages/GreeterGreeted'
+      greeter_greeted_v1:
+        $ref: '#/components/messages/greeter_greeted_v1'
 
 operations:
-  publishGreeterGreeted:
+  publish_greeter_greeted_v1:
     action: send
     description: Emitted when someone is greeted.
     channel:
       $ref: '#/channels/greeted'
     messages:
-      - $ref: '#/channels/greeted/messages/GreeterGreeted'
+      - $ref: '#/channels/greeted/messages/greeter_greeted_v1'
 
 components:
   messages:
-    GreeterGreeted:
-      name: GreeterGreeted
+    greeter_greeted_v1:
+      name: greeter_greeted_v1
       title: Greeter greeted
       payload:
         type: object

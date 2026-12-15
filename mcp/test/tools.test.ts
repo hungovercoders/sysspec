@@ -54,7 +54,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_artifact_full_content_by_default", async () => {
     const out: any = await getArtifact(source, {
       service: "orders",
-      path: "openapi/orders.openapi.yaml",
+      path: "contracts/openapi.v4.yaml",
     });
     expect(out.authority).toBe("contract of record");
     expect(out.truncated).toBe(false);
@@ -66,7 +66,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_artifact_section_returns_subtree_only", async () => {
     const out: any = await getArtifact(source, {
       service: "orders",
-      path: "openapi/orders.openapi.yaml",
+      path: "contracts/openapi.v4.yaml",
       section: "/components/schemas/Order",
     });
     expect(out.section).toBe("/components/schemas/Order");
@@ -78,7 +78,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     await expect(
       getArtifact(source, {
         service: "orders",
-        path: "openapi/orders.openapi.yaml",
+        path: "contracts/openapi.v4.yaml",
         section: "/components/schemas/Nope",
       }),
     ).rejects.toThrow(/Available there/);
@@ -87,7 +87,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_artifact_truncates_honestly", async () => {
     const out: any = await getArtifact(source, {
       service: "orders",
-      path: "openapi/orders.openapi.yaml",
+      path: "contracts/openapi.v4.yaml",
       max_bytes: 200,
     });
     expect(out.truncated).toBe(true);
@@ -111,13 +111,13 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_message_schema_lists_names_without_bodies", async () => {
     const out: any = await getMessageSchema(source, "orders");
     const names = out.messages.map((m: any) => m.name);
-    expect(names).toContain("OrderPlaced");
+    expect(names).toContain("order_placed_v2");
     expect(out.schemas.length, "expected OpenAPI component schemas to be listed").toBeGreaterThan(0);
     expect(out).not.toHaveProperty("payload");
   });
 
   test("get_message_schema_asyncapi_hit", async () => {
-    const out: any = await getMessageSchema(source, "orders", "OrderPlaced");
+    const out: any = await getMessageSchema(source, "orders", "order_placed_v2");
     expect(out.source).toBe("asyncapi");
     expect(out.payload).toBeTruthy();
   });
@@ -131,7 +131,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   });
 
   test("get_message_schema_miss_lists_names", async () => {
-    await expect(getMessageSchema(source, "orders", "NoSuchThing")).rejects.toThrow(/OrderPlaced/);
+    await expect(getMessageSchema(source, "orders", "NoSuchThing")).rejects.toThrow(/order_placed_v2/);
   });
 
   // -- get_acceptance_criteria ----------------------------------------------
@@ -246,7 +246,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     await expect(
       getArtifact(source, {
         service: "orders",
-        path: "asyncapi/orders.asyncapi.yaml",
+        path: "contracts/asyncapi.v4.yaml",
         section: "/constructor",
       }),
     ).rejects.toThrow(/'constructor' not found/);
@@ -274,25 +274,25 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_operation_indexes_then_resolves_refs", async () => {
     const index: any = await getOperation(source, { service: "orders" });
     const ids = index.operations.map((o: any) => o.operation_id);
-    expect(ids).toEqual(expect.arrayContaining(["placeOrder", "getOrder"]));
+    expect(ids).toEqual(expect.arrayContaining(["place_order_v4", "get_order_v4"]));
 
-    const out: any = await getOperation(source, { service: "orders", operation_id: "placeOrder" });
+    const out: any = await getOperation(source, { service: "orders", operation_id: "place_order_v4" });
     expect(out.method).toBe("POST");
-    expect(out.path).toBe("/orders");
+    expect(out.path).toBe("/v4/orders");
     expect(out.refs_resolved).toBe(true);
     expect(JSON.stringify(out.operation)).not.toContain('"$ref"');
 
-    const byRoute: any = await getOperation(source, { service: "orders", method: "get", path: "/orders/{order_id}" });
-    expect(byRoute.operation_id).toBe("getOrder");
+    const byRoute: any = await getOperation(source, { service: "orders", method: "get", path: "/v4/orders/{order_id}" });
+    expect(byRoute.operation_id).toBe("get_order_v4");
   });
 
   test("get_operation_miss_lists_operations_and_budget_keeps_refs", async () => {
     await expect(getOperation(source, { service: "orders", operation_id: "nope" })).rejects.toThrow(
-      /Operations: .*placeOrder/,
+      /Operations: .*place_order_v4/,
     );
     await expect(getOperation(source, { service: "payments" })).rejects.toThrow(/no OpenAPI contract/);
     await expect(getOperation(source, { service: "orders", method: "GET" })).rejects.toThrow(/go together/);
-    const tight: any = await getOperation(source, { service: "orders", operation_id: "placeOrder", max_bytes: 50 });
+    const tight: any = await getOperation(source, { service: "orders", operation_id: "place_order_v4", max_bytes: 50 });
     expect(tight.refs_resolved).toBe(false);
     expect(tight.truncated).toBe(true);
   });
@@ -325,7 +325,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   // -- impact ---------------------------------------------------------------
 
   test("impact_of_a_message_reaches_consumers_features_and_records", async () => {
-    const out: any = await impact(source, { service: "orders", message: "OrderPlaced" });
+    const out: any = await impact(source, { service: "orders", message: "order_placed_v2" });
     expect(out.channels).toEqual([
       { address: "orders.placed.v2", produced_by: ["orders"], consumed_by: ["payments"] },
     ]);
@@ -365,13 +365,13 @@ describe.each(sources)("%s source", (_label, makeSource) => {
         total_pence: 1200,
       },
     };
-    const ok: any = await validatePayload(source, { service: "orders", message: "OrderPlaced", payload: good });
+    const ok: any = await validatePayload(source, { service: "orders", message: "order_placed_v2", payload: good });
     expect(ok).toMatchObject({ valid: true, errors: [], source: "asyncapi" });
 
     const bad = { ...good, data: { ...good.data, total_pence: -1, surprise: true } };
     const out: any = await validatePayload(source, {
       service: "orders",
-      message: "OrderPlaced",
+      message: "order_placed_v2",
       payload: JSON.stringify(bad),
     });
     expect(out.valid).toBe(false);
@@ -388,9 +388,9 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("validate_payload_miss_and_bad_json", async () => {
     await expect(
       validatePayload(source, { service: "orders", message: "Nope", payload: {} }),
-    ).rejects.toThrow(/Known: .*OrderPlaced/);
+    ).rejects.toThrow(/Known: .*order_placed_v2/);
     await expect(
-      validatePayload(source, { service: "orders", message: "OrderPlaced", payload: "{not json" }),
+      validatePayload(source, { service: "orders", message: "order_placed_v2", payload: "{not json" }),
     ).rejects.toThrow(/not valid JSON/);
   });
 
@@ -415,7 +415,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     const out: any = await searchSpecs(source, { query: "order placed" });
     expect(out.terms).toEqual(["order", "placed"]);
     const texts = out.hits.map((h: any) => h.text).join("\n");
-    expect(texts).toMatch(/OrderPlaced|orders\.placed\.v2/);
+    expect(texts).toMatch(/order_placed_v2|orders\.placed\.v2/);
     const scores = out.hits.map((h: any) => h.score);
     expect([...scores].sort((a: number, b: number) => b - a)).toEqual(scores);
   });

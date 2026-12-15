@@ -178,7 +178,7 @@ export function createServer(source: SpecSource): McpServer {
       description:
         "Search artifact contents (and service manifests) across services.\n\n" +
         "Ranked: every word of the query counts, camelCase and snake_case are\n" +
-        "split, so 'order placed' finds OrderPlaced and orders.placed.v2, and\n" +
+        "split, so 'order placed' finds order_placed_v2 and orders.placed.v2, and\n" +
         "exact matches lead. Returns matching lines only (each capped at 200\n" +
         "chars) with a score and, in YAML files, the JSON pointer of the line —\n" +
         "pass it to get_artifact(section=...). Narrow with kind= (asyncapi,\n" +

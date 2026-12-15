@@ -11,9 +11,9 @@ rules:
   # --- naming: contract attributes and their controlled values are
   # lower_snake_case. Applies to both OpenAPI and AsyncAPI: a payload
   # property is the same kind of thing in either. Document-local
-  # identifiers are not attributes and keep their own conventions -
-  # message names PascalCase, channel/operation keys and operationIds
-  # camelCase, channel addresses dotted lowercase.
+  # identifiers that two majors would share (operationIds, AsyncAPI
+  # operation, channel and message names) are lower_snake_case too, held
+  # below; schema names are PascalCase, channel addresses dotted lowercase.
   #
   # Every rule runs unresolved so a $ref'd schema is reported once, at
   # the line it is written on, not again at each use site.
@@ -66,3 +66,36 @@ rules:
       function: pattern
       functionOptions:
         notMatch: '\{[a-z0-9_]*[^a-z0-9_}][^}]*\}'
+
+  # --- naming: the names two majors of a contract would share are
+  # lower_snake_case and carry their version (lint:manifest holds the
+  # _v<N> ending): operationIds, AsyncAPI operations, channels and
+  # messages. They name handlers, mock paths and @operation tags.
+  contract-operation-ids-snake-case:
+    description: operationIds are lower_snake_case, e.g. place_order_v4.
+    message: 'operationId "{{value}}" is not lower_snake_case'
+    severity: error
+    resolved: false
+    formats: [oas3]
+    given:
+      - $.paths[*][get,put,post,delete,patch,head,options].operationId
+    then:
+      function: pattern
+      functionOptions:
+        match: '^[a-z][a-z0-9]*(_[a-z0-9]+)*$'
+
+  contract-async-names-snake-case:
+    description: AsyncAPI operation, channel and message names are lower_snake_case, e.g. publish_order_placed_v2.
+    message: '"{{property}}" is not lower_snake_case'
+    severity: error
+    resolved: false
+    formats: [aas3]
+    given:
+      - $.operations[*]~
+      - $.channels[*]~
+      - $.channels[*].messages[*]~
+      - $.components.messages[*]~
+    then:
+      function: pattern
+      functionOptions:
+        match: '^[a-z][a-z0-9]*(_[a-z0-9]+)*$'

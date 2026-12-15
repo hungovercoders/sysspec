@@ -11,7 +11,7 @@ summary: >
 
 artifacts:
   - kind: asyncapi
-    path: asyncapi/greeter.asyncapi.yaml
+    path: contracts/asyncapi.v1.yaml
     version: 1.0.0
     gated: true
     summary: Greeting lifecycle events.

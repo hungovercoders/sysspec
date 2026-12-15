@@ -87,7 +87,7 @@ Then ask in your own words:
 
 - "Who consumes `orders.placed.v2`?"
 - "What does a customer have to supply to place an order?"
-- "If we dropped `customer_id` from `OrderPlaced`, who breaks, and is that
+- "If we dropped `customer_id` from `order_placed_v2`, who breaks, and is that
   a major?"
 - "Where is 'settled' defined, and does payments mean the same by it as
   orders?"
@@ -185,7 +185,9 @@ sysspec/
     │                         catalog's annotation, unique to each suite
     └── <service>/
         ├── service.yaml      manifest: version, artifacts, produces, consumes
-        ├── asyncapi/  openapi/  data-contracts/  features/
+        ├── contracts/        a file per live major: openapi.v<N>.yaml,
+        │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
+        └── features/         acceptance criteria, tagged @operation:<id>
 ```
 
 `service.yaml` is the single source of truth for an artifact's version, so
@@ -225,11 +227,11 @@ claude --plugin-dir $(pwd)
 
 Then ask things like:
 
-- "What fields are on OrderPlaced?"
+- "What fields are on order_placed_v2?"
 - "Who consumes payments.settled.v2?"
 - Ask it to implement the order placement handler, and it should pull the
   Gherkin first
-- Ask it to drop `customer_id` from OrderPlaced, and it should refuse and
+- Ask it to drop `customer_id` from order_placed_v2, and it should refuse and
   cite the consumers
 
 Requires `node` on PATH (the plugin runs the committed server bundle

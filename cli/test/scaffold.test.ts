@@ -55,7 +55,7 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   expect(workflows).toContain(`@v${ownVersion.split(".")[0]}`);
 
   const asyncapi = readFileSync(
-    path.join(target, "specs", "greeter", "asyncapi", "greeter.asyncapi.yaml"),
+    path.join(target, "specs", "greeter", "contracts", "asyncapi.v1.yaml"),
     "utf-8",
   );
   expect(asyncapi).toContain("com.example");

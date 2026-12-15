@@ -39,263 +39,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// src/util.ts
-import { spawnSync } from "child_process";
-import { readdirSync, statSync } from "fs";
-import { constants } from "os";
-import path from "path";
-function run(cmd, opts = {}) {
-  const [file, ...args] = cmd;
-  const res = spawnSync(file, args, {
-    encoding: "utf-8",
-    stdio: opts.inherit ? "inherit" : "pipe",
-    env: opts.env,
-    maxBuffer: 64 * 1024 * 1024
-  });
-  if (res.error) {
-    if (res.error.code === "ENOENT") {
-      throw new Exit(
-        `'${file}' is not installed or not on PATH - run 'mise install' (the repo pins its toolchain in mise.toml) and retry`
-      );
-    }
-    throw res.error;
-  }
-  if (res.status === null) {
-    const signal = res.signal ?? "an unknown signal";
-    const code = res.signal ? constants.signals[res.signal] ?? 0 : 0;
-    return {
-      status: 128 + code,
-      stdout: res.stdout ?? "",
-      stderr: `${res.stderr ?? ""}
-${file} was killed by ${signal}`.trimStart()
-    };
-  }
-  return { status: res.status, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
-}
-function git(...args) {
-  const res = run(["git", ...args]);
-  if (res.status !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${res.stderr.trim()}`);
-  }
-  return res.stdout;
-}
-function blob(ref, path13) {
-  const res = run(["git", "show", `${ref}:${path13}`]);
-  return res.status === 0 ? res.stdout : null;
-}
-function mergeBase(base) {
-  const res = run(["git", "merge-base", base, "HEAD"]);
-  return res.status === 0 ? res.stdout.trim() : null;
-}
-function envFlag(name) {
-  const v = (process.env[name] ?? "").trim().toLowerCase();
-  return v !== "" && v !== "false" && v !== "0";
-}
-function isCI() {
-  return envFlag("CI");
-}
-function defaultBase() {
-  const explicit = (process.env.SYSSPEC_BASE ?? "").trim();
-  if (explicit) return explicit;
-  const prBase = (process.env.GITHUB_BASE_REF ?? "").trim();
-  return `origin/${prBase || "main"}`;
-}
-function refExists(ref) {
-  return run(["git", "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).status === 0;
-}
-function inWorkTree() {
-  return run(["git", "rev-parse", "--is-inside-work-tree"]).stdout.trim() === "true";
-}
-function headIsBorn() {
-  return run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).status === 0;
-}
-function isShallow() {
-  return run(["git", "rev-parse", "--is-shallow-repository"]).stdout.trim() === "true";
-}
-function missingBase(base, allow) {
-  if (!inWorkTree()) {
-    return skipOrFail(
-      "not inside a git work tree - the diff gates need the repository's history. Run them from a git checkout (actions/checkout with fetch-depth: 0).",
-      allow
-    );
-  }
-  if (!headIsBorn()) {
-    console.log("HEAD has no commits yet - nothing to diff against, skipping.");
-    return 0;
-  }
-  const shallow = isShallow();
-  let problem;
-  if (refExists(base)) {
-    problem = `base ref '${base}' shares no history with HEAD` + (shallow ? " (this is a shallow clone)" : "") + " - the diff gates cannot tell what changed. Fetch full history (git fetch --unshallow, or actions/checkout with fetch-depth: 0).";
-  } else if (isCI() || shallow) {
-    problem = `base ref '${base}' not found - in ${shallow ? "a shallow clone" : "CI"} a diff gate with nothing to diff against has checked nothing. Fetch the base (actions/checkout with fetch-depth: 0) or pass --allow-missing-base where skipping is intended.`;
-  } else {
-    console.log(`base ref '${base}' not found - nothing to diff against, skipping.`);
-    return 0;
-  }
-  return skipOrFail(problem, allow);
-}
-function skipOrFail(problem, allow) {
-  if (allow) {
-    console.log(`${problem}
---allow-missing-base: skipping.`);
-    return 0;
-  }
-  console.error(problem);
-  return 1;
-}
-function parseSemver(version) {
-  const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
-    version.trim()
-  );
-  if (!m) return null;
-  return { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split(".") : [] };
-}
-function compareVersions(a, b) {
-  const x = parseSemver(a);
-  const y = parseSemver(b);
-  if (!x || !y) return null;
-  for (let i = 0; i < 3; i++) {
-    if (x.core[i] !== y.core[i]) return x.core[i] - y.core[i];
-  }
-  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
-  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {
-    const [p, q] = [x.pre[i], y.pre[i]];
-    if (p === q) continue;
-    const [pn, qn] = [/^\d+$/.test(p), /^\d+$/.test(q)];
-    if (pn && qn) return Number(p) - Number(q);
-    if (pn !== qn) return pn ? -1 : 1;
-    return p < q ? -1 : 1;
-  }
-  return x.pre.length - y.pre.length;
-}
-function looseKey(v) {
-  const m = LOOSE_RE.exec(v.trim());
-  if (!m) return null;
-  const n = (x) => x ? Number(x) : 0;
-  const preRank = { a: 0, alpha: 0, b: 1, beta: 1, c: 2, rc: 2, pre: 2, preview: 2 };
-  const pre = m[2] ? [0, preRank[m[2].toLowerCase()], n(m[3])] : [1, 0, 0];
-  const post = m[4] ? n(m[5]) + 1 : 0;
-  const dev = m[6] ? [0, n(m[7])] : [1, 0];
-  const devOnly = m[6] && !m[2] && !m[4];
-  return {
-    release: m[1].split(".").map(Number),
-    phase: devOnly ? [-1, 0, 0, 0, ...dev] : [...pre, post, ...dev]
-  };
-}
-function versionKey(v) {
-  const loose = looseKey(v);
-  if (loose) {
-    const [stage, , , post] = loose.phase;
-    return { release: loose.release, coarse: stage < 1 ? 0 : post > 0 ? 2 : 1, phase: loose.phase };
-  }
-  const semver = parseSemver(v);
-  if (semver) return { release: [...semver.core], coarse: semver.pre.length ? 0 : 1 };
-  return null;
-}
-function isRankable(v) {
-  return versionKey(v) !== null;
-}
-function orderVersions(a, b) {
-  const semver = compareVersions(a, b);
-  if (semver !== null) return semver;
-  const [x, y] = [versionKey(a), versionKey(b)];
-  if (!x || !y) return null;
-  for (let i = 0; i < Math.max(x.release.length, y.release.length); i++) {
-    const d = (x.release[i] ?? 0) - (y.release[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  if (x.coarse !== y.coarse) return x.coarse - y.coarse;
-  if (x.phase && y.phase) {
-    for (let i = 0; i < x.phase.length; i++) {
-      const d = x.phase[i] - y.phase[i];
-      if (d !== 0) return d;
-    }
-    return 0;
-  }
-  return x.coarse === 1 ? 0 : null;
-}
-function majorOf(version) {
-  if (!version) return -1;
-  const v = parseSemver(version);
-  if (v) return v.core[0];
-  const n = parseInt(version.replace(/^v/, ""), 10);
-  return Number.isNaN(n) ? -1 : n;
-}
-function gitLines(...args) {
-  const res = run(["git", ...args]);
-  if (res.status !== 0) return [];
-  return res.stdout.split("\n").filter((l) => l.trim());
-}
-function splitLines(text) {
-  const lines = text.split(/\r\n|\r|\n/);
-  if (lines.length && lines[lines.length - 1] === "") lines.pop();
-  return lines;
-}
-function pyJson(data) {
-  return JSON.stringify(data, null, 2).replace(
-    /[\u007f-\uffff]/g,
-    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")
-  );
-}
-function clean(text) {
-  return text.split(/\s+/).filter(Boolean).join(" ");
-}
-function isDigits(s) {
-  return /^\d+$/.test(s);
-}
-function pyRepr(v) {
-  if (v === null || v === void 0) return "None";
-  if (typeof v !== "string") return String(v);
-  const quote = v.includes("'") && !v.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of v) {
-    if (ch === "\\" || ch === quote) out += "\\" + ch;
-    else if (ch === "\n") out += "\\n";
-    else if (ch === "	") out += "\\t";
-    else out += ch;
-  }
-  return out + quote;
-}
-function pySorted(items) {
-  return [...items].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
-}
-function isFile(p) {
-  try {
-    return statSync(p).isFile();
-  } catch {
-    return false;
-  }
-}
-function isDir(p) {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
-}
-function globYaml(dir) {
-  if (!isDir(dir)) return [];
-  return readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort().map((f) => path.join(dir, f));
-}
-function serviceDirs(specsDir) {
-  if (!isDir(specsDir)) return [];
-  return readdirSync(specsDir).sort().map((d) => path.join(specsDir, d)).filter((d) => isFile(path.join(d, "service.yaml")));
-}
-var Exit, LOOSE_RE, ORG_RE;
-var init_util = __esm({
-  "src/util.ts"() {
-    "use strict";
-    Exit = class extends Error {
-      constructor(message) {
-        super(message);
-      }
-    };
-    LOOSE_RE = /^v?(\d+(?:\.\d+)*)(?:[-._]?(a|alpha|b|beta|c|rc|pre|preview)[-._]?(\d*))?(?:[-._]?(post|rev|r)[-._]?(\d*))?(?:[-._]?(dev)[-._]?(\d*))?$/i;
-    ORG_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
-  }
-});
-
 // node_modules/yaml/dist/nodes/identity.js
 var require_identity = __commonJS({
   "node_modules/yaml/dist/nodes/identity.js"(exports) {
@@ -7620,6 +7363,296 @@ var require_dist = __commonJS({
     exports.stringify = publicApi.stringify;
     exports.visit = visit.visit;
     exports.visitAsync = visit.visitAsync;
+  }
+});
+
+// src/util.ts
+import { spawnSync } from "child_process";
+import { readdirSync, readFileSync, statSync } from "fs";
+import { constants } from "os";
+import path from "path";
+function run(cmd, opts = {}) {
+  const [file, ...args] = cmd;
+  const res = spawnSync(file, args, {
+    encoding: "utf-8",
+    stdio: opts.inherit ? "inherit" : "pipe",
+    env: opts.env,
+    maxBuffer: 64 * 1024 * 1024
+  });
+  if (res.error) {
+    if (res.error.code === "ENOENT") {
+      throw new Exit(
+        `'${file}' is not installed or not on PATH - run 'mise install' (the repo pins its toolchain in mise.toml) and retry`
+      );
+    }
+    throw res.error;
+  }
+  if (res.status === null) {
+    const signal = res.signal ?? "an unknown signal";
+    const code = res.signal ? constants.signals[res.signal] ?? 0 : 0;
+    return {
+      status: 128 + code,
+      stdout: res.stdout ?? "",
+      stderr: `${res.stderr ?? ""}
+${file} was killed by ${signal}`.trimStart()
+    };
+  }
+  return { status: res.status, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
+}
+function git(...args) {
+  const res = run(["git", ...args]);
+  if (res.status !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${res.stderr.trim()}`);
+  }
+  return res.stdout;
+}
+function blob(ref, path13) {
+  const res = run(["git", "show", `${ref}:${path13}`]);
+  return res.status === 0 ? res.stdout : null;
+}
+function mergeBase(base) {
+  const res = run(["git", "merge-base", base, "HEAD"]);
+  return res.status === 0 ? res.stdout.trim() : null;
+}
+function envFlag(name) {
+  const v = (process.env[name] ?? "").trim().toLowerCase();
+  return v !== "" && v !== "false" && v !== "0";
+}
+function isCI() {
+  return envFlag("CI");
+}
+function defaultBase() {
+  const explicit = (process.env.SYSSPEC_BASE ?? "").trim();
+  if (explicit) return explicit;
+  const prBase = (process.env.GITHUB_BASE_REF ?? "").trim();
+  return `origin/${prBase || "main"}`;
+}
+function refExists(ref) {
+  return run(["git", "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).status === 0;
+}
+function inWorkTree() {
+  return run(["git", "rev-parse", "--is-inside-work-tree"]).stdout.trim() === "true";
+}
+function headIsBorn() {
+  return run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).status === 0;
+}
+function isShallow() {
+  return run(["git", "rev-parse", "--is-shallow-repository"]).stdout.trim() === "true";
+}
+function missingBase(base, allow) {
+  if (!inWorkTree()) {
+    return skipOrFail(
+      "not inside a git work tree - the diff gates need the repository's history. Run them from a git checkout (actions/checkout with fetch-depth: 0).",
+      allow
+    );
+  }
+  if (!headIsBorn()) {
+    console.log("HEAD has no commits yet - nothing to diff against, skipping.");
+    return 0;
+  }
+  const shallow = isShallow();
+  let problem;
+  if (refExists(base)) {
+    problem = `base ref '${base}' shares no history with HEAD` + (shallow ? " (this is a shallow clone)" : "") + " - the diff gates cannot tell what changed. Fetch full history (git fetch --unshallow, or actions/checkout with fetch-depth: 0).";
+  } else if (isCI() || shallow) {
+    problem = `base ref '${base}' not found - in ${shallow ? "a shallow clone" : "CI"} a diff gate with nothing to diff against has checked nothing. Fetch the base (actions/checkout with fetch-depth: 0) or pass --allow-missing-base where skipping is intended.`;
+  } else {
+    console.log(`base ref '${base}' not found - nothing to diff against, skipping.`);
+    return 0;
+  }
+  return skipOrFail(problem, allow);
+}
+function skipOrFail(problem, allow) {
+  if (allow) {
+    console.log(`${problem}
+--allow-missing-base: skipping.`);
+    return 0;
+  }
+  console.error(problem);
+  return 1;
+}
+function parseSemver(version) {
+  const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
+    version.trim()
+  );
+  if (!m) return null;
+  return { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split(".") : [] };
+}
+function compareVersions(a, b) {
+  const x = parseSemver(a);
+  const y = parseSemver(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) {
+    if (x.core[i] !== y.core[i]) return x.core[i] - y.core[i];
+  }
+  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
+  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {
+    const [p, q] = [x.pre[i], y.pre[i]];
+    if (p === q) continue;
+    const [pn, qn] = [/^\d+$/.test(p), /^\d+$/.test(q)];
+    if (pn && qn) return Number(p) - Number(q);
+    if (pn !== qn) return pn ? -1 : 1;
+    return p < q ? -1 : 1;
+  }
+  return x.pre.length - y.pre.length;
+}
+function looseKey(v) {
+  const m = LOOSE_RE.exec(v.trim());
+  if (!m) return null;
+  const n = (x) => x ? Number(x) : 0;
+  const preRank = { a: 0, alpha: 0, b: 1, beta: 1, c: 2, rc: 2, pre: 2, preview: 2 };
+  const pre = m[2] ? [0, preRank[m[2].toLowerCase()], n(m[3])] : [1, 0, 0];
+  const post = m[4] ? n(m[5]) + 1 : 0;
+  const dev = m[6] ? [0, n(m[7])] : [1, 0];
+  const devOnly = m[6] && !m[2] && !m[4];
+  return {
+    release: m[1].split(".").map(Number),
+    phase: devOnly ? [-1, 0, 0, 0, ...dev] : [...pre, post, ...dev]
+  };
+}
+function versionKey(v) {
+  const loose = looseKey(v);
+  if (loose) {
+    const [stage, , , post] = loose.phase;
+    return { release: loose.release, coarse: stage < 1 ? 0 : post > 0 ? 2 : 1, phase: loose.phase };
+  }
+  const semver = parseSemver(v);
+  if (semver) return { release: [...semver.core], coarse: semver.pre.length ? 0 : 1 };
+  return null;
+}
+function isRankable(v) {
+  return versionKey(v) !== null;
+}
+function orderVersions(a, b) {
+  const semver = compareVersions(a, b);
+  if (semver !== null) return semver;
+  const [x, y] = [versionKey(a), versionKey(b)];
+  if (!x || !y) return null;
+  for (let i = 0; i < Math.max(x.release.length, y.release.length); i++) {
+    const d = (x.release[i] ?? 0) - (y.release[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  if (x.coarse !== y.coarse) return x.coarse - y.coarse;
+  if (x.phase && y.phase) {
+    for (let i = 0; i < x.phase.length; i++) {
+      const d = x.phase[i] - y.phase[i];
+      if (d !== 0) return d;
+    }
+    return 0;
+  }
+  return x.coarse === 1 ? 0 : null;
+}
+function majorOf(version) {
+  if (!version) return -1;
+  const v = parseSemver(version);
+  if (v) return v.core[0];
+  const n = parseInt(version.replace(/^v/, ""), 10);
+  return Number.isNaN(n) ? -1 : n;
+}
+function gitLines(...args) {
+  const res = run(["git", ...args]);
+  if (res.status !== 0) return [];
+  return res.stdout.split("\n").filter((l) => l.trim());
+}
+function splitLines(text) {
+  const lines = text.split(/\r\n|\r|\n/);
+  if (lines.length && lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+function pyJson(data) {
+  return JSON.stringify(data, null, 2).replace(
+    /[\u007f-\uffff]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")
+  );
+}
+function clean(text) {
+  return text.split(/\s+/).filter(Boolean).join(" ");
+}
+function isDigits(s) {
+  return /^\d+$/.test(s);
+}
+function pyRepr(v) {
+  if (v === null || v === void 0) return "None";
+  if (typeof v !== "string") return String(v);
+  const quote = v.includes("'") && !v.includes('"') ? '"' : "'";
+  let out = quote;
+  for (const ch of v) {
+    if (ch === "\\" || ch === quote) out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "	") out += "\\t";
+    else out += ch;
+  }
+  return out + quote;
+}
+function pySorted(items) {
+  return [...items].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+}
+function isFile(p) {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+function isDir(p) {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+function serviceDirs(specsDir) {
+  if (!isDir(specsDir)) return [];
+  return readdirSync(specsDir).sort().map((d) => path.join(specsDir, d)).filter((d) => isFile(path.join(d, "service.yaml")));
+}
+function contractName(kind, rel) {
+  const prefix = CONTRACT_PREFIX[kind];
+  if (!prefix) return null;
+  const m = new RegExp(
+    `^${CONTRACTS_SUBDIR}/${prefix}(?:\\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*))?\\.v(0|[1-9][0-9]*)\\.yaml$`
+  ).exec(rel.split(path.sep).join("/"));
+  return m ? { name: m[1] ?? null, major: Number(m[2]) } : null;
+}
+function artifactFiles(serviceDir, kind) {
+  let manifest;
+  try {
+    manifest = (0, import_yaml.parse)(readFileSync(path.join(serviceDir, "service.yaml"), "utf-8")) ?? {};
+  } catch {
+    return [];
+  }
+  const artifacts = Array.isArray(manifest.artifacts) ? manifest.artifacts : [];
+  return artifacts.filter((a) => a?.kind === kind && typeof a.path === "string").map((a) => path.join(serviceDir, a.path)).filter(isFile);
+}
+function operationTags(feature) {
+  return feature.split("\n").filter((line) => line.trim().startsWith("@")).flatMap((line) => [...line.matchAll(/@operation:([\w.-]+)/g)].map((m) => m[1]));
+}
+function renamedSince(ref) {
+  const moved = /* @__PURE__ */ new Map();
+  for (const line of gitLines("diff", "-M", "--name-status", "--diff-filter=R", ref)) {
+    const [, from, to] = line.split("	");
+    if (from && to) moved.set(to, from);
+  }
+  return moved;
+}
+var import_yaml, Exit, LOOSE_RE, ORG_RE, CONTRACT_PREFIX, CONTRACTS_SUBDIR, FEATURES_SUBDIR;
+var init_util = __esm({
+  "src/util.ts"() {
+    "use strict";
+    import_yaml = __toESM(require_dist(), 1);
+    Exit = class extends Error {
+      constructor(message) {
+        super(message);
+      }
+    };
+    LOOSE_RE = /^v?(\d+(?:\.\d+)*)(?:[-._]?(a|alpha|b|beta|c|rc|pre|preview)[-._]?(\d*))?(?:[-._]?(post|rev|r)[-._]?(\d*))?(?:[-._]?(dev)[-._]?(\d*))?$/i;
+    ORG_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+    CONTRACT_PREFIX = {
+      openapi: "openapi",
+      asyncapi: "asyncapi",
+      "data-contract": "datacontract"
+    };
+    CONTRACTS_SUBDIR = "contracts";
+    FEATURES_SUBDIR = "features";
   }
 });
 
@@ -19024,7 +19057,7 @@ __export(docs_data_exports, {
   structuredSteps: () => structuredSteps,
   systemEntry: () => systemEntry
 });
-import { cpSync, mkdirSync as mkdirSync2, readFileSync as readFileSync7, rmSync as rmSync4, writeFileSync as writeFileSync4 } from "fs";
+import { cpSync, mkdirSync as mkdirSync2, readFileSync as readFileSync8, rmSync as rmSync4, writeFileSync as writeFileSync4 } from "fs";
 import path6 from "path";
 function unfence(lines) {
   return lines.slice(1, -1).join("\n");
@@ -19352,7 +19385,7 @@ function artifactHistories(m) {
   return new Map([...histories].map(([p, entries]) => [p, [...entries].reverse()]));
 }
 function parseYamlLines(lines) {
-  return (0, import_yaml6.parse)(lines.join("\n"));
+  return (0, import_yaml7.parse)(lines.join("\n"));
 }
 function systemEntry(manifests, raw) {
   const domains = pySorted([
@@ -19398,13 +19431,13 @@ function buildData(manifests, specs2, mocks) {
         const er = odcsEr(odcs);
         if (er.length) entry.er_mermaid = unfence(er);
       } else if (a.kind === "openapi" || a.kind === "asyncapi") {
-        entry.text = readFileSync7(source, "utf-8");
+        entry.text = readFileSync8(source, "utf-8");
         entry.about = contractAbout(readYaml(source));
       } else if (a.kind === "feature") {
-        entry.text = readFileSync7(source, "utf-8");
+        entry.text = readFileSync8(source, "utf-8");
         entry.feature = featureData(a, entry.text);
       } else if (a.kind === "doc") {
-        entry.text = readFileSync7(source, "utf-8");
+        entry.text = readFileSync8(source, "utf-8");
         entry.label = docLabel(source, a.summary ?? "");
       }
       artifacts.push(entry);
@@ -19490,13 +19523,13 @@ function runData(specsDir, siteDir, mocksDir = "mocks") {
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;
 }
-var import_yaml6, stem, securityNames;
+var import_yaml7, stem, securityNames;
 var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
     init_docs_gen();
     init_util();
-    import_yaml6 = __toESM(require_dist(), 1);
+    import_yaml7 = __toESM(require_dist(), 1);
     stem = (p) => path6.basename(p).replace(/\.[^.]*$/, "");
     securityNames = (requirements) => Array.isArray(requirements) ? [...new Set(requirements.flatMap((r) => Object.keys(r ?? {})))] : [];
   }
@@ -19508,7 +19541,7 @@ import {
   constants as constants2,
   mkdtempSync as mkdtempSync2,
   readdirSync as readdirSync5,
-  readFileSync as readFileSync8,
+  readFileSync as readFileSync9,
   rmSync as rmSync5,
   statSync as statSync2,
   writeFileSync as writeFileSync5
@@ -19516,7 +19549,7 @@ import {
 import { tmpdir as tmpdir2 } from "os";
 import path7 from "path";
 function readYaml(file) {
-  return (0, import_yaml7.parse)(readFileSync8(file, "utf-8")) ?? {};
+  return (0, import_yaml8.parse)(readFileSync9(file, "utf-8")) ?? {};
 }
 function which(cmd) {
   const exts = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE").split(";") : [""];
@@ -19824,7 +19857,7 @@ function parseFeature(text) {
   return [title, description, background, scenarios];
 }
 function docLabel(src, summary) {
-  for (const line of splitLines(readFileSync8(src, "utf-8"))) {
+  for (const line of splitLines(readFileSync9(src, "utf-8"))) {
     const match = line.match(/^#\s+(.+)/);
     if (match) return match[1].trim();
   }
@@ -19855,7 +19888,7 @@ function mermaidBlocks(specs2, docs) {
   }
   const blocks = [];
   for (const f of [...pages, ...sources]) {
-    const text = readFileSync8(f, "utf-8");
+    const text = readFileSync9(f, "utf-8");
     for (const match of text.matchAll(MERMAID_FENCE)) {
       const line = text.slice(0, match.index).split("\n").length;
       blocks.push([f, line, match[1]]);
@@ -19884,7 +19917,7 @@ async function checkDiagrams(specsDir, docsDir, siteDir = "docs-site") {
   const dataFile = path7.join(siteDir, "src", "data", "specs.json");
   if (isFile(dataFile)) {
     const { collectMermaid: collectMermaid2 } = await Promise.resolve().then(() => (init_docs_data(), docs_data_exports));
-    const data = JSON.parse(readFileSync8(dataFile, "utf-8"));
+    const data = JSON.parse(readFileSync9(dataFile, "utf-8"));
     for (const [label, chart] of collectMermaid2(data)) {
       blocks.push([`${dataFile} (${label})`, 0, chart]);
     }
@@ -19946,11 +19979,11 @@ ${failures} of ${blocks.length} diagram(s) failed to parse.`);
 ${blocks.length} diagram(s) parsed.`);
   return 0;
 }
-var import_yaml7, STEP_RE, SCENARIO_RE, PHASES, MERMAID_FENCE;
+var import_yaml8, STEP_RE, SCENARIO_RE, PHASES, MERMAID_FENCE;
 var init_docs_gen = __esm({
   "src/docs-gen.ts"() {
     "use strict";
-    import_yaml7 = __toESM(require_dist(), 1);
+    import_yaml8 = __toESM(require_dist(), 1);
     init_pins();
     init_util();
     STEP_RE = /^(Given|When|Then|And|But|\*)\s+(.+)$/;
@@ -20484,22 +20517,22 @@ var Args = class {
 };
 
 // src/bump.ts
-var import_yaml3 = __toESM(require_dist(), 1);
-import { readdirSync as readdirSync2, readFileSync as readFileSync3, writeFileSync as writeFileSync2 } from "fs";
+var import_yaml4 = __toESM(require_dist(), 1);
+import { readdirSync as readdirSync2, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "fs";
 import path3 from "path";
 
 // src/compat.ts
-var import_yaml2 = __toESM(require_dist(), 1);
+var import_yaml3 = __toESM(require_dist(), 1);
 init_pins();
 init_util();
-import { mkdtempSync, readFileSync as readFileSync2, rmSync, writeFileSync } from "fs";
+import { mkdtempSync, readFileSync as readFileSync3, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path2 from "path";
 
 // src/versioning.ts
-var import_yaml = __toESM(require_dist(), 1);
+var import_yaml2 = __toESM(require_dist(), 1);
 init_util();
-import { readFileSync } from "fs";
+import { readFileSync as readFileSync2 } from "fs";
 var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature"]);
 function listManifests(specsDir) {
   const manifests = splitLines(git("ls-files", `${specsDir}/*/service.yaml`)).sort();
@@ -20513,7 +20546,7 @@ function listManifests(specsDir) {
 function manifestVersions(text) {
   const out = /* @__PURE__ */ new Map();
   if (text === null) return out;
-  const doc = (0, import_yaml.parse)(text) ?? {};
+  const doc = (0, import_yaml2.parse)(text) ?? {};
   for (const a of doc.artifacts ?? []) {
     const kind = a.kind;
     const gated = "gated" in a && a.gated !== void 0 ? a.gated : GATED_KINDS.has(kind);
@@ -20523,7 +20556,7 @@ function manifestVersions(text) {
 }
 function serviceVersion(text) {
   if (text === null) return null;
-  const doc = (0, import_yaml.parse)(text) ?? {};
+  const doc = (0, import_yaml2.parse)(text) ?? {};
   return doc.version != null ? String(doc.version) : null;
 }
 function notABump(now, before, what = "version") {
@@ -20561,20 +20594,24 @@ function runGate(base, specsDir, allowMissingBase = false) {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
   const failures = [];
   let checked = 0;
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const service = serviceDir.split("/").pop();
-    const manifestText = readFileSync(manifestPath, "utf-8");
+    const manifestText = readFileSync2(manifestPath, "utf-8");
     const baseText = blob(mb, manifestPath);
     const now = manifestVersions(manifestText);
     const before = manifestVersions(baseText);
     let artifactBumped = false;
     let artifactMajorBumped = false;
+    const continued = /* @__PURE__ */ new Set();
     for (const [rel, [kind, versionNow]] of now) {
       const full = `${serviceDir}/${rel}`;
-      const versionBefore = before.get(rel)?.[1] ?? null;
+      const was = (moved.get(full) ?? full).slice(serviceDir.length + 1);
+      if (was !== rel && before.has(was)) continued.add(was);
+      const versionBefore = before.get(was)?.[1] ?? null;
       const fileChanged = changed.has(full);
       const wrong = notABump(versionNow, versionBefore);
       if (wrong?.kind === "unordered") {
@@ -20596,9 +20633,16 @@ function runGate(base, specsDir, allowMissingBase = false) {
         if (majorOf(versionNow) > majorOf(versionBefore)) artifactMajorBumped = true;
       }
     }
-    for (const rel of before.keys()) {
-      if (!now.has(rel)) {
-        failures.push(`${serviceDir}/${rel} was removed from ${service}'s manifest`);
+    const removed = [...before.keys()].filter((rel) => !now.has(rel) && !continued.has(rel));
+    const retiring = baseText !== null && serviceVersion(baseText) !== null && majorOf(serviceVersion(manifestText)) > majorOf(serviceVersion(baseText));
+    for (const rel of removed) {
+      if (retiring) {
+        console.log(`retired: ${serviceDir}/${rel} (service major bump)`);
+        artifactBumped = true;
+      } else {
+        failures.push(
+          `${serviceDir}/${rel} was removed from ${service}'s manifest - retiring a published artifact is a major of the service`
+        );
       }
     }
     const svcNow = serviceVersion(manifestText);
@@ -20709,7 +20753,7 @@ function odcsBreakingDetail(output) {
   return [...seen];
 }
 function normalizeOdcs(text) {
-  const doc = (0, import_yaml2.parse)(text) ?? {};
+  const doc = (0, import_yaml3.parse)(text) ?? {};
   for (const obj of doc.schema ?? []) {
     for (const p of obj.properties ?? []) {
       const quality = p.quality ?? [];
@@ -20720,11 +20764,11 @@ function normalizeOdcs(text) {
       if (p.quality.length === 0) delete p.quality;
     }
   }
-  return (0, import_yaml2.stringify)(doc);
+  return (0, import_yaml3.stringify)(doc);
 }
 function odcsBreaking(baseFile, current) {
-  const base = writeTmp(normalizeOdcs(readFileSync2(baseFile, "utf-8")), ".yaml");
-  const head = writeTmp(normalizeOdcs(readFileSync2(current, "utf-8")), ".yaml");
+  const base = writeTmp(normalizeOdcs(readFileSync3(baseFile, "utf-8")), ".yaml");
+  const head = writeTmp(normalizeOdcs(readFileSync3(current, "utf-8")), ".yaml");
   let res;
   try {
     res = run([
@@ -20749,6 +20793,9 @@ function odcsBreaking(baseFile, current) {
   const detail = odcsBreakingDetail(output);
   return [true, (detail.length ? detail.join("\n") : output).trim()];
 }
+function nextMajorFile(file) {
+  return file.replace(/\.v(\d+)\.yaml$/, (_, n) => `.v${Number(n) + 1}.yaml`);
+}
 var CLASSIFIERS = {
   openapi: openapiBreaking,
   asyncapi: asyncapiBreaking,
@@ -20758,12 +20805,13 @@ function runGate2(base, only, specsDir, allowMissingBase = false) {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
   const failures = [];
   let checked = 0;
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     if (only && serviceDir.split("/").pop() !== only) continue;
-    const manifestText = readFileSync2(manifestPath, "utf-8");
+    const manifestText = readFileSync3(manifestPath, "utf-8");
     const baseManifestText = blob(mb, manifestPath);
     const now = manifestVersions(manifestText);
     const before = manifestVersions(baseManifestText);
@@ -20771,7 +20819,8 @@ function runGate2(base, only, specsDir, allowMissingBase = false) {
     for (const [rel, [kind, versionNow]] of now) {
       const full = `${serviceDir}/${rel}`;
       if (!changed.has(full) || !GATED_KINDS.has(kind)) continue;
-      const baseText = blob(mb, full);
+      const was = moved.get(full) ?? full;
+      const baseText = blob(mb, was);
       if (baseText === null) {
         console.log(`new artifact, nothing to compare: ${full}`);
         continue;
@@ -20794,12 +20843,12 @@ function runGate2(base, only, specsDir, allowMissingBase = false) {
         continue;
       }
       svcBreaking = true;
-      const versionBefore = before.get(rel)?.[1] ?? null;
+      const versionBefore = before.get(was.slice(serviceDir.length + 1))?.[1] ?? null;
       if (majorOf(versionNow) > majorOf(versionBefore)) {
         console.log(`breaking ok (major bump ${versionBefore} -> ${versionNow}): ${full}`);
       } else {
         failures.push(
-          `${full}: breaking change requires a major bump (version ${versionBefore} -> ${versionNow})
+          `${full}: breaking change requires a major bump (version ${versionBefore} -> ${versionNow}) - and a file holds one major, so make the change in ${nextMajorFile(full)} and leave this one as published
 ` + splitLines(detail).slice(0, 20).map((line) => `    ${line}`).join("\n")
         );
       }
@@ -20851,8 +20900,8 @@ function levelOf(before, now) {
   return "patch";
 }
 function setScalar(text, at, value) {
-  const node = (0, import_yaml3.parseDocument)(text).getIn(at, true);
-  if (!(0, import_yaml3.isScalar)(node) || !node.range) return null;
+  const node = (0, import_yaml4.parseDocument)(text).getIn(at, true);
+  if (!(0, import_yaml4.isScalar)(node) || !node.range) return null;
   const [start, end] = node.range;
   const quote = /^['"]/.test(text[start]) ? text[start] : "";
   return text.slice(0, start) + quote + value + quote + text.slice(end);
@@ -20878,8 +20927,9 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
   const writes = /* @__PURE__ */ new Map();
-  const read = (file) => writes.get(file) ?? readFileSync3(file, "utf-8");
+  const read = (file) => writes.get(file) ?? readFileSync4(file, "utf-8");
   let bumped = 0;
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
@@ -20889,7 +20939,7 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
     if (baseManifest === null) continue;
     let manifest = read(manifestPath);
     const before = manifestVersions(baseManifest);
-    const artifacts = ((0, import_yaml3.parseDocument)(manifest).toJS() ?? {}).artifacts ?? [];
+    const artifacts = ((0, import_yaml4.parseDocument)(manifest).toJS() ?? {}).artifacts ?? [];
     let owed = null;
     const raise = (l) => {
       if (owed === null || RANK[l] > RANK[owed]) owed = l;
@@ -20897,8 +20947,9 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
     for (const [rel, [kind, versionNow]] of manifestVersions(manifest)) {
       const full = `${serviceDir}/${rel}`;
       if (!changed.has(full) || !GATED_KINDS.has(kind)) continue;
-      const versionBefore = before.get(rel)?.[1] ?? null;
-      const baseText = blob(mb, full);
+      const was = moved.get(full) ?? full;
+      const versionBefore = before.get(was.slice(serviceDir.length + 1))?.[1] ?? null;
+      const baseText = blob(mb, was);
       if (versionBefore === null || baseText === null) {
         console.log(`new: ${full} @ ${versionNow}`);
         raise("minor");
@@ -20912,6 +20963,11 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
           continue;
         }
       }
+      if (isBreaking && contractName(kind, rel)) {
+        throw new Exit(
+          `${full}: this change is breaking, and a file holds one major - make it in ${nextMajorFile(full)} (a copy, with /v<N> paths and _v<N> names moved on) and leave this file as published; nothing was bumped`
+        );
+      }
       const to = isBreaking ? "major" : asked;
       if (isBreaking && asked !== "major") {
         console.log(`breaking: ${full} takes a major, whatever --level says`);
@@ -20924,12 +20980,12 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
       const at = inFileVersionPath(kind);
       if (at) {
         const text = read(full);
-        const inFile = String((0, import_yaml3.parseDocument)(text).getIn(at) ?? "");
+        const inFile = String((0, import_yaml4.parseDocument)(text).getIn(at) ?? "");
         const fileEdited = setScalar(text, at, next);
         if (fileEdited === null) throw new Exit(`${full}: no ${at.join(".")} to set`);
         writes.set(full, fileEdited);
         if (kind !== "data-contract") {
-          examples(mocksDir, service, String((0, import_yaml3.parseDocument)(text).getIn(["info", "title"]) ?? ""), inFile, next, read, writes);
+          examples(mocksDir, service, String((0, import_yaml4.parseDocument)(text).getIn(["info", "title"]) ?? ""), inFile, next, read, writes);
         }
       }
       console.log(`bump: ${full} ${versionBefore} -> ${next} (${to})`);
@@ -20974,7 +21030,7 @@ function examples(mocksDir, service, title, from, to, read, writes) {
     const file = path3.join(mocksDir, f);
     if (!isFile(file)) continue;
     const text = read(file);
-    const meta = ((0, import_yaml3.parseDocument)(text).toJS() ?? {}).metadata ?? {};
+    const meta = ((0, import_yaml4.parseDocument)(text).toJS() ?? {}).metadata ?? {};
     if (String(meta.name) !== title || String(meta.version) !== from) continue;
     const edited = setScalar(text, ["metadata", "version"], to);
     if (edited !== null) {
@@ -20985,7 +21041,7 @@ function examples(mocksDir, service, title, from, to, read, writes) {
 }
 
 // src/contracts.ts
-var import_yaml5 = __toESM(require_dist(), 1);
+var import_yaml6 = __toESM(require_dist(), 1);
 import { spawn as spawn2 } from "child_process";
 import {
   appendFileSync,
@@ -20993,7 +21049,7 @@ import {
   existsSync,
   lstatSync,
   readdirSync as readdirSync4,
-  readFileSync as readFileSync6,
+  readFileSync as readFileSync7,
   rmSync as rmSync3,
   writeFileSync as writeFileSync3
 } from "fs";
@@ -21001,8 +21057,8 @@ import path5 from "path";
 
 // src/mocks.ts
 init_util();
-var import_yaml4 = __toESM(require_dist(), 1);
-import { copyFileSync, mkdirSync, readdirSync as readdirSync3, readFileSync as readFileSync4 } from "fs";
+var import_yaml5 = __toESM(require_dist(), 1);
+import { copyFileSync, mkdirSync, readdirSync as readdirSync3, readFileSync as readFileSync5 } from "fs";
 import path4 from "path";
 import { fileURLToPath } from "url";
 function composeFile(arg) {
@@ -21047,7 +21103,7 @@ async function upload(microcksUrl, file, main2) {
   const form = new FormData();
   form.append(
     "file",
-    new Blob([readFileSync4(file)], { type: "application/x-yaml" }),
+    new Blob([readFileSync5(file)], { type: "application/x-yaml" }),
     path4.basename(file)
   );
   const [status, out] = await http(
@@ -21070,14 +21126,7 @@ function serviceDirs2(specsDir, only) {
   return dirs;
 }
 function specDocs(serviceDir, kind) {
-  const dir = path4.join(serviceDir, kind);
-  let files = [];
-  try {
-    files = readdirSync3(dir).filter((f) => /\.ya?ml$/.test(f)).sort().map((f) => path4.join(dir, f));
-  } catch {
-    return [];
-  }
-  return files.map((f) => [f, (0, import_yaml4.parse)(readFileSync4(f, "utf-8")) ?? {}]);
+  return artifactFiles(serviceDir, kind).map((f) => [f, (0, import_yaml5.parse)(readFileSync5(f, "utf-8")) ?? {}]);
 }
 function info(doc) {
   const i = doc.info ?? {};
@@ -21351,7 +21400,7 @@ async function test(only, specsDir, mocksDir, microcksUrl, minionUrl) {
       await restSmoke(
         title,
         version,
-        (0, import_yaml4.parse)(readFileSync4(examplesPath, "utf-8")) ?? {},
+        (0, import_yaml5.parse)(readFileSync5(examplesPath, "utf-8")) ?? {},
         microcksUrl
       );
       checked += 1;
@@ -21386,7 +21435,7 @@ async function watch(channel, minionUrl) {
 
 // src/nullsvc.ts
 import { spawn } from "child_process";
-import { readFileSync as readFileSync5, rmSync as rmSync2 } from "fs";
+import { readFileSync as readFileSync6, rmSync as rmSync2 } from "fs";
 import { createServer } from "http";
 function serve(port) {
   return new Promise((resolve, reject) => {
@@ -21425,7 +21474,7 @@ function passedScenarios(doc) {
 function check(results) {
   let text;
   try {
-    text = readFileSync5(results, "utf-8");
+    text = readFileSync6(results, "utf-8");
   } catch {
     console.log(
       `null run: ${results} was not written - the suite command must emit cucumber-format JSON there (e.g. --format json:<file>); a missing result is never a pass`
@@ -21530,7 +21579,7 @@ function readLock(file) {
   }
   let doc;
   try {
-    doc = (0, import_yaml5.parse)(readFileSync6(file, "utf-8")) ?? {};
+    doc = (0, import_yaml6.parse)(readFileSync7(file, "utf-8")) ?? {};
   } catch (err) {
     throw new Exit(`${file} is not valid YAML: ${err.message}`);
   }
@@ -21576,7 +21625,7 @@ function requireRepo(flag, lockFile, usage) {
 }
 function ignore(dir) {
   const file = path5.join(dir, ".gitignore");
-  const have = existsSync(file) ? readFileSync6(file, "utf-8") : "";
+  const have = existsSync(file) ? readFileSync7(file, "utf-8") : "";
   const lines = new Set(have.split("\n").map((l) => l.trim()));
   const missing = IGNORED.filter((l) => !lines.has(l) && !lines.has(l.replace(/\/$/, "")));
   if (missing.length === 0) return;
@@ -21695,9 +21744,9 @@ function runSuite(cmd, env, timeout) {
   });
 }
 function surface(specs2, opts) {
-  const openapi = globYaml(path5.join(specs2, "openapi"));
-  const docs = (files) => files.map((f) => (0, import_yaml5.parse)(readFileSync6(f, "utf-8")) ?? {});
-  const asyncDocs = docs(globYaml(path5.join(specs2, "asyncapi")));
+  const openapi = artifactFiles(specs2, "openapi");
+  const docs = (files) => files.map((f) => (0, import_yaml6.parse)(readFileSync7(f, "utf-8")) ?? {});
+  const asyncDocs = docs(artifactFiles(specs2, "asyncapi"));
   const mockPath = (doc) => {
     const [title, version] = info(doc);
     return `${title.replaceAll(" ", "+")}/${version}`;
@@ -21838,8 +21887,8 @@ init_docs_gen();
 init_docs_data();
 
 // src/intent.ts
-var import_yaml8 = __toESM(require_dist(), 1);
-import { readdirSync as readdirSync6, readFileSync as readFileSync9 } from "fs";
+var import_yaml9 = __toESM(require_dist(), 1);
+import { readdirSync as readdirSync6, readFileSync as readFileSync10 } from "fs";
 import path8 from "path";
 init_util();
 var BACKTICK = /`([^`]+)`/g;
@@ -21869,7 +21918,7 @@ var OASDIFF_GATED = {
   "new-required-request-parameter": "backtick"
 };
 function emptyBase(kind, currentText) {
-  const doc = (0, import_yaml8.parse)(currentText) ?? {};
+  const doc = (0, import_yaml9.parse)(currentText) ?? {};
   const skeletons = {
     openapi: () => ({ openapi: doc.openapi ?? "3.0.3", info: doc.info ?? {}, paths: {} }),
     "data-contract": () => ({
@@ -21888,7 +21937,7 @@ function emptyBase(kind, currentText) {
       components: { messages: {} }
     })
   };
-  return (0, import_yaml8.stringify)((skeletons[kind] ?? skeletons.asyncapi)());
+  return (0, import_yaml9.stringify)((skeletons[kind] ?? skeletons.asyncapi)());
 }
 function openapiTokens(entries) {
   const tokens = /* @__PURE__ */ new Set();
@@ -21939,7 +21988,7 @@ function asyncapiTokens(changes, channels) {
   return tokens;
 }
 function asyncapiAdded(baseFile, current) {
-  const channels = ((0, import_yaml8.parse)(readFileSync9(current, "utf-8")) ?? {}).channels ?? {};
+  const channels = ((0, import_yaml9.parse)(readFileSync10(current, "utf-8")) ?? {}).channels ?? {};
   return asyncapiTokens(asyncapiChanges(baseFile, current), channels);
 }
 function odcsIndex(doc) {
@@ -21964,8 +22013,8 @@ function odcsIndex(doc) {
   return { names, enums };
 }
 function odcsAdded(baseFile, current) {
-  const base = odcsIndex((0, import_yaml8.parse)(readFileSync9(baseFile, "utf-8")) ?? {});
-  const head = odcsIndex((0, import_yaml8.parse)(readFileSync9(current, "utf-8")) ?? {});
+  const base = odcsIndex((0, import_yaml9.parse)(readFileSync10(baseFile, "utf-8")) ?? {});
+  const head = odcsIndex((0, import_yaml9.parse)(readFileSync10(current, "utf-8")) ?? {});
   const tokens = /* @__PURE__ */ new Set();
   for (const [key, name] of head.names) {
     if (!base.names.has(key)) tokens.add(name);
@@ -21995,6 +22044,7 @@ function runGate3(base, only, specsDir, allowMissingBase = false) {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
   const failures = [];
   let checked = 0;
   for (const manifestPath of listManifests(specsDir)) {
@@ -22008,13 +22058,13 @@ function runGate3(base, only, specsDir, allowMissingBase = false) {
     } catch {
       featureFiles = [];
     }
-    const corpus = featureFiles.map((p) => readFileSync9(p, "utf-8")).join("\n");
-    for (const [rel, [kind]] of manifestVersions(readFileSync9(manifestPath, "utf-8"))) {
+    const corpus = featureFiles.map((p) => readFileSync10(p, "utf-8")).join("\n");
+    for (const [rel, [kind]] of manifestVersions(readFileSync10(manifestPath, "utf-8"))) {
       const full = `${serviceDir}/${rel}`;
       const extract = ADDED[kind];
       if (!changed.has(full) || extract === void 0) continue;
       checked += 1;
-      const baseText = blob(mb, full) ?? emptyBase(kind, readFileSync9(full, "utf-8"));
+      const baseText = blob(mb, moved.get(full) ?? full) ?? emptyBase(kind, readFileSync10(full, "utf-8"));
       const baseFile = writeTmp(baseText, path8.extname(rel));
       let tokens;
       try {
@@ -22049,8 +22099,8 @@ ${checked} changed spec(s) checked for stated intent.`);
 
 // src/lint.ts
 var import__ = __toESM(require__2(), 1);
-var import_yaml9 = __toESM(require_dist(), 1);
-import { readFileSync as readFileSync10, statSync as statSync3 } from "fs";
+var import_yaml10 = __toESM(require_dist(), 1);
+import { readFileSync as readFileSync11, statSync as statSync3 } from "fs";
 import path9 from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
 init_pins();
@@ -22068,7 +22118,7 @@ function specs(only, specsDir) {
   const files = [];
   for (const d of serviceDirs2(specsDir, only)) {
     for (const kind of ["asyncapi", "openapi"]) {
-      files.push(...globYaml(path9.join(d, kind)));
+      files.push(...artifactFiles(d, kind));
     }
   }
   if (files.length === 0) {
@@ -22106,7 +22156,7 @@ function odcsSchemaProblems(doc, validate) {
   return problems;
 }
 function validateOdcs(files) {
-  const schema = JSON.parse(readFileSync10(ODCS_SCHEMA, "utf-8"));
+  const schema = JSON.parse(readFileSync11(ODCS_SCHEMA, "utf-8"));
   const ajv = new import__.default.default({
     strict: false,
     allErrors: true,
@@ -22115,7 +22165,7 @@ function validateOdcs(files) {
   const validate = ajv.compile(schema);
   let failed = 0;
   for (const dc2 of files) {
-    const problems = odcsSchemaProblems((0, import_yaml9.parse)(readFileSync10(dc2, "utf-8")), validate);
+    const problems = odcsSchemaProblems((0, import_yaml10.parse)(readFileSync11(dc2, "utf-8")), validate);
     if (problems.length === 0) continue;
     failed = 1;
     console.error(`${dc2}: does not satisfy ${path9.basename(ODCS_SCHEMA)}`);
@@ -22126,7 +22176,7 @@ function validateOdcs(files) {
 function datacontracts(only, specsDir) {
   const files = [];
   for (const d of serviceDirs2(specsDir, only)) {
-    files.push(...globYaml(path9.join(d, "data-contracts")));
+    files.push(...artifactFiles(d, "data-contract"));
   }
   if (files.length === 0) {
     console.log(`no data contracts for '${only || "*"}'`);
@@ -22148,22 +22198,17 @@ function datacontracts(only, specsDir) {
 }
 
 // src/manifest-lint.ts
-var import_yaml10 = __toESM(require_dist(), 1);
+var import_yaml11 = __toESM(require_dist(), 1);
 init_util();
 init_util();
-import { readdirSync as readdirSync7, readFileSync as readFileSync11 } from "fs";
+import { readdirSync as readdirSync7, readFileSync as readFileSync12 } from "fs";
 import path10 from "path";
-var KIND_DIRS = [
-  ["asyncapi", "asyncapi"],
-  ["openapi", "openapi"],
-  ["data-contract", "data-contracts"],
-  ["feature", "features"]
-];
 var SPEC_SUFFIXES = /* @__PURE__ */ new Set([".yaml", ".yml", ".feature"]);
-var MESSAGE_RE = /"([A-Z][a-z0-9]*(?:[A-Z][a-z0-9]*)+)"/g;
+var MESSAGE_RE = /"([a-z][a-z0-9]*(?:_[a-z0-9]+)*_v\d+)"/g;
 var CHANNEL_RE = /"([a-z0-9]+(?:\.[a-z0-9-]+)*\.v\d+)"/g;
+var HTTP_METHODS = ["get", "put", "post", "delete", "patch", "head", "options"];
 function readYaml2(file) {
-  return (0, import_yaml10.parse)(readFileSync11(file, "utf-8")) ?? {};
+  return (0, import_yaml11.parse)(readFileSync12(file, "utf-8")) ?? {};
 }
 function channelList(value) {
   return Array.isArray(value) ? value.map(String) : [];
@@ -22176,7 +22221,7 @@ function messageIndex(dirs) {
   const own = /* @__PURE__ */ new Map();
   for (const d of dirs) {
     const names = /* @__PURE__ */ new Set();
-    for (const spec of globYaml(path10.join(d, "asyncapi"))) {
+    for (const spec of artifactFiles(d, "asyncapi")) {
       const doc = readYaml2(spec);
       for (const name of Object.keys(doc.components?.messages ?? {})) names.add(name);
       for (const channel of Object.values(doc.channels ?? {})) {
@@ -22322,6 +22367,98 @@ function lintSystem(specsDir) {
   }
   return problems;
 }
+function eventType(doc, schema, depth = 0) {
+  if (!schema || typeof schema !== "object" || depth > 6) return void 0;
+  if (typeof schema.$ref === "string" && schema.$ref.startsWith("#/")) {
+    const target = schema.$ref.slice(2).split("/").reduce((node, key) => node?.[key], doc);
+    return eventType(doc, target, depth + 1);
+  }
+  const direct = schema.properties?.type?.const;
+  if (typeof direct === "string") return direct;
+  for (const member of Array.isArray(schema.allOf) ? schema.allOf : []) {
+    const found = eventType(doc, member, depth + 1);
+    if (found) return found;
+  }
+  return void 0;
+}
+function dialectProblems(kind, rel, version, doc) {
+  const problems = [];
+  const operations = [];
+  const prefix = CONTRACT_PREFIX[kind];
+  const named = contractName(kind, rel);
+  if (!named) {
+    problems.push(
+      `${rel} is not a contract's path: a contract is ${CONTRACTS_SUBDIR}/${prefix}.v<major>.yaml (or ${prefix}.<name>.v<major>.yaml), the major of the version it declares`
+    );
+  }
+  const semver = parseSemver(String(version ?? ""));
+  if (named && semver && semver.core[0] !== named.major) {
+    problems.push(
+      `${rel} declares version ${version}; a file holds one major, so it is ${rel.replace(/\.v\d+\.yaml$/, `.v${semver.core[0]}.yaml`)}, or its version is ${named.major}.x.x`
+    );
+  }
+  const major = named?.major ?? (semver ? semver.core[0] : null);
+  if (kind === "openapi") {
+    const base = `/v${major}`;
+    for (const [route, item] of Object.entries(doc.paths ?? {})) {
+      if (major !== null && route !== base && !route.startsWith(`${base}/`)) {
+        problems.push(`${rel}: path ${route} does not start ${base}/ - each major is served under its own prefix`);
+      }
+      for (const method of HTTP_METHODS.filter((m) => item?.[m])) {
+        const id = item[method].operationId;
+        if (typeof id !== "string" || !id) {
+          problems.push(`${rel}: ${method.toUpperCase()} ${route} has no operationId`);
+          continue;
+        }
+        operations.push(id);
+        if (major !== null && !id.endsWith(`_v${major}`)) {
+          problems.push(
+            `${rel}: operationId ${id} does not end _v${major} (${id.replace(/_v\d+$/, "")}_v${major}) - it names a handler and a tag beside other majors'`
+          );
+        }
+      }
+    }
+  }
+  if (kind === "asyncapi") {
+    const messages = doc.components?.messages ?? {};
+    const majorOfMessage = (name) => {
+      const type = eventType(doc, messages[name]?.payload);
+      return type === void 0 ? void 0 : /\.v(\d+)$/.exec(type)?.[1];
+    };
+    for (const name of Object.keys(messages)) {
+      const m = majorOfMessage(name);
+      if (m !== void 0 && !name.endsWith(`_v${m}`)) {
+        problems.push(
+          `${rel}: message ${name} has a type ending .v${m}, so its name ends _v${m} (${name.replace(/_v\d+$/, "")}_v${m})`
+        );
+      }
+    }
+    for (const [id, op] of Object.entries(doc.operations ?? {})) {
+      operations.push(id);
+      const majors = /* @__PURE__ */ new Set();
+      for (const ref of Array.isArray(op?.messages) ? op.messages : []) {
+        const name = String(ref?.$ref ?? "").split("/").pop() ?? "";
+        const m2 = majorOfMessage(name);
+        if (m2 !== void 0) majors.add(m2);
+      }
+      if (majors.size > 1) {
+        problems.push(
+          `${rel}: operation ${id} carries messages of more than one version (${[...majors].map((m2) => `v${m2}`).join(", ")}); give each version an operation of its own`
+        );
+      }
+      const [m] = majors;
+      if (majors.size === 1 && !id.endsWith(`_v${m}`)) {
+        problems.push(
+          `${rel}: operation ${id} carries v${m} messages, so its name ends _v${m} (${id.replace(/_v\d+$/, "")}_v${m})`
+        );
+      }
+    }
+  }
+  if (kind === "data-contract" && major !== null && !String(doc.id ?? "").endsWith(`-v${major}`)) {
+    problems.push(`${rel}: id ${pyRepr(String(doc.id ?? ""))} does not end -v${major}`);
+  }
+  return { problems, operations };
+}
 function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
   const problems = [];
   const manifest = readYaml2(path10.join(serviceDir, "service.yaml"));
@@ -22343,11 +22480,27 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
   const declared = new Set(artifacts.map((a) => a.path));
   let sent = /* @__PURE__ */ new Set();
   let received = /* @__PURE__ */ new Set();
+  const operationIds = /* @__PURE__ */ new Map();
   for (const a of artifacts) {
     const file = path10.join(serviceDir, a.path);
     if (!isFile(file)) {
       problems.push(`${name}: declared artifact missing on disk: ${a.path}`);
       continue;
+    }
+    if (a.kind === "feature" && !String(a.path).startsWith(`${FEATURES_SUBDIR}/`)) {
+      problems.push(`${name}: ${a.path} is a feature, so it is kept under ${FEATURES_SUBDIR}/`);
+    }
+    if (a.kind in CONTRACT_PREFIX) {
+      const found = dialectProblems(a.kind, a.path, a.version, readYaml2(file));
+      for (const problem of found.problems) problems.push(`${name}: ${problem}`);
+      for (const id of found.operations) {
+        const first = operationIds.get(id);
+        if (first === void 0) {
+          operationIds.set(id, a);
+        } else if (!(a.kind === "asyncapi" && first.kind === "asyncapi" && first.path !== a.path)) {
+          problems.push(`${name}: operation ${id} is declared more than once (${first.path}, ${a.path})`);
+        }
+      }
     }
     if (a.kind === "asyncapi" || a.kind === "openapi") {
       const doc = readYaml2(file);
@@ -22375,14 +22528,22 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
       }
     }
   }
-  for (const [kind, subdir] of KIND_DIRS) {
+  for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR]) {
     const dir = path10.join(serviceDir, subdir);
     if (!isDir(dir)) continue;
     for (const f of readdirSync7(dir).sort()) {
       const rel = path10.join(subdir, f);
       if (SPEC_SUFFIXES.has(path10.extname(f)) && !declared.has(rel)) {
-        problems.push(`${name}: ${kind} file on disk but not in manifest: ${rel}`);
+        problems.push(`${name}: file on disk but not in manifest: ${rel}`);
       }
+    }
+  }
+  for (const old of ["asyncapi", "openapi", "data-contracts"]) {
+    const dir = path10.join(serviceDir, old);
+    if (isDir(dir) && readdirSync7(dir).some((f) => SPEC_SUFFIXES.has(path10.extname(f)))) {
+      problems.push(
+        `${name}: ${old}/ is not read: contracts are kept in ${CONTRACTS_SUBDIR}/, a file per major (openapi.v<N>.yaml, asyncapi.v<N>.yaml, datacontract.v<N>.yaml)`
+      );
     }
   }
   const repo = manifest.implementationRepo;
@@ -22423,11 +22584,24 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
     for (const msg of messagesByAddress.get(address) ?? []) allowedMessages.add(msg);
   }
   const allowedChannels = /* @__PURE__ */ new Set([...produces, ...consumes]);
-  const featuresDir = path10.join(serviceDir, "features");
+  const featuresDir = path10.join(serviceDir, FEATURES_SUBDIR);
   const featureFiles = isDir(featuresDir) ? readdirSync7(featuresDir).filter((f) => f.endsWith(".feature")).sort() : [];
+  const tagged = /* @__PURE__ */ new Set();
   for (const f of featureFiles) {
-    const rel = path10.join("features", f);
-    const text = readFileSync11(path10.join(featuresDir, f), "utf-8");
+    const rel = path10.join(FEATURES_SUBDIR, f);
+    for (const id of operationTags(readFileSync12(path10.join(featuresDir, f), "utf-8"))) {
+      tagged.add(id);
+      if (!operationIds.has(id)) {
+        problems.push(`${name}: ${rel} is tagged @operation:${id}, which no contract of ${name} declares`);
+      }
+    }
+  }
+  for (const id of operationIds.keys()) {
+    if (!tagged.has(id)) problems.push(`${name}: operation ${id} has no scenario tagged @operation:${id}`);
+  }
+  for (const f of featureFiles) {
+    const rel = path10.join(FEATURES_SUBDIR, f);
+    const text = readFileSync12(path10.join(featuresDir, f), "utf-8");
     for (const token of pySorted([...findAll(MESSAGE_RE, text)].filter((t) => !allowedMessages.has(t)))) {
       problems.push(
         `${name}: ${rel} references message "${token}" which no owned or consumed AsyncAPI channel defines`
@@ -22491,7 +22665,7 @@ function runLint(only, specsDir) {
 // src/scaffold.ts
 init_pins();
 init_util();
-import { chmodSync as chmodSync2, mkdirSync as mkdirSync3, readdirSync as readdirSync8, readFileSync as readFileSync12, statSync as statSync4, writeFileSync as writeFileSync6 } from "fs";
+import { chmodSync as chmodSync2, mkdirSync as mkdirSync3, readdirSync as readdirSync8, readFileSync as readFileSync13, statSync as statSync4, writeFileSync as writeFileSync6 } from "fs";
 import path11 from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var RENAMES = {
@@ -22521,7 +22695,7 @@ function templatesRoot() {
 }
 function ownVersion() {
   const pkg = path11.join(path11.dirname(fileURLToPath3(import.meta.url)), "..", "package.json");
-  return JSON.parse(readFileSync12(pkg, "utf-8")).version;
+  return JSON.parse(readFileSync13(pkg, "utf-8")).version;
 }
 function copy(node, target, subs, rel = "") {
   const written = [];
@@ -22534,7 +22708,7 @@ function copy(node, target, subs, rel = "") {
       mkdirSync3(out, { recursive: true });
       written.push(...copy(source, out, subs, childRel));
     } else {
-      let text = readFileSync12(source, "utf-8");
+      let text = readFileSync13(source, "utf-8");
       for (const [key, value] of Object.entries(subs)) {
         text = text.replaceAll(key, value);
       }
@@ -22601,7 +22775,7 @@ Next steps:
 // src/site-check.ts
 init_pins();
 init_util();
-import { existsSync as existsSync2, readFileSync as readFileSync13, readdirSync as readdirSync9, realpathSync, statSync as statSync5 } from "fs";
+import { existsSync as existsSync2, readFileSync as readFileSync14, readdirSync as readdirSync9, realpathSync, statSync as statSync5 } from "fs";
 import http2 from "http";
 import { createRequire } from "module";
 import path12 from "path";
@@ -22670,12 +22844,12 @@ function brokenLinks(dir, base = "/") {
   const problems = [];
   const ids = /* @__PURE__ */ new Map();
   const idsFor = (file) => {
-    if (!ids.has(file)) ids.set(file, idsOf(readFileSync13(file, "utf-8")));
+    if (!ids.has(file)) ids.set(file, idsOf(readFileSync14(file, "utf-8")));
     return ids.get(file);
   };
   for (const page of sitePages(dir, base)) {
     const file = resolveFile(dir, base, page);
-    const html = readFileSync13(file, "utf-8");
+    const html = readFileSync14(file, "utf-8");
     const seen = /* @__PURE__ */ new Set();
     for (const m of html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']*)["']/g)) {
       const href = m[1].replace(/&amp;/g, "&");
@@ -22704,7 +22878,7 @@ function serve2(dir, base) {
       return;
     }
     res.writeHead(200, { "content-type": MIME[path12.extname(file)] ?? "application/octet-stream" });
-    res.end(readFileSync13(file));
+    res.end(readFileSync14(file));
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
@@ -22729,7 +22903,7 @@ function loadTools() {
   const pw = resolveModule("playwright");
   const axe = resolveModule("axe-core/axe.min.js");
   if (!pw || !axe) return null;
-  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync13(axe, "utf-8") };
+  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync14(axe, "utf-8") };
 }
 async function browserProblems(tools, origin, pages) {
   const problems = [];
@@ -22854,7 +23028,7 @@ async function runSiteCheck(dirArg, baseArg, linksOnly) {
 }
 
 // src/surface.ts
-import { readFileSync as readFileSync14 } from "fs";
+import { readFileSync as readFileSync15 } from "fs";
 
 // node_modules/smol-toml/dist/date.js
 var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[T ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|[-+]\d{2}:\d{2})?$/i;
@@ -23521,7 +23695,7 @@ function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   }
   const baseText = blob(mb, versionFile);
   const before = versionOf(baseText, versionFile, jsonKey);
-  const now = versionOf(readFileSync14(versionFile, "utf-8"), versionFile, jsonKey);
+  const now = versionOf(readFileSync15(versionFile, "utf-8"), versionFile, jsonKey);
   if (now === null) {
     console.error(`${versionFile} has no version string at '${jsonKey}'`);
     return 1;

@@ -19,6 +19,7 @@ import {
   missingBase,
   orderVersions,
   pyRepr,
+  renamedSince,
   splitLines,
 } from "./util.js";
 
@@ -117,6 +118,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const moved = renamedSince(mb);
 
   const failures: string[] = [];
   let checked = 0;
@@ -134,10 +136,14 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
 
     let artifactBumped = false;
     let artifactMajorBumped = false;
+    const continued = new Set<string>();
 
     for (const [rel, [kind, versionNow]] of now) {
       const full = `${serviceDir}/${rel}`;
-      const versionBefore = before.get(rel)?.[1] ?? null;
+      // A moved artifact carries on from the version it was published at.
+      const was = (moved.get(full) ?? full).slice(serviceDir.length + 1);
+      if (was !== rel && before.has(was)) continued.add(was);
+      const versionBefore = before.get(was)?.[1] ?? null;
       const fileChanged = changed.has(full);
 
       // Direction is checked for every declared version, not only when the
@@ -166,10 +172,23 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
       }
     }
 
-    // An artifact silently dropped from the manifest is also drift.
-    for (const rel of before.keys()) {
-      if (!now.has(rel)) {
-        failures.push(`${serviceDir}/${rel} was removed from ${service}'s manifest`);
+    // An artifact dropped from the manifest was published: whoever pinned
+    // it breaks. Retiring one is deliberate, and says so with a major of
+    // the service; anything less is drift.
+    const removed = [...before.keys()].filter((rel) => !now.has(rel) && !continued.has(rel));
+    const retiring =
+      baseText !== null &&
+      serviceVersion(baseText) !== null &&
+      majorOf(serviceVersion(manifestText)) > majorOf(serviceVersion(baseText));
+    for (const rel of removed) {
+      if (retiring) {
+        console.log(`retired: ${serviceDir}/${rel} (service major bump)`);
+        artifactBumped = true;
+      } else {
+        failures.push(
+          `${serviceDir}/${rel} was removed from ${service}'s manifest - ` +
+            "retiring a published artifact is a major of the service",
+        );
       }
     }
 

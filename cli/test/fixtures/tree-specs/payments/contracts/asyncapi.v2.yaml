@@ -4,7 +4,7 @@ info:
   version: 2.0.0
   description: >
     Payment lifecycle events as CloudEvents 1.0 structured envelopes.
-    PaymentSettled is the only event safe to treat as terminal;
+    payment_settled_v2 is the only event safe to treat as terminal;
     authorisation may still be reversed. Consumers dedupe on the
     envelope id.
   contact:
@@ -17,27 +17,27 @@ info:
 defaultContentType: application/cloudevents+json
 
 channels:
-  paymentSettled:
+  payment_settled:
     address: payments.settled.v2
     bindings:
       ws: {}
     messages:
-      PaymentSettled:
-        $ref: '#/components/messages/PaymentSettled'
+      payment_settled_v2:
+        $ref: '#/components/messages/payment_settled_v2'
 
 operations:
-  publishPaymentSettled:
+  publish_payment_settled_v2:
     action: send
     description: Emitted once funds have irrevocably settled for an order.
     channel:
-      $ref: '#/channels/paymentSettled'
+      $ref: '#/channels/payment_settled'
     messages:
-      - $ref: '#/channels/paymentSettled/messages/PaymentSettled'
+      - $ref: '#/channels/payment_settled/messages/payment_settled_v2'
 
 components:
   messages:
-    PaymentSettled:
-      name: PaymentSettled
+    payment_settled_v2:
+      name: payment_settled_v2
       title: Payment settled
       payload:
         type: object

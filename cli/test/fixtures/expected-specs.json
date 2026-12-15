@@ -22,13 +22,13 @@
       "artifacts": [
         {
           "kind": "asyncapi",
-          "path": "asyncapi/orders.asyncapi.yaml",
-          "stem": "orders.asyncapi",
+          "path": "contracts/asyncapi.v3.yaml",
+          "stem": "asyncapi.v3",
           "version": "3.0.0",
           "gated": true,
           "summary": "Events emitted and consumed by the Order aggregate.",
           "history": [],
-          "text": "asyncapi: 3.0.0\ninfo:\n  title: Orders\n  version: 3.0.0\n  description: >\n    Events emitted by the Orders aggregate as CloudEvents 1.0 structured\n    envelopes. Consumers must not assume ordering across channels, only\n    within a partition key of the aggregate id, and must dedupe on the\n    envelope id.\n  contact:\n    name: team-commerce\n    url: https://github.com/hungovercoders\n    email: team-commerce@hungovercoders.com\n  tags:\n    - name: orders\n\ndefaultContentType: application/cloudevents+json\n\nchannels:\n  orderPlaced:\n    address: orders.placed.v2\n    bindings:\n      ws: {}\n    messages:\n      OrderPlaced:\n        $ref: '#/components/messages/OrderPlaced'\n  orderCancelled:\n    address: orders.cancelled.v2\n    bindings:\n      ws: {}\n    messages:\n      OrderCancelled:\n        $ref: '#/components/messages/OrderCancelled'\n\noperations:\n  publishOrderPlaced:\n    action: send\n    description: Emitted when an order is accepted and persisted.\n    channel:\n      $ref: '#/channels/orderPlaced'\n    messages:\n      - $ref: '#/channels/orderPlaced/messages/OrderPlaced'\n  publishOrderCancelled:\n    action: send\n    description: Emitted when an order is cancelled, with the reason.\n    channel:\n      $ref: '#/channels/orderCancelled'\n    messages:\n      - $ref: '#/channels/orderCancelled/messages/OrderCancelled'\n\ncomponents:\n  messages:\n    OrderPlaced:\n      name: OrderPlaced\n      title: Order placed\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /orders }\n          type: { type: string, const: com.hungovercoders.orders.placed.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [order_id, customer_id, placed_at, total_pence]\n            additionalProperties: false\n            properties:\n              order_id: { type: string, format: uuid }\n              customer_id: { type: string, format: uuid }\n              placed_at: { type: string, format: date-time }\n              total_pence: { type: integer, minimum: 0 }\n    OrderCancelled:\n      name: OrderCancelled\n      title: Order cancelled\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /orders }\n          type: { type: string, const: com.hungovercoders.orders.cancelled.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [order_id, cancelled_at, reason]\n            additionalProperties: false\n            properties:\n              order_id: { type: string, format: uuid }\n              cancelled_at: { type: string, format: date-time }\n              reason:\n                type: string\n                enum: [customer_request, payment_failed, out_of_stock]\n",
+          "text": "asyncapi: 3.0.0\ninfo:\n  title: Orders\n  version: 3.0.0\n  description: >\n    Events emitted by the Orders aggregate as CloudEvents 1.0 structured\n    envelopes. Consumers must not assume ordering across channels, only\n    within a partition key of the aggregate id, and must dedupe on the\n    envelope id.\n  contact:\n    name: team-commerce\n    url: https://github.com/hungovercoders\n    email: team-commerce@hungovercoders.com\n  tags:\n    - name: orders\n\ndefaultContentType: application/cloudevents+json\n\nchannels:\n  order_placed:\n    address: orders.placed.v2\n    bindings:\n      ws: {}\n    messages:\n      order_placed_v2:\n        $ref: '#/components/messages/order_placed_v2'\n  order_cancelled:\n    address: orders.cancelled.v2\n    bindings:\n      ws: {}\n    messages:\n      order_cancelled_v2:\n        $ref: '#/components/messages/order_cancelled_v2'\n\noperations:\n  publish_order_placed_v2:\n    action: send\n    description: Emitted when an order is accepted and persisted.\n    channel:\n      $ref: '#/channels/order_placed'\n    messages:\n      - $ref: '#/channels/order_placed/messages/order_placed_v2'\n  publish_order_cancelled_v2:\n    action: send\n    description: Emitted when an order is cancelled, with the reason.\n    channel:\n      $ref: '#/channels/order_cancelled'\n    messages:\n      - $ref: '#/channels/order_cancelled/messages/order_cancelled_v2'\n\ncomponents:\n  messages:\n    order_placed_v2:\n      name: order_placed_v2\n      title: Order placed\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /orders }\n          type: { type: string, const: com.hungovercoders.orders.placed.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [order_id, customer_id, placed_at, total_pence]\n            additionalProperties: false\n            properties:\n              order_id: { type: string, format: uuid }\n              customer_id: { type: string, format: uuid }\n              placed_at: { type: string, format: date-time }\n              total_pence: { type: integer, minimum: 0 }\n    order_cancelled_v2:\n      name: order_cancelled_v2\n      title: Order cancelled\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /orders }\n          type: { type: string, const: com.hungovercoders.orders.cancelled.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [order_id, cancelled_at, reason]\n            additionalProperties: false\n            properties:\n              order_id: { type: string, format: uuid }\n              cancelled_at: { type: string, format: date-time }\n              reason:\n                type: string\n                enum: [customer_request, payment_failed, out_of_stock]\n",
           "about": {
             "title": "Orders",
             "description": "Events emitted by the Orders aggregate as CloudEvents 1.0 structured envelopes. Consumers must not assume ordering across channels, only within a partition key of the aggregate id, and must dedupe on the envelope id.",
@@ -45,13 +45,13 @@
         },
         {
           "kind": "openapi",
-          "path": "openapi/orders.openapi.yaml",
-          "stem": "orders.openapi",
+          "path": "contracts/openapi.v3.yaml",
+          "stem": "openapi.v3",
           "version": "3.1.0",
           "gated": true,
           "summary": "Synchronous order placement and lookup API.",
           "history": [],
-          "text": "openapi: 3.1.0\ninfo:\n  title: Orders API\n  version: 3.1.0\n  description: Synchronous order placement and lookup.\n  contact:\n    name: team-commerce\n\ntags:\n  - name: orders\n    description: Order placement and lookup.\n\npaths:\n  /orders:\n    post:\n      operationId: placeOrder\n      summary: Place an order\n      description: >\n        Accepts an order for the given customer and lines. On success the\n        order is persisted and an OrderPlaced event is guaranteed to be\n        published - never one without the other.\n      tags: [orders]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/PlaceOrderRequest'\n      responses:\n        '201':\n          description: Order accepted; an OrderPlaced event will be published.\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n        '400':\n          description: >\n            Invalid order - no lines, a line quantity below 1, a negative\n            unit_price_pence, or a line missing its sku.\n        '409':\n          description: Idempotency key already used with a different body.\n\n  /orders/{order_id}:\n    get:\n      operationId: getOrder\n      summary: Fetch an order\n      description: Returns the order's current state by its id.\n      tags: [orders]\n      parameters:\n        - name: order_id\n          in: path\n          required: true\n          schema: { type: string, format: uuid }\n      responses:\n        '200':\n          description: The order.\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n        '404':\n          description: No such order.\n\ncomponents:\n  schemas:\n    PlaceOrderRequest:\n      type: object\n      required: [customer_id, lines]\n      additionalProperties: false\n      properties:\n        customer_id: { type: string, format: uuid }\n        lines:\n          type: array\n          minItems: 1\n          items:\n            type: object\n            required: [sku, quantity, unit_price_pence]\n            additionalProperties: false\n            properties:\n              sku: { type: string }\n              quantity: { type: integer, minimum: 1 }\n              unit_price_pence: { type: integer, minimum: 0 }\n    Order:\n      type: object\n      required: [order_id, customer_id, status, total_pence]\n      additionalProperties: false\n      properties:\n        order_id: { type: string, format: uuid }\n        customer_id: { type: string, format: uuid }\n        status:\n          type: string\n          enum: [placed, paid, cancelled]\n        total_pence: { type: integer, minimum: 0 }\n        # $ref property + two-level nesting: exercises the deref and\n        # depth handling in flattenSchema (golden-test coverage only).\n        shipping:\n          $ref: '#/components/schemas/Shipping'\n    Shipping:\n      type: object\n      required: [address]\n      additionalProperties: false\n      properties:\n        address:\n          type: object\n          required: [line_1, postcode]\n          additionalProperties: false\n          properties:\n            line_1: { type: string }\n            postcode: { type: string }\n",
+          "text": "openapi: 3.1.0\ninfo:\n  title: Orders API\n  version: 3.1.0\n  description: Synchronous order placement and lookup.\n  contact:\n    name: team-commerce\n\ntags:\n  - name: orders\n    description: Order placement and lookup.\n\npaths:\n  /v3/orders:\n    post:\n      operationId: place_order_v3\n      summary: Place an order\n      description: >\n        Accepts an order for the given customer and lines. On success the\n        order is persisted and an order_placed_v2 event is guaranteed to be\n        published - never one without the other.\n      tags: [orders]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/PlaceOrderRequest'\n      responses:\n        '201':\n          description: Order accepted; an order_placed_v2 event will be published.\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n        '400':\n          description: >\n            Invalid order - no lines, a line quantity below 1, a negative\n            unit_price_pence, or a line missing its sku.\n        '409':\n          description: Idempotency key already used with a different body.\n\n  /v3/orders/{order_id}:\n    get:\n      operationId: get_order_v3\n      summary: Fetch an order\n      description: Returns the order's current state by its id.\n      tags: [orders]\n      parameters:\n        - name: order_id\n          in: path\n          required: true\n          schema: { type: string, format: uuid }\n      responses:\n        '200':\n          description: The order.\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n        '404':\n          description: No such order.\n\ncomponents:\n  schemas:\n    PlaceOrderRequest:\n      type: object\n      required: [customer_id, lines]\n      additionalProperties: false\n      properties:\n        customer_id: { type: string, format: uuid }\n        lines:\n          type: array\n          minItems: 1\n          items:\n            type: object\n            required: [sku, quantity, unit_price_pence]\n            additionalProperties: false\n            properties:\n              sku: { type: string }\n              quantity: { type: integer, minimum: 1 }\n              unit_price_pence: { type: integer, minimum: 0 }\n    Order:\n      type: object\n      required: [order_id, customer_id, status, total_pence]\n      additionalProperties: false\n      properties:\n        order_id: { type: string, format: uuid }\n        customer_id: { type: string, format: uuid }\n        status:\n          type: string\n          enum: [placed, paid, cancelled]\n        total_pence: { type: integer, minimum: 0 }\n        # $ref property + two-level nesting: exercises the deref and\n        # depth handling in flattenSchema (golden-test coverage only).\n        shipping:\n          $ref: '#/components/schemas/Shipping'\n    Shipping:\n      type: object\n      required: [address]\n      additionalProperties: false\n      properties:\n        address:\n          type: object\n          required: [line_1, postcode]\n          additionalProperties: false\n          properties:\n            line_1: { type: string }\n            postcode: { type: string }\n",
           "about": {
             "title": "Orders API",
             "description": "Synchronous order placement and lookup.",
@@ -72,7 +72,7 @@
           "gated": true,
           "summary": "Acceptance criteria for order placement and guaranteed event publication.",
           "history": [],
-          "text": "Feature: Placing an order\n  As a customer\n  I want to place an order\n  So that it is fulfilled once payment settles\n\n  These scenarios are acceptance criteria, not suggestions. An\n  implementation that fails any of them is wrong. If a scenario is\n  itself wrong, that is a versioned change to this file.\n\n  Background:\n    Given the customer \"c-1001\" exists\n\n  Scenario: A valid order is accepted and its event is guaranteed\n    When the customer places an order for 2 units of \"SKU-RED\" at 1250 pence\n    Then the response status is 201\n    And the order status is \"placed\"\n    And the order total is 2500 pence\n    And an \"OrderPlaced\" event is guaranteed to be published for the order\n\n  Scenario: The order and its event succeed or fail together\n    Given event publication is unavailable\n    When the customer places an order for 1 unit of \"SKU-RED\" at 1250 pence\n    Then the response status is 201\n    And the \"OrderPlaced\" event is published once publication recovers\n    And no order ever exists without its \"OrderPlaced\" event\n\n  Scenario: Replaying an idempotency key returns the original order\n    Given the customer placed an order with idempotency key \"idem-99\"\n    When the same request is retried with idempotency key \"idem-99\"\n    Then the response status is 201\n    And the same order_id is returned\n    And no second \"OrderPlaced\" event is published\n\n  Scenario: A conflicting body on a used idempotency key is rejected\n    Given the customer placed an order with idempotency key \"idem-99\"\n    When a different order body is sent with idempotency key \"idem-99\"\n    Then the response status is 409\n\n  Scenario: Order events are CloudEvents envelopes\n    When the customer places an order for 2 units of \"SKU-RED\" at 1250 pence\n    Then an \"OrderPlaced\" event is published on \"orders.placed.v2\"\n    And the envelope carries specversion \"1.0\", a unique id and a time\n    And the envelope source is /orders and its type is com.hungovercoders.orders.placed.v2\n    And the envelope subject is the order_id, with datacontenttype \"application/json\"\n    And the data carries the order_id, customer_id, placed_at and total_pence\n    And handlers dedupe on the envelope id, not the natural key\n\n  Scenario: Cancellation is a CloudEvents envelope too\n    Given the customer placed an order\n    When the order is cancelled because \"out_of_stock\"\n    Then an \"OrderCancelled\" event is published on \"orders.cancelled.v2\"\n    And its data carries the order_id, cancelled_at and reason\n\n  Scenario Outline: An order is only cancelled for a declared reason\n    Given the customer placed an order\n    When the order is cancelled because \"<reason>\"\n    Then the cancellation is accepted and records that reason\n    And a reason outside this list is rejected\n\n    Examples:\n      | reason           | meaning                                          |\n      | customer_request | the customer asked for the order to be cancelled |\n      | payment_failed   | no payment settled inside the window             |\n      | out_of_stock     | the order cannot be fulfilled from stock         |\n\n  Scenario: A settled payment marks the order paid\n    Given the customer placed an order\n    When a \"PaymentSettled\" event arrives on \"payments.settled.v2\" for that order_id\n    Then the order status is \"paid\"\n    And replaying the same envelope id does not change the order again\n\n  Scenario: An order can be fetched by its id\n    Given the customer placed an order via placeOrder\n    When the order is fetched by order_id via getOrder\n    Then the response status is 200\n    And the order carries the order_id, customer_id, status and total_pence\n\n  Scenario: Fetching an unknown order returns 404\n    When an unknown order_id is fetched via getOrder\n    Then the response status is 404\n\n  Scenario Outline: Orders must have at least one valid line\n    When the customer places an order with <lines>\n    Then the response status is 400\n\n    Examples:\n      | lines                       |\n      | no lines                    |\n      | a line quantity of 0        |\n      | a negative unit_price_pence |\n      | a line missing its sku      |\n",
+          "text": "Feature: Placing an order\n  As a customer\n  I want to place an order\n  So that it is fulfilled once payment settles\n\n  These scenarios are acceptance criteria, not suggestions. An\n  implementation that fails any of them is wrong. If a scenario is\n  itself wrong, that is a versioned change to this file.\n\n  Background:\n    Given the customer \"c-1001\" exists\n\n  @operation:place_order_v3 @operation:publish_order_placed_v2\n  Scenario: A valid order is accepted and its event is guaranteed\n    When the customer places an order for 2 units of \"SKU-RED\" at 1250 pence\n    Then the response status is 201\n    And the order status is \"placed\"\n    And the order total is 2500 pence\n    And an \"order_placed_v2\" event is guaranteed to be published for the order\n\n  @operation:place_order_v3 @operation:publish_order_placed_v2\n  Scenario: The order and its event succeed or fail together\n    Given event publication is unavailable\n    When the customer places an order for 1 unit of \"SKU-RED\" at 1250 pence\n    Then the response status is 201\n    And the \"order_placed_v2\" event is published once publication recovers\n    And no order ever exists without its \"order_placed_v2\" event\n\n  @operation:place_order_v3\n  Scenario: Replaying an idempotency key returns the original order\n    Given the customer placed an order with idempotency key \"idem-99\"\n    When the same request is retried with idempotency key \"idem-99\"\n    Then the response status is 201\n    And the same order_id is returned\n    And no second \"order_placed_v2\" event is published\n\n  @operation:place_order_v3\n  Scenario: A conflicting body on a used idempotency key is rejected\n    Given the customer placed an order with idempotency key \"idem-99\"\n    When a different order body is sent with idempotency key \"idem-99\"\n    Then the response status is 409\n\n  @operation:publish_order_placed_v2\n  Scenario: Order events are CloudEvents envelopes\n    When the customer places an order for 2 units of \"SKU-RED\" at 1250 pence\n    Then an \"order_placed_v2\" event is published on \"orders.placed.v2\"\n    And the envelope carries specversion \"1.0\", a unique id and a time\n    And the envelope source is /orders and its type is com.hungovercoders.orders.placed.v2\n    And the envelope subject is the order_id, with datacontenttype \"application/json\"\n    And the data carries the order_id, customer_id, placed_at and total_pence\n    And handlers dedupe on the envelope id, not the natural key\n\n  @operation:publish_order_cancelled_v2\n  Scenario: Cancellation is a CloudEvents envelope too\n    Given the customer placed an order\n    When the order is cancelled because \"out_of_stock\"\n    Then an \"order_cancelled_v2\" event is published on \"orders.cancelled.v2\"\n    And its data carries the order_id, cancelled_at and reason\n\n  @operation:publish_order_cancelled_v2\n  Scenario Outline: An order is only cancelled for a declared reason\n    Given the customer placed an order\n    When the order is cancelled because \"<reason>\"\n    Then the cancellation is accepted and records that reason\n    And a reason outside this list is rejected\n\n    Examples:\n      | reason           | meaning                                          |\n      | customer_request | the customer asked for the order to be cancelled |\n      | payment_failed   | no payment settled inside the window             |\n      | out_of_stock     | the order cannot be fulfilled from stock         |\n\n  Scenario: A settled payment marks the order paid\n    Given the customer placed an order\n    When a \"payment_settled_v2\" event arrives on \"payments.settled.v2\" for that order_id\n    Then the order status is \"paid\"\n    And replaying the same envelope id does not change the order again\n\n  @operation:get_order_v3\n  Scenario: An order can be fetched by its id\n    Given the customer placed an order via place_order_v3\n    When the order is fetched by order_id via get_order_v3\n    Then the response status is 200\n    And the order carries the order_id, customer_id, status and total_pence\n\n  @operation:get_order_v3\n  Scenario: Fetching an unknown order returns 404\n    When an unknown order_id is fetched via get_order_v3\n    Then the response status is 404\n\n  @operation:place_order_v3\n  Scenario Outline: Orders must have at least one valid line\n    When the customer places an order with <lines>\n    Then the response status is 400\n\n    Examples:\n      | lines                       |\n      | no lines                    |\n      | a line quantity of 0        |\n      | a negative unit_price_pence |\n      | a line missing its sku      |\n",
           "feature": {
             "title": "Placing an order",
             "description": [
@@ -89,6 +89,9 @@
                 "keyword": "Given",
                 "phase": "given",
                 "text": "the customer \"c-1001\" exists"
+              },
+              {
+                "prose": "@operation:place_order_v3 @operation:publish_order_placed_v2"
               }
             ],
             "scenarios": [
@@ -118,7 +121,10 @@
                   {
                     "keyword": "And",
                     "phase": "then",
-                    "text": "an \"OrderPlaced\" event is guaranteed to be published for the order"
+                    "text": "an \"order_placed_v2\" event is guaranteed to be published for the order"
+                  },
+                  {
+                    "prose": "@operation:place_order_v3 @operation:publish_order_placed_v2"
                   }
                 ]
               },
@@ -143,12 +149,15 @@
                   {
                     "keyword": "And",
                     "phase": "then",
-                    "text": "the \"OrderPlaced\" event is published once publication recovers"
+                    "text": "the \"order_placed_v2\" event is published once publication recovers"
                   },
                   {
                     "keyword": "And",
                     "phase": "then",
-                    "text": "no order ever exists without its \"OrderPlaced\" event"
+                    "text": "no order ever exists without its \"order_placed_v2\" event"
+                  },
+                  {
+                    "prose": "@operation:place_order_v3"
                   }
                 ]
               },
@@ -178,7 +187,10 @@
                   {
                     "keyword": "And",
                     "phase": "then",
-                    "text": "no second \"OrderPlaced\" event is published"
+                    "text": "no second \"order_placed_v2\" event is published"
+                  },
+                  {
+                    "prose": "@operation:place_order_v3"
                   }
                 ]
               },
@@ -199,6 +211,9 @@
                     "keyword": "Then",
                     "phase": "then",
                     "text": "the response status is 409"
+                  },
+                  {
+                    "prose": "@operation:publish_order_placed_v2"
                   }
                 ]
               },
@@ -213,7 +228,7 @@
                   {
                     "keyword": "Then",
                     "phase": "then",
-                    "text": "an \"OrderPlaced\" event is published on \"orders.placed.v2\""
+                    "text": "an \"order_placed_v2\" event is published on \"orders.placed.v2\""
                   },
                   {
                     "keyword": "And",
@@ -239,6 +254,9 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "handlers dedupe on the envelope id, not the natural key"
+                  },
+                  {
+                    "prose": "@operation:publish_order_cancelled_v2"
                   }
                 ]
               },
@@ -258,12 +276,15 @@
                   {
                     "keyword": "Then",
                     "phase": "then",
-                    "text": "an \"OrderCancelled\" event is published on \"orders.cancelled.v2\""
+                    "text": "an \"order_cancelled_v2\" event is published on \"orders.cancelled.v2\""
                   },
                   {
                     "keyword": "And",
                     "phase": "then",
                     "text": "its data carries the order_id, cancelled_at and reason"
+                  },
+                  {
+                    "prose": "@operation:publish_order_cancelled_v2"
                   }
                 ]
               },
@@ -326,7 +347,7 @@
                   {
                     "keyword": "When",
                     "phase": "when",
-                    "text": "a \"PaymentSettled\" event arrives on \"payments.settled.v2\" for that order_id"
+                    "text": "a \"payment_settled_v2\" event arrives on \"payments.settled.v2\" for that order_id"
                   },
                   {
                     "keyword": "Then",
@@ -337,6 +358,9 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "replaying the same envelope id does not change the order again"
+                  },
+                  {
+                    "prose": "@operation:get_order_v3"
                   }
                 ]
               },
@@ -346,12 +370,12 @@
                   {
                     "keyword": "Given",
                     "phase": "given",
-                    "text": "the customer placed an order via placeOrder"
+                    "text": "the customer placed an order via place_order_v3"
                   },
                   {
                     "keyword": "When",
                     "phase": "when",
-                    "text": "the order is fetched by order_id via getOrder"
+                    "text": "the order is fetched by order_id via get_order_v3"
                   },
                   {
                     "keyword": "Then",
@@ -362,6 +386,9 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "the order carries the order_id, customer_id, status and total_pence"
+                  },
+                  {
+                    "prose": "@operation:get_order_v3"
                   }
                 ]
               },
@@ -371,12 +398,15 @@
                   {
                     "keyword": "When",
                     "phase": "when",
-                    "text": "an unknown order_id is fetched via getOrder"
+                    "text": "an unknown order_id is fetched via get_order_v3"
                   },
                   {
                     "keyword": "Then",
                     "phase": "then",
                     "text": "the response status is 404"
+                  },
+                  {
+                    "prose": "@operation:place_order_v3"
                   }
                 ]
               },
@@ -422,8 +452,8 @@
         },
         {
           "kind": "data-contract",
-          "path": "data-contracts/orders-events.odcs.yaml",
-          "stem": "orders-events.odcs",
+          "path": "contracts/datacontract.v1.yaml",
+          "stem": "datacontract.v1",
           "version": "1.3.0",
           "gated": true,
           "summary": "Append-only historical record of the order lifecycle events.",
@@ -431,7 +461,7 @@
           "odcs": {
             "apiVersion": "v3.2.0",
             "kind": "DataContract",
-            "id": "orders-events-history",
+            "id": "orders-events-history-v1",
             "name": "Order events history",
             "version": "1.3.0",
             "status": "active",
@@ -474,7 +504,7 @@
                 "logicalType": "object",
                 "physicalName": "order_placed_events",
                 "physicalType": "table",
-                "description": "One row per OrderPlaced event on orders.placed.v2.",
+                "description": "One row per order_placed_v2 event on orders.placed.v2.",
                 "properties": [
                   {
                     "name": "event_id",
@@ -562,7 +592,7 @@
                 "logicalType": "object",
                 "physicalName": "order_cancelled_events",
                 "physicalType": "table",
-                "description": "One row per OrderCancelled event on orders.cancelled.v2.",
+                "description": "One row per order_cancelled_v2 event on orders.cancelled.v2.",
                 "relationships": [
                   {
                     "id": "cancellation_of_order",
@@ -687,13 +717,13 @@
       ],
       "operations": [
         {
-          "op_id": "placeOrder",
+          "op_id": "place_order_v3",
           "kind": "command",
           "method": "POST",
-          "path": "/orders",
+          "path": "/v3/orders",
           "summary": "Place an order",
-          "description": "Accepts an order for the given customer and lines. On success the order is persisted and an OrderPlaced event is guaranteed to be published - never one without the other.",
-          "artifact_path": "openapi/orders.openapi.yaml",
+          "description": "Accepts an order for the given customer and lines. On success the order is persisted and an order_placed_v2 event is guaranteed to be published - never one without the other.",
+          "artifact_path": "contracts/openapi.v3.yaml",
           "artifact_version": "3.1.0",
           "deprecated": false,
           "security": [],
@@ -738,7 +768,7 @@
           "responses": [
             {
               "status": "201",
-              "description": "Order accepted; an OrderPlaced event will be published.",
+              "description": "Order accepted; an order_placed_v2 event will be published.",
               "content_type": "application/json",
               "rows": [
                 {
@@ -886,13 +916,13 @@
           ]
         },
         {
-          "op_id": "getOrder",
+          "op_id": "get_order_v3",
           "kind": "query",
           "method": "GET",
-          "path": "/orders/{order_id}",
+          "path": "/v3/orders/{order_id}",
           "summary": "Fetch an order",
           "description": "Returns the order's current state by its id.",
-          "artifact_path": "openapi/orders.openapi.yaml",
+          "artifact_path": "contracts/openapi.v3.yaml",
           "artifact_version": "3.1.0",
           "deprecated": false,
           "security": [],
@@ -1052,7 +1082,7 @@
       ],
       "data_products": [
         {
-          "stem": "orders-events.odcs",
+          "stem": "datacontract.v1",
           "title": "Order events history"
         }
       ],
@@ -1061,20 +1091,20 @@
           "address": "orders.placed.v2",
           "producer": "orders",
           "producer_title": "Orders",
-          "artifact_path": "asyncapi/orders.asyncapi.yaml",
+          "artifact_path": "contracts/asyncapi.v3.yaml",
           "artifact_version": "3.0.0",
           "description": "Emitted when an order is accepted and persisted.",
-          "operation_id": "publishOrderPlaced",
+          "operation_id": "publish_order_placed_v2",
           "bindings": [
             "ws"
           ],
           "consumers": [
             "payments"
           ],
-          "sequence_mermaid": "sequenceDiagram\n    autonumber\n    participant orders as Orders\n    participant chan as orders.placed.v2\n    participant payments as Payments\n    orders-)chan: OrderPlaced\n    Note right of chan: com.hungovercoders.orders.placed.v2\n    chan--)payments: OrderPlaced",
+          "sequence_mermaid": "sequenceDiagram\n    autonumber\n    participant orders as Orders\n    participant chan as orders.placed.v2\n    participant payments as Payments\n    orders-)chan: order_placed_v2\n    Note right of chan: com.hungovercoders.orders.placed.v2\n    chan--)payments: order_placed_v2",
           "messages": [
             {
-              "name": "OrderPlaced",
+              "name": "order_placed_v2",
               "title": "Order placed",
               "description": "",
               "content_type": "application/cloudevents+json",
@@ -1173,18 +1203,18 @@
           "address": "orders.cancelled.v2",
           "producer": "orders",
           "producer_title": "Orders",
-          "artifact_path": "asyncapi/orders.asyncapi.yaml",
+          "artifact_path": "contracts/asyncapi.v3.yaml",
           "artifact_version": "3.0.0",
           "description": "Emitted when an order is cancelled, with the reason.",
-          "operation_id": "publishOrderCancelled",
+          "operation_id": "publish_order_cancelled_v2",
           "bindings": [
             "ws"
           ],
           "consumers": [],
-          "sequence_mermaid": "sequenceDiagram\n    autonumber\n    participant orders as Orders\n    participant chan as orders.cancelled.v2\n    orders-)chan: OrderCancelled\n    Note right of chan: com.hungovercoders.orders.cancelled.v2\n    Note over chan: no consumer in the specs yet",
+          "sequence_mermaid": "sequenceDiagram\n    autonumber\n    participant orders as Orders\n    participant chan as orders.cancelled.v2\n    orders-)chan: order_cancelled_v2\n    Note right of chan: com.hungovercoders.orders.cancelled.v2\n    Note over chan: no consumer in the specs yet",
           "messages": [
             {
-              "name": "OrderCancelled",
+              "name": "order_cancelled_v2",
               "title": "Order cancelled",
               "description": "",
               "content_type": "application/cloudevents+json",
@@ -1288,16 +1318,16 @@
       "artifacts": [
         {
           "kind": "asyncapi",
-          "path": "asyncapi/payments.asyncapi.yaml",
-          "stem": "payments.asyncapi",
+          "path": "contracts/asyncapi.v2.yaml",
+          "stem": "asyncapi.v2",
           "version": "2.0.0",
           "gated": true,
           "summary": "Payment lifecycle events.",
           "history": [],
-          "text": "asyncapi: 3.0.0\ninfo:\n  title: Payments\n  version: 2.0.0\n  description: >\n    Payment lifecycle events as CloudEvents 1.0 structured envelopes.\n    PaymentSettled is the only event safe to treat as terminal;\n    authorisation may still be reversed. Consumers dedupe on the\n    envelope id.\n  contact:\n    name: team-payments\n    url: https://github.com/hungovercoders\n    email: team-payments@hungovercoders.com\n  tags:\n    - name: payments\n\ndefaultContentType: application/cloudevents+json\n\nchannels:\n  paymentSettled:\n    address: payments.settled.v2\n    bindings:\n      ws: {}\n    messages:\n      PaymentSettled:\n        $ref: '#/components/messages/PaymentSettled'\n\noperations:\n  publishPaymentSettled:\n    action: send\n    description: Emitted once funds have irrevocably settled for an order.\n    channel:\n      $ref: '#/channels/paymentSettled'\n    messages:\n      - $ref: '#/channels/paymentSettled/messages/PaymentSettled'\n\ncomponents:\n  messages:\n    PaymentSettled:\n      name: PaymentSettled\n      title: Payment settled\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /payments }\n          type: { type: string, const: com.hungovercoders.payments.settled.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [payment_id, order_id, settled_at, amount_pence]\n            additionalProperties: false\n            properties:\n              payment_id: { type: string, format: uuid }\n              order_id: { type: string, format: uuid }\n              settled_at: { type: string, format: date-time }\n              amount_pence: { type: integer, minimum: 0 }\n",
+          "text": "asyncapi: 3.0.0\ninfo:\n  title: Payments\n  version: 2.0.0\n  description: >\n    Payment lifecycle events as CloudEvents 1.0 structured envelopes.\n    payment_settled_v2 is the only event safe to treat as terminal;\n    authorisation may still be reversed. Consumers dedupe on the\n    envelope id.\n  contact:\n    name: team-payments\n    url: https://github.com/hungovercoders\n    email: team-payments@hungovercoders.com\n  tags:\n    - name: payments\n\ndefaultContentType: application/cloudevents+json\n\nchannels:\n  payment_settled:\n    address: payments.settled.v2\n    bindings:\n      ws: {}\n    messages:\n      payment_settled_v2:\n        $ref: '#/components/messages/payment_settled_v2'\n\noperations:\n  publish_payment_settled_v2:\n    action: send\n    description: Emitted once funds have irrevocably settled for an order.\n    channel:\n      $ref: '#/channels/payment_settled'\n    messages:\n      - $ref: '#/channels/payment_settled/messages/payment_settled_v2'\n\ncomponents:\n  messages:\n    payment_settled_v2:\n      name: payment_settled_v2\n      title: Payment settled\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /payments }\n          type: { type: string, const: com.hungovercoders.payments.settled.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [payment_id, order_id, settled_at, amount_pence]\n            additionalProperties: false\n            properties:\n              payment_id: { type: string, format: uuid }\n              order_id: { type: string, format: uuid }\n              settled_at: { type: string, format: date-time }\n              amount_pence: { type: integer, minimum: 0 }\n",
           "about": {
             "title": "Payments",
-            "description": "Payment lifecycle events as CloudEvents 1.0 structured envelopes. PaymentSettled is the only event safe to treat as terminal; authorisation may still be reversed. Consumers dedupe on the envelope id.",
+            "description": "Payment lifecycle events as CloudEvents 1.0 structured envelopes. payment_settled_v2 is the only event safe to treat as terminal; authorisation may still be reversed. Consumers dedupe on the envelope id.",
             "spec": "AsyncAPI 3.0.0",
             "content_type": "application/cloudevents+json",
             "contact": [
@@ -1311,8 +1341,8 @@
         },
         {
           "kind": "data-contract",
-          "path": "data-contracts/payments-daily.odcs.yaml",
-          "stem": "payments-daily.odcs",
+          "path": "contracts/datacontract.daily.v1.yaml",
+          "stem": "datacontract.daily.v1",
           "version": "1.0.0",
           "gated": true,
           "summary": "Daily settled-payments table for finance reconciliation.",
@@ -1320,7 +1350,7 @@
           "odcs": {
             "apiVersion": "v3.2.0",
             "kind": "DataContract",
-            "id": "payments-daily-settled",
+            "id": "payments-daily-settled-v1",
             "name": "Daily settled payments",
             "version": "1.0.0",
             "status": "active",
@@ -1365,7 +1395,7 @@
                   {
                     "id": "derived_from_settlement_event",
                     "from": "settled_payments.payment_id",
-                    "to": "./payments-events.odcs.yaml#/schema/payment_settled_events/properties/payment_id"
+                    "to": "./datacontract.events.v1.yaml#/schema/payment_settled_events/properties/payment_id"
                   }
                 ],
                 "properties": [
@@ -1385,7 +1415,7 @@
                     "relationships": [
                       {
                         "id": "settles_order",
-                        "to": "../../orders/data-contracts/orders-events.odcs.yaml#/schema/order_placed_events/properties/order_id"
+                        "to": "../../orders/contracts/datacontract.v1.yaml#/schema/order_placed_events/properties/order_id"
                       }
                     ]
                   },
@@ -1455,12 +1485,12 @@
               }
             ]
           },
-          "er_mermaid": "erDiagram\n    payments_daily_settled {\n        string payment_id PK\n        string order_id\n        date settled_at \"partition key\"\n        integer amount_pence \"Settled amount in pence.\"\n    }\n    orders_events_order_placed_events {\n        key order_id \"in orders-events\"\n    }\n    payments_events_payment_settled_events {\n        key payment_id \"in payments-events\"\n    }\n    payments_events_payment_settled_events ||--o{ payments_daily_settled : \"payment_id \u00b7 external\"\n    orders_events_order_placed_events ||--o{ payments_daily_settled : \"order_id \u00b7 external\""
+          "er_mermaid": "erDiagram\n    payments_daily_settled {\n        string payment_id PK\n        string order_id\n        date settled_at \"partition key\"\n        integer amount_pence \"Settled amount in pence.\"\n    }\n    datacontract_events_v1_payment_settled_events {\n        key payment_id \"in datacontract.events.v1\"\n    }\n    datacontract_v1_order_placed_events {\n        key order_id \"in datacontract.v1\"\n    }\n    datacontract_events_v1_payment_settled_events ||--o{ payments_daily_settled : \"payment_id \u00b7 external\"\n    datacontract_v1_order_placed_events ||--o{ payments_daily_settled : \"order_id \u00b7 external\""
         },
         {
           "kind": "data-contract",
-          "path": "data-contracts/payments-events.odcs.yaml",
-          "stem": "payments-events.odcs",
+          "path": "contracts/datacontract.events.v1.yaml",
+          "stem": "datacontract.events.v1",
           "version": "1.3.0",
           "gated": true,
           "summary": "Append-only historical record of the settlement events.",
@@ -1468,7 +1498,7 @@
           "odcs": {
             "apiVersion": "v3.2.0",
             "kind": "DataContract",
-            "id": "payments-events-history",
+            "id": "payments-events-history-v1",
             "name": "Payment events history",
             "version": "1.3.0",
             "status": "active",
@@ -1508,7 +1538,7 @@
                 "logicalType": "object",
                 "physicalName": "payment_settled_events",
                 "physicalType": "table",
-                "description": "One row per PaymentSettled event on payments.settled.v2.",
+                "description": "One row per payment_settled_v2 event on payments.settled.v2.",
                 "properties": [
                   {
                     "name": "event_id",
@@ -1557,7 +1587,7 @@
                     "relationships": [
                       {
                         "id": "settles_order",
-                        "to": "../../orders/data-contracts/orders-events.odcs.yaml#/schema/order_placed_events/properties/order_id"
+                        "to": "../../orders/contracts/datacontract.v1.yaml#/schema/order_placed_events/properties/order_id"
                       }
                     ]
                   },
@@ -1622,7 +1652,7 @@
               }
             ]
           },
-          "er_mermaid": "erDiagram\n    payment_settled_events {\n        string event_id PK \"CloudEvents envelope id - the dedupe key.\"\n        string event_type \"CloudEvents type, e.g. com.hungovercoders.payments.settled.v2.\"\n        string event_source \"CloudEvents source of the producing service.\"\n        date event_time \"CloudEvents envelope time.\"\n        string payment_id UK\n        string order_id \"The order this payment settles.\"\n        date settled_at \"partition key\"\n        integer amount_pence \"Settled amount in whole pence.\"\n    }\n    orders_events_order_placed_events {\n        key order_id \"in orders-events\"\n    }\n    orders_events_order_placed_events ||--o{ payment_settled_events : \"order_id \u00b7 external\""
+          "er_mermaid": "erDiagram\n    payment_settled_events {\n        string event_id PK \"CloudEvents envelope id - the dedupe key.\"\n        string event_type \"CloudEvents type, e.g. com.hungovercoders.payments.settled.v2.\"\n        string event_source \"CloudEvents source of the producing service.\"\n        date event_time \"CloudEvents envelope time.\"\n        string payment_id UK\n        string order_id \"The order this payment settles.\"\n        date settled_at \"partition key\"\n        integer amount_pence \"Settled amount in whole pence.\"\n    }\n    datacontract_v1_order_placed_events {\n        key order_id \"in datacontract.v1\"\n    }\n    datacontract_v1_order_placed_events ||--o{ payment_settled_events : \"order_id \u00b7 external\""
         },
         {
           "kind": "feature",
@@ -1632,11 +1662,13 @@
           "gated": true,
           "summary": "Acceptance criteria for settlement and reversal handling.",
           "history": [],
-          "text": "Feature: Settling a payment\n  Settlement is terminal. Authorisation is not.\n\n  Scenario: Settlement emits exactly one event\n    Given an authorised payment \"p-1\" for order \"o-1\" of 2500 pence\n    When the processor confirms settlement\n    Then a \"PaymentSettled\" event is published on \"payments.settled.v2\"\n    And the event data amount_pence is 2500\n\n  Scenario: Settlement events are CloudEvents envelopes\n    Given an authorised payment \"p-3\" for order \"o-3\" of 1000 pence\n    When the processor confirms settlement\n    Then a \"PaymentSettled\" event is published on \"payments.settled.v2\"\n    And the envelope carries specversion \"1.0\", a unique id and a time\n    And the envelope source is /payments and its type is com.hungovercoders.payments.settled.v2\n    And the envelope subject is the payment_id, with datacontenttype \"application/json\"\n    And the data carries the payment_id, order_id, settled_at and amount_pence\n    And handlers dedupe on the envelope id\n\n  Scenario: Duplicate settlement callbacks are idempotent\n    Given payment \"p-1\" has already settled\n    When the processor sends the settlement callback again\n    Then no second \"PaymentSettled\" event is published\n\n  Scenario: A reversal after authorisation does not emit settlement\n    Given an authorised payment \"p-2\"\n    When the authorisation is reversed\n    Then no \"PaymentSettled\" event is published for \"p-2\"\n",
+          "text": "Feature: Settling a payment\n  Settlement is terminal. Authorisation is not.\n\n  @operation:publish_payment_settled_v2\n  Scenario: Settlement emits exactly one event\n    Given an authorised payment \"p-1\" for order \"o-1\" of 2500 pence\n    When the processor confirms settlement\n    Then a \"payment_settled_v2\" event is published on \"payments.settled.v2\"\n    And the event data amount_pence is 2500\n\n  @operation:publish_payment_settled_v2\n  Scenario: Settlement events are CloudEvents envelopes\n    Given an authorised payment \"p-3\" for order \"o-3\" of 1000 pence\n    When the processor confirms settlement\n    Then a \"payment_settled_v2\" event is published on \"payments.settled.v2\"\n    And the envelope carries specversion \"1.0\", a unique id and a time\n    And the envelope source is /payments and its type is com.hungovercoders.payments.settled.v2\n    And the envelope subject is the payment_id, with datacontenttype \"application/json\"\n    And the data carries the payment_id, order_id, settled_at and amount_pence\n    And handlers dedupe on the envelope id\n\n  @operation:publish_payment_settled_v2\n  Scenario: Duplicate settlement callbacks are idempotent\n    Given payment \"p-1\" has already settled\n    When the processor sends the settlement callback again\n    Then no second \"payment_settled_v2\" event is published\n\n  @operation:publish_payment_settled_v2\n  Scenario: A reversal after authorisation does not emit settlement\n    Given an authorised payment \"p-2\"\n    When the authorisation is reversed\n    Then no \"payment_settled_v2\" event is published for \"p-2\"\n",
           "feature": {
             "title": "Settling a payment",
             "description": [
-              "Settlement is terminal. Authorisation is not."
+              "Settlement is terminal. Authorisation is not.",
+              "",
+              "@operation:publish_payment_settled_v2"
             ],
             "background": [],
             "scenarios": [
@@ -1656,12 +1688,15 @@
                   {
                     "keyword": "Then",
                     "phase": "then",
-                    "text": "a \"PaymentSettled\" event is published on \"payments.settled.v2\""
+                    "text": "a \"payment_settled_v2\" event is published on \"payments.settled.v2\""
                   },
                   {
                     "keyword": "And",
                     "phase": "then",
                     "text": "the event data amount_pence is 2500"
+                  },
+                  {
+                    "prose": "@operation:publish_payment_settled_v2"
                   }
                 ]
               },
@@ -1681,7 +1716,7 @@
                   {
                     "keyword": "Then",
                     "phase": "then",
-                    "text": "a \"PaymentSettled\" event is published on \"payments.settled.v2\""
+                    "text": "a \"payment_settled_v2\" event is published on \"payments.settled.v2\""
                   },
                   {
                     "keyword": "And",
@@ -1707,6 +1742,9 @@
                     "keyword": "And",
                     "phase": "then",
                     "text": "handlers dedupe on the envelope id"
+                  },
+                  {
+                    "prose": "@operation:publish_payment_settled_v2"
                   }
                 ]
               },
@@ -1726,7 +1764,10 @@
                   {
                     "keyword": "Then",
                     "phase": "then",
-                    "text": "no second \"PaymentSettled\" event is published"
+                    "text": "no second \"payment_settled_v2\" event is published"
+                  },
+                  {
+                    "prose": "@operation:publish_payment_settled_v2"
                   }
                 ]
               },
@@ -1746,7 +1787,7 @@
                   {
                     "keyword": "Then",
                     "phase": "then",
-                    "text": "no \"PaymentSettled\" event is published for \"p-2\""
+                    "text": "no \"payment_settled_v2\" event is published for \"p-2\""
                   }
                 ]
               }
@@ -1763,11 +1804,11 @@
       "operations": [],
       "data_products": [
         {
-          "stem": "payments-daily.odcs",
+          "stem": "datacontract.daily.v1",
           "title": "Daily settled payments"
         },
         {
-          "stem": "payments-events.odcs",
+          "stem": "datacontract.events.v1",
           "title": "Payment events history"
         }
       ],
@@ -1776,20 +1817,20 @@
           "address": "payments.settled.v2",
           "producer": "payments",
           "producer_title": "Payments",
-          "artifact_path": "asyncapi/payments.asyncapi.yaml",
+          "artifact_path": "contracts/asyncapi.v2.yaml",
           "artifact_version": "2.0.0",
           "description": "Emitted once funds have irrevocably settled for an order.",
-          "operation_id": "publishPaymentSettled",
+          "operation_id": "publish_payment_settled_v2",
           "bindings": [
             "ws"
           ],
           "consumers": [
             "orders"
           ],
-          "sequence_mermaid": "sequenceDiagram\n    autonumber\n    participant payments as Payments\n    participant chan as payments.settled.v2\n    participant orders as Orders\n    payments-)chan: PaymentSettled\n    Note right of chan: com.hungovercoders.payments.settled.v2\n    chan--)orders: PaymentSettled",
+          "sequence_mermaid": "sequenceDiagram\n    autonumber\n    participant payments as Payments\n    participant chan as payments.settled.v2\n    participant orders as Orders\n    payments-)chan: payment_settled_v2\n    Note right of chan: com.hungovercoders.payments.settled.v2\n    chan--)orders: payment_settled_v2",
           "messages": [
             {
-              "name": "PaymentSettled",
+              "name": "payment_settled_v2",
               "title": "Payment settled",
               "description": "",
               "content_type": "application/cloudevents+json",

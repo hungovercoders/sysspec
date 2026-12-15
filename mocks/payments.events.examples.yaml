@@ -2,9 +2,9 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Payments
-  version: 2.0.0
+  version: 3.0.0
 operations:
-  'SEND publishPaymentSettled':
+  'SEND publish_payment_settled_v2':
     settled:
       eventMessage:
         payload: |-

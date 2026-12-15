@@ -4,7 +4,7 @@ metadata:
   name: Orders API
   version: 3.1.0
 operations:
-  'POST /orders':
+  'POST /v3/orders':
     placed:
       request:
         headers:
@@ -26,7 +26,7 @@ operations:
             "status": "placed",
             "total_pence": 2500
           }
-  'GET /orders/{order_id}':
+  'GET /v3/orders/{order_id}':
     placed:
       request:
         parameters:

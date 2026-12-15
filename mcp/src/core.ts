@@ -196,7 +196,7 @@ export async function getArtifact(source: SpecSource, args: GetArtifactArgs): Pr
   if (truncated) {
     out.note =
       `Truncated at ${max_bytes} of ${totalBytes} bytes. Narrow with ` +
-      "section= (e.g. '/components/messages/OrderPlaced', " +
+      "section= (e.g. '/components/messages/order_placed_v2', " +
       "'/paths/~1orders/post') or raise max_bytes.";
   }
   return out;

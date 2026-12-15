@@ -77,7 +77,7 @@ codes, payload shapes, event semantics.
     where the async-minion emits the example CloudEvents on a schedule. Run
     `sysspec mocks watch --channel <Title>/<version>/<operation>`
     to eyeball them.
-- Generate types from `.contracts/specs/<service>/openapi/*.yaml` and the
+- Generate types from `.contracts/specs/<service>/contracts/openapi.v<N>.yaml` and the
   message payload schemas in the AsyncAPI file; wire the client through
   them.
 - A UI built this way is demonstrable, with data, before any backend

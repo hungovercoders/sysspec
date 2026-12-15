@@ -356,7 +356,7 @@ tasks:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs mocks load {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
   mocks:watch:
-    desc: 'Watch a mock event channel (CHANNEL=<Title>/<version>/<operation>, e.g. Orders/3.0.0/publishOrderPlaced)'
+    desc: 'Watch a mock event channel (CHANNEL=<Title>/<version>/<operation>, e.g. Orders/4.0.0/publish_order_placed_v2)'
     cmds:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs mocks watch --channel {{.CHANNEL}}
 

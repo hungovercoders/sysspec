@@ -19,7 +19,7 @@ const gates = [
 ];
 const tools = [
   `get_service("${orders.name}")`,
-  `get_message_schema("${orders.name}", "OrderPlaced")`,
+  `get_message_schema("${orders.name}", "order_placed_v2")`,
   `trace_channel("${orders.produces[0]}")`,
 ];
 
