@@ -240,7 +240,7 @@
 .sc-ask-card em { font-style: normal; color: var(--ss-accent-high); font-weight: 600; }
 
 /* ---------- Changelog ----------------------------------------------- */
-.sc-release-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-size: 0.8125rem; color: var(--ss-text-3); margin: -0.25rem 0 0.75rem; }
+.sc-release-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-size: 0.8125rem; color: var(--ss-text-3); margin: 0.4rem 0 0.75rem; }
 .sc-release-meta a { color: var(--ss-text-2); }
 .sc-release-meta code { font-size: 0.78rem; }
 
