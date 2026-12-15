@@ -10,6 +10,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Args } from "./args.js";
+import { runBump } from "./bump.js";
 import * as compat from "./compat.js";
 import * as contracts from "./contracts.js";
 import { checkDiagrams } from "./docs-gen.js";
@@ -29,6 +30,7 @@ const USAGE = `usage: sysspec <command> <subcommand> [flags]
 
 commands:
   check version|compat|intent|surface   diff-based gates against a base ref
+  bump [--level patch|minor|major]       write the version bumps a spec change owes
   lint manifest|specs|features|datacontracts
   docs data|diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
@@ -62,6 +64,21 @@ flags:
   --version-file <file>    surface: the JSON or TOML file holding the version
   --json-key <key>         surface: dotted key of the version (default version)
   --paths <a/,b/>          surface: comma-separated path prefixes
+  --allow-missing-base     skip, even in CI, when the base ref does not exist`,
+  bump: `usage: sysspec bump [flags]
+
+  For every gated artifact changed since the base and not yet bumped:
+  a major when the change is breaking, otherwise --level. Writes the
+  version to service.yaml, the contract's own version and the mock
+  example files that name it, and moves the service version to match.
+
+flags:
+  --level <level>          patch, minor or major for a compatible change
+                           (default minor); a breaking change is a major
+  --base <ref>             base to diff against (default as for check)
+  --specs-dir <dir>        specs root (default specs)
+  --mocks-dir <dir>        mock examples (default mocks)
+  --service <name>         one service only
   --allow-missing-base     skip, even in CI, when the base ref does not exist`,
   lint: `usage: sysspec lint manifest|specs|features|datacontracts [flags]
 
@@ -249,6 +266,19 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         allowMissing,
       );
     }
+  }
+  if (command === "bump") {
+    if (sub) extra.unshift(sub);
+    if (extra.length) throw new Exit(`sysspec bump: unexpected argument '${extra[0]}'`);
+    args.only("level", "base", "specs-dir", "mocks-dir", "service", "allow-missing-base");
+    return runBump(
+      args.get("base", defaultBase())!,
+      args.get("service"),
+      args.get("specs-dir", "specs")!,
+      args.get("mocks-dir", "mocks")!,
+      args.get("level", "minor")!,
+      args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"),
+    );
   }
   if (command === "lint") {
     args.only("specs-dir", "service");

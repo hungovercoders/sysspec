@@ -116,7 +116,9 @@ and the scenario wins on behaviour. Raise the conflict either way.
 - Every manifest also carries a top-level `version:`, the version of the
   service's whole contract surface, which is what consumers pin. Any gated
   artifact bump bumps it; an artifact major bump or breaking change bumps
-  its major. Merges to main are tagged `<service>/v<version>`.
+  its major. Merges to main are tagged `<service>/v<version>`. Do not work
+  the numbers out: `task bump` (`sysspec bump`) writes every version a
+  change owes, in every file that carries it.
 - AsyncAPI channels carry a `ws` binding (the mock transport) and every
   operation lists explicit `messages` refs, without which the Microcks
   async runner cannot validate them.

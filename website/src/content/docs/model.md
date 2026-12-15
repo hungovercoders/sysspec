@@ -58,10 +58,14 @@ artifact is always a finding, not a fix.
 
 When you change a gated artifact deliberately:
 
-1. Bump the artifact's version in `specs/<service>/service.yaml` (and
-   `info.version` in the spec, which must match).
-2. Bump the service's top-level `version:`. Breaking change ⇒ major on both.
-3. If you added a schema element, name it in a scenario in that service's
+1. Run `task bump` (`sysspec bump`): it writes the version each changed
+   artifact owes - a major for a breaking change, otherwise a minor
+   (`task bump -- --level patch` for a clarification) - to
+   `specs/<service>/service.yaml`, to the contract's own `info.version`
+   and to the mock example files that name it, and moves the service's
+   top-level `version:` to match. `check:version` and `check:compat` still
+   have the last word.
+2. If you added a schema element, name it in a scenario in that service's
    `features/`, or `check:intent` fails; there is deliberately no escape
    hatch.
 

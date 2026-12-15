@@ -138,6 +138,13 @@ tasks:
         [ -z "$bad" ] || { echo "non-conventional commit messages:"; echo "$bad"; exit 1; }
         echo "commit messages ok ($(git log origin/main..HEAD --oneline | wc -l | tr -d ' ') checked)"
 
+  bump:
+    desc: 'Write the version bumps a spec change owes - a major when breaking, else a minor (task bump -- --level patch)'
+    cmds:
+      - |
+        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs bump --base "$base" {{.CLI_ARGS}}
+
   check:version:
     desc: Gated artifacts (contracts, features) must bump their manifest version when they change
     cmds:
