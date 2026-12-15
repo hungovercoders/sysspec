@@ -18,7 +18,7 @@ const siteDescription = system.summary
   ? `${siteTitle}${system.domain ? ` (${system.domain})` : ''}. ${system.summary}`
   : 'Specs of record: contracts and acceptance criteria, gated and versioned.';
 
-// Reading order: contract → events → data → acceptance criteria → context → changelog.
+// Reading order: contract → events → data → acceptance criteria → service levels → context → changelog.
 const servicePages = (s) => {
   const byKind = (kind) => s.artifacts.filter((a) => a.kind === kind);
   const pages = [{ label: 'Overview', link: `/services/${s.name}/` }];
@@ -34,6 +34,8 @@ const servicePages = (s) => {
     });
   if (byKind('feature').length)
     pages.push({ label: 'Acceptance criteria', link: `/services/${s.name}/features/` });
+  if (byKind('slo').length)
+    pages.push({ label: 'Service levels', link: `/services/${s.name}/slos/` });
   for (const a of byKind('doc'))
     pages.push({ label: a.label ?? a.summary ?? a.stem, link: `/services/${s.name}/${a.stem}/` });
   if (s.changelog.length)

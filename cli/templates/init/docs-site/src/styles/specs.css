@@ -22,6 +22,7 @@
 .sc-kind-label--asyncapi { color: var(--ss-kind-asyncapi); }
 .sc-kind-label--data-contract { color: var(--ss-kind-data); }
 .sc-kind-label--feature { color: var(--ss-kind-feature); }
+.sc-kind-label--slo { color: var(--ss-kind-data); }
 .sc-kind-label--doc { color: var(--ss-kind-doc); }
 .sc-method {
   display: inline-block; min-width: 3.6rem; text-align: center; padding: 0.15em 0.5em; border-radius: 5px;

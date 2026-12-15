@@ -19044,6 +19044,116 @@ var require__ = __commonJS({
   }
 });
 
+// src/slo.ts
+function sloOperations(doc) {
+  const label = doc?.metadata?.labels?.operation;
+  if (label === void 0 || label === null) return [];
+  return (Array.isArray(label) ? label : [label]).map(String);
+}
+function sloProblems(rel, doc, service, operationIds) {
+  const problems = [];
+  const say = (text) => problems.push(`${rel} ${text}`);
+  if (!isObject(doc)) return [`${rel} is not an OpenSLO document`];
+  if (doc.apiVersion !== "openslo/v1") say(`apiVersion must be openslo/v1, got ${JSON.stringify(doc.apiVersion ?? null)}`);
+  if (doc.kind !== "SLO") say(`kind must be SLO, got ${JSON.stringify(doc.kind ?? null)}`);
+  const name = doc.metadata?.name;
+  if (typeof name !== "string" || !NAME_RE.test(name)) {
+    say(`metadata.name must be a lowercase name of letters, digits and hyphens, got ${JSON.stringify(name ?? null)}`);
+  } else if (rel.split("\\").join("/") !== `${SLOS_SUBDIR}/${name}.yaml`) {
+    say(`is named after its metadata.name: expected ${SLOS_SUBDIR}/${name}.yaml`);
+  }
+  const spec = isObject(doc.spec) ? doc.spec : {};
+  if (spec.service !== service) {
+    say(`spec.service must be ${JSON.stringify(service)}, the service it is declared in, got ${JSON.stringify(spec.service ?? null)}`);
+  }
+  for (const op of sloOperations(doc)) {
+    if (!operationIds.has(op)) {
+      say(`names operation ${JSON.stringify(op)}, which no contract of ${service} declares`);
+    }
+  }
+  const hasIndicator = isObject(spec.indicator);
+  const hasRef = typeof spec.indicatorRef === "string" && spec.indicatorRef !== "";
+  let threshold = false;
+  if (hasIndicator === hasRef) {
+    say("needs exactly one of spec.indicator and spec.indicatorRef");
+  } else if (hasIndicator) {
+    const ind = spec.indicator;
+    if (typeof ind.metadata?.name !== "string") say("spec.indicator.metadata.name is required");
+    const ratio = isObject(ind.spec?.ratioMetric);
+    threshold = isObject(ind.spec?.thresholdMetric);
+    if (ratio === threshold) say("spec.indicator.spec needs exactly one of ratioMetric and thresholdMetric");
+  }
+  const windows = spec.timeWindow;
+  if (!Array.isArray(windows) || windows.length !== 1 || !isObject(windows[0])) {
+    say("spec.timeWindow must hold exactly one window");
+  } else {
+    const w = windows[0];
+    if (typeof w.duration !== "string" || !DURATION_RE.test(w.duration)) {
+      say(`spec.timeWindow duration must be a number and a unit (m, h, d, w, M, Q, Y), got ${JSON.stringify(w.duration ?? null)}`);
+    }
+    if (typeof w.isRolling !== "boolean") say("spec.timeWindow isRolling must be true or false");
+    else if (!w.isRolling && !isObject(w.calendar)) say("spec.timeWindow that is not rolling needs a calendar");
+  }
+  if (!METHODS.has(spec.budgetingMethod)) {
+    say(`spec.budgetingMethod must be one of ${[...METHODS].join(", ")}, got ${JSON.stringify(spec.budgetingMethod ?? null)}`);
+  }
+  const objectives = spec.objectives;
+  if (!Array.isArray(objectives) || objectives.length === 0) {
+    say("spec.objectives must hold at least one objective");
+  } else {
+    objectives.forEach((o, i) => {
+      const at = `spec.objectives[${i}]`;
+      if (!isObject(o)) return say(`${at} must be an objective`);
+      const hasTarget = o.target !== void 0;
+      const hasPercent = o.targetPercent !== void 0;
+      if (hasTarget === hasPercent) {
+        say(`${at} needs exactly one of target and targetPercent`);
+      } else if (hasTarget && !(typeof o.target === "number" && o.target >= 0 && o.target < 1)) {
+        say(`${at} target must be a number from 0 up to, not including, 1, got ${JSON.stringify(o.target)}`);
+      } else if (hasPercent && !(typeof o.targetPercent === "number" && o.targetPercent >= 0 && o.targetPercent < 100)) {
+        say(`${at} targetPercent must be a number from 0 up to, not including, 100, got ${JSON.stringify(o.targetPercent)}`);
+      }
+      if (threshold) {
+        if (!OPS.has(o.op)) say(`${at} of a thresholdMetric needs op (${[...OPS].join(", ")}), got ${JSON.stringify(o.op ?? null)}`);
+        if (typeof o.value !== "number") say(`${at} of a thresholdMetric needs a numeric value`);
+      }
+    });
+  }
+  return problems;
+}
+function sloSummary(doc) {
+  const spec = doc?.spec ?? {};
+  const ind = spec.indicator?.spec ?? {};
+  const w = Array.isArray(spec.timeWindow) ? spec.timeWindow[0] ?? {} : {};
+  return {
+    name: String(doc?.metadata?.name ?? ""),
+    title: String(doc?.metadata?.displayName ?? doc?.metadata?.name ?? ""),
+    description: String(spec.description ?? "").trim(),
+    operations: sloOperations(doc),
+    indicator: ind.ratioMetric ? "ratio" : ind.thresholdMetric ? "threshold" : "reference",
+    window: w.duration ? `${w.duration} ${w.isRolling ? "rolling" : "calendar"}` : "",
+    budgeting_method: String(spec.budgetingMethod ?? ""),
+    objectives: (Array.isArray(spec.objectives) ? spec.objectives : []).map((o) => ({
+      title: String(o?.displayName ?? ""),
+      target: typeof o?.target === "number" ? o.target : typeof o?.targetPercent === "number" ? Number((o.targetPercent / 100).toPrecision(12)) : null,
+      op: typeof o?.op === "string" ? o.op : null,
+      value: typeof o?.value === "number" ? o.value : null
+    }))
+  };
+}
+var SLOS_SUBDIR, NAME_RE, DURATION_RE, METHODS, OPS, isObject;
+var init_slo = __esm({
+  "src/slo.ts"() {
+    "use strict";
+    SLOS_SUBDIR = "slos";
+    NAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+    DURATION_RE = /^[1-9][0-9]*[mhdwMQY]$/;
+    METHODS = /* @__PURE__ */ new Set(["Occurrences", "Timeslices", "RatioTimeslices"]);
+    OPS = /* @__PURE__ */ new Set(["lte", "gte", "lt", "gt"]);
+    isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  }
+});
+
 // src/docs-data.ts
 var docs_data_exports = {};
 __export(docs_data_exports, {
@@ -19436,6 +19546,9 @@ function buildData(manifests, specs2, mocks) {
       } else if (a.kind === "feature") {
         entry.text = readFileSync8(source, "utf-8");
         entry.feature = featureData(a, entry.text);
+      } else if (a.kind === "slo") {
+        entry.text = readFileSync8(source, "utf-8");
+        entry.slo = sloSummary(readYaml(source));
       } else if (a.kind === "doc") {
         entry.text = readFileSync8(source, "utf-8");
         entry.label = docLabel(source, a.summary ?? "");
@@ -19528,6 +19641,7 @@ var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
     init_docs_gen();
+    init_slo();
     init_util();
     import_yaml7 = __toESM(require_dist(), 1);
     stem = (p) => path6.basename(p).replace(/\.[^.]*$/, "");
@@ -20584,7 +20698,7 @@ init_util();
 var import_yaml2 = __toESM(require_dist(), 1);
 init_util();
 import { readFileSync as readFileSync2 } from "fs";
-var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature"]);
+var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
 function listManifests(specsDir) {
   const manifests = splitLines(git("ls-files", `${specsDir}/*/service.yaml`)).sort();
   if (manifests.length === 0) {
@@ -22279,6 +22393,7 @@ function datacontracts(only, specsDir) {
 
 // src/manifest-lint.ts
 var import_yaml11 = __toESM(require_dist(), 1);
+init_slo();
 init_util();
 init_util();
 import { readdirSync as readdirSync7, readFileSync as readFileSync12 } from "fs";
@@ -22561,10 +22676,15 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
   let sent = /* @__PURE__ */ new Set();
   let received = /* @__PURE__ */ new Set();
   const operationIds = /* @__PURE__ */ new Map();
+  const slos = [];
   for (const a of artifacts) {
     const file = path10.join(serviceDir, a.path);
     if (!isFile(file)) {
       problems.push(`${name}: declared artifact missing on disk: ${a.path}`);
+      continue;
+    }
+    if (a.kind === "slo") {
+      slos.push({ path: String(a.path), doc: readYaml2(file) });
       continue;
     }
     if (a.kind === "feature" && !String(a.path).startsWith(`${FEATURES_SUBDIR}/`)) {
@@ -22608,7 +22728,12 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
       }
     }
   }
-  for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR]) {
+  for (const slo of slos) {
+    for (const problem of sloProblems(slo.path, slo.doc, String(name), new Set(operationIds.keys()))) {
+      problems.push(`${name}: ${problem}`);
+    }
+  }
+  for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR, SLOS_SUBDIR]) {
     const dir = path10.join(serviceDir, subdir);
     if (!isDir(dir)) continue;
     for (const f of readdirSync7(dir).sort()) {

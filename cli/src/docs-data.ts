@@ -38,6 +38,7 @@ import {
   STEP_RE,
   surfaceIndex,
 } from "./docs-gen.js";
+import { sloSummary } from "./slo.js";
 import { Exit, pyJson, pyRepr, pySorted, splitLines } from "./util.js";
 
 /** A fenced ```mermaid block from docs-gen as a bare chart string. */
@@ -490,6 +491,9 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
       } else if (a.kind === "feature") {
         entry.text = readFileSync(source, "utf-8");
         entry.feature = featureData(a, entry.text);
+      } else if (a.kind === "slo") {
+        entry.text = readFileSync(source, "utf-8");
+        entry.slo = sloSummary(readYaml(source));
       } else if (a.kind === "doc") {
         entry.text = readFileSync(source, "utf-8");
         entry.label = docLabel(source, a.summary ?? "");

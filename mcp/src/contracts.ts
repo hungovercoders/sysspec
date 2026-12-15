@@ -15,6 +15,7 @@ import {
   DEFAULT_MAX_BYTES,
   read,
   service,
+  serviceSlos,
   summaryOf,
   utf8Len,
 } from "./core.js";
@@ -337,11 +338,16 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
   }
   const features = await taggedScenarios(source, svc, [operation]);
   const count = features.reduce((n, f) => n + (f.scenarios as string[]).length, 0);
+  // What the operation must meet: the SLOs naming it, and the service's own.
+  const slos = (await serviceSlos(source, svc)).filter(
+    (s) => s.about === "service" || s.operations.includes(operation),
+  );
   return {
     service: svc.name,
     operation,
     ...found,
     features,
+    ...(slos.length ? { slos } : {}),
     note:
       `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it ` +
       "must keep or deliberately restate. Changing or removing one is a behaviour change " +

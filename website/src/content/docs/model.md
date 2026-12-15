@@ -13,7 +13,8 @@ specs/
     ├── service.yaml      manifest: version, artifacts, produces, consumes
     ├── contracts/        a file per live major: openapi.v<N>.yaml,
     │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
-    └── features/         acceptance criteria, tagged @operation:<id>
+    ├── features/         acceptance criteria, tagged @operation:<id>
+    └── slos/             service level objectives, one OpenSLO file each
 ```
 
 `service.yaml` is the single source of truth for an artifact's version, so
@@ -73,7 +74,7 @@ renders, generically.
 
 | Class | Kinds | Authority | Editable |
 | --- | --- | --- | --- |
-| **Gated** | `asyncapi`, `openapi`, `data-contract`, `feature` | Spec of record | Only via versioned change, CI enforced |
+| **Gated** | `asyncapi`, `openapi`, `data-contract`, `feature`, `slo` | Spec of record | Only via versioned change, CI enforced |
 | **Ungated** | `doc` | Context and rationale | Freely |
 
 Gherkin sits in the gated class on purpose. Feature files are behavioural

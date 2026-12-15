@@ -28,12 +28,14 @@ const FORMATS: Record<Artifact['kind'], string> = {
   asyncapi: 'AsyncAPI',
   'data-contract': 'ODCS',
   feature: 'Gherkin',
+  slo: 'OpenSLO',
   doc: 'Markdown',
 };
 
 const cardTitle = (a: Artifact) => {
   if (a.kind === 'data-contract') return a.odcs?.name ?? KIND_LABELS[a.kind];
   if (a.kind === 'feature') return a.feature?.title ?? KIND_LABELS[a.kind];
+  if (a.kind === 'slo') return a.slo?.title ?? KIND_LABELS[a.kind];
   if (a.kind === 'doc') return a.label ?? a.summary ?? a.stem;
   return KIND_LABELS[a.kind];
 };

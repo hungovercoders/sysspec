@@ -27,8 +27,9 @@ Every `get_artifact` response tells you which class it is. Believe it.
 ## Order of operations
 
 1. `list_services()` tells you what exists.
-2. `get_service(name)` gives the artifact index and the produce/consume
-   edges. It returns no file contents, so it is cheap.
+2. `get_service(name)` gives the artifact index, the produce/consume
+   edges and the service level objectives (`slos`: how available and how
+   quick it must be). It returns no file contents, so it is cheap.
 3. Then fetch narrowly:
    - `get_message_schema(service)`, with no message argument, to list
      message and schema names; `get_message_schema(service, message)` for
