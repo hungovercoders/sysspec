@@ -96,6 +96,7 @@ export default defineConfig({
           ? [{ label: 'Channels', link: '/channels/' }]
           : []),
         { label: 'Fields', link: '/fields/' },
+        { label: "What's new", link: '/whats-new/' },
         ...serviceGroups,
       ],
     }),

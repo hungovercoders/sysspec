@@ -85,7 +85,10 @@ const segments = (text: string) =>
             on <a href={withBase('/implementing/')}>Drive an implementation</a>.
           </>
         ) : (
-          <>No release tag yet, so this spec is unreleased.</>
+          <>
+            Not released yet: see <a href={withBase("/whats-new/")}>What's new</a> for
+            what a release is and why this build may show none.
+          </>
         )}
       </li>
     </ul>

@@ -39,8 +39,9 @@ import {
   surfaceIndex,
 } from "./docs-gen.js";
 import { scenarios as scenarioTags } from "./features.js";
+import { diffElements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
-import { Exit, pyJson, pyRepr, pySorted, splitLines } from "./util.js";
+import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
 /** A fenced ```mermaid block from docs-gen as a bare chart string. */
 function unfence(lines: string[]): string {
@@ -398,8 +399,74 @@ function changelogData(m: Dict): Dict[] {
       unreleased: false,
       tag,
       sha,
+      level: levelOfChange(i + 1 < releases.length ? releases[i + 1][0] : null, version),
+      changes: releaseChanges(name, older, tag),
       commits: commits(older ? `${older}..${tag}` : tag),
     });
+  }
+  return out;
+}
+
+/** The manifest of a service as a ref held it, under either root the
+ * specs have lived in. */
+function manifestAt(ref: string, name: string): [string, Dict] | null {
+  for (const root of ["specs", "catalog"]) {
+    const out = gitLines("show", `${ref}:${root}/${name}/service.yaml`);
+    if (out.length) return [root, (parseYamlLines(out) ?? {}) as Dict];
+  }
+  return null;
+}
+
+/** What a release changed, artifact by artifact: the version step and
+ * the elements that came, went or changed. An artifact that moved is
+ * compared with the one of its kind it replaced. */
+function releaseChanges(name: string, older: string | null, tag: string): Dict[] {
+  const now = manifestAt(tag, name);
+  if (!now) return [];
+  const before = older ? manifestAt(older, name) : null;
+  const text = (ref: string, root: string, rel: string): string | null => {
+    const res = run(["git", "show", `${ref}:${root}/${name}/${rel}`]);
+    return res.status === 0 ? res.stdout : null;
+  };
+  const beforeArtifacts: Dict[] = before?.[1].artifacts ?? [];
+  const nowArtifacts: Dict[] = now[1].artifacts ?? [];
+  const out: Dict[] = [];
+  const replaced = new Set<string>();
+  for (const a of nowArtifacts) {
+    if (a.kind === "doc" || !a.version) continue;
+    let was = beforeArtifacts.find((b) => b.path === a.path);
+    if (!was) {
+      // Moved: the one artifact of its kind that is no longer where it was.
+      const gone = beforeArtifacts.filter(
+        (b) => b.kind === a.kind && !nowArtifacts.some((n) => n.path === b.path),
+      );
+      const arrived = nowArtifacts.filter(
+        (n) => n.kind === a.kind && !beforeArtifacts.some((b) => b.path === n.path),
+      );
+      if (gone.length === 1 && arrived.length === 1) was = gone[0];
+    }
+    if (was) replaced.add(was.path);
+    if (was && String(was.version) === String(a.version)) continue;
+    const nowText = text(tag, now[0], a.path);
+    if (nowText === null) continue;
+    const wasText = was && before && older ? text(older, before[0], was.path) : null;
+    const diff = diffElements(a.kind, wasText, nowText);
+    out.push({
+      kind: a.kind,
+      path: a.path,
+      from: was ? String(was.version) : null,
+      to: String(a.version),
+      level: levelOfChange(was ? String(was.version) : null, String(a.version)),
+      // A first release adds everything; listing it all says nothing.
+      added: was ? diff.added : [],
+      removed: diff.removed,
+      changed: diff.changed,
+    });
+  }
+  for (const b of beforeArtifacts) {
+    if (b.kind === "doc" || !b.version) continue;
+    const still = nowArtifacts.some((n) => n.path === b.path) || replaced.has(b.path);
+    if (!still) out.push({ kind: b.kind, path: b.path, from: String(b.version), to: null, level: "breaking", added: [], removed: [], changed: [] });
   }
   return out;
 }

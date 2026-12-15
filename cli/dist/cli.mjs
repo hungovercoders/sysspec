@@ -7266,7 +7266,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse11(src, reviver, options) {
+    function parse12(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -7307,7 +7307,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse11;
+    exports.parse = parse12;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify4;
@@ -9826,7 +9826,7 @@ var require_extension = __commonJS({
       if (dest[name] === void 0) dest[name] = [elem];
       else dest[name].push(elem);
     }
-    function parse11(header) {
+    function parse12(header) {
       const offers = /* @__PURE__ */ Object.create(null);
       let params = /* @__PURE__ */ Object.create(null);
       let mustUnescape = false;
@@ -9966,7 +9966,7 @@ var require_extension = __commonJS({
         }).join(", ");
       }).join(", ");
     }
-    module.exports = { format, parse: parse11 };
+    module.exports = { format, parse: parse12 };
   }
 });
 
@@ -10000,7 +10000,7 @@ var require_websocket = __commonJS({
     var {
       EventTarget: { addEventListener, removeEventListener }
     } = require_event_target();
-    var { format, parse: parse11 } = require_extension();
+    var { format, parse: parse12 } = require_extension();
     var { toBuffer } = require_buffer_util();
     var kAborted = /* @__PURE__ */ Symbol("kAborted");
     var protocolVersions = [8, 13];
@@ -10677,7 +10677,7 @@ var require_websocket = __commonJS({
           }
           let extensions;
           try {
-            extensions = parse11(secWebSocketExtensions);
+            extensions = parse12(secWebSocketExtensions);
           } catch (err) {
             const message = "Invalid Sec-WebSocket-Extensions header";
             abortHandshake(websocket, socket, message);
@@ -10969,7 +10969,7 @@ var require_subprotocol = __commonJS({
   "node_modules/ws/lib/subprotocol.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
-    function parse11(header) {
+    function parse12(header) {
       const protocols = /* @__PURE__ */ new Set();
       let start = -1;
       let end = -1;
@@ -11005,7 +11005,7 @@ var require_subprotocol = __commonJS({
       protocols.add(protocol);
       return protocols;
     }
-    module.exports = { parse: parse11 };
+    module.exports = { parse: parse12 };
   }
 });
 
@@ -13084,10 +13084,10 @@ var require_defaults = __commonJS({
     var codegen_1 = require_codegen();
     var util_1 = require_util();
     function assignDefaults(it, ty) {
-      const { properties, items } = it.schema;
-      if (ty === "object" && properties) {
-        for (const key in properties) {
-          assignDefault(it, key, properties[key].default);
+      const { properties: properties2, items } = it.schema;
+      if (ty === "object" && properties2) {
+        for (const key in properties2) {
+          assignDefault(it, key, properties2[key].default);
         }
       } else if (ty === "array" && Array.isArray(items)) {
         items.forEach((sch, i) => assignDefault(it, i, sch.default));
@@ -13130,8 +13130,8 @@ var require_code2 = __commonJS({
       });
     }
     exports.checkReportMissingProp = checkReportMissingProp;
-    function checkMissingProp({ gen, data, it: { opts } }, properties, missing) {
-      return (0, codegen_1.or)(...properties.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data, prop, opts.ownProperties), (0, codegen_1._)`${missing} = ${prop}`)));
+    function checkMissingProp({ gen, data, it: { opts } }, properties2, missing) {
+      return (0, codegen_1.or)(...properties2.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data, prop, opts.ownProperties), (0, codegen_1._)`${missing} = ${prop}`)));
     }
     exports.checkMissingProp = checkMissingProp;
     function reportMissingProp(cxt, missing) {
@@ -15243,7 +15243,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse11(serialize(uri, options), options);
+        parse12(serialize(uri, options), options);
       }
       return uri;
     }
@@ -15283,8 +15283,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse11(serialize(base, options), options);
-        relative = parse11(serialize(relative, options), options);
+        base = parse12(serialize(base, options), options);
+        relative = parse12(serialize(relative, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative.scheme) {
@@ -15582,7 +15582,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse11(uri, opts) {
+    function parse12(uri, opts) {
       return parseWithStatus(uri, opts).parsed;
     }
     function normalizeString(uri, opts) {
@@ -15619,7 +15619,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse11
+      parse: parse12
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -17420,11 +17420,11 @@ var require_properties = __commonJS({
         if (it.opts.unevaluated && allProps.length && it.props !== true) {
           it.props = util_1.mergeEvaluated.props(gen, (0, util_1.toHash)(allProps), it.props);
         }
-        const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
-        if (properties.length === 0)
+        const properties2 = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
+        if (properties2.length === 0)
           return;
         const valid = gen.name("valid");
-        for (const prop of properties) {
+        for (const prop of properties2) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
           } else {
@@ -19111,6 +19111,118 @@ var require__ = __commonJS({
   }
 });
 
+// src/release-diff.ts
+function properties(doc, schema, prefix = "", depth = 0) {
+  const s = deref(doc, schema);
+  if (!s || typeof s !== "object" || depth > 6) return [];
+  const out = [];
+  for (const member of Array.isArray(s.allOf) ? s.allOf : []) out.push(...properties(doc, member, prefix, depth + 1));
+  if (s.items) out.push(...properties(doc, s.items, `${prefix}[]`, depth + 1));
+  for (const [name, child] of Object.entries(s.properties ?? {})) {
+    const at = prefix ? `${prefix}.${name}` : name;
+    out.push(at, ...properties(doc, child, at, depth + 1));
+  }
+  return out;
+}
+function elements(kind, text) {
+  const out = /* @__PURE__ */ new Set();
+  if (kind === "feature") {
+    for (const name of scenarios(text).keys()) if (name !== "Background") out.add(name);
+    return out;
+  }
+  let doc;
+  try {
+    doc = (0, import_yaml8.parse)(text) ?? {};
+  } catch {
+    return out;
+  }
+  if (kind === "openapi") {
+    for (const [route, item] of Object.entries(doc.paths ?? {})) {
+      for (const method of HTTP_METHODS2.filter((m) => item?.[m])) {
+        const op = item[method];
+        const id = typeof op.operationId === "string" ? op.operationId : `${method.toUpperCase()} ${route}`;
+        out.add(id);
+        for (const status of Object.keys(op.responses ?? {})) {
+          out.add(`${id} ${status}`);
+          const content = deref(doc, op.responses[status])?.content ?? {};
+          for (const media of Object.values(content)) {
+            for (const p of properties(doc, media?.schema)) out.add(`${id} ${status} ${p}`);
+          }
+        }
+        const body = deref(doc, op.requestBody)?.content ?? {};
+        for (const media of Object.values(body)) {
+          for (const p of properties(doc, media?.schema)) out.add(`${id} request ${p}`);
+        }
+        for (const param of [...item.parameters ?? [], ...op.parameters ?? []]) {
+          const p = deref(doc, param);
+          if (p?.name) out.add(`${id} ${p.in ?? "parameter"} ${p.name}`);
+        }
+      }
+    }
+  } else if (kind === "asyncapi") {
+    for (const channel of Object.values(doc.channels ?? {})) {
+      if (channel?.address) out.add(String(channel.address));
+    }
+    for (const [name, message] of Object.entries(doc.components?.messages ?? {})) {
+      out.add(name);
+      for (const p of properties(doc, message?.payload)) out.add(`${name} ${p}`);
+    }
+  } else if (kind === "data-contract") {
+    for (const table of doc.schema ?? []) {
+      if (!table?.name) continue;
+      out.add(String(table.name));
+      for (const p of table.properties ?? []) {
+        if (!p?.name) continue;
+        out.add(`${table.name}.${p.name}`);
+        for (const e of Array.isArray(p.enum) ? p.enum : []) {
+          out.add(`${table.name}.${p.name} = ${String(e?.value ?? e)}`);
+        }
+      }
+    }
+  } else if (kind === "slo") {
+    for (const o of doc.spec?.objectives ?? []) {
+      const target = o?.target ?? (typeof o?.targetPercent === "number" ? o.targetPercent / 100 : "?");
+      out.add(`target ${target}${o?.op ? ` ${o.op} ${o.value}` : ""}`);
+    }
+  }
+  return out;
+}
+function diffElements(kind, before, now) {
+  const a = before === null ? /* @__PURE__ */ new Set() : elements(kind, before);
+  const b = elements(kind, now);
+  const sorted = (xs) => [...xs].sort((x, y) => x.localeCompare(y));
+  return {
+    added: sorted([...b].filter((x) => !a.has(x))),
+    removed: sorted([...a].filter((x) => !b.has(x))),
+    changed: kind === "feature" && before !== null ? behaviourChanges(before, now).filter((c) => c.what === "changed" && c.name !== "Background").map((c) => c.name) : []
+  };
+}
+function levelOfChange(before, now) {
+  if (before === null) return "first";
+  const p = (v) => v.split(".").map((n) => parseInt(n, 10));
+  const [a, b] = [p(String(before)), p(String(now))];
+  if (b[0] !== a[0]) return "breaking";
+  if (b[1] !== a[1]) return "additive";
+  if (b[2] !== a[2]) return "clarifying";
+  return "none";
+}
+var import_yaml8, HTTP_METHODS2, deref;
+var init_release_diff = __esm({
+  "src/release-diff.ts"() {
+    "use strict";
+    import_yaml8 = __toESM(require_dist(), 1);
+    init_features();
+    HTTP_METHODS2 = ["get", "put", "post", "delete", "patch", "head", "options"];
+    deref = (doc, node, depth = 0) => {
+      if (node && typeof node === "object" && typeof node.$ref === "string" && node.$ref.startsWith("#/") && depth < 8) {
+        const target = node.$ref.slice(2).split("/").reduce((n, k) => n?.[k], doc);
+        return deref(doc, target, depth + 1);
+      }
+      return node;
+    };
+  }
+});
+
 // src/slo.ts
 function sloOperations(doc) {
   const label = doc?.metadata?.labels?.operation;
@@ -19239,10 +19351,10 @@ import path7 from "path";
 function unfence(lines) {
   return lines.slice(1, -1).join("\n");
 }
-function flattenSchema(properties, required, prefix = "", doc = null, depth = 0) {
+function flattenSchema(properties2, required, prefix = "", doc = null, depth = 0) {
   const rows = [];
-  for (const [prop, rawSchema] of Object.entries(properties ?? {})) {
-    const schema = doc ? deref(doc, rawSchema ?? {}) : rawSchema ?? {};
+  for (const [prop, rawSchema] of Object.entries(properties2 ?? {})) {
+    const schema = doc ? deref2(doc, rawSchema ?? {}) : rawSchema ?? {};
     let type = schema.type ?? "\u2014";
     if (schema.format) type = `${type} (${schema.format})`;
     const constraints = [];
@@ -19264,7 +19376,7 @@ function flattenSchema(properties, required, prefix = "", doc = null, depth = 0)
         ...flattenSchema(schema.properties ?? {}, schema.required ?? [], `${prefix}${prop}.`, doc, depth + 1)
       );
     } else if (schema.type === "array" && depth < 2) {
-      const items = doc ? deref(doc, schema.items ?? {}) : schema.items ?? {};
+      const items = doc ? deref2(doc, schema.items ?? {}) : schema.items ?? {};
       if (items.type === "object") {
         rows.push(
           ...flattenSchema(items.properties ?? {}, items.required ?? [], `${prefix}${prop}[].`, doc, depth + 1)
@@ -19315,7 +19427,7 @@ function httpOperations(m, specs2, restExamples) {
         const opId = op.operationId || `${method} ${path_}`;
         const parameters = [];
         for (const p of op.parameters ?? []) {
-          const schema = deref(doc, p.schema ?? {});
+          const schema = deref2(doc, p.schema ?? {});
           let type = schema.type ?? "\u2014";
           if (schema.format) type = `${type} (${schema.format})`;
           parameters.push({
@@ -19328,7 +19440,7 @@ function httpOperations(m, specs2, restExamples) {
         }
         const request = jsonBodySchema(doc, op.requestBody ?? {});
         const responses = Object.entries(op.responses ?? {}).map(([status, raw]) => {
-          const r = deref(doc, raw ?? {});
+          const r = deref2(doc, raw ?? {});
           const body = jsonBodySchema(doc, r);
           const content = r.content ?? {};
           return {
@@ -19337,8 +19449,8 @@ function httpOperations(m, specs2, restExamples) {
             content_type: Object.keys(content)[0] ?? null,
             rows: Object.keys(body).length ? flattenSchema(body.properties ?? {}, body.required ?? [], "", doc) : [],
             headers: Object.entries(r.headers ?? {}).map(([name, h]) => {
-              const header = deref(doc, h ?? {});
-              const schema = deref(doc, header.schema ?? {});
+              const header = deref2(doc, h ?? {});
+              const schema = deref2(doc, header.schema ?? {});
               return {
                 name,
                 type: schema.format ? `${schema.type ?? "\u2014"} (${schema.format})` : schema.type ?? "\u2014",
@@ -19396,10 +19508,10 @@ function channelEntry(address, info2, consumers, examples2) {
   const doc = info2.doc ?? null;
   const messages = [];
   for (const [msgName, rawMessage] of info2.messages) {
-    const message = doc ? deref(doc, rawMessage ?? {}) : rawMessage ?? {};
-    const payload = doc ? deref(doc, message.payload ?? {}) : message.payload ?? {};
+    const message = doc ? deref2(doc, rawMessage ?? {}) : rawMessage ?? {};
+    const payload = doc ? deref2(doc, message.payload ?? {}) : message.payload ?? {};
     const props = payload.properties ?? {};
-    const data = doc ? deref(doc, props.data ?? {}) : props.data ?? {};
+    const data = doc ? deref2(doc, props.data ?? {}) : props.data ?? {};
     const envelope = Object.fromEntries(
       Object.entries(props).filter(([k]) => k !== "data")
     );
@@ -19408,7 +19520,7 @@ function channelEntry(address, info2, consumers, examples2) {
       title: message.title ?? "",
       description: clean(message.description ?? message.summary ?? ""),
       content_type: message.contentType ?? info2.content_type ?? null,
-      event_type: ((doc ? deref(doc, props.type ?? {}) : props.type) ?? {}).const ?? null,
+      event_type: ((doc ? deref2(doc, props.type ?? {}) : props.type) ?? {}).const ?? null,
       data_rows: flattenSchema(data.properties ?? {}, data.required ?? [], "", doc),
       envelope_rows: flattenSchema(envelope, payload.required ?? [], "", doc)
     });
@@ -19539,8 +19651,66 @@ function changelogData(m) {
       unreleased: false,
       tag,
       sha,
+      level: levelOfChange(i + 1 < releases.length ? releases[i + 1][0] : null, version),
+      changes: releaseChanges(name, older, tag),
       commits: commits(older ? `${older}..${tag}` : tag)
     });
+  }
+  return out;
+}
+function manifestAt(ref, name) {
+  for (const root of ["specs", "catalog"]) {
+    const out = gitLines("show", `${ref}:${root}/${name}/service.yaml`);
+    if (out.length) return [root, parseYamlLines(out) ?? {}];
+  }
+  return null;
+}
+function releaseChanges(name, older, tag) {
+  const now = manifestAt(tag, name);
+  if (!now) return [];
+  const before = older ? manifestAt(older, name) : null;
+  const text = (ref, root, rel) => {
+    const res = run(["git", "show", `${ref}:${root}/${name}/${rel}`]);
+    return res.status === 0 ? res.stdout : null;
+  };
+  const beforeArtifacts = before?.[1].artifacts ?? [];
+  const nowArtifacts = now[1].artifacts ?? [];
+  const out = [];
+  const replaced = /* @__PURE__ */ new Set();
+  for (const a of nowArtifacts) {
+    if (a.kind === "doc" || !a.version) continue;
+    let was = beforeArtifacts.find((b) => b.path === a.path);
+    if (!was) {
+      const gone = beforeArtifacts.filter(
+        (b) => b.kind === a.kind && !nowArtifacts.some((n) => n.path === b.path)
+      );
+      const arrived = nowArtifacts.filter(
+        (n) => n.kind === a.kind && !beforeArtifacts.some((b) => b.path === n.path)
+      );
+      if (gone.length === 1 && arrived.length === 1) was = gone[0];
+    }
+    if (was) replaced.add(was.path);
+    if (was && String(was.version) === String(a.version)) continue;
+    const nowText = text(tag, now[0], a.path);
+    if (nowText === null) continue;
+    const wasText = was && before && older ? text(older, before[0], was.path) : null;
+    const diff = diffElements(a.kind, wasText, nowText);
+    out.push({
+      kind: a.kind,
+      path: a.path,
+      from: was ? String(was.version) : null,
+      to: String(a.version),
+      level: levelOfChange(was ? String(was.version) : null, String(a.version)),
+      // A first release adds everything; listing it all says nothing.
+      added: was ? diff.added : [],
+      removed: diff.removed,
+      changed: diff.changed
+    });
+  }
+  for (const b of beforeArtifacts) {
+    if (b.kind === "doc" || !b.version) continue;
+    const still = nowArtifacts.some((n) => n.path === b.path) || replaced.has(b.path);
+    if (!still) out.push({ kind: b.kind, path: b.path, from: String(b.version), to: null, level: "breaking", added: [], removed: [], changed: [] });
   }
   return out;
 }
@@ -19570,7 +19740,7 @@ function artifactHistories(m) {
   return new Map([...histories].map(([p, entries]) => [p, [...entries].reverse()]));
 }
 function parseYamlLines(lines) {
-  return (0, import_yaml8.parse)(lines.join("\n"));
+  return (0, import_yaml9.parse)(lines.join("\n"));
 }
 function systemEntry(manifests, raw) {
   const domains = pySorted([
@@ -19713,15 +19883,16 @@ function runData(specsDir, siteDir, mocksDir = "mocks") {
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;
 }
-var import_yaml8, stem, securityNames;
+var import_yaml9, stem, securityNames;
 var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
     init_docs_gen();
     init_features();
+    init_release_diff();
     init_slo();
     init_util();
-    import_yaml8 = __toESM(require_dist(), 1);
+    import_yaml9 = __toESM(require_dist(), 1);
     stem = (p) => path7.basename(p).replace(/\.[^.]*$/, "");
     securityNames = (requirements) => Array.isArray(requirements) ? [...new Set(requirements.flatMap((r) => Object.keys(r ?? {})))] : [];
   }
@@ -19741,7 +19912,7 @@ import {
 import { tmpdir as tmpdir3 } from "os";
 import path8 from "path";
 function readYaml(file) {
-  return (0, import_yaml9.parse)(readFileSync10(file, "utf-8")) ?? {};
+  return (0, import_yaml10.parse)(readFileSync10(file, "utf-8")) ?? {};
 }
 function which(cmd) {
   const exts = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE").split(";") : [""];
@@ -19871,7 +20042,7 @@ function loadRestExamples(mocksDir, service) {
   }
   return examples2;
 }
-function deref(doc, schema) {
+function deref2(doc, schema) {
   for (let i = 0; i < 10; i++) {
     const ref = (schema ?? {}).$ref ?? "";
     if (!ref.startsWith("#/")) break;
@@ -19885,7 +20056,7 @@ function deref(doc, schema) {
 }
 function jsonBodySchema(doc, holder) {
   const content = (holder ?? {}).content ?? {};
-  return deref(doc, (content["application/json"] ?? {}).schema ?? {});
+  return deref2(doc, (content["application/json"] ?? {}).schema ?? {});
 }
 function mermaidLabel(text) {
   return String(text).replace(/[\r\n]+/g, " ").replace(/[;#]/g, " ").trim();
@@ -20171,11 +20342,11 @@ ${failures} of ${blocks.length} diagram(s) failed to parse.`);
 ${blocks.length} diagram(s) parsed.`);
   return 0;
 }
-var import_yaml9, STEP_RE, SCENARIO_RE, PHASES, MERMAID_FENCE;
+var import_yaml10, STEP_RE, SCENARIO_RE, PHASES, MERMAID_FENCE;
 var init_docs_gen = __esm({
   "src/docs-gen.ts"() {
     "use strict";
-    import_yaml9 = __toESM(require_dist(), 1);
+    import_yaml10 = __toESM(require_dist(), 1);
     init_pins();
     init_util();
     STEP_RE = /^(Given|When|Then|And|But|\*)\s+(.+)$/;
@@ -22575,7 +22746,7 @@ init_docs_gen();
 init_docs_data();
 
 // src/intent.ts
-var import_yaml10 = __toESM(require_dist(), 1);
+var import_yaml11 = __toESM(require_dist(), 1);
 import { readdirSync as readdirSync6, readFileSync as readFileSync11 } from "fs";
 import path9 from "path";
 init_util();
@@ -22606,7 +22777,7 @@ var OASDIFF_GATED = {
   "new-required-request-parameter": "backtick"
 };
 function emptyBase(kind, currentText) {
-  const doc = (0, import_yaml10.parse)(currentText) ?? {};
+  const doc = (0, import_yaml11.parse)(currentText) ?? {};
   const skeletons = {
     openapi: () => ({ openapi: doc.openapi ?? "3.0.3", info: doc.info ?? {}, paths: {} }),
     "data-contract": () => ({
@@ -22625,7 +22796,7 @@ function emptyBase(kind, currentText) {
       components: { messages: {} }
     })
   };
-  return (0, import_yaml10.stringify)((skeletons[kind] ?? skeletons.asyncapi)());
+  return (0, import_yaml11.stringify)((skeletons[kind] ?? skeletons.asyncapi)());
 }
 function openapiTokens(entries) {
   const tokens = /* @__PURE__ */ new Set();
@@ -22676,14 +22847,14 @@ function asyncapiTokens(changes, channels) {
   return tokens;
 }
 function asyncapiAdded(baseFile, current) {
-  const channels = ((0, import_yaml10.parse)(readFileSync11(current, "utf-8")) ?? {}).channels ?? {};
+  const channels = ((0, import_yaml11.parse)(readFileSync11(current, "utf-8")) ?? {}).channels ?? {};
   return asyncapiTokens(asyncapiChanges(baseFile, current), channels);
 }
 function odcsIndex(doc) {
   const names = /* @__PURE__ */ new Map();
   const enums = /* @__PURE__ */ new Map();
-  const walk2 = (properties, prefix) => {
-    for (const p of properties ?? []) {
+  const walk2 = (properties2, prefix) => {
+    for (const p of properties2 ?? []) {
       if (!p?.name) continue;
       const key = `${prefix}/${p.name}`;
       names.set(key, String(p.name));
@@ -22701,8 +22872,8 @@ function odcsIndex(doc) {
   return { names, enums };
 }
 function odcsAdded(baseFile, current) {
-  const base = odcsIndex((0, import_yaml10.parse)(readFileSync11(baseFile, "utf-8")) ?? {});
-  const head = odcsIndex((0, import_yaml10.parse)(readFileSync11(current, "utf-8")) ?? {});
+  const base = odcsIndex((0, import_yaml11.parse)(readFileSync11(baseFile, "utf-8")) ?? {});
+  const head = odcsIndex((0, import_yaml11.parse)(readFileSync11(current, "utf-8")) ?? {});
   const tokens = /* @__PURE__ */ new Set();
   for (const [key, name] of head.names) {
     if (!base.names.has(key)) tokens.add(name);
@@ -22787,7 +22958,7 @@ ${checked} changed spec(s) checked for stated intent.`);
 
 // src/lint.ts
 var import__ = __toESM(require__2(), 1);
-var import_yaml11 = __toESM(require_dist(), 1);
+var import_yaml12 = __toESM(require_dist(), 1);
 import { readFileSync as readFileSync12, rmSync as rmSync6, statSync as statSync3, writeFileSync as writeFileSync7 } from "fs";
 import path10 from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
@@ -22890,7 +23061,7 @@ function validateOdcs(files) {
   const validate = ajv.compile(schema);
   let failed = 0;
   for (const dc2 of files) {
-    const problems = odcsSchemaProblems((0, import_yaml11.parse)(readFileSync12(dc2, "utf-8")), validate);
+    const problems = odcsSchemaProblems((0, import_yaml12.parse)(readFileSync12(dc2, "utf-8")), validate);
     if (problems.length === 0) continue;
     failed = 1;
     console.error(`${dc2}: does not satisfy ${path10.basename(ODCS_SCHEMA)}`);
@@ -22924,7 +23095,7 @@ function datacontracts(only, specsDir) {
 }
 
 // src/manifest-lint.ts
-var import_yaml12 = __toESM(require_dist(), 1);
+var import_yaml13 = __toESM(require_dist(), 1);
 init_slo();
 init_util();
 init_util();
@@ -22933,9 +23104,9 @@ import path11 from "path";
 var SPEC_SUFFIXES = /* @__PURE__ */ new Set([".yaml", ".yml", ".feature"]);
 var MESSAGE_RE = /"([a-z][a-z0-9]*(?:_[a-z0-9]+)*_v\d+)"/g;
 var CHANNEL_RE = /"([a-z0-9]+(?:\.[a-z0-9-]+)*\.v\d+)"/g;
-var HTTP_METHODS2 = ["get", "put", "post", "delete", "patch", "head", "options"];
+var HTTP_METHODS3 = ["get", "put", "post", "delete", "patch", "head", "options"];
 function readYaml2(file) {
-  return (0, import_yaml12.parse)(readFileSync13(file, "utf-8")) ?? {};
+  return (0, import_yaml13.parse)(readFileSync13(file, "utf-8")) ?? {};
 }
 function channelList(value) {
   return Array.isArray(value) ? value.map(String) : [];
@@ -22991,12 +23162,12 @@ function resolveOdcsTarget(doc, ref) {
   const at = qualified ? parts.indexOf("properties") : -1;
   const propertyKey = qualified ? at === -1 ? null : parts[at + 1] : ref.split(".")[1] ?? null;
   if (!propertyKey) return null;
-  const properties = obj.properties ?? [];
-  const found = properties.some(
+  const properties2 = obj.properties ?? [];
+  const found = properties2.some(
     (p) => String(qualified ? p?.id ?? "" : p?.name ?? "") === propertyKey
   );
   if (found) return null;
-  return qualified && properties.some((p) => String(p?.name ?? "") === propertyKey) ? `property '${objectKey}.${propertyKey}' is referenced by id but declares only a name - add 'id: ${propertyKey}'` : `property '${objectKey}.${propertyKey}' does not exist`;
+  return qualified && properties2.some((p) => String(p?.name ?? "") === propertyKey) ? `property '${objectKey}.${propertyKey}' is referenced by id but declares only a name - add 'id: ${propertyKey}'` : `property '${objectKey}.${propertyKey}' does not exist`;
 }
 function relationshipProblems(doc, file) {
   const problems = [];
@@ -23131,7 +23302,7 @@ function dialectProblems(kind, rel, version, doc) {
       if (major !== null && route !== base && !route.startsWith(`${base}/`)) {
         problems.push(`${rel}: path ${route} does not start ${base}/ - each major is served under its own prefix`);
       }
-      for (const method of HTTP_METHODS2.filter((m) => item?.[m])) {
+      for (const method of HTTP_METHODS3.filter((m) => item?.[m])) {
         const id = item[method].operationId;
         if (typeof id !== "string" || !id) {
           problems.push(`${rel}: ${method.toUpperCase()} ${route} has no operationId`);
@@ -24363,7 +24534,7 @@ function peekTable(key, table, meta, type) {
   }
   return [k, t, state.c];
 }
-function parse10(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
+function parse11(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
   let ctx = { s: toml, p: 0, d: maxDepth };
   let res = {};
   let meta = {};
@@ -24434,7 +24605,7 @@ function parse10(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
 init_util();
 function versionOf(text, versionFile, key) {
   if (text === null) return null;
-  let doc = versionFile.endsWith(".toml") ? parse10(text) : JSON.parse(text);
+  let doc = versionFile.endsWith(".toml") ? parse11(text) : JSON.parse(text);
   for (const part of key.split(".")) doc = doc?.[part];
   return typeof doc === "string" || typeof doc === "number" ? String(doc) : null;
 }

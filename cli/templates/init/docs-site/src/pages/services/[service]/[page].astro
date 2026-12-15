@@ -10,6 +10,7 @@ import Mermaid from '../../../components/Mermaid.astro';
 import OdcsContract from '../../../components/OdcsContract.astro';
 import ParamsTable from '../../../components/ParamsTable.astro';
 import RawContract from '../../../components/RawContract.astro';
+import ReleaseChanges from '../../../components/ReleaseChanges.astro';
 import SchemaTable from '../../../components/SchemaTable.astro';
 import SpecPanel from '../../../components/SpecPanel.astro';
 import {
@@ -221,7 +222,11 @@ const description = changelog
               )}
             </p>
           )}
-          <ul>{r.commits.map((c) => <li>{c}</li>)}</ul>
+          {!r.unreleased && <ReleaseChanges service={service} release={r} />}
+          <details class="sc-release-commits" open={(r.changes ?? []).length === 0}>
+            <summary>Commits</summary>
+            <ul>{r.commits.map((c) => <li>{c}</li>)}</ul>
+          </details>
         </>
       ))}
     </>

@@ -1,0 +1,49 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import ReleaseChanges from '../components/ReleaseChanges.astro';
+import { allReleases, releaseHref, slug, system, withBase } from '../lib/specs';
+
+const headings = allReleases
+  .slice(0, 30)
+  .map(({ service, release }) => ({
+    depth: 2,
+    slug: slug(`${service.name}-v${release.version}`),
+    text: `${service.title} v${release.version}`,
+  }));
+---
+<StarlightPage
+  frontmatter={{
+    title: "What's new",
+    description: `Every release of every service in ${system.title}, newest first, and what each one changed.`,
+  }}
+  headings={headings}
+>
+  <p>
+    Every release of every service, newest first. Each says how big a step
+    it was and what came, went or changed, so a bump to a
+    <code>contracts.lock</code> can be read here.{' '}
+    <a href={withBase('/feed.xml')}>Follow as a feed</a>.
+  </p>
+  {allReleases.length === 0 && (
+    <p class="sc-notice">
+      This build has no release tags, so there is no history to show. A
+      service is tagged <code>&lt;service&gt;/v&lt;version&gt;</code> when a
+      change to it merges; a shallow clone or a fresh scaffold has none.
+    </p>
+  )}
+  {allReleases.map(({ service, release }) => (
+    <>
+      <h2 id={slug(`${service.name}-v${release.version}`)}>
+        <a href={releaseHref(service.name, release.version)}>{service.title} v{release.version}</a>
+      </h2>
+      <p class="sc-release-meta">
+        {release.date ?? 'undated'}
+        {release.tag && <> · <code>{release.tag}</code></>}
+      </p>
+      <ReleaseChanges service={service} release={release} />
+      {(release.changes ?? []).length === 0 && (
+        <ul>{release.commits.slice(0, 5).map((c) => <li>{c}</li>)}</ul>
+      )}
+    </>
+  ))}
+</StarlightPage>
