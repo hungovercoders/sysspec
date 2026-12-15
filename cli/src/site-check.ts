@@ -214,6 +214,21 @@ async function browserProblems(tools: Tools, origin: string, pages: string[]): P
           );
           await page.goto(origin + pagePath, { waitUntil: "load" });
           await page.waitForLoadState("networkidle").catch(() => {});
+          // Pages finish their own work when the browser is idle - a code
+          // block gains keyboard access to its scrolling then - so the page
+          // is judged as a reader gets it, after that has run.
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) => {
+                // A page that animates is never idle: the wait is capped.
+                const idle = (fn: () => void) =>
+                  (window as any).requestIdleCallback
+                    ? (window as any).requestIdleCallback(fn, { timeout: 500 })
+                    : setTimeout(fn, 1);
+                idle(() => idle(() => resolve()));
+                setTimeout(resolve, 1500);
+              }),
+          );
           const overflow: number = await page.evaluate(
             () => document.documentElement.scrollWidth - window.innerWidth,
           );

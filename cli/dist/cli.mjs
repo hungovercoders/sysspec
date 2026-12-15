@@ -23693,6 +23693,13 @@ ${String(e).split("\n")[0]}`
           await page.goto(origin + pagePath, { waitUntil: "load" });
           await page.waitForLoadState("networkidle").catch(() => {
           });
+          await page.evaluate(
+            () => new Promise((resolve) => {
+              const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 1);
+              idle(() => idle(() => resolve()));
+              setTimeout(resolve, 1500);
+            })
+          );
           const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth - window.innerWidth
           );
