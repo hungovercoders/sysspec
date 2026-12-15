@@ -49,22 +49,63 @@ every check even after a red one, and ends with a verdict per check:
 
 ```bash
 sysspec verify --base-url http://localhost:3000 \
-  --rest-endpoint http://host.docker.internal:3000 \
-  --async-endpoint ws://host.docker.internal:3001/events \
+  --events-url ws://localhost:3001/events \
   -- <suite command>
 ```
 
-1. **Contract tests.** Microcks replays every operation of the pinned
-   contracts against the running implementation (`--rest-endpoint`,
-   `--async-endpoint`: how the mock stack's containers reach it).
-2. **Strict-bound scenarios.** The suite command runs with `BASE_URL` set
-   to `--base-url`: every pinned feature-file scenario, with no pending or
-   unbound steps.
+1. **Strict-bound scenarios, through the recording proxy.** The suite
+   command runs with `BASE_URL` set to a proxy the CLI serves in front of
+   `--base-url`: every pinned feature-file scenario, with no pending or
+   unbound steps. The proxy holds every exchange to the contract as it
+   passes, a status the contract does not document or a body that breaks
+   its schema, and writes the run record.
+2. **Evidence.** The run record must show every response the contract
+   documents returned to a scenario, every event it says is published
+   seen, and every message it says is received delivered. A scenario that
+   names a response without reaching it fails here.
 3. **The negative control.** The same command replayed against the CLI's
    null service (`200 {}` to everything, no events) must fail entirely,
    because a suite that stays green against nothing verifies nothing.
 4. **Schema fuzz.** For services with an OpenAPI surface, schemathesis
    checks declared-but-unexampled paths still honour the schemas.
+
+With `--rest-endpoint` and `--async-endpoint` (how the mock stack's
+containers reach the implementation), Microcks also replays the mock
+examples against it. That needs the implementation to hold the examples'
+state, so it is optional: the proxy already holds the suite's own
+exchanges to the contract.
+
+### The run record
+
+`.sysspec/run-record.json` is what the run observed, in a format any
+harness can write or read:
+
+```json
+{
+  "version": 1,
+  "service": "orders",
+  "responses": { "place_order_v4": { "201": 3, "400": 2, "409": 1 } },
+  "published": { "publish_order_placed_v2": 3 },
+  "delivered": { "receive_payment_settled_v2": 1 },
+  "violations": [],
+  "unmatched": {}
+}
+```
+
+Responses are recorded by the proxy. Events are recorded where it can
+listen: `--events-url` names a WebSocket base, and it opens one socket
+per send operation at `<url>/<operation>`. On a transport the proxy does
+not carry (Kafka, MQTT, AMQP), whatever does observe the event reports it:
+`POST $SYSSPEC_EVIDENCE_URL/published` with `{ "operation", "payload" }`.
+A suite that delivers a message to the implementation reports it the same
+way to `/delivered`. Both are held to the message's schema before they
+count. Not asked for: 5XX and `default` responses, a 400 on an operation
+that takes no input, and a 429 once any operation of the same contract
+returned one.
+
+`sysspec proxy --target <url>` serves the proxy on its own, and
+`sysspec evidence check` reads the record, for a suite that is not run
+through `verify`.
 
 Consumers run `sysspec verify --against-mocks -- <suite command>`: the
 suite against the pinned mocks (`SYSSPEC_REST_URL`, `SYSSPEC_EVENTS_URL`),

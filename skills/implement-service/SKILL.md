@@ -119,8 +119,9 @@ tasks:
       - >-
         {{.SYSSPEC}} verify
         --base-url {{.BASE_URL}}
-        --rest-endpoint {{.REST_ENDPOINT}}
-        --async-endpoint {{.ASYNC_ENDPOINT}}
+        {{if .EVENTS_URL}}--events-url {{.EVENTS_URL}}{{end}}
+        {{if .REST_ENDPOINT}}--rest-endpoint {{.REST_ENDPOINT}}{{end}}
+        {{if .ASYNC_ENDPOINT}}--async-endpoint {{.ASYNC_ENDPOINT}}{{end}}
         -- npx cucumber-js .contracts/specs/orders/features --require steps/ --format json:.null-results.json
 ```
 
@@ -210,14 +211,26 @@ Start your implementation, then:
 ```sh
 task contracts:verify \
   BASE_URL=http://localhost:3000 \
+  EVENTS_URL=ws://localhost:3001/events \
   REST_ENDPOINT=http://host.docker.internal:3000 \
   ASYNC_ENDPOINT=ws://host.docker.internal:3001/events
 ```
 
 The suite command after `--` is yours; `sysspec verify` runs it twice,
-once with `BASE_URL` set to `--base-url` and once against the null
-service, so it must read `BASE_URL` and write cucumber JSON to
-`.null-results.json` (`$SYSSPEC_RESULTS`).
+once through a recording proxy in front of `--base-url` and once against
+the null service, so it must read `BASE_URL` (never a hard-coded address)
+and write cucumber JSON to `.null-results.json` (`$SYSSPEC_RESULTS`).
+
+The proxy holds every exchange to the contract and writes the run record
+(`.sysspec/run-record.json`). It hears events at `EVENTS_URL`, a WebSocket
+base your machine can reach, one socket per send operation at
+`<url>/<operation>`. On another transport, have whatever observes the
+event report it: `POST $SYSSPEC_EVIDENCE_URL/published` with
+`{ "operation", "payload" }`. When a step delivers a message to your
+service (a `receive` operation), it reports that to
+`$SYSSPEC_EVIDENCE_URL/delivered` the same way. `REST_ENDPOINT` and
+`ASYNC_ENDPOINT` are optional: leave them out and the mock examples are
+not replayed, so you need not seed their state.
 
 Two views of the same running service, and mixing them up is the classic
 failure: `BASE_URL` is how *your machine* reaches it (the feature suite and
@@ -239,14 +252,20 @@ point the test at.
 
 What each check proves, in order:
 
-1. **Contract tests.** Microcks replays every operation in the OpenAPI
-   and AsyncAPI against your service and validates the real responses and
-   emitted events against the schemas. (The run starts the Microcks stack,
-   which the runner needs even when testing a real service;
-   `sysspec mocks down` stops it.)
-2. **The bound feature suite.** Every acceptance scenario passes against
-   the running service, strict, with no unbound steps.
-3. **The negative control.** The same suite is replayed against
+1. **Contract tests** (only with `REST_ENDPOINT`/`ASYNC_ENDPOINT`).
+   Microcks replays the mock examples against your service and validates
+   the real responses and emitted events against the schemas. (This
+   starts the Microcks stack; `sysspec mocks down` stops it.)
+2. **The bound feature suite, through the recording proxy.** Every
+   acceptance scenario passes against the running service, strict, with
+   no unbound steps, and every exchange is held to the contract as it
+   passes.
+3. **Evidence.** The run record must show every documented response
+   returned to a scenario, every published event seen and every received
+   message delivered, with no exchange that broke the contract. A response
+   no scenario reaches is a finding about the spec (a missing scenario, or
+   a response that cannot happen): report it, do not fake the call.
+4. **The negative control.** The same suite is replayed against
    a null service the CLI serves, which answers `200 {}` to every request
    and emits no events (event awaits just time out). Red unless **zero**
    scenarios pass, naming any that do. Green against your real service
@@ -259,11 +278,11 @@ What each check proves, in order:
    status-code-only bindings are flagged too. This proves the suite is
    falsifiable, meaning every scenario *can* fail, not that its assertions
    are deep.
-4. **Schema fuzz** (`schemathesis`). Declared-but-unexampled paths still
+5. **Schema fuzz** (`schemathesis`). Declared-but-unexampled paths still
    honour the schemas.
 
 Every check runs even when an earlier one is red, and the last lines say
-which passed. Loop on red until all four are green. Green means the repo demonstrably
+which passed. Loop on red until every one is green. Green means the repo demonstrably
 satisfies the surface named in `contracts.lock`. That is the claim the
 lock makes, and this is the command that backs it.
 
