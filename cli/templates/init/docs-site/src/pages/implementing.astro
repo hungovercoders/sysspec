@@ -31,8 +31,18 @@ const flow = `flowchart TD
   verify -->|red| build
   tag -.->|"each new tag: Renovate re-pins"| lock`;
 
+
+// "On this page": the sections below, in order.
+const headings = [
+  { depth: 2, slug: '1-pin-the-released-surface', text: '1. Pin the released surface' },
+  { depth: 2, slug: '2-fetch-read-only-never-vendor', text: '2. Fetch read-only, never vendor' },
+  { depth: 2, slug: '3-build-with-the-specs-in-context-over-mcp', text: '3. Build with the specs in context, over MCP' },
+  { depth: 2, slug: '4-bind-the-acceptance-criteria-strict', text: '4. Bind the acceptance criteria, strict' },
+  { depth: 2, slug: '5-verify-the-definition-of-done', text: '5. Verify (the definition of done)' },
+  { depth: 2, slug: '6-stay-converged', text: '6. Stay converged' },
+];
 ---
-<StarlightPage frontmatter={{ title: 'Drive an implementation' }}>
+<StarlightPage headings={headings} frontmatter={{ title: 'Drive an implementation' }}>
   <p>
     These specs are packaged for consumption. An implementation proves it
     satisfies them; it never redefines them. Agents do the building; the
@@ -51,7 +61,7 @@ const flow = `flowchart TD
   </p>
   <Mermaid chart={flow} />
 
-  <h2>1. Pin the released surface</h2>
+  <h2 id="1-pin-the-released-surface">1. Pin the released surface</h2>
   <p>
     A merge to the spec repo's main publishes each changed service as a
     lightweight git tag <code>&lt;service&gt;/v&lt;version&gt;</code>. The
@@ -62,7 +72,7 @@ const flow = `flowchart TD
 version: <service>/v<version>
 sha: <commit sha of that tag>`}</code></pre>
 
-  <h2>2. Fetch read-only, never vendor</h2>
+  <h2 id="2-fetch-read-only-never-vendor">2. Fetch read-only, never vendor</h2>
   <p>
     A <code>contracts:fetch</code> task sparse-checks-out
     <code> specs/&lt;service&gt;</code> at the pinned <em>sha</em> into a
@@ -75,7 +85,7 @@ sha: <commit sha of that tag>`}</code></pre>
     installed.
   </p>
 
-  <h2>3. Build with the specs in context, over MCP</h2>
+  <h2 id="3-build-with-the-specs-in-context-over-mcp">3. Build with the specs in context, over MCP</h2>
   <p>
     The agent implementing the service reads these specs as it works, never
     from a remembered or vendored copy. Interactive sessions use the
@@ -98,7 +108,7 @@ sha: <commit sha of that tag>`}</code></pre>
     documentation and executed as agent process.
   </p>
 
-  <h2>4. Bind the acceptance criteria, strict</h2>
+  <h2 id="4-bind-the-acceptance-criteria-strict">4. Bind the acceptance criteria, strict</h2>
   <p>
     The feature files run from <code>.contracts/</code> as-is, so the specs
     keep the sentences and the implementation owns the step definitions. Strict mode
@@ -108,7 +118,7 @@ sha: <commit sha of that tag>`}</code></pre>
     what the negative control in the next section exists to catch.
   </p>
 
-  <h2>5. Verify (the definition of done)</h2>
+  <h2 id="5-verify-the-definition-of-done">5. Verify (the definition of done)</h2>
   <p>
     One task, <code>contracts:verify</code>, run with the implementation
     up. It chains four checks:
@@ -154,7 +164,7 @@ sha: <commit sha of that tag>`}</code></pre>
     have their own loop, covered in <a href={withBase('/consuming/')}>Build a consumer</a>.
   </p>
 
-  <h2>6. Stay converged</h2>
+  <h2 id="6-stay-converged">6. Stay converged</h2>
   <p>
     The specs never push work at implementations; they pull. When a new
     release tag lands, Renovate opens a pin-bump PR on the implementation and

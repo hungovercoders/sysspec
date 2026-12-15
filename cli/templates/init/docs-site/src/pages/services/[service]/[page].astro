@@ -12,7 +12,7 @@ import ParamsTable from '../../../components/ParamsTable.astro';
 import RawContract from '../../../components/RawContract.astro';
 import SchemaTable from '../../../components/SchemaTable.astro';
 import SpecPanel from '../../../components/SpecPanel.astro';
-import { anchor, artifactUrl, serviceByName, services, slug, withBase } from '../../../lib/specs';
+import { anchor, artifactUrl, odcsHeadings, serviceByName, services, slug, withBase } from '../../../lib/specs';
 import type { Artifact, Service } from '../../../lib/specs';
 
 export function getStaticPaths() {
@@ -90,6 +90,20 @@ const artifactOps =
     ? service.operations.filter((o) => o.artifact_path === artifact.path)
     : [];
 
+// A feature's description as paragraphs. The "As a / I want / So that"
+// narrative keeps its lines; wrapped prose is joined back into sentences.
+const NARRATIVE = /^(as an?|i want|so that|in order)\b/i;
+const narrative = (lines: string[]): string[][] => {
+  const paras: string[][] = [[]];
+  for (const line of lines) {
+    if (line.trim() === '') paras.push([]);
+    else paras[paras.length - 1].push(line.trim());
+  }
+  return paras
+    .filter((p) => p.length > 0)
+    .map((p) => (p.every((l) => NARRATIVE.test(l)) ? p : [p.join(' ')]));
+};
+
 const prettyJson = (payload: unknown): string => {
   try {
     return JSON.stringify(JSON.parse(String(payload)), null, 2);
@@ -128,7 +142,9 @@ const headings = changelog
             ]),
             { depth: 2, slug: 'raw-contract', text: 'The contract as written' },
           ]
-        : [];
+        : artifact?.kind === 'data-contract'
+          ? odcsHeadings(artifact.odcs ?? {})
+          : [];
 
 const description = changelog
   ? `Release history for ${service.title}.`
@@ -194,7 +210,9 @@ const description = changelog
             description of what it does.
           </p>
           <SpecPanel service={service} artifact={a} />
-          {f.description.length > 0 && <p>{f.description.join(' ')}</p>}
+          {narrative(f.description).map((para) => (
+            <p>{para.map((line, i) => <>{i > 0 && <br />}{line}</>)}</p>
+          ))}
           {f.background.length > 0 && (
             <Aside type="note" title="Background">
               <GherkinSteps steps={f.background} />

@@ -29,8 +29,17 @@ const flow = `flowchart TD
   verify -->|red| build
   tag -.->|"each new tag: Renovate re-pins"| lock`;
 
+
+// "On this page": the sections below, in order.
+const headings = [
+  { depth: 2, slug: '1-pin-and-fetch-exactly-like-an-implementation', text: '1. Pin and fetch, exactly like an implementation' },
+  { depth: 2, slug: '2-stand-up-the-pinned-mocks', text: '2. Stand up the pinned mocks' },
+  { depth: 2, slug: '3-build-against-them', text: '3. Build against them' },
+  { depth: 2, slug: '4-verify-the-consumer-s-definition-of-done', text: "4. Verify (the consumer's definition of done)" },
+  { depth: 2, slug: '5-stay-current', text: '5. Stay current' },
+];
 ---
-<StarlightPage frontmatter={{ title: 'Build a consumer' }}>
+<StarlightPage headings={headings} frontmatter={{ title: 'Build a consumer' }}>
   <p>
     A consumer (a UI, client app, or downstream system) implements none of
     these contracts; it relies on them. The Microcks mock stack stands in
@@ -51,7 +60,7 @@ const flow = `flowchart TD
   </p>
   <Mermaid chart={flow} />
 
-  <h2>1. Pin and fetch, exactly like an implementation</h2>
+  <h2 id="1-pin-and-fetch-exactly-like-an-implementation">1. Pin and fetch, exactly like an implementation</h2>
   <p>
     The consumer records which released surface it builds against in a
     <code> contracts.lock</code> and fetches it read-only into
@@ -61,7 +70,7 @@ const flow = `flowchart TD
     one service.
   </p>
 
-  <h2>2. Stand up the pinned mocks</h2>
+  <h2 id="2-stand-up-the-pinned-mocks">2. Stand up the pinned mocks</h2>
   <pre><code>{`task -d .contracts mocks:load SERVICE=<service>   # stack up + pinned specs loaded
 task -d .contracts mocks:watch CHANNEL=<Title>/<version>/<operation>
 task -d .contracts mocks:down`}</code></pre>
@@ -83,7 +92,7 @@ task -d .contracts mocks:down`}</code></pre>
     </li>
   </ul>
 
-  <h2>3. Build against them</h2>
+  <h2 id="3-build-against-them">3. Build against them</h2>
   <p>
     Generate client types from the fetched OpenAPI and the AsyncAPI message
     schemas; never hand-model a payload from memory or from observed mock
@@ -93,7 +102,7 @@ task -d .contracts mocks:down`}</code></pre>
     because a minor bump must never break a consumer.
   </p>
 
-  <h2>4. Verify (the consumer's definition of done)</h2>
+  <h2 id="4-verify-the-consumer-s-definition-of-done">4. Verify (the consumer's definition of done)</h2>
   <ol>
     <li>
       <strong>Client flows against the REST mocks.</strong> Every call the
@@ -124,7 +133,7 @@ task -d .contracts mocks:down`}</code></pre>
     implementation's verification loop, on the other page.
   </p>
 
-  <h2>5. Stay current</h2>
+  <h2 id="5-stay-current">5. Stay current</h2>
   <p>
     Identical machinery to implementations: new release tags arrive as
     Renovate pin-bump PRs, the suite above runs against the new pin with

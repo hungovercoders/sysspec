@@ -30,13 +30,13 @@ const product = odcs.dataProduct ?? odcs.id;
   {odcs.apiVersion && <><span class="sc-sep">·</span><span>ODCS <code>{odcs.apiVersion}</code></span></>}
 </p>
 
-{description.purpose && <><h2>Purpose</h2><p>{description.purpose}</p></>}
-{description.usage && <><h2>Usage</h2><p>{description.usage}</p></>}
-{description.limitations && <><h2>Limitations</h2><p>{description.limitations}</p></>}
+{description.purpose && <><h2 id="purpose">Purpose</h2><p>{description.purpose}</p></>}
+{description.usage && <><h2 id="usage">Usage</h2><p>{description.usage}</p></>}
+{description.limitations && <><h2 id="limitations">Limitations</h2><p>{description.limitations}</p></>}
 
 {(context.instructions || statements.length > 0 || constraints.length > 0) && (
   <>
-    <h2>Working with this data</h2>
+    <h2 id="working-with-this-data">Working with this data</h2>
     {context.instructions && <p>{context.instructions}</p>}
     {statements.length > 0 && (
       <>
@@ -62,12 +62,12 @@ const product = odcs.dataProduct ?? odcs.id;
   </>
 )}
 
-<h2>Schema</h2>
+<h2 id="schema">Schema</h2>
 <OdcsSchema odcs={odcs} erMermaid={erMermaid} />
 
 {(odcs.slaProperties ?? []).length > 0 && (
   <>
-    <h2>SLA</h2>
+    <h2 id="sla">SLA</h2>
     <ul>
       {odcs.slaProperties.map((s: Record<string, any>) => (
         <li><code>{s.property}</code>: {s.value}{s.unit}</li>
@@ -78,7 +78,7 @@ const product = odcs.dataProduct ?? odcs.id;
 
 {(members.length > 0 || (odcs.support ?? []).length > 0) && (
   <>
-    <h2>Ownership &amp; support</h2>
+    <h2 id="ownership-support">Ownership &amp; support</h2>
     <ul>
       {teamName && <li>{teamName}{odcs.team?.description && <> — {odcs.team.description}</>}</li>}
       {members.map((t: Record<string, any>) => (

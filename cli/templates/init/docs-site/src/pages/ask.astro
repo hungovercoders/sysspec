@@ -112,8 +112,16 @@ const tools = [
   ['validate_payload(service, message, payload)', 'Does this event meet the contract?'],
   ['search_specs(query)', 'Where is this idea defined?'],
 ];
+
+// "On this page": the sections below, in order.
+const headings = [
+  { depth: 2, slug: 'connect-in-one-line', text: 'Connect in one line' },
+  { depth: 2, slug: 'questions-worth-asking', text: 'Questions worth asking' },
+  { depth: 2, slug: 'what-answers-and-what-it-will-not-do', text: 'What answers, and what it will not do' },
+];
 ---
 <StarlightPage
+  headings={headings}
   frontmatter={{
     title: 'Ask these specs',
     description: `Ask ${system.title} questions in plain language by connecting an MCP client to the specs of record.`,
@@ -136,7 +144,7 @@ const tools = [
     agree.
   </p>
 
-  <h2>Connect in one line</h2>
+  <h2 id="connect-in-one-line">Connect in one line</h2>
   {hosted ? (
     <>
       <p>
@@ -178,7 +186,7 @@ const tools = [
     tools plus the skills that drive implementing and consuming.
   </p>
 
-  <h2>Questions worth asking</h2>
+  <h2 id="questions-worth-asking">Questions worth asking</h2>
   <p>
     Drawn from these specs, so they are answerable right now:
   </p>
@@ -224,7 +232,7 @@ const tools = [
     ))}
   </ul>
 
-  <h2>What answers, and what it will not do</h2>
+  <h2 id="what-answers-and-what-it-will-not-do">What answers, and what it will not do</h2>
   <p>
     Twelve read-only tools serve the answers. There is no write tool: a
     conversation can never amend a contract, because changing one is a

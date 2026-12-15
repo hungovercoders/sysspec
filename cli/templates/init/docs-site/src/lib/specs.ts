@@ -228,3 +228,24 @@ export const channelHref = (address: string) => {
   if (!stem) return withBase(`/services/${producer.name}/`);
   return withBase(`/services/${producer.name}/${stem}/#${anchor(address)}`);
 };
+
+/** "On this page" for a data contract: the sections OdcsContract renders,
+ * under the same conditions, so the list never names a missing one. */
+export const odcsHeadings = (odcs: Record<string, any>) => {
+  const description = odcs.description ?? {};
+  const context = typeof odcs.context === 'string' ? { instructions: odcs.context } : odcs.context ?? {};
+  const members = Array.isArray(odcs.team) ? odcs.team : odcs.team?.members ?? [];
+  const sections: [unknown, string][] = [
+    [description.purpose, 'Purpose'],
+    [description.usage, 'Usage'],
+    [description.limitations, 'Limitations'],
+    [
+      context.instructions || (context.verifiedStatements ?? []).length || (context.constraints ?? []).length,
+      'Working with this data',
+    ],
+    [true, 'Schema'],
+    [(odcs.slaProperties ?? []).length, 'SLA'],
+    [members.length || (odcs.support ?? []).length, 'Ownership & support'],
+  ];
+  return sections.filter(([shown]) => shown).map(([, text]) => ({ depth: 2, slug: slug(text), text }));
+};
