@@ -27,7 +27,21 @@
           "version": "3.0.0",
           "gated": true,
           "summary": "Events emitted and consumed by the Order aggregate.",
-          "history": []
+          "history": [],
+          "text": "asyncapi: 3.0.0\ninfo:\n  title: Orders\n  version: 3.0.0\n  description: >\n    Events emitted by the Orders aggregate as CloudEvents 1.0 structured\n    envelopes. Consumers must not assume ordering across channels, only\n    within a partition key of the aggregate id, and must dedupe on the\n    envelope id.\n  contact:\n    name: team-commerce\n    url: https://github.com/hungovercoders\n    email: team-commerce@hungovercoders.com\n  tags:\n    - name: orders\n\ndefaultContentType: application/cloudevents+json\n\nchannels:\n  orderPlaced:\n    address: orders.placed.v2\n    bindings:\n      ws: {}\n    messages:\n      OrderPlaced:\n        $ref: '#/components/messages/OrderPlaced'\n  orderCancelled:\n    address: orders.cancelled.v2\n    bindings:\n      ws: {}\n    messages:\n      OrderCancelled:\n        $ref: '#/components/messages/OrderCancelled'\n\noperations:\n  publishOrderPlaced:\n    action: send\n    description: Emitted when an order is accepted and persisted.\n    channel:\n      $ref: '#/channels/orderPlaced'\n    messages:\n      - $ref: '#/channels/orderPlaced/messages/OrderPlaced'\n  publishOrderCancelled:\n    action: send\n    description: Emitted when an order is cancelled, with the reason.\n    channel:\n      $ref: '#/channels/orderCancelled'\n    messages:\n      - $ref: '#/channels/orderCancelled/messages/OrderCancelled'\n\ncomponents:\n  messages:\n    OrderPlaced:\n      name: OrderPlaced\n      title: Order placed\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /orders }\n          type: { type: string, const: com.hungovercoders.orders.placed.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [order_id, customer_id, placed_at, total_pence]\n            additionalProperties: false\n            properties:\n              order_id: { type: string, format: uuid }\n              customer_id: { type: string, format: uuid }\n              placed_at: { type: string, format: date-time }\n              total_pence: { type: integer, minimum: 0 }\n    OrderCancelled:\n      name: OrderCancelled\n      title: Order cancelled\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /orders }\n          type: { type: string, const: com.hungovercoders.orders.cancelled.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [order_id, cancelled_at, reason]\n            additionalProperties: false\n            properties:\n              order_id: { type: string, format: uuid }\n              cancelled_at: { type: string, format: date-time }\n              reason:\n                type: string\n                enum: [customer_request, payment_failed, out_of_stock]\n",
+          "about": {
+            "title": "Orders",
+            "description": "Events emitted by the Orders aggregate as CloudEvents 1.0 structured envelopes. Consumers must not assume ordering across channels, only within a partition key of the aggregate id, and must dedupe on the envelope id.",
+            "spec": "AsyncAPI 3.0.0",
+            "content_type": "application/cloudevents+json",
+            "contact": [
+              "team-commerce",
+              "team-commerce@hungovercoders.com",
+              "https://github.com/hungovercoders"
+            ],
+            "servers": [],
+            "security_schemes": []
+          }
         },
         {
           "kind": "openapi",
@@ -36,7 +50,19 @@
           "version": "3.1.0",
           "gated": true,
           "summary": "Synchronous order placement and lookup API.",
-          "history": []
+          "history": [],
+          "text": "openapi: 3.1.0\ninfo:\n  title: Orders API\n  version: 3.1.0\n  description: Synchronous order placement and lookup.\n  contact:\n    name: team-commerce\n\ntags:\n  - name: orders\n    description: Order placement and lookup.\n\npaths:\n  /orders:\n    post:\n      operationId: placeOrder\n      summary: Place an order\n      description: >\n        Accepts an order for the given customer and lines. On success the\n        order is persisted and an OrderPlaced event is guaranteed to be\n        published - never one without the other.\n      tags: [orders]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/PlaceOrderRequest'\n      responses:\n        '201':\n          description: Order accepted; an OrderPlaced event will be published.\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n        '400':\n          description: >\n            Invalid order - no lines, a line quantity below 1, a negative\n            unit_price_pence, or a line missing its sku.\n        '409':\n          description: Idempotency key already used with a different body.\n\n  /orders/{order_id}:\n    get:\n      operationId: getOrder\n      summary: Fetch an order\n      description: Returns the order's current state by its id.\n      tags: [orders]\n      parameters:\n        - name: order_id\n          in: path\n          required: true\n          schema: { type: string, format: uuid }\n      responses:\n        '200':\n          description: The order.\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Order'\n        '404':\n          description: No such order.\n\ncomponents:\n  schemas:\n    PlaceOrderRequest:\n      type: object\n      required: [customer_id, lines]\n      additionalProperties: false\n      properties:\n        customer_id: { type: string, format: uuid }\n        lines:\n          type: array\n          minItems: 1\n          items:\n            type: object\n            required: [sku, quantity, unit_price_pence]\n            additionalProperties: false\n            properties:\n              sku: { type: string }\n              quantity: { type: integer, minimum: 1 }\n              unit_price_pence: { type: integer, minimum: 0 }\n    Order:\n      type: object\n      required: [order_id, customer_id, status, total_pence]\n      additionalProperties: false\n      properties:\n        order_id: { type: string, format: uuid }\n        customer_id: { type: string, format: uuid }\n        status:\n          type: string\n          enum: [placed, paid, cancelled]\n        total_pence: { type: integer, minimum: 0 }\n        # $ref property + two-level nesting: exercises the deref and\n        # depth handling in flattenSchema (golden-test coverage only).\n        shipping:\n          $ref: '#/components/schemas/Shipping'\n    Shipping:\n      type: object\n      required: [address]\n      additionalProperties: false\n      properties:\n        address:\n          type: object\n          required: [line_1, postcode]\n          additionalProperties: false\n          properties:\n            line_1: { type: string }\n            postcode: { type: string }\n",
+          "about": {
+            "title": "Orders API",
+            "description": "Synchronous order placement and lookup.",
+            "spec": "OpenAPI 3.1.0",
+            "content_type": null,
+            "contact": [
+              "team-commerce"
+            ],
+            "servers": [],
+            "security_schemes": []
+          }
         },
         {
           "kind": "feature",
@@ -669,51 +695,124 @@
           "description": "Accepts an order for the given customer and lines. On success the order is persisted and an OrderPlaced event is guaranteed to be published - never one without the other.",
           "artifact_path": "openapi/orders.openapi.yaml",
           "artifact_version": "3.1.0",
+          "deprecated": false,
+          "security": [],
           "parameters": [],
           "request_rows": [
             {
               "field": "customer_id",
               "type": "string (uuid)",
               "required": true,
-              "constraints": ""
+              "constraints": "",
+              "description": ""
             },
             {
               "field": "lines",
               "type": "array",
               "required": true,
-              "constraints": "min 1 item(s)"
+              "constraints": "min 1 item(s)",
+              "description": ""
             },
             {
               "field": "lines[].sku",
               "type": "string",
               "required": true,
-              "constraints": ""
+              "constraints": "",
+              "description": ""
             },
             {
               "field": "lines[].quantity",
               "type": "integer",
               "required": true,
-              "constraints": "\u2265 1"
+              "constraints": "\u2265 1",
+              "description": ""
             },
             {
               "field": "lines[].unit_price_pence",
               "type": "integer",
               "required": true,
-              "constraints": "\u2265 0"
+              "constraints": "\u2265 0",
+              "description": ""
             }
           ],
           "responses": [
             {
               "status": "201",
-              "description": "Order accepted; an OrderPlaced event will be published."
+              "description": "Order accepted; an OrderPlaced event will be published.",
+              "content_type": "application/json",
+              "rows": [
+                {
+                  "field": "order_id",
+                  "type": "string (uuid)",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "customer_id",
+                  "type": "string (uuid)",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "status",
+                  "type": "string",
+                  "required": true,
+                  "constraints": "one of placed, paid, cancelled",
+                  "description": ""
+                },
+                {
+                  "field": "total_pence",
+                  "type": "integer",
+                  "required": true,
+                  "constraints": "\u2265 0",
+                  "description": ""
+                },
+                {
+                  "field": "shipping",
+                  "type": "object",
+                  "required": false,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "shipping.address",
+                  "type": "object",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "shipping.address.line_1",
+                  "type": "string",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "shipping.address.postcode",
+                  "type": "string",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                }
+              ],
+              "headers": []
             },
             {
               "status": "400",
-              "description": "Invalid order - no lines, a line quantity below 1, a negative unit_price_pence, or a line missing its sku."
+              "description": "Invalid order - no lines, a line quantity below 1, a negative unit_price_pence, or a line missing its sku.",
+              "content_type": null,
+              "rows": [],
+              "headers": []
             },
             {
               "status": "409",
-              "description": "Idempotency key already used with a different body."
+              "description": "Idempotency key already used with a different body.",
+              "content_type": null,
+              "rows": [],
+              "headers": []
             }
           ],
           "response_body": {
@@ -723,49 +822,57 @@
                 "field": "order_id",
                 "type": "string (uuid)",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "customer_id",
                 "type": "string (uuid)",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "status",
                 "type": "string",
                 "required": true,
-                "constraints": "one of placed, paid, cancelled"
+                "constraints": "one of placed, paid, cancelled",
+                "description": ""
               },
               {
                 "field": "total_pence",
                 "type": "integer",
                 "required": true,
-                "constraints": "\u2265 0"
+                "constraints": "\u2265 0",
+                "description": ""
               },
               {
                 "field": "shipping",
                 "type": "object",
                 "required": false,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "shipping.address",
                 "type": "object",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "shipping.address.line_1",
                 "type": "string",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "shipping.address.postcode",
                 "type": "string",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               }
             ]
           },
@@ -787,23 +894,89 @@
           "description": "Returns the order's current state by its id.",
           "artifact_path": "openapi/orders.openapi.yaml",
           "artifact_version": "3.1.0",
+          "deprecated": false,
+          "security": [],
           "parameters": [
             {
               "name": "order_id",
               "in": "path",
               "type": "string (uuid)",
-              "required": true
+              "required": true,
+              "description": ""
             }
           ],
           "request_rows": [],
           "responses": [
             {
               "status": "200",
-              "description": "The order."
+              "description": "The order.",
+              "content_type": "application/json",
+              "rows": [
+                {
+                  "field": "order_id",
+                  "type": "string (uuid)",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "customer_id",
+                  "type": "string (uuid)",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "status",
+                  "type": "string",
+                  "required": true,
+                  "constraints": "one of placed, paid, cancelled",
+                  "description": ""
+                },
+                {
+                  "field": "total_pence",
+                  "type": "integer",
+                  "required": true,
+                  "constraints": "\u2265 0",
+                  "description": ""
+                },
+                {
+                  "field": "shipping",
+                  "type": "object",
+                  "required": false,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "shipping.address",
+                  "type": "object",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "shipping.address.line_1",
+                  "type": "string",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                },
+                {
+                  "field": "shipping.address.postcode",
+                  "type": "string",
+                  "required": true,
+                  "constraints": "",
+                  "description": ""
+                }
+              ],
+              "headers": []
             },
             {
               "status": "404",
-              "description": "No such order."
+              "description": "No such order.",
+              "content_type": null,
+              "rows": [],
+              "headers": []
             }
           ],
           "response_body": {
@@ -813,49 +986,57 @@
                 "field": "order_id",
                 "type": "string (uuid)",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "customer_id",
                 "type": "string (uuid)",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "status",
                 "type": "string",
                 "required": true,
-                "constraints": "one of placed, paid, cancelled"
+                "constraints": "one of placed, paid, cancelled",
+                "description": ""
               },
               {
                 "field": "total_pence",
                 "type": "integer",
                 "required": true,
-                "constraints": "\u2265 0"
+                "constraints": "\u2265 0",
+                "description": ""
               },
               {
                 "field": "shipping",
                 "type": "object",
                 "required": false,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "shipping.address",
                 "type": "object",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "shipping.address.line_1",
                 "type": "string",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               },
               {
                 "field": "shipping.address.postcode",
                 "type": "string",
                 "required": true,
-                "constraints": ""
+                "constraints": "",
+                "description": ""
               }
             ]
           },
@@ -883,6 +1064,10 @@
           "artifact_path": "asyncapi/orders.asyncapi.yaml",
           "artifact_version": "3.0.0",
           "description": "Emitted when an order is accepted and persisted.",
+          "operation_id": "publishOrderPlaced",
+          "bindings": [
+            "ws"
+          ],
           "consumers": [
             "payments"
           ],
@@ -891,31 +1076,37 @@
             {
               "name": "OrderPlaced",
               "title": "Order placed",
+              "description": "",
+              "content_type": "application/cloudevents+json",
               "event_type": "com.hungovercoders.orders.placed.v2",
               "data_rows": [
                 {
                   "field": "order_id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "customer_id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "placed_at",
                   "type": "string (date-time)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "total_pence",
                   "type": "integer",
                   "required": true,
-                  "constraints": "\u2265 0"
+                  "constraints": "\u2265 0",
+                  "description": ""
                 }
               ],
               "envelope_rows": [
@@ -923,43 +1114,50 @@
                   "field": "specversion",
                   "type": "string",
                   "required": true,
-                  "constraints": "always '1.0'"
+                  "constraints": "always '1.0'",
+                  "description": ""
                 },
                 {
                   "field": "id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "source",
                   "type": "string",
                   "required": true,
-                  "constraints": "always '/orders'"
+                  "constraints": "always '/orders'",
+                  "description": ""
                 },
                 {
                   "field": "type",
                   "type": "string",
                   "required": true,
-                  "constraints": "always 'com.hungovercoders.orders.placed.v2'"
+                  "constraints": "always 'com.hungovercoders.orders.placed.v2'",
+                  "description": ""
                 },
                 {
                   "field": "subject",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "time",
                   "type": "string (date-time)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "datacontenttype",
                   "type": "string",
                   "required": true,
-                  "constraints": "always 'application/json'"
+                  "constraints": "always 'application/json'",
+                  "description": ""
                 }
               ]
             }
@@ -978,31 +1176,40 @@
           "artifact_path": "asyncapi/orders.asyncapi.yaml",
           "artifact_version": "3.0.0",
           "description": "Emitted when an order is cancelled, with the reason.",
+          "operation_id": "publishOrderCancelled",
+          "bindings": [
+            "ws"
+          ],
           "consumers": [],
           "sequence_mermaid": "sequenceDiagram\n    autonumber\n    participant orders as Orders\n    participant chan as orders.cancelled.v2\n    orders-)chan: OrderCancelled\n    Note right of chan: com.hungovercoders.orders.cancelled.v2\n    Note over chan: no consumer in the specs yet",
           "messages": [
             {
               "name": "OrderCancelled",
               "title": "Order cancelled",
+              "description": "",
+              "content_type": "application/cloudevents+json",
               "event_type": "com.hungovercoders.orders.cancelled.v2",
               "data_rows": [
                 {
                   "field": "order_id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "cancelled_at",
                   "type": "string (date-time)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "reason",
                   "type": "string",
                   "required": true,
-                  "constraints": "one of customer_request, payment_failed, out_of_stock"
+                  "constraints": "one of customer_request, payment_failed, out_of_stock",
+                  "description": ""
                 }
               ],
               "envelope_rows": [
@@ -1010,43 +1217,50 @@
                   "field": "specversion",
                   "type": "string",
                   "required": true,
-                  "constraints": "always '1.0'"
+                  "constraints": "always '1.0'",
+                  "description": ""
                 },
                 {
                   "field": "id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "source",
                   "type": "string",
                   "required": true,
-                  "constraints": "always '/orders'"
+                  "constraints": "always '/orders'",
+                  "description": ""
                 },
                 {
                   "field": "type",
                   "type": "string",
                   "required": true,
-                  "constraints": "always 'com.hungovercoders.orders.cancelled.v2'"
+                  "constraints": "always 'com.hungovercoders.orders.cancelled.v2'",
+                  "description": ""
                 },
                 {
                   "field": "subject",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "time",
                   "type": "string (date-time)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "datacontenttype",
                   "type": "string",
                   "required": true,
-                  "constraints": "always 'application/json'"
+                  "constraints": "always 'application/json'",
+                  "description": ""
                 }
               ]
             }
@@ -1079,7 +1293,21 @@
           "version": "2.0.0",
           "gated": true,
           "summary": "Payment lifecycle events.",
-          "history": []
+          "history": [],
+          "text": "asyncapi: 3.0.0\ninfo:\n  title: Payments\n  version: 2.0.0\n  description: >\n    Payment lifecycle events as CloudEvents 1.0 structured envelopes.\n    PaymentSettled is the only event safe to treat as terminal;\n    authorisation may still be reversed. Consumers dedupe on the\n    envelope id.\n  contact:\n    name: team-payments\n    url: https://github.com/hungovercoders\n    email: team-payments@hungovercoders.com\n  tags:\n    - name: payments\n\ndefaultContentType: application/cloudevents+json\n\nchannels:\n  paymentSettled:\n    address: payments.settled.v2\n    bindings:\n      ws: {}\n    messages:\n      PaymentSettled:\n        $ref: '#/components/messages/PaymentSettled'\n\noperations:\n  publishPaymentSettled:\n    action: send\n    description: Emitted once funds have irrevocably settled for an order.\n    channel:\n      $ref: '#/channels/paymentSettled'\n    messages:\n      - $ref: '#/channels/paymentSettled/messages/PaymentSettled'\n\ncomponents:\n  messages:\n    PaymentSettled:\n      name: PaymentSettled\n      title: Payment settled\n      payload:\n        type: object\n        required: [specversion, id, source, type, time, datacontenttype, data, subject]\n        additionalProperties: false\n        properties:\n          specversion: { type: string, const: '1.0' }\n          id: { type: string, format: uuid }\n          source: { type: string, const: /payments }\n          type: { type: string, const: com.hungovercoders.payments.settled.v2 }\n          subject: { type: string, format: uuid }\n          time: { type: string, format: date-time }\n          datacontenttype: { type: string, const: application/json }\n          data:\n            type: object\n            required: [payment_id, order_id, settled_at, amount_pence]\n            additionalProperties: false\n            properties:\n              payment_id: { type: string, format: uuid }\n              order_id: { type: string, format: uuid }\n              settled_at: { type: string, format: date-time }\n              amount_pence: { type: integer, minimum: 0 }\n",
+          "about": {
+            "title": "Payments",
+            "description": "Payment lifecycle events as CloudEvents 1.0 structured envelopes. PaymentSettled is the only event safe to treat as terminal; authorisation may still be reversed. Consumers dedupe on the envelope id.",
+            "spec": "AsyncAPI 3.0.0",
+            "content_type": "application/cloudevents+json",
+            "contact": [
+              "team-payments",
+              "team-payments@hungovercoders.com",
+              "https://github.com/hungovercoders"
+            ],
+            "servers": [],
+            "security_schemes": []
+          }
         },
         {
           "kind": "data-contract",
@@ -1551,6 +1779,10 @@
           "artifact_path": "asyncapi/payments.asyncapi.yaml",
           "artifact_version": "2.0.0",
           "description": "Emitted once funds have irrevocably settled for an order.",
+          "operation_id": "publishPaymentSettled",
+          "bindings": [
+            "ws"
+          ],
           "consumers": [
             "orders"
           ],
@@ -1559,31 +1791,37 @@
             {
               "name": "PaymentSettled",
               "title": "Payment settled",
+              "description": "",
+              "content_type": "application/cloudevents+json",
               "event_type": "com.hungovercoders.payments.settled.v2",
               "data_rows": [
                 {
                   "field": "payment_id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "order_id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "settled_at",
                   "type": "string (date-time)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "amount_pence",
                   "type": "integer",
                   "required": true,
-                  "constraints": "\u2265 0"
+                  "constraints": "\u2265 0",
+                  "description": ""
                 }
               ],
               "envelope_rows": [
@@ -1591,43 +1829,50 @@
                   "field": "specversion",
                   "type": "string",
                   "required": true,
-                  "constraints": "always '1.0'"
+                  "constraints": "always '1.0'",
+                  "description": ""
                 },
                 {
                   "field": "id",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "source",
                   "type": "string",
                   "required": true,
-                  "constraints": "always '/payments'"
+                  "constraints": "always '/payments'",
+                  "description": ""
                 },
                 {
                   "field": "type",
                   "type": "string",
                   "required": true,
-                  "constraints": "always 'com.hungovercoders.payments.settled.v2'"
+                  "constraints": "always 'com.hungovercoders.payments.settled.v2'",
+                  "description": ""
                 },
                 {
                   "field": "subject",
                   "type": "string (uuid)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "time",
                   "type": "string (date-time)",
                   "required": true,
-                  "constraints": ""
+                  "constraints": "",
+                  "description": ""
                 },
                 {
                   "field": "datacontenttype",
                   "type": "string",
                   "required": true,
-                  "constraints": "always 'application/json'"
+                  "constraints": "always 'application/json'",
+                  "description": ""
                 }
               ]
             }

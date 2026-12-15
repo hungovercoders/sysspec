@@ -74,6 +74,7 @@ export function flattenSchema(
       type,
       required: (required ?? []).includes(prop),
       constraints: constraints.join("; "),
+      description: clean(schema.description ?? ""),
     });
     if (schema.type === "object" && depth < 2) {
       rows.push(
@@ -89,6 +90,46 @@ export function flattenSchema(
     }
   }
   return rows;
+}
+
+const securityNames = (requirements: unknown): string[] =>
+  Array.isArray(requirements)
+    ? [...new Set(requirements.flatMap((r) => Object.keys((r as Dict) ?? {})))]
+    : [];
+
+/** What a contract says about itself, above its operations or channels:
+ * the data twin of the page's "About this contract". */
+export function contractAbout(doc: Dict): Dict {
+  const info: Dict = doc.info ?? {};
+  const contact: Dict = info.contact ?? {};
+  const servers: Dict[] = Array.isArray(doc.servers)
+    ? doc.servers.map((s: Dict) => ({
+        name: null,
+        url: s.url ?? "",
+        protocol: null,
+        description: clean(s.description ?? ""),
+      }))
+    : Object.entries<Dict>(doc.servers ?? {}).map(([name, s]) => ({
+        name,
+        url: [s.host, s.pathname].filter(Boolean).join(""),
+        protocol: s.protocol ?? null,
+        description: clean(s.description ?? ""),
+      }));
+  const schemes = Object.entries<Dict>(doc.components?.securitySchemes ?? {}).map(([name, s]) => ({
+    name,
+    type: [s.type, s.scheme, s.bearerFormat].filter(Boolean).join(" · "),
+    in: s.in ? `${s.in} ${s.name ?? ""}`.trim() : null,
+    description: clean(s.description ?? ""),
+  }));
+  return {
+    title: info.title ?? "",
+    description: clean(info.description ?? ""),
+    spec: doc.openapi ? `OpenAPI ${doc.openapi}` : doc.asyncapi ? `AsyncAPI ${doc.asyncapi}` : "",
+    content_type: doc.defaultContentType ?? null,
+    contact: [contact.name, contact.email, contact.url].filter(Boolean),
+    servers,
+    security_schemes: schemes,
+  };
 }
 
 /** Every OpenAPI operation as a structured entry; GET documents as a
@@ -112,13 +153,35 @@ function httpOperations(m: Dict, specs: string, restExamples: Map<string, any[]>
             in: p.in ?? null,
             type,
             required: Boolean(p.required),
+            description: clean(p.description ?? ""),
           });
         }
         const request = jsonBodySchema(doc, op.requestBody ?? {});
-        const responses = Object.entries<Dict>(op.responses ?? {}).map(([status, r]) => ({
-          status: String(status),
-          description: clean((r ?? {}).description ?? ""),
-        }));
+        // Every response carries its own body and headers, so the page
+        // documents what a refusal looks like, not only a success.
+        const responses = Object.entries<Dict>(op.responses ?? {}).map(([status, raw]) => {
+          const r: Dict = deref(doc, raw ?? {});
+          const body = jsonBodySchema(doc, r);
+          const content: Dict = r.content ?? {};
+          return {
+            status: String(status),
+            description: clean(r.description ?? ""),
+            content_type: Object.keys(content)[0] ?? null,
+            rows: Object.keys(body).length
+              ? flattenSchema(body.properties ?? {}, body.required ?? [], "", doc)
+              : [],
+            headers: Object.entries<Dict>(r.headers ?? {}).map(([name, h]) => {
+              const header: Dict = deref(doc, h ?? {});
+              const schema: Dict = deref(doc, header.schema ?? {});
+              return {
+                name,
+                type: schema.format ? `${schema.type ?? "—"} (${schema.format})` : (schema.type ?? "—"),
+                required: Boolean(header.required),
+                description: clean(header.description ?? ""),
+              };
+            }),
+          };
+        });
         let responseBody: Dict | null = null;
         for (const [status, r] of Object.entries<Dict>(op.responses ?? {})) {
           if (String(status).startsWith("2")) {
@@ -149,6 +212,8 @@ function httpOperations(m: Dict, specs: string, restExamples: Map<string, any[]>
           description: clean(op.description ?? ""),
           artifact_path: a.path,
           artifact_version: a.version ?? null,
+          deprecated: Boolean(op.deprecated),
+          security: securityNames(op.security ?? doc.security),
           parameters,
           request_rows: Object.keys(request).length
             ? flattenSchema(request.properties ?? {}, request.required ?? [], "", doc)
@@ -185,6 +250,8 @@ function channelEntry(
     messages.push({
       name: msgName,
       title: message.title ?? "",
+      description: clean(message.description ?? message.summary ?? ""),
+      content_type: message.contentType ?? info.content_type ?? null,
       event_type: ((doc ? deref(doc, props.type ?? {}) : props.type) ?? {}).const ?? null,
       data_rows: flattenSchema(data.properties ?? {}, data.required ?? [], "", doc),
       envelope_rows: flattenSchema(envelope, payload.required ?? [], "", doc),
@@ -197,6 +264,8 @@ function channelEntry(
     artifact_path: info.artifact_path,
     artifact_version: info.artifact_version,
     description: info.description,
+    operation_id: info.op_name,
+    bindings: info.bindings ?? [],
     consumers: consuming.map((c) => c.name),
     sequence_mermaid: unfence(channelSequence(address, info, consuming, messages)),
     messages,
@@ -413,6 +482,11 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
         entry.odcs = odcs;
         const er = odcsEr(odcs);
         if (er.length) entry.er_mermaid = unfence(er);
+      } else if (a.kind === "openapi" || a.kind === "asyncapi") {
+        // The contract as written rides along, so the page can show and
+        // copy it without fetching anything.
+        entry.text = readFileSync(source, "utf-8");
+        entry.about = contractAbout(readYaml(source));
       } else if (a.kind === "feature") {
         entry.text = readFileSync(source, "utf-8");
         entry.feature = featureData(a, entry.text);

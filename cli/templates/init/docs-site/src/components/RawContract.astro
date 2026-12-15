@@ -1,0 +1,22 @@
+---
+// The contract exactly as written: shown on request, copied with the
+// code block's own button, downloaded from the catalog's own origin.
+import { Code } from '@astrojs/starlight/components';
+
+interface Props {
+  text: string;
+  url: string;
+  filename: string;
+}
+const { text, url, filename } = Astro.props;
+---
+<h2 id="raw-contract">The contract as written</h2>
+<p class="sc-raw-links">
+  <code>{filename}</code> ·
+  <a href={url} download={filename}>Download</a> ·
+  <a href={url}>Open</a>
+</p>
+<details class="sc-raw">
+  <summary>Show the YAML</summary>
+  <Code code={text} lang="yaml" title={filename} />
+</details>

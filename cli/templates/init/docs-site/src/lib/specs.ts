@@ -5,6 +5,7 @@ export interface SchemaRow {
   type: string;
   required: boolean;
   constraints: string;
+  description?: string;
 }
 
 export interface Operation {
@@ -16,9 +17,17 @@ export interface Operation {
   description: string;
   artifact_path: string;
   artifact_version: string | null;
-  parameters: { name: string; in: string; type: string; required: boolean }[];
+  deprecated?: boolean;
+  security?: string[];
+  parameters: { name: string; in: string; type: string; required: boolean; description?: string }[];
   request_rows: SchemaRow[];
-  responses: { status: string; description: string }[];
+  responses: {
+    status: string;
+    description: string;
+    content_type?: string | null;
+    rows?: SchemaRow[];
+    headers?: { name: string; type: string; required: boolean; description: string }[];
+  }[];
   response_body: { status: string; rows: SchemaRow[] } | null;
   examples: { case: string; request: string | null; status: string | null; response: string | null }[];
 }
@@ -26,6 +35,8 @@ export interface Operation {
 export interface ChannelMessage {
   name: string;
   title: string;
+  description?: string;
+  content_type?: string | null;
   event_type: string | null;
   data_rows: SchemaRow[];
   envelope_rows: SchemaRow[];
@@ -38,6 +49,8 @@ export interface Channel {
   artifact_path: string;
   artifact_version: string | null;
   description: string;
+  operation_id?: string;
+  bindings?: string[];
   consumers: string[];
   sequence_mermaid: string;
   messages: ChannelMessage[];
@@ -59,6 +72,17 @@ export interface ArtifactRelease {
   service_version: string;
 }
 
+/** What a contract says about itself: title, servers, how to sign in. */
+export interface ContractAbout {
+  title: string;
+  description: string;
+  spec: string;
+  content_type: string | null;
+  contact: string[];
+  servers: { name: string | null; url: string; protocol: string | null; description: string }[];
+  security_schemes: { name: string; type: string; in: string | null; description: string }[];
+}
+
 export interface Artifact {
   kind: 'openapi' | 'asyncapi' | 'data-contract' | 'feature' | 'doc';
   path: string;
@@ -69,6 +93,7 @@ export interface Artifact {
   history: ArtifactRelease[];
   odcs?: Record<string, any>;
   er_mermaid?: string;
+  about?: ContractAbout;
   text?: string;
   feature?: Feature;
   label?: string;
