@@ -117,12 +117,14 @@ test("a system manifest missing its domain is drift", () => {
   expect(errs.join("\n")).toContain("domain is required");
 });
 
-test("a system manifest with a non-reverse-DNS org is drift", () => {
+test("a system manifest's org is a name: any form its event types use, but not prose", () => {
   const errs = captureErr();
   const f = path.join(specs, "system.yaml");
-  writeFileSync(f, readFileSync(f, "utf-8").replace(/^org:.*$/m, "org: acme"));
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/^org:.*$/m, "org: Acme"));
+  expect(runLint(null, specs)).toBe(0);
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/^org:.*$/m, "org: the acme company"));
   expect(runLint(null, specs)).toBe(1);
-  expect(errs.join("\n")).toContain("org must be reverse-DNS");
+  expect(errs.join("\n")).toContain("org must be a name without spaces");
 });
 
 test("a system manifest with a non-URL mcp endpoint is drift", () => {

@@ -1,0 +1,21 @@
+# A suite with conventions of its own: camelCase names, plain JSON events
+# with no envelope, money as a decimal amount beside its currency. It
+# takes none of sysspec's house rules, and still passes every gate.
+extends:
+  - spectral:oas
+  - spectral:asyncapi
+rules:
+  asyncapi-info-license: off
+  asyncapi-servers: off
+  oas3-api-servers: off
+  ledger-property-names-camel-case:
+    description: Schema property names are camelCase.
+    message: 'property "{{property}}" is not camelCase'
+    severity: error
+    resolved: false
+    given:
+      - $..properties[*]~
+    then:
+      function: casing
+      functionOptions:
+        type: camel

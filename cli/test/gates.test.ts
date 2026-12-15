@@ -740,3 +740,14 @@ describe("gates in a scratch git repo", () => {
     expect(res.stderr).toContain("killed by SIGKILL");
   });
 });
+
+import { HOUSE_RULESETS, resolveRuleset } from "../src/lint.js";
+
+test("a suite's ruleset extends the house rules by name; one that names none is left as it is", () => {
+  const resolved = resolveRuleset("extends:\n  - sysspec:house\n  - spectral:oas\nrules: {}\n")!;
+  expect(resolved).toContain(JSON.stringify(HOUSE_RULESETS["sysspec:house"]));
+  expect(resolved).toContain("- spectral:oas");
+  expect(resolveRuleset('extends: ["sysspec:house-datacontracts"]\n')).toContain("datacontracts.yaml");
+  expect(resolveRuleset("extends: [spectral:oas]\n")).toBeNull();
+  expect(() => resolveRuleset("extends: [sysspec:nope]\n")).toThrow(/not a ruleset sysspec ships.*sysspec:house/);
+});

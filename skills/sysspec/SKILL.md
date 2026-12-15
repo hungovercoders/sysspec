@@ -86,9 +86,14 @@ and the scenario wins on behaviour. Raise the conflict either way.
   field is spelled the same in the AsyncAPI payload, the OpenAPI schema and
   the data contract, and no consumer has to translate between them.
   Enforced, not advisory: Spectral rules over the specs
-  (`contract-*-snake-case` in `.spectral.yaml`) and a Spectral ruleset over
+  (`contract-*-snake-case` in the default ruleset, which `.spectral.yaml`
+  extends as `sysspec:house`) and a Spectral ruleset over
   the ODCS files, which `lint:datacontracts` runs alongside the vendored
   ODCS 3.2 JSON Schema and datacontract-cli.
+  These naming rules, CloudEvents envelopes, minor-unit money and
+  reverse-DNS event types are house rules: the defaults, which a suite's
+  own `.spectral.yaml` may change or replace. Follow what the suite's
+  ruleset says; never loosen it to make a contract pass.
 - **A contract is a file per live major**:
   `contracts/openapi.v<N>.yaml`, `asyncapi.v<N>.yaml`,
   `datacontract.v<N>.yaml` (a second of a kind takes a name,

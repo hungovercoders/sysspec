@@ -1,0 +1,45 @@
+asyncapi: 3.0.0
+info:
+  title: Ledger
+  version: 1.0.0
+  description: Each posted entry, as a plain JSON message with no envelope.
+  contact:
+    name: team-finance
+    url: https://example.com
+    email: team-finance@example.com
+  tags:
+    - name: ledger
+
+defaultContentType: application/json
+
+channels:
+  entryPosted:
+    address: ledger/entryPosted
+    messages:
+      EntryPosted:
+        $ref: '#/components/messages/EntryPosted'
+
+operations:
+  announceEntryPosted:
+    action: send
+    description: Sent once an entry is posted.
+    channel:
+      $ref: '#/channels/entryPosted'
+    messages:
+      - $ref: '#/channels/entryPosted/messages/EntryPosted'
+
+components:
+  messages:
+    EntryPosted:
+      name: EntryPosted
+      title: Entry posted
+      payload:
+        type: object
+        required: [entryId, accountId, amount, currencyCode, postedAt]
+        additionalProperties: false
+        properties:
+          entryId: { type: string }
+          accountId: { type: string }
+          amount: { type: number, multipleOf: 0.01 }
+          currencyCode: { type: string, enum: [GBP, EUR] }
+          postedAt: { type: string, format: date-time }

@@ -1,0 +1,9 @@
+apiVersion: sysspec/v1
+kind: System
+name: ledger-suite
+title: Ledger suite
+domain: Finance
+org: LedgerCo
+summary: >
+  A suite that follows none of sysspec's house conventions, kept to
+  prove the gates hold the dialect and not the house's preferences.

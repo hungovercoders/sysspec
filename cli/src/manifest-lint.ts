@@ -38,7 +38,6 @@ import {
   isFile,
   majorOf,
   operationTags,
-  ORG_RE,
   parseSemver,
   pyRepr,
   pySorted,
@@ -249,8 +248,10 @@ export function lintSystem(specsDir: string): string[] {
     problems.push(`${where}: name must be lower-kebab-case, got ${pyRepr(manifest.name)}`);
   }
   const org = manifest.org;
-  if (org !== undefined && org !== null && !ORG_RE.test(String(org))) {
-    problems.push(`${where}: org must be reverse-DNS (e.g. com.acme), got ${pyRepr(String(org))}`);
+  // Who owns the system, in whatever form its event types use (the house
+  // default is reverse-DNS, com.acme): a name, so no format is held here.
+  if (org !== undefined && org !== null && !/^\S+$/.test(String(org))) {
+    problems.push(`${where}: org must be a name without spaces (e.g. com.acme), got ${pyRepr(String(org))}`);
   }
   // Optional: where these specs answer questions over MCP. Absent means
   // the catalog shows the local stdio route only; present, it hands

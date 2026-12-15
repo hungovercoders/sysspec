@@ -1,13 +1,13 @@
 /** Static linters over the specs's specs, features and data contracts. */
 
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2019.js";
 import { parse } from "yaml";
 import { serviceDirs } from "./mocks.js";
 import { DATACONTRACT_CLI, GHERKIN_LINT, SPECTRAL_CLI } from "./pins.js";
-import { artifactFiles, isFile, run } from "./util.js";
+import { artifactFiles, Exit, isFile, run } from "./util.js";
 
 // The data-contract gate is three checks over the same files, because no
 // one tool does the job:
@@ -30,10 +30,57 @@ const DC_RULESET_DEFAULT = path.join(TEMPLATES, "spectral", "datacontracts.yaml"
 const ODCS_SCHEMA = path.join(TEMPLATES, "odcs", "odcs-json-schema-v3.2.0.json");
 
 
-function spectral(files: string[], ruleset: string | null = null): number {
-  const args = ["npx", "-y", SPECTRAL_CLI, "lint", ...files, "--fail-severity=warn"];
-  if (ruleset !== null) args.push("--ruleset", ruleset);
-  return run(args, { inherit: true }).status;
+const RULESET_NAME = ".spectral.yaml";
+// The rulesets that ship with the CLI, by the name a suite extends them
+// under. House preferences, not what the tool needs: a suite keeps them,
+// changes single rules, or leaves them out.
+export const HOUSE_RULESETS: Record<string, string> = {
+  "sysspec:house": path.join(TEMPLATES, "spectral", "house.yaml"),
+  "sysspec:house-datacontracts": DC_RULESET_DEFAULT,
+};
+const RESOLVED_NAME = ".spectral.sysspec-resolved.yaml";
+
+/** A suite's ruleset with each `sysspec:<name>` it extends replaced by
+ * the file this CLI ships, or null when it names none. Spectral resolves
+ * `extends` itself and knows nothing of the name. */
+export function resolveRuleset(text: string): string | null {
+  let found = false;
+  const resolved = text.replace(/(["']?)(sysspec:[a-z-]+)\1/g, (whole, _q, name: string) => {
+    const file = HOUSE_RULESETS[name];
+    if (file === undefined) {
+      throw new Exit(`${name} is not a ruleset sysspec ships - known: ${Object.keys(HOUSE_RULESETS).join(", ")}`);
+    }
+    found = true;
+    return JSON.stringify(file);
+  });
+  return found ? resolved : null;
+}
+
+/** Lint with the suite's ruleset where it has one, else the default. */
+function spectral(files: string[], suiteRuleset: string, fallback: string): number {
+  let ruleset = fallback;
+  let written: string | null = null;
+  if (isFile(suiteRuleset)) {
+    ruleset = suiteRuleset;
+    const resolved = resolveRuleset(
+      // A comment may name the ruleset without extending it.
+      readFileSync(suiteRuleset, "utf-8").replace(/^\s*#.*$/gm, ""),
+    );
+    if (resolved !== null) {
+      // Beside the original, so its relative paths still resolve.
+      written = path.join(path.dirname(suiteRuleset), RESOLVED_NAME);
+      writeFileSync(written, resolved);
+      ruleset = written;
+    }
+  }
+  try {
+    return run(
+      ["npx", "-y", SPECTRAL_CLI, "lint", ...files, "--fail-severity=warn", "--ruleset", ruleset],
+      { inherit: true },
+    ).status;
+  } finally {
+    if (written !== null) rmSync(written, { force: true });
+  }
 }
 
 export function specs(only: string | null, specsDir: string): number {
@@ -47,7 +94,7 @@ export function specs(only: string | null, specsDir: string): number {
     console.error(`no specs found for '${only || "*"}'`);
     return 1;
   }
-  return spectral(files);
+  return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
 }
 
 export function features(only: string | null, specsDir: string): number {
@@ -131,7 +178,8 @@ export function datacontracts(only: string | null, specsDir: string): number {
     if (rc) return rc;
   }
 
-  const ruleset = isFile(DC_RULESET_NAME) ? DC_RULESET_NAME : DC_RULESET_DEFAULT;
-  console.log(`checking data contract naming against ${ruleset}`);
-  return spectral(files, ruleset);
+  console.log(
+    `checking data contract naming against ${isFile(DC_RULESET_NAME) ? DC_RULESET_NAME : "the default ruleset"}`,
+  );
+  return spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT);
 }

@@ -1,12 +1,50 @@
 ---
 title: Conventions
-description: The house rules every spec suite follows, enforced by the linters rather than advisory.
+description: What the tool needs of every suite, and the house rules that ship as a default a suite can change.
 ---
 
 These conventions come from the `sysspec` skill
 ([`skills/sysspec/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/skills/sysspec/SKILL.md)),
 which agents load when working against specs. They are enforced by the
 linters (`lint:specs`, `lint:datacontracts`, `lint:manifest`), not advisory.
+
+## What the tool needs, and what the house prefers
+
+Two kinds of rule are enforced, and only one is fixed.
+
+**The dialect** is what the tool needs to do its work, and every suite
+follows it: a manifest per service, semver versions, one producer per
+channel, a contract file per live major with `/v<N>` paths and `_v<N>`
+names, and a scenario tagged for every operation. `lint:manifest` holds
+it, and it is not configurable.
+
+**The house rules** are preferences: `lower_snake_case` names, CloudEvents
+envelopes, money in minor units, reverse-DNS event types. They ship as the
+default rulesets, `sysspec:house` for OpenAPI and AsyncAPI and
+`sysspec:house-datacontracts` for ODCS, and the rest of this page
+describes them. A suite decides what it takes in its own `.spectral.yaml`:
+
+```yaml
+# keep the house rules, minus one
+extends: [sysspec:house]
+rules:
+  contract-property-names-snake-case: off
+```
+
+```yaml
+# none of them: this suite's own rules
+extends: [spectral:oas, spectral:asyncapi]
+rules:
+  my-property-names-camel-case: { ... }
+```
+
+`.spectral-datacontracts.yaml` does the same for data contracts. A suite
+with neither file gets the defaults. `sysspec init` writes a
+`.spectral.yaml` that extends `sysspec:house`, so a new suite starts with
+all of them and gets their updates with the CLI. Nothing in
+`lint:manifest` or `check:intent` assumes an envelope or a casing: the
+toolkit's own tests keep a camelCase, plain-JSON, decimal-money suite
+green through every gate (`task check:conventions`).
 
 ## Naming
 

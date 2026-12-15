@@ -11,8 +11,9 @@
 # deliberately human parts ODCS 3.2 adds: a `synonym` is the business
 # phrase ("settlement amount"), and enum `label`s are for display.
 #
-# A repo overrides this wholesale by putting its own
-# `.spectral-datacontracts.yaml` at its root.
+# A repo replaces this by putting its own `.spectral-datacontracts.yaml` at
+# its root; that file can `extends: [sysspec:house-datacontracts]` to keep
+# these and change single rules.
 rules:
   datacontract-object-names-snake-case:
     description: Schema object names are lower_snake_case.
