@@ -46,7 +46,8 @@ Every `get_artifact` response tells you which class it is. Believe it.
    - `get_artifact(service, path, section="/components/schemas/Order")`
      for one section of a YAML spec (RFC 6901 pointer; `~1` escapes `/`
      in OpenAPI paths); omit `section` only for a whole spec or doc
-4. `impact(service, message=...)` (or `column="table.column"`) before
+4. `impact(service, message=...)` (or `column="table.column"`, or
+   `operation="<id>"` for exactly the scenarios tagged for one operation) before
    changing any published shape: the consumers, scenarios, data contracts
    and relationships it lists are what you will break.
    `trace_channel(address)` answers the narrower question for one address;

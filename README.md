@@ -208,7 +208,7 @@ Twelve read-only tools, the same ones behind both uses above:
 | `get_acceptance_criteria(service)` | Gherkin, labelled binding. |
 | `get_artifact(service, path)` | Any declared artifact, with its authority class. |
 | `trace_channel(address)` | Who produces and consumes it, i.e. who you break. |
-| `impact(service, message \| column)` | Consumers, scenarios, records and relationships a change reaches. |
+| `impact(service, message \| column \| operation)` | Consumers, scenarios, records and relationships a change reaches; for an operation, exactly its tagged scenarios. |
 | `validate_payload(service, message, payload)` | Does this JSON meet the contract? Leaf errors if not. |
 | `search_specs(query, kind)` | Ranked matching lines with JSON pointers, not whole files. |
 

@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.2.1",
+  version: "1.3.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29939,6 +29939,18 @@ function docstringLines(lines) {
   }
   return data;
 }
+function operationTags(block) {
+  const ids = [];
+  for (const line of block.split("\n")) {
+    const stripped = line.trim();
+    if (!stripped.startsWith("@")) {
+      if (stripped && !stripped.startsWith("#")) break;
+      continue;
+    }
+    for (const m of stripped.matchAll(/@operation:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids;
+}
 function splitGherkin(text) {
   const lines = text.match(/[^\n]*\n|[^\n]+/g) ?? [];
   let headerEnd = lines.length;
@@ -29983,10 +29995,18 @@ function splitGherkin(text) {
       if (!rule || rule.end !== null) closeRunning(blockStart(i));
     }
   }
+  const header = text_(0, headerEnd);
+  const featureTags = operationTags(header);
   return {
-    header: text_(0, headerEnd),
+    header,
     scenarios: spans.map((s) => {
-      const out = { name: s.name, gherkin: text_(s.start, s.end) };
+      const gherkin = text_(s.start, s.end);
+      const own = operationTags(gherkin);
+      const out = {
+        name: s.name,
+        gherkin,
+        operations: [...featureTags, ...own.filter((id) => !featureTags.includes(id))]
+      };
       if (s.rule !== void 0) out.rule = s.rule;
       return out;
     })
@@ -30252,10 +30272,12 @@ async function getAcceptanceCriteria(source, args) {
   const {
     service: serviceName,
     path: path2 = null,
-    scenario = null,
+    operation = null,
     names_only = false,
     max_bytes = DEFAULT_MAX_BYTES
   } = args;
+  const byOperation = operation !== null && operation !== void 0;
+  const scenario = args.scenario ?? (byOperation ? "" : null);
   const svc = await service(source, serviceName);
   let features = artifacts(svc).filter((a) => a.kind === "feature");
   if (features.length === 0) {
@@ -30279,7 +30301,9 @@ async function getAcceptanceCriteria(source, args) {
   for (const a of features) {
     const text = await read(source, svc, a.path);
     const summary = summaryOf(a.summary);
-    const { header, scenarios } = splitGherkin(text);
+    const split = splitGherkin(text);
+    const header = split.header;
+    const scenarios = byOperation ? split.scenarios.filter((x) => x.operations.includes(operation)) : split.scenarios;
     const namesIndex = (extra) => {
       const names = scenarios.map((s) => s.name);
       const size = names.reduce((sum, name) => sum + utf8Len(name), 0);
@@ -30318,6 +30342,7 @@ async function getAcceptanceCriteria(source, args) {
           if (nameSize + bodySize <= budget) {
             budget -= nameSize + bodySize;
             const item = { name: s.name, gherkin: s.gherkin };
+            if (s.operations.length) item.operations = s.operations;
             if (s.rule !== void 0) {
               if (newRule) rules.push(s.rule);
               item.rule_index = rules.indexOf(s.rule);
@@ -30340,6 +30365,7 @@ async function getAcceptanceCriteria(source, args) {
       }
       continue;
     }
+    if (byOperation) continue;
     if (utf8Len(text) > budget) {
       out.truncated = true;
       namesIndex({ gherkin_omitted: true });
@@ -30347,6 +30373,17 @@ async function getAcceptanceCriteria(source, args) {
     }
     budget -= utf8Len(text);
     out.features.push({ path: a.path, summary, gherkin: text });
+  }
+  if (byOperation && !names_only && out.features.length === 0) {
+    const tagged = /* @__PURE__ */ new Set();
+    for (const a of features) {
+      for (const x of splitGherkin(await read(source, svc, a.path)).scenarios) {
+        for (const id of x.operations) tagged.add(id);
+      }
+    }
+    throw new Error(
+      `No scenario tagged @operation:${operation}` + (args.scenario ? ` matching ${pyRepr(args.scenario)}` : "") + `. Operations with scenarios: ${pyList(pySorted(tagged))}`
+    );
   }
   if (scenario !== null && scenario !== void 0 && out.features.length === 0) {
     const names = [];
@@ -30692,6 +30729,82 @@ async function getDataContract(source, args) {
     quality: doc.quality ?? []
   };
 }
+async function taggedScenarios(source, svc, operations) {
+  const out = [];
+  for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
+    let text;
+    try {
+      text = await read(source, svc, a.path);
+    } catch (err) {
+      if (err instanceof ArtifactMissingError) continue;
+      throw err;
+    }
+    const scenarios = splitGherkin(text).scenarios.filter((s) => s.operations.some((id) => operations.includes(id))).map((s) => s.name);
+    if (scenarios.length) out.push({ path: a.path, scenarios });
+  }
+  return out;
+}
+async function operationImpact(source, svc, operation) {
+  const known = [];
+  let found = null;
+  for (const a of artifacts(svc)) {
+    if (a.kind === "openapi") {
+      const doc = await yamlDoc(source, svc, a);
+      for (const [route, item] of Object.entries(doc.paths ?? {})) {
+        for (const method of HTTP_METHODS.filter((m) => isRecord2(item) && isRecord2(item[m]))) {
+          const op = item[method];
+          if (typeof op.operationId !== "string") continue;
+          known.push(op.operationId);
+          if (op.operationId === operation && !found) {
+            found = {
+              kind: "http",
+              declared_in: a.path,
+              method: method.toUpperCase(),
+              path: route,
+              responses: Object.keys(op.responses ?? {}),
+              ...op.deprecated === true ? { deprecated: true } : {}
+            };
+          }
+        }
+      }
+    }
+    if (a.kind === "asyncapi") {
+      const doc = await yamlDoc(source, svc, a);
+      for (const [id, op] of Object.entries(doc.operations ?? {})) {
+        known.push(id);
+        if (id !== operation || found || !isRecord2(op)) continue;
+        const channelKey = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
+        const address = doc.channels?.[channelKey]?.address;
+        const messages = (Array.isArray(op.messages) ? op.messages : []).map((m) => String(m?.$ref ?? "").split("/").pop()).filter(Boolean);
+        const services = await source.loadServices();
+        found = {
+          kind: "event",
+          declared_in: a.path,
+          action: op.action,
+          channel: address ?? null,
+          messages,
+          consumed_by: address ? pySorted(
+            [...services.values()].filter((s) => (s.manifest.consumes ?? []).includes(String(address))).map((s) => s.name)
+          ) : []
+        };
+      }
+    }
+  }
+  if (!found) {
+    throw new Error(
+      `No operation ${pyRepr(operation)} on ${pyRepr(svc.name)}. Operations: ${pyList(pySorted(new Set(known)))}`
+    );
+  }
+  const features = await taggedScenarios(source, svc, [operation]);
+  const count = features.reduce((n, f) => n + f.scenarios.length, 0);
+  return {
+    service: svc.name,
+    operation,
+    ...found,
+    features,
+    note: `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it must keep or deliberately restate. Changing or removing one is a behaviour change (check:compat lists it and asks for at least a minor).`
+  };
+}
 async function featureMentions(source, needles) {
   const out = [];
   for (const svc of (await source.loadServices()).values()) {
@@ -30712,9 +30825,16 @@ async function featureMentions(source, needles) {
 async function messageImpact(source, svc, message) {
   const addresses = /* @__PURE__ */ new Set();
   const known = [];
+  const operations = [];
   for (const a of artifacts(svc).filter((x) => x.kind === "asyncapi")) {
     const doc = await yamlDoc(source, svc, a);
     known.push(...Object.keys(doc.components?.messages ?? {}));
+    for (const [id, op] of Object.entries(doc.operations ?? {})) {
+      const carried = (isRecord2(op) && Array.isArray(op.messages) ? op.messages : []).map(
+        (m) => String(m?.$ref ?? "").split("/").pop()
+      );
+      if (carried.includes(message) && !operations.includes(id)) operations.push(id);
+    }
     for (const channel of Object.values(doc.channels ?? {})) {
       if (!isRecord2(channel) || !channel.address) continue;
       for (const [key, m] of Object.entries(channel.messages ?? {})) {
@@ -30758,6 +30878,8 @@ async function messageImpact(source, svc, message) {
     message,
     channels,
     consumers,
+    operations,
+    scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
     data_contracts: records,
     note: consumers.length === 0 ? "No service consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${consumers.join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
@@ -30829,11 +30951,16 @@ async function columnImpact(source, svc, target) {
   };
 }
 async function impact(source, args) {
-  const { message = null, column: col = null } = args;
-  if (message === null === (col === null)) {
-    throw new Error("Pass exactly one of message= (an AsyncAPI message) or column= (<table>.<column>)");
+  const message = args.message ?? null;
+  const col = args.column ?? null;
+  const operation = args.operation ?? null;
+  if ([message, col, operation].filter((x) => x !== null).length !== 1) {
+    throw new Error(
+      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>) or operation= (an operationId or AsyncAPI operation)"
+    );
   }
   const svc = await service(source, args.service);
+  if (operation !== null) return operationImpact(source, svc, operation);
   return message !== null ? messageImpact(source, svc, message) : columnImpact(source, svc, col);
 }
 function nullableToUnion(node) {
@@ -30989,7 +31116,9 @@ function createServer(source) {
       description: `Return Gherkin acceptance criteria for a service \u2014 narrowly.
 
 Start with names_only=true to see the scenario index, then fetch one
-scenario (scenario="substring of its title") or one file (path=...).
+scenario (scenario="substring of its title"), one file (path=...) or
+the scenarios of one operation (operation="place_order_v4": exactly
+those tagged @operation:<it>; get_operation lists the ids).
 Only omit all filters when you are about to implement the whole service.
 
 A scenario= match comes back in matched[] as {name, gherkin}. A
@@ -31009,6 +31138,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
         service: external_exports.string(),
         path: external_exports.string().nullable().optional(),
         scenario: external_exports.string().nullable().optional(),
+        operation: external_exports.string().nullable().optional(),
         names_only: external_exports.boolean().default(false),
         max_bytes: MAX_BYTES
       }
@@ -31065,11 +31195,12 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "impact",
     {
-      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers, every scenario (in any service) naming it or its channel,\n  and the data contracts that record the stream;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it.\n\nUse before changing a contract: what is listed is what you break.",
+      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers, the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the stream;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, and exactly the scenarios tagged @operation:<it>;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it.\n\nUse before changing a contract: what is listed is what you break.",
       inputSchema: {
         service: external_exports.string(),
         message: external_exports.string().nullable().optional(),
-        column: external_exports.string().nullable().optional()
+        column: external_exports.string().nullable().optional(),
+        operation: external_exports.string().nullable().optional()
       }
     },
     async (args) => run(() => impact(source, args))

@@ -254,6 +254,99 @@ export interface ImpactArgs {
   service: string;
   message?: string | null;
   column?: string | null;
+  operation?: string | null;
+}
+
+/** The service's scenarios tagged with any of the operations: exact, by
+ * `@operation:<id>`, where featureMentions can only match text. */
+async function taggedScenarios(source: SpecSource, svc: ServiceEntry, operations: string[]): Promise<Dict[]> {
+  const out: Dict[] = [];
+  for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
+    let text: string;
+    try {
+      text = await read(source, svc, a.path);
+    } catch (err) {
+      if (err instanceof ArtifactMissingError) continue;
+      throw err;
+    }
+    const scenarios = splitGherkin(text)
+      .scenarios.filter((s) => s.operations.some((id) => operations.includes(id)))
+      .map((s) => s.name);
+    if (scenarios.length) out.push({ path: a.path, scenarios });
+  }
+  return out;
+}
+
+
+async function operationImpact(source: SpecSource, svc: ServiceEntry, operation: string): Promise<object> {
+  const known: string[] = [];
+  let found: Dict | null = null;
+  for (const a of artifacts(svc)) {
+    if (a.kind === "openapi") {
+      const doc = await yamlDoc(source, svc, a);
+      for (const [route, item] of Object.entries((doc.paths ?? {}) as Dict)) {
+        for (const method of HTTP_METHODS.filter((m) => isRecord(item) && isRecord(item[m]))) {
+          const op = (item as Dict)[method] as Dict;
+          if (typeof op.operationId !== "string") continue;
+          known.push(op.operationId);
+          if (op.operationId === operation && !found) {
+            found = {
+              kind: "http",
+              declared_in: a.path,
+              method: method.toUpperCase(),
+              path: route,
+              responses: Object.keys((op.responses ?? {}) as Dict),
+              ...(op.deprecated === true ? { deprecated: true } : {}),
+            };
+          }
+        }
+      }
+    }
+    if (a.kind === "asyncapi") {
+      const doc = await yamlDoc(source, svc, a);
+      for (const [id, op] of Object.entries((doc.operations ?? {}) as Dict)) {
+        known.push(id);
+        if (id !== operation || found || !isRecord(op)) continue;
+        const channelKey = String((op.channel as Dict | undefined)?.$ref ?? "").split("/").pop() ?? "";
+        const address = (doc.channels as Dict | undefined)?.[channelKey]?.address;
+        const messages = (Array.isArray(op.messages) ? op.messages : [])
+          .map((m: Dict) => String(m?.$ref ?? "").split("/").pop())
+          .filter(Boolean);
+        const services = await source.loadServices();
+        found = {
+          kind: "event",
+          declared_in: a.path,
+          action: op.action,
+          channel: address ?? null,
+          messages,
+          consumed_by: address
+            ? pySorted(
+                [...services.values()]
+                  .filter((s) => (s.manifest.consumes ?? []).includes(String(address)))
+                  .map((s) => s.name),
+              )
+            : [],
+        };
+      }
+    }
+  }
+  if (!found) {
+    throw new Error(
+      `No operation ${pyRepr(operation)} on ${pyRepr(svc.name)}. Operations: ${pyList(pySorted(new Set(known)))}`,
+    );
+  }
+  const features = await taggedScenarios(source, svc, [operation]);
+  const count = features.reduce((n, f) => n + (f.scenarios as string[]).length, 0);
+  return {
+    service: svc.name,
+    operation,
+    ...found,
+    features,
+    note:
+      `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it ` +
+      "must keep or deliberately restate. Changing or removing one is a behaviour change " +
+      "(check:compat lists it and asks for at least a minor).",
+  };
 }
 
 /** Features in any service whose scenarios name any of the needles. */
@@ -280,9 +373,16 @@ async function featureMentions(source: SpecSource, needles: string[]): Promise<D
 async function messageImpact(source: SpecSource, svc: ServiceEntry, message: string): Promise<object> {
   const addresses = new Set<string>();
   const known: string[] = [];
+  const operations: string[] = [];
   for (const a of artifacts(svc).filter((x) => x.kind === "asyncapi")) {
     const doc = await yamlDoc(source, svc, a);
     known.push(...Object.keys(doc.components?.messages ?? {}));
+    for (const [id, op] of Object.entries((doc.operations ?? {}) as Dict)) {
+      const carried = (isRecord(op) && Array.isArray(op.messages) ? op.messages : []).map((m: Dict) =>
+        String(m?.$ref ?? "").split("/").pop(),
+      );
+      if (carried.includes(message) && !operations.includes(id)) operations.push(id);
+    }
     for (const channel of Object.values((doc.channels ?? {}) as Dict)) {
       if (!isRecord(channel) || !channel.address) continue;
       for (const [key, m] of Object.entries((channel.messages ?? {}) as Dict)) {
@@ -329,6 +429,8 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
     message,
     channels,
     consumers,
+    operations,
+    scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
     data_contracts: records,
     note:
@@ -424,11 +526,17 @@ async function columnImpact(source: SpecSource, svc: ServiceEntry, target: strin
 }
 
 export async function impact(source: SpecSource, args: ImpactArgs): Promise<object> {
-  const { message = null, column: col = null } = args;
-  if ((message === null) === (col === null)) {
-    throw new Error("Pass exactly one of message= (an AsyncAPI message) or column= (<table>.<column>)");
+  const message = args.message ?? null;
+  const col = args.column ?? null;
+  const operation = args.operation ?? null;
+  if ([message, col, operation].filter((x) => x !== null).length !== 1) {
+    throw new Error(
+      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>) " +
+        "or operation= (an operationId or AsyncAPI operation)",
+    );
   }
   const svc = await service(source, args.service);
+  if (operation !== null) return operationImpact(source, svc, operation);
   return message !== null ? messageImpact(source, svc, message) : columnImpact(source, svc, col!);
 }
 

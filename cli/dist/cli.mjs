@@ -19291,7 +19291,7 @@ function structuredSteps(blockLines) {
   return out;
 }
 function featureData(a, source) {
-  const [title, description, background, scenarios] = parseFeature(source);
+  const [title, description, background, scenarios2] = parseFeature(source);
   const prose = description.map((line) => line.trim());
   while (prose.length && !prose[0]) prose.shift();
   while (prose.length && !prose[prose.length - 1]) prose.pop();
@@ -19299,7 +19299,7 @@ function featureData(a, source) {
     title: title || stem(a.path),
     description: prose,
     background: structuredSteps(background),
-    scenarios: scenarios.map(([t, lines]) => ({ title: t, steps: structuredSteps(lines) }))
+    scenarios: scenarios2.map(([t, lines]) => ({ title: t, steps: structuredSteps(lines) }))
   };
 }
 function releaseTags2(name) {
@@ -19837,7 +19837,7 @@ function parseFeature(text) {
   let title = "";
   const description = [];
   const background = [];
-  const scenarios = [];
+  const scenarios2 = [];
   let section = null;
   for (const raw of splitLines(text)) {
     const line = raw.trim();
@@ -19848,13 +19848,13 @@ function parseFeature(text) {
     } else if (line.startsWith("Background:")) {
       section = background;
     } else if (match = raw.match(SCENARIO_RE)) {
-      scenarios.push([match[1].trim(), []]);
-      section = scenarios[scenarios.length - 1][1];
+      scenarios2.push([match[1].trim(), []]);
+      section = scenarios2[scenarios2.length - 1][1];
     } else if (section !== null) {
       section.push(raw);
     }
   }
-  return [title, description, background, scenarios];
+  return [title, description, background, scenarios2];
 }
 function docLabel(src, summary) {
   for (const line of splitLines(readFileSync9(src, "utf-8"))) {
@@ -20523,11 +20523,62 @@ import path3 from "path";
 
 // src/compat.ts
 var import_yaml3 = __toESM(require_dist(), 1);
-init_pins();
-init_util();
 import { mkdtempSync, readFileSync as readFileSync3, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path2 from "path";
+
+// src/features.ts
+init_util();
+var OPENS = /^(Scenario Outline|Scenario Template|Scenario|Example|Background):\s*(.*)$/;
+var ENDS = /^(Rule|Feature):/;
+function scenarios(text) {
+  const lines = text.split("\n").map((l) => l.trim());
+  const featureAt = lines.findIndex((l) => l.startsWith("Feature:"));
+  const featureTags = operationTags(lines.slice(0, Math.max(featureAt, 0)).join("\n"));
+  const found = [];
+  let open = false;
+  let pendingTags = [];
+  for (const line of lines) {
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("@")) {
+      pendingTags.push(line);
+      continue;
+    }
+    const opens = OPENS.exec(line);
+    if (opens) {
+      const own = operationTags(pendingTags.join("\n"));
+      found.push({
+        name: opens[1] === "Background" ? "Background" : opens[2].trim(),
+        body: [],
+        operations: [.../* @__PURE__ */ new Set([...featureTags, ...own])]
+      });
+      open = true;
+    } else if (ENDS.test(line)) {
+      open = false;
+    } else if (open) {
+      found[found.length - 1].body.push(line.replace(/\s+/g, " "));
+    }
+    pendingTags = [];
+  }
+  return new Map(found.map((f) => [f.name, { body: f.body.join("\n"), operations: f.operations }]));
+}
+function behaviourChanges(before, now) {
+  const was = scenarios(before);
+  const is = scenarios(now);
+  const out = [];
+  for (const [name, old] of was) {
+    const current = is.get(name);
+    if (!current) out.push({ name, what: "removed", operations: old.operations });
+    else if (current.body !== old.body) {
+      out.push({ name, what: "changed", operations: [.../* @__PURE__ */ new Set([...old.operations, ...current.operations])] });
+    }
+  }
+  return out;
+}
+
+// src/compat.ts
+init_pins();
+init_util();
 
 // src/versioning.ts
 var import_yaml2 = __toESM(require_dist(), 1);
@@ -20825,6 +20876,31 @@ function runGate2(base, only, specsDir, allowMissingBase = false) {
         console.log(`new artifact, nothing to compare: ${full}`);
         continue;
       }
+      if (kind === "feature") {
+        const changes = behaviourChanges(baseText, readFileSync3(full, "utf-8"));
+        if (changes.length === 0) {
+          console.log(`no existing scenario changed: ${full}`);
+          continue;
+        }
+        checked += 1;
+        const versionBefore2 = before.get(was.slice(serviceDir.length + 1))?.[1] ?? null;
+        const list = changes.map(
+          (c) => `    ${c.what}: ${c.name}` + (c.operations.length ? ` (${c.operations.join(", ")})` : " (no operation tagged)")
+        ).join("\n");
+        const a = parseSemver(versionBefore2 ?? "");
+        const b = parseSemver(versionNow ?? "");
+        const atLeastMinor = !a || !b || b.core[0] > a.core[0] || b.core[0] === a.core[0] && b.core[1] > a.core[1];
+        if (atLeastMinor) {
+          console.log(`existing behaviour changed (${versionBefore2} -> ${versionNow}): ${full}
+${list}`);
+        } else {
+          failures.push(
+            `${full}: existing behaviour changed, which needs at least a minor bump (version ${versionBefore2} -> ${versionNow}); a major if a consumer can observe it
+${list}`
+          );
+        }
+        continue;
+      }
       const classify = CLASSIFIERS[kind];
       if (classify === void 0) {
         console.log(`unclassified (${kind}) - version gate only: ${full}`);
@@ -20869,7 +20945,7 @@ function runGate2(base, only, specsDir, allowMissingBase = false) {
   }
   if (failures.length) {
     console.error(
-      "\nBreaking contract changes without a major bump:\n  " + failures.join("\n  ")
+      "\nContract changes without the bump they need:\n  " + failures.join("\n  ")
     );
     return 1;
   }
@@ -20968,7 +21044,11 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
           `${full}: this change is breaking, and a file holds one major - make it in ${nextMajorFile(full)} (a copy, with /v<N> paths and _v<N> names moved on) and leave this file as published; nothing was bumped`
         );
       }
-      const to = isBreaking ? "major" : asked;
+      const behaviour = kind === "feature" && behaviourChanges(baseText, readFileSync4(full, "utf-8")).length > 0;
+      if (behaviour && asked === "patch") {
+        console.log(`behaviour changed: ${full} takes at least a minor`);
+      }
+      const to = isBreaking ? "major" : behaviour && asked === "patch" ? "minor" : asked;
       if (isBreaking && asked !== "major") {
         console.log(`breaking: ${full} takes a major, whatever --level says`);
       }

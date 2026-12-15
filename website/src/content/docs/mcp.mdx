@@ -35,10 +35,10 @@ first one.
 | `get_message_schema(service, message)` | One event payload, the cheap call. | omit `message` to list message and schema names |
 | `get_operation(service, operation_id)` | One OpenAPI operation with parameters, request body and responses, `$ref`s resolved. | `method` + `path` instead of `operation_id`; neither lists operations; `max_bytes` |
 | `get_data_contract(service)` | An ODCS contract read as tables and columns, with its reader `context`. | `path` for one contract; `table` for one table's columns and relationships |
-| `get_acceptance_criteria(service)` | Gherkin, labelled binding. | `names_only` for the scenario index; `scenario` or `path` for one; `max_bytes` |
+| `get_acceptance_criteria(service)` | Gherkin, labelled binding. | `names_only` for the scenario index; `scenario` or `path` for one; `operation` for exactly the scenarios tagged `@operation:<id>`; `max_bytes` |
 | `get_artifact(service, path)` | Any declared artifact, with its authority class. | `section` (RFC 6901 pointer) for one part; `max_bytes` |
 | `trace_channel(address)` | Who produces and consumes it, i.e. who you break. | none |
-| `impact(service, message)` | What a change reaches: channels, consumers, scenarios in every service, and the data contracts recording the stream. | `column="table.column"` instead, for the ODCS relationships pointing at it |
+| `impact(service, message)` | What a change reaches: channels, consumers, scenarios in every service, and the data contracts recording the stream. | `column="table.column"` instead, for the ODCS relationships pointing at it; `operation=<id>` instead, for one operation: what it is, who consumes it, and exactly its tagged scenarios |
 | `validate_payload(service, message, payload)` | Checks JSON against a message or schema; returns leaf errors with paths. | none |
 | `search_specs(query)` | Ranked matching lines, each with a score and (in YAML) a JSON pointer for `get_artifact`. | `kind` (incl. `manifest`), `service`, `limit` (≤ 100) |
 

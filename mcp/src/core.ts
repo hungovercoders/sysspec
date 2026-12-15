@@ -271,6 +271,7 @@ export interface AcceptanceCriteriaArgs {
   service: string;
   path?: string | null;
   scenario?: string | null;
+  operation?: string | null;
   names_only?: boolean;
   max_bytes?: number;
 }
@@ -282,10 +283,13 @@ export async function getAcceptanceCriteria(
   const {
     service: serviceName,
     path = null,
-    scenario = null,
+    operation = null,
     names_only = false,
     max_bytes = DEFAULT_MAX_BYTES,
   } = args;
+  const byOperation = operation !== null && operation !== undefined;
+  // With operation= and no scenario=, every scenario tagged with it matches.
+  const scenario = args.scenario ?? (byOperation ? "" : null);
   const svc = await service(source, serviceName);
   let features = artifacts(svc).filter((a) => a.kind === "feature");
   if (features.length === 0) {
@@ -317,7 +321,12 @@ export async function getAcceptanceCriteria(
   for (const a of features) {
     const text = await read(source, svc, a.path);
     const summary = summaryOf(a.summary);
-    const { header, scenarios } = splitGherkin(text);
+    const split = splitGherkin(text);
+    const header = split.header;
+    // operation= is exact: the scenarios tagged with it, no others.
+    const scenarios = byOperation
+      ? split.scenarios.filter((x) => x.operations.includes(operation!))
+      : split.scenarios;
     // The scenario index, charged to the budget like everything else:
     // the names when they fit, else only their count. `extra` marks what
     // else the entry leaves out.
@@ -362,6 +371,7 @@ export async function getAcceptanceCriteria(
           if (nameSize + bodySize <= budget) {
             budget -= nameSize + bodySize;
             const item: Record<string, unknown> = { name: s.name, gherkin: s.gherkin };
+            if (s.operations.length) item.operations = s.operations;
             if (s.rule !== undefined) {
               if (newRule) rules.push(s.rule);
               item.rule_index = rules.indexOf(s.rule);
@@ -384,6 +394,7 @@ export async function getAcceptanceCriteria(
       }
       continue;
     }
+    if (byOperation) continue; // no scenario of this file is tagged with it
     if (utf8Len(text) > budget) {
       // The body does not fit: fall back to the scenario index, which
       // spends the budget too - the same rule names_only follows.
@@ -393,6 +404,19 @@ export async function getAcceptanceCriteria(
     }
     budget -= utf8Len(text);
     out.features.push({ path: a.path, summary, gherkin: text });
+  }
+  if (byOperation && !names_only && out.features.length === 0) {
+    const tagged = new Set<string>();
+    for (const a of features) {
+      for (const x of splitGherkin(await read(source, svc, a.path)).scenarios) {
+        for (const id of x.operations) tagged.add(id);
+      }
+    }
+    throw new Error(
+      `No scenario tagged @operation:${operation}` +
+        (args.scenario ? ` matching ${pyRepr(args.scenario)}` : "") +
+        `. Operations with scenarios: ${pyList(pySorted(tagged))}`,
+    );
   }
   if (scenario !== null && scenario !== undefined && out.features.length === 0) {
     const names: string[] = [];
