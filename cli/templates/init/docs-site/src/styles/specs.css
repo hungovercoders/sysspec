@@ -272,3 +272,13 @@
 .sc-response > summary code { margin-left: 0.4rem; font-size: 0.75rem; }
 .sc-deprecated { margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; background: color-mix(in srgb, var(--ss-warn) 16%, transparent); color: var(--ss-warn); }
 .sc-op-security, .sc-channel-meta, .sc-raw-links { font-size: 0.8125rem; color: var(--ss-text-2); }
+
+/* --- cross-links: what a scenario proves, what proves an operation ------ */
+.sc-proves { margin: 0.15rem 0 0.4rem; font-size: 0.85rem; color: var(--sl-color-gray-2); }
+.sc-proved-by { margin: 0.25rem 0 0.75rem; padding-left: 1.1rem; }
+.sc-proved-by li { margin: 0.1rem 0; }
+.sc-field-link { text-decoration: none; }
+.sc-field-link:hover code, .sc-field-link:focus-visible code { text-decoration: underline; }
+.sc-field-uses { list-style: none; margin: 0; padding: 0; }
+.sc-field-uses li { margin: 0.15rem 0; }
+.sc-fields tr:target { outline: 2px solid var(--sl-color-accent); outline-offset: -2px; }

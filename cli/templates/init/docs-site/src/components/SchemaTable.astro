@@ -1,4 +1,5 @@
 ---
+import { fieldHref } from '../lib/specs';
 import type { SchemaRow } from '../lib/specs';
 
 interface Props {
@@ -15,7 +16,11 @@ const { rows } = Astro.props;
       {rows.map((r) => (
         <tr>
           <td>
-            <code>{r.field}</code>
+            {fieldHref(r.field) ? (
+              <a class="sc-field-link" href={fieldHref(r.field)}><code>{r.field}</code></a>
+            ) : (
+              <code>{r.field}</code>
+            )}
             {r.description && <span class="sc-field-note">{r.description}</span>}
           </td>
           <td>{r.type}</td>

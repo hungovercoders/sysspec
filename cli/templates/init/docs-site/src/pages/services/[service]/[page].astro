@@ -12,7 +12,19 @@ import ParamsTable from '../../../components/ParamsTable.astro';
 import RawContract from '../../../components/RawContract.astro';
 import SchemaTable from '../../../components/SchemaTable.astro';
 import SpecPanel from '../../../components/SpecPanel.astro';
-import { anchor, artifactUrl, odcsHeadings, serviceByName, services, slug, withBase } from '../../../lib/specs';
+import {
+  anchor,
+  artifactUrl,
+  channelHref,
+  elementLinks,
+  odcsHeadings,
+  scenariosNaming,
+  scenariosProving,
+  serviceByName,
+  services,
+  slug,
+  withBase,
+} from '../../../lib/specs';
 import type { Artifact, Service } from '../../../lib/specs';
 
 export function getStaticPaths() {
@@ -283,6 +295,17 @@ const description = changelog
           {f.scenarios.map((sc) => (
             <>
               <h3 id={slug(sc.title)}>{sc.title}</h3>
+              {sc.operations.length > 0 && (
+                <p class="sc-proves">
+                  Proves{' '}
+                  {sc.operations.map((op, i) => (
+                    <>
+                      {i > 0 && ', '}
+                      {elementLinks[op] ? <a href={elementLinks[op]}><code>{op}</code></a> : <code>{op}</code>}
+                    </>
+                  ))}
+                </p>
+              )}
               <div class="sc-scenario">
                 <GherkinSteps steps={sc.steps} />
               </div>
@@ -364,6 +387,16 @@ const description = changelog
           <SchemaTable rows={r.rows ?? []} />
         </details>
       ))}
+      {scenariosProving(service.name, o.op_id).length > 0 && (
+        <>
+          <h4>Proved by</h4>
+          <ul class="sc-proved-by">
+            {scenariosProving(service.name, o.op_id).map((sc) => (
+              <li><a href={sc.href}>{sc.title}</a></li>
+            ))}
+          </ul>
+        </>
+      )}
       {o.examples.length > 0 && (
         <details>
           <summary>Examples (Microcks fixtures)</summary>
@@ -389,6 +422,10 @@ const description = changelog
     <section class="sc-channel">
       <h2 id={anchor(c.address)}><code>{c.address}</code></h2>
       {c.description && <p>{c.description}</p>}
+      <p class="sc-channel-links">
+        <a href={channelHref(c.address)}>The channel's own page</a>: who consumes it, and the
+        {' '}{scenariosNaming([c.address, ...c.messages.map((m) => m.name)]).length} scenario(s) that name it.
+      </p>
       <p class="sc-channel-links">
         Produced by <a href={withBase(`/services/${c.producer}/`)}>{c.producer_title}</a>
         {c.consumers.length > 0 ? (

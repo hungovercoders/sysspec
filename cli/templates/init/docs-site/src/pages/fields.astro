@@ -1,0 +1,51 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { fieldIndex, slug, system } from '../lib/specs';
+
+const KIND: Record<string, string> = {
+  request: 'request',
+  response: 'response',
+  event: 'event',
+  data: 'data',
+};
+const types = (uses: { type: string }[]) => [...new Set(uses.map((u) => u.type).filter(Boolean))];
+---
+<StarlightPage
+  frontmatter={{
+    title: 'Fields',
+    description: `Every attribute in ${system.title}, its type, and every contract that carries it.`,
+  }}
+>
+  <p>
+    Every attribute in the system by name, and each place that carries it:
+    a request, a response, an event or a table. A nested field is listed
+    by its own name, and envelope attributes are left out.
+  </p>
+  <p><strong>{fieldIndex.length}</strong> field{fieldIndex.length === 1 ? '' : 's'}.</p>
+  <div class="sc-table-wrap"><table class="sc-table sc-fields">
+    <thead>
+      <tr><th>Field</th><th>Type</th><th>Carried by</th></tr>
+    </thead>
+    <tbody>
+      {fieldIndex.map((f) => (
+        <tr id={slug(f.name)}>
+          <td><code>{f.name}</code></td>
+          <td>
+            {types(f.uses).map((t, i) => <>{i > 0 && <br />}{t}</>)}
+          </td>
+          <td>
+            <ul class="sc-field-uses" role="list">
+              {f.uses.map((u) => (
+                <li>
+                  <span class="sc-chip">{KIND[u.kind]}</span>{' '}
+                  <a href={u.href}>{u.where}</a>{' '}
+                  <span class="sc-opt">· {u.service_title}{u.required ? '' : ' · optional'}</span>
+                </li>
+              ))}
+            </ul>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table></div>
+</StarlightPage>

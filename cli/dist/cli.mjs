@@ -7668,6 +7668,61 @@ var init_util = __esm({
   }
 });
 
+// src/features.ts
+function scenarios(text) {
+  const lines = text.split("\n").map((l) => l.trim());
+  const featureAt = lines.findIndex((l) => l.startsWith("Feature:"));
+  const featureTags = operationTags(lines.slice(0, Math.max(featureAt, 0)).join("\n"));
+  const found = [];
+  let open = false;
+  let pendingTags = [];
+  for (const line of lines) {
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("@")) {
+      pendingTags.push(line);
+      continue;
+    }
+    const opens = OPENS.exec(line);
+    if (opens) {
+      const own = operationTags(pendingTags.join("\n"));
+      found.push({
+        name: opens[1] === "Background" ? "Background" : opens[2].trim(),
+        body: [],
+        operations: [.../* @__PURE__ */ new Set([...featureTags, ...own])]
+      });
+      open = true;
+    } else if (ENDS.test(line)) {
+      open = false;
+    } else if (open) {
+      found[found.length - 1].body.push(line.replace(/\s+/g, " "));
+    }
+    pendingTags = [];
+  }
+  return new Map(found.map((f) => [f.name, { body: f.body.join("\n"), operations: f.operations }]));
+}
+function behaviourChanges(before, now) {
+  const was = scenarios(before);
+  const is = scenarios(now);
+  const out = [];
+  for (const [name, old] of was) {
+    const current = is.get(name);
+    if (!current) out.push({ name, what: "removed", operations: old.operations });
+    else if (current.body !== old.body) {
+      out.push({ name, what: "changed", operations: [.../* @__PURE__ */ new Set([...old.operations, ...current.operations])] });
+    }
+  }
+  return out;
+}
+var OPENS, ENDS;
+var init_features = __esm({
+  "src/features.ts"() {
+    "use strict";
+    init_util();
+    OPENS = /^(Scenario Outline|Scenario Template|Scenario|Example|Background):\s*(.*)$/;
+    ENDS = /^(Rule|Feature):/;
+  }
+});
+
 // src/pins.ts
 var SYSSPEC_MCP, ASYNCAPI_CLI, DATACONTRACT_CLI, SPECTRAL_CLI, GHERKIN_LINT, MERMAID_CLI, PLAYWRIGHT, AXE_CORE, SCHEMATHESIS;
 var init_pins = __esm({
@@ -19403,6 +19458,8 @@ function structuredSteps(blockLines) {
       out.push({ keyword, phase, text: rest });
     } else if (line.startsWith("Examples:")) {
       out.push({ heading: "Examples" });
+    } else if (line.startsWith("@")) {
+      continue;
     } else if (line.startsWith("#")) {
       out.push({ comment: line.replace(/^[# ]+/, "") });
     } else {
@@ -19414,6 +19471,7 @@ function structuredSteps(blockLines) {
 }
 function featureData(a, source) {
   const [title, description, background, scenarios2] = parseFeature(source);
+  const tagged = scenarios(source);
   const prose = description.map((line) => line.trim());
   while (prose.length && !prose[0]) prose.shift();
   while (prose.length && !prose[prose.length - 1]) prose.pop();
@@ -19421,7 +19479,12 @@ function featureData(a, source) {
     title: title || stem(a.path),
     description: prose,
     background: structuredSteps(background),
-    scenarios: scenarios2.map(([t, lines]) => ({ title: t, steps: structuredSteps(lines) }))
+    scenarios: scenarios2.map(([t, lines]) => ({
+      title: t,
+      // The operations a scenario is tagged for: what it proves.
+      operations: tagged.get(t)?.operations ?? [],
+      steps: structuredSteps(lines)
+    }))
   };
 }
 function releaseTags2(name) {
@@ -19655,6 +19718,7 @@ var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
     init_docs_gen();
+    init_features();
     init_slo();
     init_util();
     import_yaml8 = __toESM(require_dist(), 1);
@@ -20651,62 +20715,12 @@ import path3 from "path";
 
 // src/compat.ts
 var import_yaml3 = __toESM(require_dist(), 1);
+init_features();
+init_pins();
+init_util();
 import { mkdtempSync, readFileSync as readFileSync3, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path2 from "path";
-
-// src/features.ts
-init_util();
-var OPENS = /^(Scenario Outline|Scenario Template|Scenario|Example|Background):\s*(.*)$/;
-var ENDS = /^(Rule|Feature):/;
-function scenarios(text) {
-  const lines = text.split("\n").map((l) => l.trim());
-  const featureAt = lines.findIndex((l) => l.startsWith("Feature:"));
-  const featureTags = operationTags(lines.slice(0, Math.max(featureAt, 0)).join("\n"));
-  const found = [];
-  let open = false;
-  let pendingTags = [];
-  for (const line of lines) {
-    if (!line || line.startsWith("#")) continue;
-    if (line.startsWith("@")) {
-      pendingTags.push(line);
-      continue;
-    }
-    const opens = OPENS.exec(line);
-    if (opens) {
-      const own = operationTags(pendingTags.join("\n"));
-      found.push({
-        name: opens[1] === "Background" ? "Background" : opens[2].trim(),
-        body: [],
-        operations: [.../* @__PURE__ */ new Set([...featureTags, ...own])]
-      });
-      open = true;
-    } else if (ENDS.test(line)) {
-      open = false;
-    } else if (open) {
-      found[found.length - 1].body.push(line.replace(/\s+/g, " "));
-    }
-    pendingTags = [];
-  }
-  return new Map(found.map((f) => [f.name, { body: f.body.join("\n"), operations: f.operations }]));
-}
-function behaviourChanges(before, now) {
-  const was = scenarios(before);
-  const is = scenarios(now);
-  const out = [];
-  for (const [name, old] of was) {
-    const current = is.get(name);
-    if (!current) out.push({ name, what: "removed", operations: old.operations });
-    else if (current.body !== old.body) {
-      out.push({ name, what: "changed", operations: [.../* @__PURE__ */ new Set([...old.operations, ...current.operations])] });
-    }
-  }
-  return out;
-}
-
-// src/compat.ts
-init_pins();
-init_util();
 
 // src/versioning.ts
 var import_yaml2 = __toESM(require_dist(), 1);
@@ -21104,6 +21118,7 @@ ${checked} classifiable artifact(s) checked for compatibility.`);
 }
 
 // src/bump.ts
+init_features();
 init_util();
 var RANK = { patch: 0, minor: 1, major: 2 };
 function increment(version, level) {
@@ -23678,6 +23693,13 @@ ${String(e).split("\n")[0]}`
           await page.goto(origin + pagePath, { waitUntil: "load" });
           await page.waitForLoadState("networkidle").catch(() => {
           });
+          await page.evaluate(
+            () => new Promise((resolve) => {
+              const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 1);
+              idle(() => idle(() => resolve()));
+              setTimeout(resolve, 1500);
+            })
+          );
           const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth - window.innerWidth
           );

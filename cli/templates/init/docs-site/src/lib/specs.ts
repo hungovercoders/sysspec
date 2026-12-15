@@ -126,7 +126,7 @@ export interface Feature {
   title: string;
   description: string[];
   background: GherkinStep[];
-  scenarios: { title: string; steps: GherkinStep[] }[];
+  scenarios: { title: string; operations: string[]; steps: GherkinStep[] }[];
 }
 
 export interface Service {
@@ -238,15 +238,150 @@ export const artifactPage = (service: string, artifact: Artifact) =>
       ? withBase(`/services/${service}/slos/#${artifact.slo?.name ?? artifact.stem}`)
       : withBase(`/services/${service}/${artifact.stem}/`);
 
-/** Link target for a channel: its section on the producer's rendered
- * AsyncAPI page. */
-export const channelHref = (address: string) => {
+/** A channel's section on its producer's rendered AsyncAPI page. */
+export const channelInContract = (address: string) => {
   const producer = channelProducers[address];
   if (!producer) return null;
   const channel = producer.channels.find((c) => c.address === address);
   const stem = channel?.artifact_path.split('/').pop()?.replace(/\.[^.]+$/, '');
   if (!stem) return withBase(`/services/${producer.name}/`);
   return withBase(`/services/${producer.name}/${stem}/#${anchor(address)}`);
+};
+
+/** Link target for a channel: its own page. */
+export const channelHref = (address: string) =>
+  channelProducers[address] ? withBase(`/channels/${slug(address)}/`) : null;
+
+/** Every channel in the system, with the service that produces it. */
+export const allChannels: Channel[] = services.flatMap((s) => s.channels);
+
+/** Where an operation is rendered: its section of the OpenAPI page. */
+export const operationHref = (service: Service, opId: string) => {
+  const op = service.operations.find((o) => o.op_id === opId);
+  if (!op) return null;
+  const stem = op.artifact_path.split('/').pop()?.replace(/\.[^.]+$/, '');
+  return withBase(`/services/${service.name}/${stem}/#${anchor(opId)}`);
+};
+
+/** A scenario's place on its service's acceptance criteria page. */
+export const scenarioHref = (service: string, title: string) =>
+  withBase(`/services/${service}/features/#${slug(title)}`);
+
+/** Name -> where it is rendered, for every contract element a sentence
+ * might name: operations, channels, the operations that publish on them,
+ * and messages. What a scenario says becomes a way to the thing it says. */
+export const elementLinks: Record<string, string> = (() => {
+  const links: Record<string, string> = {};
+  for (const s of services) {
+    for (const o of s.operations) links[o.op_id] ??= operationHref(s, o.op_id)!;
+    for (const c of s.channels) {
+      const page = channelHref(c.address)!;
+      links[c.address] ??= page;
+      if (c.operation_id) links[c.operation_id] ??= page;
+      for (const m of c.messages) links[m.name] ??= `${page}#${anchor(m.name)}`;
+    }
+  }
+  return links;
+})();
+
+export interface ScenarioRef {
+  service: string;
+  service_title: string;
+  title: string;
+  href: string;
+}
+
+const scenarioRefs = (keep: (sc: Feature['scenarios'][number], s: Service) => boolean): ScenarioRef[] =>
+  services.flatMap((s) =>
+    s.artifacts
+      .filter((a) => a.kind === 'feature' && a.feature)
+      .flatMap((a) => a.feature!.scenarios.filter((sc) => keep(sc, s)))
+      .map((sc) => ({ service: s.name, service_title: s.title, title: sc.title, href: scenarioHref(s.name, sc.title) })),
+  );
+
+/** The scenarios tagged `@operation:<id>` for one of a service's operations. */
+export const scenariosProving = (service: string, opId: string): ScenarioRef[] =>
+  scenarioRefs((sc, s) => s.name === service && sc.operations.includes(opId));
+
+/** The scenarios, in any service, whose steps name one of these. */
+export const scenariosNaming = (names: string[]): ScenarioRef[] =>
+  scenarioRefs((sc) =>
+    sc.steps.some((st) => {
+      const text = st.text ?? '';
+      return names.some((n) => new RegExp(`(^|[^\\w.-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w-])`).test(text));
+    }),
+  );
+
+export interface FieldUse {
+  service: string;
+  service_title: string;
+  /** What carries it: an operation's request or response, a message, a table. */
+  where: string;
+  kind: 'request' | 'response' | 'event' | 'data';
+  href: string;
+  type: string;
+  required: boolean;
+}
+
+/** Every attribute in the system by its name, and each place that
+ * carries it. A nested field is indexed by its leaf: `lines[].sku` is
+ * `sku`. Envelope attributes are left out - they are the transport's. */
+export const fieldIndex: { name: string; uses: FieldUse[] }[] = (() => {
+  const index = new Map<string, FieldUse[]>();
+  const add = (field: string, use: FieldUse) => {
+    const leaf = field.split('.').pop()!.replace(/\[\]$/, '');
+    if (!leaf) return;
+    index.set(leaf, [...(index.get(leaf) ?? []), use]);
+  };
+  for (const s of services) {
+    const base = { service: s.name, service_title: s.title };
+    for (const o of s.operations) {
+      const href = operationHref(s, o.op_id)!;
+      for (const r of o.request_rows) {
+        add(r.field, { ...base, where: `${o.op_id} request`, kind: 'request', href, type: r.type, required: r.required });
+      }
+      for (const res of o.responses) {
+        for (const r of res.rows ?? []) {
+          add(r.field, { ...base, where: `${o.op_id} ${res.status}`, kind: 'response', href, type: r.type, required: r.required });
+        }
+      }
+    }
+    for (const c of s.channels) {
+      for (const m of c.messages) {
+        const href = `${channelHref(c.address)}#${anchor(m.name)}`;
+        for (const r of m.data_rows) {
+          add(r.field, { ...base, where: m.name, kind: 'event', href, type: r.type, required: r.required });
+        }
+      }
+    }
+    for (const a of s.artifacts.filter((x) => x.kind === 'data-contract')) {
+      for (const table of a.odcs?.schema ?? []) {
+        for (const p of table.properties ?? []) {
+          if (!p?.name) continue;
+          add(String(p.name), {
+            ...base,
+            where: `${table.name} (${a.odcs?.name ?? a.stem})`,
+            kind: 'data',
+            href: withBase(`/services/${s.name}/${a.stem}/`),
+            type: String(p.logicalType ?? p.physicalType ?? ''),
+            required: p.required === true,
+          });
+        }
+      }
+    }
+  }
+  return [...index.entries()]
+    .map(([name, uses]) => ({ name, uses }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+})();
+
+const indexed = new Set(fieldIndex.map((f) => f.name));
+
+/** A field's row in the index, or null where it has none (an envelope
+ * attribute, say). */
+export const fieldHref = (field: string) => {
+  const leaf = field.split('.').pop()!.replace(/\[\]$/, '');
+  return indexed.has(leaf) ? withBase(`/fields/#${slug(leaf)}`) : null;
 };
 
 /** "On this page" for a data contract: the sections OdcsContract renders,
