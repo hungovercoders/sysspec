@@ -57,12 +57,30 @@ export interface Channel {
   examples: { case: string; payload: string }[];
 }
 
+export type ChangeLevel = 'first' | 'breaking' | 'additive' | 'clarifying' | 'none';
+
+/** What a release did to one artifact: its version step, and the
+ * operations, fields, columns or scenarios that came, went or changed. */
+export interface ArtifactChange {
+  kind: Artifact['kind'];
+  path: string;
+  from: string | null;
+  /** null: the artifact was retired in this release. */
+  to: string | null;
+  level: ChangeLevel;
+  added: string[];
+  removed: string[];
+  changed: string[];
+}
+
 export interface Release {
   version: string;
   date: string | null;
   unreleased: boolean;
   tag?: string;
   sha?: string;
+  level?: ChangeLevel;
+  changes?: ArtifactChange[];
   commits: string[];
 }
 
@@ -403,4 +421,32 @@ export const odcsHeadings = (odcs: Record<string, any>) => {
     [members.length || (odcs.support ?? []).length, 'Ownership & support'],
   ];
   return sections.filter(([shown]) => shown).map(([, text]) => ({ depth: 2, slug: slug(text), text }));
+};
+
+export const LEVEL_LABELS: Record<ChangeLevel, string> = {
+  first: 'first release',
+  breaking: 'breaking',
+  additive: 'additive',
+  clarifying: 'clarifying',
+  none: 'no change',
+};
+
+/** Every release of every service, newest first: the system's history. */
+export const allReleases: { service: Service; release: Release }[] = services
+  .flatMap((s) => s.changelog.filter((r) => !r.unreleased).map((release) => ({ service: s, release })))
+  .sort(
+    (a, b) =>
+      (b.release.date ?? '').localeCompare(a.release.date ?? '') ||
+      a.service.name.localeCompare(b.service.name),
+  );
+
+/** A release's entry on its service's changelog page. */
+export const releaseHref = (service: string, version: string) =>
+  withBase(`/services/${service}/changelog/#${slug(`v${version}`)}`);
+
+/** Who a breaking release of a service reaches: the consumers of what it
+ * publishes. */
+export const consumersOf = (service: Service): Service[] => {
+  const names = new Set(service.channels.flatMap((c) => c.consumers));
+  return services.filter((s) => names.has(s.name));
 };

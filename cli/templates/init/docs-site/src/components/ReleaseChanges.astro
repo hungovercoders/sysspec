@@ -1,0 +1,58 @@
+---
+// What a release changed, artifact by artifact, in the words the gates
+// use: breaking, additive, clarifying - then the elements themselves.
+import { KIND_LABELS, LEVEL_LABELS, consumersOf, withBase } from '../lib/specs';
+import type { Release, Service } from '../lib/specs';
+
+interface Props {
+  service: Service;
+  release: Release;
+}
+const { service, release } = Astro.props;
+const changes = release.changes ?? [];
+const chip = (level: string) =>
+  level === 'breaking' ? 'sc-chip sc-chip--warn' : level === 'additive' ? 'sc-chip sc-chip--ok' : 'sc-chip';
+const reached = release.level === 'breaking' ? consumersOf(service) : [];
+const SHOWN = 12;
+---
+{release.level && release.level !== 'none' && (
+  <p class="sc-release-level">
+    <span class={chip(release.level)}>{LEVEL_LABELS[release.level]}</span>
+    {release.level === 'breaking' && reached.length > 0 && (
+      <>
+        {' '}Consumers to check:{' '}
+        {reached.map((s, i) => (
+          <>{i > 0 && ', '}<a href={withBase(`/services/${s.name}/`)}>{s.title}</a></>
+        ))}.
+      </>
+    )}
+    {release.level === 'breaking' && reached.length === 0 && <> No consumer in these specs.</>}
+  </p>
+)}
+{changes.length > 0 && (
+  <ul class="sc-release-changes" role="list">
+    {changes.map((c) => (
+      <li>
+        <span class={chip(c.level)}>{LEVEL_LABELS[c.level]}</span>{' '}
+        <strong>{KIND_LABELS[c.kind] ?? c.kind}</strong>{' '}
+        <code>{c.path.split('/').pop()}</code>{' '}
+        {c.to === null ? (
+          <>retired (was {c.from})</>
+        ) : c.from ? (
+          <>{c.from} → {c.to}</>
+        ) : (
+          <>new at {c.to}</>
+        )}
+        {(c.added.length > 0 || c.removed.length > 0 || c.changed.length > 0) && (
+          <ul>
+            {c.added.slice(0, SHOWN).map((e) => <li><span class="sc-diff sc-diff--add">added</span> {e}</li>)}
+            {c.added.length > SHOWN && <li class="sc-opt">and {c.added.length - SHOWN} more added</li>}
+            {c.changed.map((e) => <li><span class="sc-diff sc-diff--change">changed</span> {e}</li>)}
+            {c.removed.slice(0, SHOWN).map((e) => <li><span class="sc-diff sc-diff--remove">removed</span> {e}</li>)}
+            {c.removed.length > SHOWN && <li class="sc-opt">and {c.removed.length - SHOWN} more removed</li>}
+          </ul>
+        )}
+      </li>
+    ))}
+  </ul>
+)}
