@@ -279,3 +279,79 @@ test("a data contract's id carries its major, and a second contract of a kind ta
   edit("payments/contracts/datacontract.daily.v1.yaml", /^id: (.*)-v1$/m, "id: $1");
   expect(drift("payments")).toContain("does not end -v1");
 });
+
+const SLO = `apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: get-order-v3-latency
+  displayName: Fetching an order is quick
+  labels:
+    operation: get_order_v3
+spec:
+  service: orders
+  indicator:
+    metadata:
+      name: get-order-v3-latency
+    spec:
+      thresholdMetric:
+        metricSource:
+          type: Prometheus
+          spec:
+            query: latency
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - op: lte
+      value: 300
+      target: 0.99
+`;
+const addSlo = (text: string, file = "get-order-v3-latency") => {
+  mkdirSync(path.join(specs, "orders", "slos"), { recursive: true });
+  writeFileSync(path.join(specs, "orders", "slos", `${file}.yaml`), text);
+  const manifest = path.join(specs, "orders", "service.yaml");
+  writeFileSync(
+    manifest,
+    readFileSync(manifest, "utf-8").replace(
+      /^artifacts:\n/m,
+      `artifacts:\n  - kind: slo\n    path: slos/${file}.yaml\n    version: 1.0.0\n`,
+    ),
+  );
+};
+
+test("an SLO about one of the service's operations lints clean", () => {
+  addSlo(SLO);
+  captureErr();
+  expect(runLint("orders", specs)).toBe(0);
+});
+
+test("an SLO naming another service, an unknown operation or another file is drift", () => {
+  addSlo(SLO.replace("service: orders", "service: payments").replace("operation: get_order_v3", "operation: nope_v1"), "latency");
+  const out = drift();
+  expect(out).toContain('spec.service must be "orders", the service it is declared in, got "payments"');
+  expect(out).toContain('names operation "nope_v1", which no contract of orders declares');
+  expect(out).toContain("is named after its metadata.name: expected slos/get-order-v3-latency.yaml");
+});
+
+test("an SLO that is not OpenSLO is drift: no objective, a target out of range, a threshold without its value", () => {
+  addSlo(
+    SLO.replace("apiVersion: openslo/v1", "apiVersion: v2")
+      .replace("      value: 300\n", "")
+      .replace("target: 0.99", "target: 99")
+      .replace("duration: 28d", "duration: a month")
+      .replace("budgetingMethod: Occurrences", "budgetingMethod: Guesses"),
+  );
+  const out = drift();
+  expect(out).toContain('apiVersion must be openslo/v1, got "v2"');
+  expect(out).toContain("spec.objectives[0] target must be a number from 0 up to, not including, 1, got 99");
+  expect(out).toContain("spec.objectives[0] of a thresholdMetric needs a numeric value");
+  expect(out).toContain("spec.timeWindow duration must be a number and a unit");
+  expect(out).toContain("spec.budgetingMethod must be one of Occurrences, Timeslices, RatioTimeslices");
+});
+
+test("an SLO file on disk the manifest does not declare is drift", () => {
+  mkdirSync(path.join(specs, "orders", "slos"), { recursive: true });
+  writeFileSync(path.join(specs, "orders", "slos", "stray.yaml"), SLO);
+  expect(drift()).toContain("file on disk but not in manifest: slos/stray.yaml");
+});

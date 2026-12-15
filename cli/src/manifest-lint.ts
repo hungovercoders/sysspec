@@ -26,6 +26,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 export { serviceDirs } from "./util.js";
 import {
   artifactFiles,
@@ -413,10 +414,17 @@ function lintService(
   // handler and one tag, so each is declared once.
   const operationIds = new Map<string, { kind: string; path: string }>();
 
+  // SLOs are held once every contract has been read: one may name an operation.
+  const slos: { path: string; doc: unknown }[] = [];
+
   for (const a of artifacts) {
     const file = path.join(serviceDir, a.path);
     if (!isFile(file)) {
       problems.push(`${name}: declared artifact missing on disk: ${a.path}`);
+      continue;
+    }
+    if (a.kind === "slo") {
+      slos.push({ path: String(a.path), doc: readYaml(file) });
       continue;
     }
     if (a.kind === "feature" && !String(a.path).startsWith(`${FEATURES_SUBDIR}/`)) {
@@ -463,7 +471,13 @@ function lintService(
     }
   }
 
-  for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR]) {
+  for (const slo of slos) {
+    for (const problem of sloProblems(slo.path, slo.doc, String(name), new Set(operationIds.keys()))) {
+      problems.push(`${name}: ${problem}`);
+    }
+  }
+
+  for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR, SLOS_SUBDIR]) {
     const dir = path.join(serviceDir, subdir);
     if (!isDir(dir)) continue;
     for (const f of readdirSync(dir).sort()) {

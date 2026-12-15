@@ -147,7 +147,7 @@ Artifacts come in two classes:
 
 | Class | Kinds | Authority | Editable |
 | --- | --- | --- | --- |
-| **Gated** | `asyncapi`, `openapi`, `data-contract`, `feature` | Spec of record | Only via versioned change, CI enforced |
+| **Gated** | `asyncapi`, `openapi`, `data-contract`, `feature`, `slo` | Spec of record | Only via versioned change, CI enforced |
 | **Ungated** | `doc` | Context and rationale | Freely |
 
 Gherkin sits in the gated class on purpose. Feature files are behavioural
@@ -201,7 +201,7 @@ Twelve read-only tools, the same ones behind both uses above:
 | --- | --- |
 | `get_system()` | The system as a whole: name, domain, event namespace, summary. |
 | `list_services()` | Discovery, with the version each service is pinned at. Start here. |
-| `get_service(name)` | Artifact index + produce/consume edges. No file contents. |
+| `get_service(name)` | Artifact index, produce/consume edges and service level objectives. No file contents. |
 | `get_message_schema(service, message)` | One event payload, the cheap call. |
 | `get_operation(service, operation_id)` | One OpenAPI operation, `$ref`s resolved. |
 | `get_data_contract(service, table)` | An ODCS contract as tables, columns and reader context. |

@@ -173,6 +173,13 @@ state, so seed the example fixtures at startup (idempotently, behind an env
 switch if you like) or the contract test can never pass against a real
 service.
 
+If the service declares service level objectives (`get_service` lists
+them as `slos`; the files are `.contracts/specs/<service>/slos/*.yaml`,
+OpenSLO), they are requirements too: alarm on each objective and report
+against it in whatever your platform measures. The objective is the spec's
+to set; a target you cannot meet is a finding to report, never a number to
+loosen.
+
 Bind the feature files **in place**, so the spec repo keeps the sentences
 and you own the glue. Do not copy or paraphrase them into your repo. With
 cucumber-js (strict by default since v7):

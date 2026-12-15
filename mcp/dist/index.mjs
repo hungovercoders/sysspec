@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.3.0",
+  version: "1.4.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29897,6 +29897,7 @@ __export(core_exports3, {
   read: () => read,
   searchSpecs: () => searchSpecs,
   service: () => service,
+  serviceSlos: () => serviceSlos,
   summaryOf: () => summaryOf,
   traceChannel: () => traceChannel,
   utf8Len: () => utf8Len
@@ -30070,8 +30071,8 @@ var ArtifactMissingError = class extends Error {
 };
 
 // src/core.ts
-var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature"]);
-var SEARCH_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "doc", "manifest"]);
+var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
+var SEARCH_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest"]);
 var DEFAULT_MAX_BYTES = 5e4;
 function artifacts(svc) {
   return svc.manifest.artifacts ?? [];
@@ -30127,9 +30128,40 @@ async function listServices(source) {
   }
   return out;
 }
+async function serviceSlos(source, svc) {
+  const out = [];
+  for (const a of artifacts(svc).filter((x) => x.kind === "slo")) {
+    let doc;
+    try {
+      doc = (0, import_yaml.parse)(await read(source, svc, a.path));
+    } catch {
+      continue;
+    }
+    const spec = doc?.spec ?? {};
+    const label = doc?.metadata?.labels?.operation;
+    const operations = label == null ? [] : (Array.isArray(label) ? label : [label]).map(String);
+    const w = Array.isArray(spec.timeWindow) ? spec.timeWindow[0] ?? {} : {};
+    out.push({
+      name: String(doc?.metadata?.name ?? ""),
+      path: a.path,
+      title: String(doc?.metadata?.displayName ?? doc?.metadata?.name ?? ""),
+      about: operations.length ? "operation" : "service",
+      operations,
+      window: w.duration ? `${w.duration} ${w.isRolling ? "rolling" : "calendar"}` : "",
+      objectives: (Array.isArray(spec.objectives) ? spec.objectives : []).map((o) => ({
+        title: String(o?.displayName ?? ""),
+        target: typeof o?.target === "number" ? o.target : typeof o?.targetPercent === "number" ? Number((o.targetPercent / 100).toPrecision(12)) : null,
+        op: typeof o?.op === "string" ? o.op : null,
+        value: typeof o?.value === "number" ? o.value : null
+      }))
+    });
+  }
+  return out;
+}
 async function getService(source, name) {
   const svc = await service(source, name);
   const m = svc.manifest;
+  const slos = await serviceSlos(source, svc);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -30145,7 +30177,8 @@ async function getService(source, name) {
       version: a.version ?? null,
       gated: isGated(a),
       summary: summaryOf(a.summary)
-    }))
+    })),
+    ...slos.length ? { slos } : {}
   };
 }
 async function getSystem(source) {
@@ -30797,11 +30830,15 @@ async function operationImpact(source, svc, operation) {
   }
   const features = await taggedScenarios(source, svc, [operation]);
   const count = features.reduce((n, f) => n + f.scenarios.length, 0);
+  const slos = (await serviceSlos(source, svc)).filter(
+    (s) => s.about === "service" || s.operations.includes(operation)
+  );
   return {
     service: svc.name,
     operation,
     ...found,
     features,
+    ...slos.length ? { slos } : {},
     note: `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it must keep or deliberately restate. Changing or removing one is a behaviour change (check:compat lists it and asks for at least a minor).`
   };
 }
@@ -31084,7 +31121,7 @@ function createServer(source) {
   registerTool(
     "get_service",
     {
-      description: "Describe one service: its artifact index and event dependencies.\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
+      description: "Describe one service: its artifact index, event dependencies and\nservice level objectives (how available and how quick it must be).\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
       inputSchema: { name: external_exports.string() }
     },
     async ({ name }) => run(() => getService(source, name))

@@ -23,7 +23,7 @@ import {
   splitLines,
 } from "./util.js";
 
-export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature"]);
+export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
 
 export function listManifests(specsDir: string): string[] {
   const manifests = splitLines(git("ls-files", `${specsDir}/*/service.yaml`)).sort();

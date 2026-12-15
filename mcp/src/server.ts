@@ -81,7 +81,8 @@ export function createServer(source: SpecSource): McpServer {
     "get_service",
     {
       description:
-        "Describe one service: its artifact index and event dependencies.\n\n" +
+        "Describe one service: its artifact index, event dependencies and\n" +
+        "service level objectives (how available and how quick it must be).\n\n" +
         "Returns an index only, not file contents. Then fetch narrowly:\n" +
         "get_message_schema for one payload, get_acceptance_criteria with\n" +
         "names_only/scenario/path filters, or get_artifact with section=,\n" +

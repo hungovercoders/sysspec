@@ -2,7 +2,7 @@ apiVersion: sysspec/v1
 kind: Service
 name: orders
 title: Orders
-version: 4.0.0
+version: 4.1.0
 domain: Commerce
 owner: team-commerce
 summary: >
@@ -33,6 +33,18 @@ artifacts:
     version: 1.4.0
     gated: true
     summary: Append-only historical record of the order lifecycle events.
+
+  - kind: slo
+    path: slos/availability.yaml
+    version: 1.0.0
+    gated: true
+    summary: How often the Orders API must answer without a server error.
+
+  - kind: slo
+    path: slos/place-order-v4-latency.yaml
+    version: 1.0.0
+    gated: true
+    summary: How quickly an order must be accepted.
 
 
 produces:

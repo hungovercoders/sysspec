@@ -27,8 +27,8 @@ import { resolvePointer } from "./pointer.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
 import { ArtifactMeta, ArtifactMissingError, ServiceEntry, SpecSource } from "./source/types.js";
 
-export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature"]);
-export const SEARCH_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "doc", "manifest"]);
+export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
+export const SEARCH_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest"]);
 export const DEFAULT_MAX_BYTES = 50_000;
 
 export function artifacts(svc: ServiceEntry): ArtifactMeta[] {
@@ -101,9 +101,58 @@ export async function listServices(source: SpecSource): Promise<object[]> {
   return out;
 }
 
+export interface SloSummary {
+  name: string;
+  path: string;
+  title: string;
+  about: string;
+  operations: string[];
+  window: string;
+  objectives: { title: string; target: number | null; op: string | null; value: number | null }[];
+}
+
+/** The service level objectives a service declares (OpenSLO), as what
+ * each demands: of the service, or of the operations it names. */
+export async function serviceSlos(source: SpecSource, svc: ServiceEntry): Promise<SloSummary[]> {
+  const out: SloSummary[] = [];
+  for (const a of artifacts(svc).filter((x) => x.kind === "slo")) {
+    let doc: any;
+    try {
+      doc = parse(await read(source, svc, a.path));
+    } catch {
+      continue;
+    }
+    const spec = doc?.spec ?? {};
+    const label = doc?.metadata?.labels?.operation;
+    const operations = label == null ? [] : (Array.isArray(label) ? label : [label]).map(String);
+    const w = Array.isArray(spec.timeWindow) ? spec.timeWindow[0] ?? {} : {};
+    out.push({
+      name: String(doc?.metadata?.name ?? ""),
+      path: a.path,
+      title: String(doc?.metadata?.displayName ?? doc?.metadata?.name ?? ""),
+      about: operations.length ? "operation" : "service",
+      operations,
+      window: w.duration ? `${w.duration} ${w.isRolling ? "rolling" : "calendar"}` : "",
+      objectives: (Array.isArray(spec.objectives) ? spec.objectives : []).map((o: any) => ({
+        title: String(o?.displayName ?? ""),
+        target:
+          typeof o?.target === "number"
+            ? o.target
+            : typeof o?.targetPercent === "number"
+              ? Number((o.targetPercent / 100).toPrecision(12))
+              : null,
+        op: typeof o?.op === "string" ? o.op : null,
+        value: typeof o?.value === "number" ? o.value : null,
+      })),
+    });
+  }
+  return out;
+}
+
 export async function getService(source: SpecSource, name: string): Promise<object> {
   const svc = await service(source, name);
   const m = svc.manifest;
+  const slos = await serviceSlos(source, svc);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -120,6 +169,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
       gated: isGated(a),
       summary: summaryOf(a.summary),
     })),
+    ...(slos.length ? { slos } : {}),
   };
 }
 

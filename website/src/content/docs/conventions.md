@@ -90,6 +90,27 @@ linters (`lint:specs`, `lint:datacontracts`, `lint:manifest`), not advisory.
 - Deprecate before removing: `deprecated: true` is a minor, the removal
   that follows is a major, and `check:compat` will hold you to it.
 
+## Service levels (OpenSLO)
+
+How available and how quick a service must be is a requirement, so it is
+a gated artifact: kind `slo`, one [OpenSLO](https://github.com/OpenSLO/OpenSLO)
+v1 `SLO` per file.
+
+- The file is `slos/<metadata.name>.yaml`, and `spec.service` is the
+  service it is declared in.
+- An SLO is about the whole service, or about the operations its
+  `metadata.labels.operation` names; each must be an operation the
+  service's contracts declare.
+- One `timeWindow`, a `budgetingMethod`, and at least one objective with
+  a `target` below 1. A `thresholdMetric` objective also says `op` and
+  `value`.
+- The metric source is written in whatever the platform measures. The
+  objective is the spec; how it is measured is the implementation's.
+- Changing an objective is a versioned change like any other.
+
+Rate limits stay in the OpenAPI contract, and retention, classification
+and freshness in the data contract: each requirement has one home.
+
 ## Intent
 
 Every schema element you add to a contract (message, payload property,

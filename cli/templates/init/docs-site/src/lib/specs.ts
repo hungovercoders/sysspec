@@ -84,7 +84,7 @@ export interface ContractAbout {
 }
 
 export interface Artifact {
-  kind: 'openapi' | 'asyncapi' | 'data-contract' | 'feature' | 'doc';
+  kind: 'openapi' | 'asyncapi' | 'data-contract' | 'feature' | 'slo' | 'doc';
   path: string;
   stem: string;
   version: string | null;
@@ -96,7 +96,20 @@ export interface Artifact {
   about?: ContractAbout;
   text?: string;
   feature?: Feature;
+  slo?: Slo;
   label?: string;
+}
+
+/** A service level objective (OpenSLO), as `sysspec docs data` reads it. */
+export interface Slo {
+  name: string;
+  title: string;
+  description: string;
+  operations: string[];
+  indicator: 'ratio' | 'threshold' | 'reference';
+  window: string;
+  budgeting_method: string;
+  objectives: { title: string; target: number | null; op: string | null; value: number | null }[];
 }
 
 export interface GherkinStep {
@@ -182,12 +195,13 @@ export const serviceByName: Record<string, Service> = Object.fromEntries(
   services.map((s) => [s.name, s]),
 );
 
-/** Reading order for a service's artifacts: contract → events → data → criteria → context. */
+/** Reading order for a service's artifacts: contract → events → data → criteria → service levels → context. */
 export const KIND_ORDER: Artifact['kind'][] = [
   'openapi',
   'asyncapi',
   'data-contract',
   'feature',
+  'slo',
   'doc',
 ];
 
@@ -196,6 +210,7 @@ export const KIND_LABELS: Record<Artifact['kind'], string> = {
   asyncapi: 'Events',
   'data-contract': 'Data',
   feature: 'Acceptance criteria',
+  slo: 'Service levels',
   doc: 'Context',
 };
 
@@ -216,7 +231,9 @@ export const artifactUrl = (service: string, artifact: Artifact | { path: string
 export const artifactPage = (service: string, artifact: Artifact) =>
   artifact.kind === 'feature'
     ? withBase(`/services/${service}/features/`)
-    : withBase(`/services/${service}/${artifact.stem}/`);
+    : artifact.kind === 'slo'
+      ? withBase(`/services/${service}/slos/#${artifact.slo?.name ?? artifact.stem}`)
+      : withBase(`/services/${service}/${artifact.stem}/`);
 
 /** Link target for a channel: its section on the producer's rendered
  * AsyncAPI page. */

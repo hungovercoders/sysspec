@@ -269,6 +269,23 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(orders.version).toBe(list.find((s) => s.name === "orders").version);
   });
 
+  test("get_service_lists_slos_and_an_operation_answers_for_those_naming_it", async () => {
+    const orders: any = await getService(source, "orders");
+    expect(orders.slos.map((s: any) => [s.name, s.about, s.operations])).toEqual([
+      ["availability", "service", []],
+      ["place-order-v4-latency", "operation", ["place_order_v4"]],
+    ]);
+    expect(orders.slos[0].objectives[0].target).toBe(0.999);
+    expect(orders.slos[1].objectives[0]).toMatchObject({ op: "lte", value: 500, target: 0.99 });
+    expect(orders.artifacts.filter((a: any) => a.kind === "slo").every((a: any) => a.gated)).toBe(true);
+    expect((await getService(source, "payments") as any).slos).toBeUndefined();
+
+    const place: any = await impact(source, { service: "orders", operation: "place_order_v4" });
+    expect(place.slos.map((s: any) => s.name)).toEqual(["availability", "place-order-v4-latency"]);
+    const get: any = await impact(source, { service: "orders", operation: "get_order_v4" });
+    expect(get.slos.map((s: any) => s.name)).toEqual(["availability"]);
+  });
+
   // -- get_operation --------------------------------------------------------
 
   test("get_operation_indexes_then_resolves_refs", async () => {

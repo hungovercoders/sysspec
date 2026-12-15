@@ -19,12 +19,16 @@ export function getStaticPaths() {
   const paths = [];
   for (const s of services) {
     for (const a of s.artifacts) {
-      if (a.kind === 'feature') continue;
+      if (a.kind === 'feature' || a.kind === 'slo') continue;
       paths.push({ params: { service: s.name, page: a.stem }, props: { service: s, artifact: a } });
     }
     const features = s.artifacts.filter((a) => a.kind === 'feature');
     if (features.length) {
       paths.push({ params: { service: s.name, page: 'features' }, props: { service: s, features } });
+    }
+    const slos = s.artifacts.filter((a) => a.kind === 'slo');
+    if (slos.length) {
+      paths.push({ params: { service: s.name, page: 'slos' }, props: { service: s, slos } });
     }
     if (s.changelog.length) {
       paths.push({ params: { service: s.name, page: 'changelog' }, props: { service: s, changelog: true } });
@@ -37,10 +41,18 @@ interface Props {
   service: Service;
   artifact?: Artifact;
   features?: Artifact[];
+  slos?: Artifact[];
   changelog?: boolean;
 }
 
-const { service, artifact, features, changelog } = Astro.props;
+const { service, artifact, features, slos, changelog } = Astro.props;
+
+// What an objective demands, in words: "99.9%" or "99% at ≤ 500".
+const OPS: Record<string, string> = { lte: '≤', gte: '≥', lt: '<', gt: '>' };
+const percent = (target: number | null) =>
+  target === null ? '' : `${Number((target * 100).toPrecision(10))}%`;
+const condition = (o: { op: string | null; value: number | null }) =>
+  o.op && o.value !== null ? `${OPS[o.op] ?? o.op} ${o.value}` : 'good events';
 
 const titles: Record<string, string> = {
   openapi: `${service.title} — API contract`,
@@ -75,7 +87,9 @@ const title = changelog
   ? `${service.title} — changelog`
   : features
     ? `${service.title} — acceptance criteria`
-    : titles[artifact!.kind] ?? docTitle;
+    : slos
+      ? `${service.title} — service levels`
+      : titles[artifact!.kind] ?? docTitle;
 
 // Channels this AsyncAPI artifact publishes, rendered as site-owned
 // markup (searchable, linkable): the page's one rendering of them.
@@ -124,6 +138,8 @@ const headings = changelog
         { depth: 2, slug: slug(a.feature!.title), text: a.feature!.title },
         ...a.feature!.scenarios.map((sc) => ({ depth: 3, slug: slug(sc.title), text: sc.title })),
       ])
+    : slos
+      ? slos.map((a) => ({ depth: 2, slug: a.slo!.name, text: a.slo!.title }))
     : artifact?.kind === 'openapi'
       ? [
           ...(artifactOps.length ? [{ depth: 2, slug: 'operations', text: 'Operations' }] : []),
@@ -150,6 +166,8 @@ const description = changelog
   ? `Release history for ${service.title}.`
   : features
     ? `Acceptance criteria for ${service.title}.`
+    : slos
+      ? `How available and how quick ${service.title} must be.`
     : artifact?.summary || service.summary;
 ---
 <StarlightPage frontmatter={{ title, description }} headings={headings}>
@@ -196,6 +214,50 @@ const description = changelog
       ))}
     </>
   )}
+
+  {slos && (
+    <p>
+      Service level objectives state how well {service.title} must serve.
+      They are requirements on every implementation, written as{' '}
+      <a href="https://github.com/OpenSLO/OpenSLO">OpenSLO</a>.
+    </p>
+  )}
+  {slos &&
+    slos.map((a) => {
+      const s = a.slo!;
+      return (
+        <>
+          <h2 id={s.name}>{s.title}</h2>
+          <SpecPanel service={service} artifact={a} />
+          {s.description && <p>{s.description}</p>}
+          <table class="sc-slo">
+            <thead>
+              <tr><th>Objective</th><th>Target</th><th>Of</th><th>Window</th></tr>
+            </thead>
+            <tbody>
+              {s.objectives.map((o) => (
+                <tr>
+                  <td>{o.title || s.title}</td>
+                  <td><strong>{percent(o.target)}</strong></td>
+                  <td>{condition(o)}</td>
+                  <td>{s.window}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            About:{' '}
+            {s.operations.length
+              ? s.operations.map((op, i) => <>{i > 0 && ', '}<code>{op}</code></>)
+              : <>the whole service</>}
+          </p>
+          <details class="sc-raw">
+            <summary>Show the YAML</summary>
+            <Code code={a.text ?? ''} lang="yaml" />
+          </details>
+        </>
+      );
+    })}
 
   {features &&
     features.map((a) => {
