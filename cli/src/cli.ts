@@ -19,6 +19,7 @@ import { runLint as manifestLint } from "./manifest-lint.js";
 import * as mocks from "./mocks.js";
 import { runNull } from "./nullsvc.js";
 import { ownVersion, runInit } from "./scaffold.js";
+import { runSiteCheck } from "./site-check.js";
 import * as surface from "./surface.js";
 import { defaultBase, envFlag, Exit } from "./util.js";
 import * as versioning from "./versioning.js";
@@ -29,6 +30,7 @@ commands:
   check version|compat|intent|surface   diff-based gates against a base ref
   lint manifest|specs|features|datacontracts
   docs data|diagrams
+  site check --dir <built site>          links, phones, accessibility, outside requests
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
   mocks up|down|load|test|watch
   contract test
@@ -75,6 +77,18 @@ flags:
   --site-dir <dir>    docs site (default docs-site)
   --mocks-dir <dir>   data: mock examples (default mocks)
   --docs-dir <dir>    diagrams: extra markdown docs (default docs)`,
+  site: `usage: sysspec site check [flags]
+
+  check   hold a built site to what a build cannot tell you: every
+          internal link and anchor resolves; no page scrolls sideways at
+          390, 768 or 1440 wide; no console error; no request to a host
+          other than the site's own; no serious accessibility violation
+          (axe, WCAG 2 A and AA) in the light or the dark theme
+
+flags:
+  --dir <dir>     the built site (default site)
+  --base <path>   the path the site is served under (default /)
+  --links-only    the link check alone: no browser is started`,
   init: `usage: sysspec init <dir> --org <reverse-dns> [flags]
 
 flags:
@@ -212,6 +226,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       args.only("specs-dir", "docs-dir", "site-dir");
       return checkDiagrams(specsDir, args.get("docs-dir", "docs")!, args.get("site-dir", "docs-site")!);
     }
+  }
+  if (command === "site" && sub === "check") {
+    args.only("dir", "base", "links-only");
+    return runSiteCheck(args.get("dir", "site")!, args.get("base") ?? undefined, args.bool("links-only"));
   }
   if (command === "mocks") {
     if (sub === "watch") {

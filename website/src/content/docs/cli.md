@@ -133,6 +133,18 @@ scope to one service.
 - `docs diagrams` parses every mermaid diagram in the generated site.
   Flags: `--specs-dir`, `--docs-dir` (default `docs`), `--site-dir`.
 
+### `site`
+
+- `site check` holds a built site to what a build cannot tell you. It
+  reads the HTML for links and anchors that lead nowhere, then loads every
+  page in Chromium: no sideways scroll at 390, 768 or 1440 wide, no
+  console error, no request to a host other than the site's own, and no
+  serious accessibility violation (axe, WCAG 2 A and AA) in the light or
+  the dark theme. Playwright and axe-core are fetched by `npx` at pinned
+  versions when they are not already installed.
+  Flags: `--dir` (default `site`), `--base` (the path the site is served
+  under, default `/`), `--links-only` (no browser).
+
 ### `init`
 
 `sysspec init <dir> --org <reverse-dns>` scaffolds a complete spec repo:

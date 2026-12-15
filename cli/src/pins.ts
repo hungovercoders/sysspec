@@ -10,3 +10,8 @@ export const DATACONTRACT_CLI = "datacontract-cli==1.2.0";
 export const SPECTRAL_CLI = "@stoplight/spectral-cli@6.16.3";
 export const GHERKIN_LINT = "gherkin-lint@4.2.4";
 export const MERMAID_CLI = "@mermaid-js/mermaid-cli@11.16.0";
+
+// `sysspec site check` loads the built site in Playwright's Chromium and
+// runs axe-core in the page; both are fetched by npx when not installed.
+export const PLAYWRIGHT = "playwright@1.63.0";
+export const AXE_CORE = "axe-core@4.14.1";
