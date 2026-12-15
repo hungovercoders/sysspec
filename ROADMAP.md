@@ -40,9 +40,11 @@ version, never by being copied: a copy drifts, a pin cannot drift silently.
 
 | Change | Done when |
 | --- | --- |
-| Add a `LICENSE` file at the repository root. `cli/package.json` says MIT, but GitHub reports no licence, which stops a company adopting it | GitHub shows the licence |
+| A `LICENSE` file at the repository root (MIT), added with this roadmap. `cli/package.json` said MIT, but GitHub reported no licence, which stops a company adopting it | GitHub shows the licence |
+| The licence in each npm package and the image, and third-party notices: #68 | #68 is merged |
+| **One dialect** (#86). sysspec adopts the templates': a contract file per live major, `lower_snake_case` operation ids ending `_v<N>`, paths under `/v<N>`, scenarios tagged `@operation:<id>`. Decided; a major for every service, the CLI, the MCP server and the plugin | The same `specs/` for one service passes sysspec's gates and template-aws-api's unchanged |
 
-## 1. Commands, not prose
+## 1. Commands, not prose (#89)
 
 Anything a command can derive is produced by that command.
 
@@ -52,7 +54,7 @@ Anything a command can derive is produced by that command.
 | `sysspec bump` works out the artifact, `info.version` and service bumps from the diff and writes them. `check:compat` already knows the answer | One command takes a spec change from red to green on `check:version` and `check:compat` |
 | `consume-service` uses the same `pin` and `fetch` | Both skills are an interview and a list of commands |
 
-## 2. Evidence, not names
+## 2. Evidence, not names (#90, #91)
 
 `check:intent` proves a name appears in a feature file. It does not prove
 any scenario exercised it.
@@ -67,7 +69,7 @@ any scenario exercised it.
 The run record also removes the need for an implementation to seed the
 mock examples so that `contract:test` can replay them.
 
-## 3. One shared layer for every template
+## 3. One shared layer for every template (#88, #87)
 
 Most of a template's gates never touch its platform. Those move here, and
 each template keeps a pin and thin task wrappers.
@@ -96,30 +98,26 @@ template sees it. With two templates that is worth paying.
 
 | Change | Done when |
 | --- | --- |
-| An `slo` artifact kind, in OpenSLO, gated like the others | The MCP tools answer "how available must orders be?" from a spec of record |
-| `status: draft \| published \| deprecated` on a service. A draft changes without version ceremony and cannot be pinned | A new service can be iterated on before its first release |
-| Live majors side by side, so a producer can serve v2 and v3 at once and retire v2 deliberately | `check:compat` holds each live major to its own history |
-| Conventions become a default ruleset a suite can replace, not rules of the tool | A suite that does not use CloudEvents or minor-unit money passes its gates |
-| A mock tier that needs no Docker. Microcks stays as the deep tier | `sysspec init` reaches a green `task ci` on a machine without Docker |
+| #92: an `slo` artifact kind, in OpenSLO, gated like the others | The MCP tools answer "how available must orders be?" from a spec of record |
+| #93: `status: draft \| published \| deprecated` on a service. A draft changes without version ceremony and cannot be pinned | A new service can be iterated on before its first release |
+| #86: live majors side by side, so a producer can serve v2 and v3 at once and retire v2 deliberately | `check:compat` holds each live major to its own history |
+| #94: conventions become a default ruleset a suite can replace, not rules of the tool | A suite that does not use CloudEvents or minor-unit money passes its gates |
+| #76: a mock tier that needs no Docker. Microcks stays as the deep tier | `sysspec init` reaches a green `task ci` on a machine without Docker |
 
 ## Order
 
-1. Section 0.
+1. Section 0. The dialect comes first: everything shared depends on it.
 2. The template protocol and the shared spec gates (section 3), with
    template-aws-api as the first to pin them. This turns two projects into
-   one product.
+   one product. The Cloudflare template is read before the protocol is fixed.
 3. Section 1, then section 2.
 4. Section 4, as adopters ask for each part.
 
 ## Decisions that are the owner's
 
-Each of these changes gated artifacts or a published surface, so none is
-assumed here.
+Each of these changes a published surface, so none is assumed here. The
+dialect was one of them, and is decided (#86).
 
-- **Which dialect wins.** The layout (`specs/<service>/openapi/` against
-  `specs/contracts/openapi.v<N>.yaml`), `operationId` case (camelCase
-  against `snake_case_v<N>`) and whether the major is in the file name.
-  The alternative to choosing is an adapter that translates on `fetch`.
 - **Whether the shared layer is the `sysspec` package** or a second
   package beside it that both sysspec and the templates pin.
 - **Whether a hosted "ask the specs" endpoint and registry is a product.**
