@@ -1,0 +1,24 @@
+---
+// Where this page sits: the system, then what it belongs to. The last
+// item is the page itself and is not a link.
+import { system, withBase } from '../lib/specs';
+
+interface Props {
+  trail: { label: string; href?: string }[];
+}
+const trail = [{ label: system.title ?? 'System', href: '/' }, ...Astro.props.trail];
+---
+
+<nav class="sc-crumbs" aria-label="Breadcrumb">
+  <ol>
+    {trail.map((item, i) => (
+      <li>
+        {item.href && i < trail.length - 1 ? (
+          <a href={withBase(item.href)}>{item.label}</a>
+        ) : (
+          <span aria-current={i === trail.length - 1 ? 'page' : undefined}>{item.label}</span>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>

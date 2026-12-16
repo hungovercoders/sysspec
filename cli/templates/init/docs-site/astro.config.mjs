@@ -45,7 +45,17 @@ const servicePages = (s) => {
 
 // Services, grouped by domain once a system spans more than one - the
 // sidebar then reads as the system's map rather than a flat list.
-const serviceEntry = (s) => ({ label: s.title, items: servicePages(s) });
+// Past a handful of services every group open is a wall: they start
+// closed (the one holding the current page opens itself), and a service
+// that is not yet published, or is on its way out, says so.
+const MANY = 8;
+const statusBadge = { draft: { text: 'draft', variant: 'note' }, deprecated: { text: 'deprecated', variant: 'caution' } };
+const serviceEntry = (s) => ({
+  label: s.title,
+  items: servicePages(s),
+  collapsed: (specs.services ?? []).length > MANY,
+  ...(statusBadge[s.status] ? { badge: statusBadge[s.status] } : {}),
+});
 const domains = [...new Set((specs.services ?? []).map((s) => s.domain).filter(Boolean))].sort();
 const serviceGroups =
   domains.length > 1
