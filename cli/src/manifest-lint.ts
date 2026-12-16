@@ -30,9 +30,10 @@ import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 export { serviceDirs } from "./util.js";
 import {
   artifactFiles,
-  contractName,
   CONTRACT_PREFIX,
+  contractName,
   CONTRACTS_SUBDIR,
+  explain,
   FEATURES_SUBDIR,
   isDir,
   isFile,
@@ -41,8 +42,8 @@ import {
   parseSemver,
   pyRepr,
   pySorted,
-  serviceDirs,
   SERVICE_STATUSES,
+  serviceDirs,
 } from "./util.js";
 
 const SPEC_SUFFIXES = new Set([".yaml", ".yml", ".feature"]);
@@ -649,6 +650,7 @@ export function runLint(only: string | null, specsDir: string): number {
   }
   if (problems.length) {
     console.error("Manifest drift:\n  " + problems.join("\n  "));
+    explain("lint-manifest");
     return 1;
   }
   console.log(`${checked} manifest(s) consistent with contracts and specs graph.`);

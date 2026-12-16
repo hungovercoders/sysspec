@@ -7645,6 +7645,10 @@ function serviceStatus(manifestText) {
   const status = doc?.status;
   return status === "draft" || status === "deprecated" ? status : "published";
 }
+function explain(gate) {
+  console.error(`
+What this gate checks and how to fix it: https://sysspec.dev/gates/${gate}/`);
+}
 var import_yaml, Exit, LOOSE_RE, ORG_RE, CONTRACT_PREFIX, CONTRACTS_SUBDIR, FEATURES_SUBDIR, SERVICE_STATUSES;
 var init_util = __esm({
   "src/util.ts"() {
@@ -21083,6 +21087,7 @@ function runGate(base, specsDir, allowMissingBase = false) {
     console.error(
       "\nBump the version in service.yaml, or revert. Contracts and feature files are not edited to match implementations."
     );
+    explain("check-version");
     return 1;
   }
   console.log(`
@@ -21307,6 +21312,7 @@ ${list}`
     console.error(
       "\nContract changes without the bump they need:\n  " + failures.join("\n  ")
     );
+    explain("check-compat");
     return 1;
   }
   console.log(`
@@ -22975,6 +22981,7 @@ function runGate3(base, only, specsDir, allowMissingBase = false) {
     console.error(
       "\nEvery added element must be named in the service's features. There is no escape hatch: if it is not worth a scenario, it is not worth adding to the contract."
     );
+    explain("check-intent");
     return 1;
   }
   console.log(`
@@ -23601,6 +23608,7 @@ function runLint(only, specsDir) {
   }
   if (problems.length) {
     console.error("Manifest drift:\n  " + problems.join("\n  "));
+    explain("lint-manifest");
     return 1;
   }
   console.log(`${checked} manifest(s) consistent with contracts and specs graph.`);

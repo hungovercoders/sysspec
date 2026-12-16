@@ -12,6 +12,7 @@ import { parse } from "yaml";
 import {
   blob,
   Exit,
+  explain,
   git,
   isRankable,
   majorOf,
@@ -20,8 +21,8 @@ import {
   orderVersions,
   pyRepr,
   renamedSince,
-  splitLines,
   serviceStatus,
+  splitLines,
 } from "./util.js";
 
 export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
@@ -251,6 +252,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
       "\nBump the version in service.yaml, or revert. Contracts and " +
         "feature files are not edited to match implementations.",
     );
+    explain("check-version");
     return 1;
   }
 

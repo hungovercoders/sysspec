@@ -14,7 +14,7 @@ is not needed for this tutorial.
 
 ## 1. Scaffold a suite
 
-```bash
+```bash title="anywhere: this creates the spec repo"
 npx -y sysspec init my-specs --org com.acme
 cd my-specs
 git init -b main
@@ -26,7 +26,7 @@ You now have one starter service, `greeter`, with an AsyncAPI contract
 and a feature file. It publishes one event, `greeter_greeted_v1`, on
 `greeter.greeted.v1`. Everything passes:
 
-```bash
+```bash title="in the spec repo"
 task check
 ```
 
@@ -34,7 +34,7 @@ task check
 
 Work on a branch, as you would for any change:
 
-```bash
+```bash title="in the spec repo"
 git checkout -b claude/greeting-language
 export SYSSPEC_BASE=main
 ```
@@ -57,7 +57,7 @@ breaks.
 
 ## 3. Watch the gate refuse it
 
-```bash
+```bash title="in the spec repo"
 task check:intent
 ```
 
@@ -68,6 +68,8 @@ Schema additions with no stated behaviour:
   greeter: new schema element 'language' (contracts/asyncapi.v1.yaml) is not mentioned in specs/greeter/features/*.feature - state the behaviour in a scenario (and bump the feature artifact version)
 
 Every added element must be named in the service's features. There is no escape hatch: if it is not worth a scenario, it is not worth adding to the contract.
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-intent/
 ```
 
 The contract now has a field that no acceptance scenario mentions, so
@@ -76,7 +78,7 @@ point: shape does not arrive without behaviour.
 
 A second gate is red too, for a different reason:
 
-```bash
+```bash title="in the spec repo"
 task check:version
 ```
 
@@ -85,6 +87,8 @@ Gated artifact drift:
   specs/greeter/contracts/asyncapi.v1.yaml (asyncapi) changed but version stayed at 1.0.0
 
 Bump the version in service.yaml, or revert. Contracts and feature files are not edited to match implementations.
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-version/
 ```
 
 ## 4. State the behaviour
@@ -102,7 +106,7 @@ Add a scenario to the end of `specs/greeter/features/greet.feature`:
 The tag says which operation the scenario answers for. Now the field has
 a reason:
 
-```bash
+```bash title="in the spec repo"
 task check:intent
 ```
 
@@ -118,7 +122,7 @@ intent ok: specs/greeter/contracts/asyncapi.v1.yaml adds 'language', named in fe
 A changed contract is a new version of it, and of its service. One
 command works out what the change owes and writes it:
 
-```bash
+```bash title="in the spec repo"
 task bump
 ```
 
@@ -137,7 +141,7 @@ major.
 
 ## 6. Green
 
-```bash
+```bash title="in the spec repo"
 task check
 ```
 
@@ -162,7 +166,7 @@ no existing scenario changed: specs/greeter/features/greet.feature
 Commit it. When this merges to `main`, the release workflow tags
 `greeter/v1.1.0`, and that tag is what an implementation pins.
 
-```bash
+```bash title="in the spec repo"
 git add -A && git commit -m "feat(greeter): a greeting says its language"
 ```
 
@@ -170,7 +174,7 @@ git add -A && git commit -m "feat(greeter): a greeting says its language"
 
 Without any client, in the catalog the suite builds:
 
-```bash
+```bash title="in the spec repo"
 task docs:serve
 ```
 

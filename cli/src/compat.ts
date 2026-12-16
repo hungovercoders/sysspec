@@ -22,6 +22,7 @@ import { behaviourChanges } from "./features.js";
 import { ASYNCAPI_CLI, DATACONTRACT_CLI } from "./pins.js";
 import {
   blob,
+  explain,
   git,
   majorOf,
   mergeBase,
@@ -29,8 +30,8 @@ import {
   parseSemver,
   renamedSince,
   run,
-  splitLines,
   serviceStatus,
+  splitLines,
 } from "./util.js";
 import {
   GATED_KINDS,
@@ -353,6 +354,7 @@ export function runGate(
     console.error(
       "\nContract changes without the bump they need:\n  " + failures.join("\n  "),
     );
+    explain("check-compat");
     return 1;
   }
   console.log(`\n${checked} classifiable artifact(s) checked for compatibility.`);

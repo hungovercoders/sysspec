@@ -471,3 +471,9 @@ export function serviceStatus(manifestText: string | null): ServiceStatus | null
   const status = doc?.status;
   return status === "draft" || status === "deprecated" ? status : "published";
 }
+
+/** Where a failing gate is explained: what it checks, a failing example
+ * and the fix. Printed last, so it is the line under the failure. */
+export function explain(gate: string): void {
+  console.error(`\nWhat this gate checks and how to fix it: https://sysspec.dev/gates/${gate}/`);
+}

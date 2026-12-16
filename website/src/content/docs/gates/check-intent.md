@@ -1,0 +1,43 @@
+---
+title: check:intent
+description: Every schema element added to a contract is named in the service's feature files.
+---
+
+**Where it runs:** the spec repo, in `task check:fast`, `task check` and `task ci`.
+
+## What it checks
+
+Every element added to a contract since the base branch (a property, an
+enum value, a parameter, an ODCS column) appears by name in one of the
+service's feature files. There is no flag to skip it.
+
+A contract says what shape a thing has. Only a scenario says when it
+appears and what it means. This gate stops shape arriving without
+behaviour.
+
+## What red looks like
+
+`language` was added to an event's data and no scenario mentions it:
+
+```text
+Schema additions with no stated behaviour:
+  greeter: new schema element 'language' (contracts/asyncapi.v1.yaml) is not mentioned in specs/greeter/features/*.feature - state the behaviour in a scenario (and bump the feature artifact version)
+
+Every added element must be named in the service's features. There is no escape hatch: if it is not worth a scenario, it is not worth adding to the contract.
+```
+
+## How to fix it
+
+Write the scenario that says what the element is for, using its name as
+the contract spells it:
+
+```gherkin
+  @operation:publish_greeter_greeted_v1
+  Scenario: A greeting carries the language it was given in
+    When the name "Ada" is greeted in "en"
+    Then the data carries the language "en"
+```
+
+Then `task bump`, since the feature file changed too. If no behaviour
+comes to mind, the element is not ready for the contract: take it out.
+[The tutorial](/tutorial/) walks through exactly this.
