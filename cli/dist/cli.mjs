@@ -22461,7 +22461,8 @@ var IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
 var SERVICE_RE = /^[a-z0-9][a-z0-9-]*$/;
 var SHA_RE = /^[a-f0-9]{40}$/;
 function repoUrl(repo) {
-  return /^[\w.-]+\/[\w.-]+$/.test(repo) && !isDir(repo) ? `https://github.com/${repo}` : repo;
+  if (isDir(repo)) return path6.resolve(repo);
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? `https://github.com/${repo}` : repo;
 }
 function readLock(file) {
   if (!isFile(file)) {
