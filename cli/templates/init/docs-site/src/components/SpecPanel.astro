@@ -1,4 +1,5 @@
 ---
+import VersionCompare from './VersionCompare.astro';
 import VersionHistory from './VersionHistory.astro';
 import { artifactUrl, withBase } from '../lib/specs';
 import type { Artifact, Service } from '../lib/specs';
@@ -68,6 +69,7 @@ const segments = (text: string) =>
     </ul>
   </details>
   <VersionHistory artifact={artifact} />
+  <VersionCompare artifact={artifact} />
   <details>
     <summary>Consume it</summary>
     <ul>

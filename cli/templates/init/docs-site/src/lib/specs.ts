@@ -88,6 +88,11 @@ export interface ArtifactRelease {
   version: string;
   date: string | null;
   service_version: string;
+  /** What the version held: its named elements, and for a feature a
+   * digest of each scenario's steps. Absent for versions read before
+   * the file existed at its path. */
+  elements?: string[];
+  digests?: Record<string, string>;
 }
 
 /** What a contract says about itself: title, servers, how to sign in. */
@@ -109,6 +114,8 @@ export interface Artifact {
   gated: boolean;
   summary: string;
   history: ArtifactRelease[];
+  /** The working copy's elements, when it is ahead of the last release. */
+  unreleased?: { elements: string[]; digests?: Record<string, string> };
   odcs?: Record<string, any>;
   er_mermaid?: string;
   about?: ContractAbout;

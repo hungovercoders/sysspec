@@ -426,3 +426,12 @@
 .sc-crumbs li + li::before { content: '/'; margin-right: 0.4rem; opacity: 0.6; }
 .sc-crumbs span[aria-current] { color: var(--ss-text); overflow-wrap: anywhere; }
 @media print { .sc-crumbs { display: none; } }
+
+/* Two versions of a contract, compared by element. */
+.sc-compare-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.5rem 0; font-size: 0.8125rem; }
+.sl-markdown-content .sc-compare-form > * { margin-top: 0; }
+.sc-compare-form select { font: inherit; font-family: var(--ss-font-mono); padding: 0.2rem 0.4rem; border-radius: 6px; border: 1px solid var(--ss-hairline); background: var(--sl-color-bg); color: var(--ss-text); max-width: 100%; }
+.sc-compare-out { font-size: 0.8125rem; }
+.sc-compare-list { list-style: none; padding: 0; margin: 0.4rem 0 0; max-height: 22rem; overflow-y: auto; overflow-wrap: anywhere; }
+.sl-markdown-content .sc-compare-list li { margin: 0.15rem 0 0; }
+@media print { .sc-compare { display: none; } }

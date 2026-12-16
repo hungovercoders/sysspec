@@ -16,6 +16,7 @@
  * data never churns.
  */
 
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -39,7 +40,7 @@ import {
   surfaceIndex,
 } from "./docs-gen.js";
 import { scenarios as scenarioTags } from "./features.js";
-import { diffElements, levelOfChange } from "./release-diff.js";
+import { diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
@@ -471,6 +472,21 @@ function releaseChanges(name: string, older: string | null, tag: string): Dict[]
   return out;
 }
 
+/** The named elements of one version of an artifact, and for a feature a
+ * digest of each scenario's steps, so a scenario that kept its name and
+ * changed its meaning shows as changed. */
+export function snapshot(kind: string, text: string): Dict {
+  const out: Dict = { elements: [...elements(kind, text)].sort((x, y) => x.localeCompare(y)) };
+  if (kind === "feature") {
+    out.digests = Object.fromEntries(
+      [...scenarioTags(text)]
+        .filter(([name]) => name !== "Background")
+        .map(([name, sc]) => [name, createHash("sha1").update(sc.body).digest("hex").slice(0, 10)]),
+    );
+  }
+  return out;
+}
+
 /** Per-artifact version history from the service's release tags: the
  * manifest as it stood at each tag, recording when each artifact version
  * first shipped. Pre-rename tags carry the old catalog/ tree, hence the
@@ -478,22 +494,44 @@ function releaseChanges(name: string, older: string | null, tag: string): Dict[]
 function artifactHistories(m: Dict): Map<string, Dict[]> {
   const name = m.name;
   const histories = new Map<string, Dict[]>();
+  let previous: Dict[] = [];
   for (const [serviceVersion, tag] of releaseTags(name)) {
     let manifest: Dict | null = null;
-    for (const root of ["specs", "catalog"]) {
-      const out = gitLines("show", `${tag}:${root}/${name}/service.yaml`);
+    let root = "specs";
+    for (const candidate of ["specs", "catalog"]) {
+      const out = gitLines("show", `${tag}:${candidate}/${name}/service.yaml`);
       if (out.length) {
         manifest = (parseYamlLines(out) ?? {}) as Dict;
+        root = candidate;
         break;
       }
     }
     if (!manifest || Object.keys(manifest).length === 0) continue;
     const date = gitLines("log", "-1", "--format=%cs", tag)[0] ?? null;
-    for (const a of manifest.artifacts ?? []) {
+    // A file that moved keeps its history: the one artifact of its kind
+    // that left in the release where one arrived is the same artifact.
+    const nowArtifacts: Dict[] = manifest.artifacts ?? [];
+    for (const kind of new Set(nowArtifacts.map((a) => a.kind))) {
+      const gone = previous.filter((b) => b.kind === kind && !nowArtifacts.some((n) => n.path === b.path));
+      const arrived = nowArtifacts.filter((n) => n.kind === kind && !previous.some((b) => b.path === n.path));
+      if (gone.length === 1 && arrived.length === 1 && histories.has(gone[0].path)) {
+        histories.set(arrived[0].path, histories.get(gone[0].path)!);
+        histories.delete(gone[0].path);
+      }
+    }
+    previous = nowArtifacts;
+    for (const a of nowArtifacts) {
       if (!a.version) continue;
       const entries = histories.get(a.path) ?? [];
       if (!entries.length || entries[entries.length - 1].version !== a.version) {
-        entries.push({ version: a.version, date, service_version: serviceVersion });
+        const res = a.kind === "doc" ? null : run(["git", "show", `${tag}:${root}/${name}/${a.path}`]);
+        entries.push({
+          version: a.version,
+          date,
+          service_version: serviceVersion,
+          // What this version held, so any two can be compared in the page.
+          ...(res && res.status === 0 ? snapshot(a.kind, res.stdout) : {}),
+        });
       }
       histories.set(a.path, entries);
     }
@@ -556,6 +594,15 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
         history: histories.get(a.path) ?? [],
       };
       const source = path.join(specs, name, a.path);
+      // The working copy joins the comparison when it is ahead of the
+      // last release; with no history there is nothing to compare it with.
+      if (a.kind !== "doc" && entry.history.length && !entry.history.some((r: Dict) => r.version === a.version)) {
+        try {
+          entry.unreleased = snapshot(a.kind, readFileSync(source, "utf-8"));
+        } catch {
+          // A manifest naming a file that is not there is the linter's to report.
+        }
+      }
       if (a.kind === "data-contract") {
         const odcs = readYaml(source);
         entry.odcs = odcs;

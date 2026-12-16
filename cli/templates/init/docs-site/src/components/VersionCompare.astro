@@ -1,0 +1,112 @@
+---
+// Any two versions of one artifact, compared by what a reader would name:
+// operations, responses, messages, fields, columns, scenarios. The
+// versions' elements ride along as data and the comparison is made in the
+// page, so no pair has to be built ahead of time.
+import type { Artifact } from '../lib/specs';
+
+interface Props {
+  artifact: Artifact;
+}
+const { artifact } = Astro.props;
+const versions = [
+  ...(artifact.unreleased && artifact.version
+    ? [{ version: artifact.version, label: `${artifact.version} (unreleased)`, ...artifact.unreleased }]
+    : []),
+  ...artifact.history
+    .filter((r) => r.elements)
+    .map((r) => ({
+      version: r.version,
+      label: r.date ? `${r.version} · ${r.date}` : r.version,
+      elements: r.elements!,
+      digests: r.digests,
+    })),
+];
+// Newest first: compare the one before the newest with the newest.
+const id = `sc-compare-${artifact.stem.replace(/[^a-z0-9]+/gi, '-')}`;
+---
+{versions.length > 1 && (
+  <details class="sc-compare" data-compare>
+    <summary>Compare two versions</summary>
+    <form class="sc-compare-form" onsubmit="return false">
+      <label for={`${id}-from`}>From</label>
+      <select id={`${id}-from`} data-from>
+        {versions.map((v, i) => <option value={v.version} selected={i === 1}>{v.label}</option>)}
+      </select>
+      <label for={`${id}-to`}>to</label>
+      <select id={`${id}-to`} data-to>
+        {versions.map((v, i) => <option value={v.version} selected={i === 0}>{v.label}</option>)}
+      </select>
+    </form>
+    <div class="sc-compare-out" data-out aria-live="polite">
+      <noscript>Comparing needs JavaScript; each release's own changes are on the service's changelog.</noscript>
+    </div>
+    <script type="application/json" data-versions set:html={JSON.stringify(versions).replace(/</g, '\\u003c')} />
+  </details>
+)}
+
+<script>
+  type Version = { version: string; elements: string[]; digests?: Record<string, string> };
+  const SHOWN = 40;
+
+  function render(root: HTMLElement) {
+    const versions: Version[] = JSON.parse(root.querySelector('[data-versions]')!.textContent!);
+    const from = versions.find((v) => v.version === (root.querySelector('[data-from]') as HTMLSelectElement).value)!;
+    const to = versions.find((v) => v.version === (root.querySelector('[data-to]') as HTMLSelectElement).value)!;
+    const out = root.querySelector('[data-out]') as HTMLElement;
+    out.textContent = '';
+    const say = (text: string) => {
+      const p = document.createElement('p');
+      p.textContent = text;
+      out.append(p);
+    };
+    if (from.version === to.version) return say('Choose two different versions.');
+    const before = new Set(from.elements);
+    const after = new Set(to.elements);
+    const added = to.elements.filter((e) => !before.has(e));
+    const removed = from.elements.filter((e) => !after.has(e));
+    const changed = Object.keys(to.digests ?? {}).filter(
+      (name) => from.digests?.[name] !== undefined && from.digests[name] !== to.digests![name],
+    );
+    if (!added.length && !removed.length && !changed.length) {
+      return say(`Nothing a reader would name differs between ${from.version} and ${to.version}: the same elements, described or constrained differently.`);
+    }
+    say(
+      `${from.version} → ${to.version}: ${added.length} added, ${removed.length} removed` +
+        (to.digests ? `, ${changed.length} changed` : '') +
+        (removed.length ? '. Something removed is a break for whoever read it.' : '.'),
+    );
+    const list = document.createElement('ul');
+    list.className = 'sc-compare-list';
+    // It scrolls, so the keyboard has to be able to reach it.
+    list.tabIndex = 0;
+    list.setAttribute('role', 'list');
+    list.setAttribute('aria-label', `What differs between ${from.version} and ${to.version}`);
+    const rows = (label: string, cls: string, items: string[]) => {
+      for (const item of items.slice(0, SHOWN)) {
+        const li = document.createElement('li');
+        const tag = document.createElement('span');
+        tag.className = `sc-diff sc-diff--${cls}`;
+        tag.textContent = label;
+        li.append(tag, ` ${item}`);
+        list.append(li);
+      }
+      if (items.length > SHOWN) {
+        const li = document.createElement('li');
+        li.className = 'sc-opt';
+        li.textContent = `and ${items.length - SHOWN} more ${label}`;
+        list.append(li);
+      }
+    };
+    rows('removed', 'remove', removed);
+    rows('changed', 'change', changed);
+    rows('added', 'add', added);
+    out.append(list);
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-compare]')) {
+    root.addEventListener('change', () => render(root));
+    // Worked out when it is opened: most readers never open it.
+    root.addEventListener('toggle', () => (root as HTMLDetailsElement).open && render(root));
+  }
+</script>
