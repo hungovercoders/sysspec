@@ -201,3 +201,23 @@
   .ss-desk { display: none; }
   .ss-shots .ss-shot + .ss-shot { display: none; }
 }
+
+/* The loop: change, red, fix, green - as tabs when scripts run, as four
+   blocks in a row down the page when they do not. */
+.ss-loop { background: var(--ss-surface); border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius-lg); padding: 1.25rem; box-shadow: var(--ss-shadow-sm); min-width: 0; }
+.ss-loop-tabs { display: none; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.ss-loop--live .ss-loop-tabs { display: flex; }
+.ss-loop-tabs button { font: inherit; font-size: 0.875rem; font-weight: 600; padding: 0.45rem 0.8rem; border-radius: 999px; border: 1px solid var(--ss-hairline); background: transparent; color: var(--ss-text-2); cursor: pointer; }
+.ss-loop-tabs button[aria-selected='true'] { background: var(--sl-color-accent-low); color: var(--ss-text); border-color: var(--sl-color-accent); }
+.ss-loop-tabs .ss-loop-play { margin-left: auto; }
+.ss-loop-tabs .ss-loop-play[aria-pressed='true'] { background: var(--sl-color-accent-low); color: var(--ss-text); }
+.ss-loop-panel + .ss-loop-panel { margin-top: 1.25rem; }
+.ss-loop--live .ss-loop-panel + .ss-loop-panel { margin-top: 0; }
+.ss-loop-panel[hidden] { display: none; }
+.ss-loop-panel pre { max-height: 22rem; overflow: auto; }
+.ss-loop-note { margin: 0 0 0.75rem; color: var(--ss-text-2); line-height: 1.6; }
+.ss-loop-file { margin: 0 0 0.4rem; font-size: 0.8125rem; }
+.ss-loop-exit { display: inline-block; margin-right: 0.6rem; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 650; border: 1px solid currentColor; }
+.ss-loop-exit--ok { color: var(--ss-ok, #15803d); }
+.ss-loop-exit--bad { color: var(--ss-warn, #b45309); }
+@media (max-width: 640px) { .ss-loop-tabs .ss-loop-play { margin-left: 0; } }
