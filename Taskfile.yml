@@ -183,7 +183,7 @@ tasks:
       - npm run build
 
   docs:big:
-    desc: The catalog built from a generated suite of many services and held to the site check - what the graph and the indexes are tested against (COUNT=24)
+    desc: The catalog built from a generated suite of many services and held to the site check - what the graph and the indexes are tested against (COUNT=24; FULL=1 for the whole site check, not links alone)
     vars:
       COUNT: '{{.COUNT | default "24"}}'
       OUT: "{{.ROOT_DIR}}/.big"
@@ -198,7 +198,9 @@ tasks:
         node {{.ROOT_DIR}}/cli/dist/cli.mjs docs data --site-dir {{.ROOT_DIR}}/docs-site
       - defer: node {{.ROOT_DIR}}/cli/dist/cli.mjs docs data
       - cd docs-site && npm install && DOCS_SITE_OUT={{.OUT}}/site DOCS_SITE_BASE=/ npm run build
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir {{.OUT}}/site
+      # Every page in a browser takes minutes at this size: links by default,
+      # the whole check with FULL=1.
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir {{.OUT}}/site {{if not .FULL}}--links-only{{end}}
 
   docs:serve:
     desc: Serve the docs site locally with live reload
