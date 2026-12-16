@@ -182,6 +182,26 @@ tasks:
         if [ -n "$CI" ]; then npm ci; else npm install; fi
       - npm run build
 
+  docs:big:
+    desc: The catalog built from a generated suite of many services and held to the site check - what the graph and the indexes are tested against (COUNT=24; FULL=1 for the whole site check, not links alone)
+    vars:
+      COUNT: '{{.COUNT | default "24"}}'
+      OUT: "{{.ROOT_DIR}}/.big"
+    cmds:
+      - node {{.ROOT_DIR}}/cli/test/fixtures/big-suite.mjs {{.OUT}} {{.COUNT}}
+      - |
+        cd {{.OUT}}
+        [ -d .git ] || git init -q .
+        git add -A specs
+        git -c user.email=fixture@example.com -c user.name=fixture commit -qm fixture --allow-empty
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs lint manifest
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs docs data --site-dir {{.ROOT_DIR}}/docs-site
+      - defer: node {{.ROOT_DIR}}/cli/dist/cli.mjs docs data
+      - cd docs-site && npm install && DOCS_SITE_OUT={{.OUT}}/site DOCS_SITE_BASE=/ npm run build
+      # Every page in a browser takes minutes at this size: links by default,
+      # the whole check with FULL=1.
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir {{.OUT}}/site {{if not .FULL}}--links-only{{end}}
+
   docs:serve:
     desc: Serve the docs site locally with live reload
     deps: [docs:generate]
@@ -295,6 +315,7 @@ tasks:
       - task: site:build
       - task: check:reference
       - task: site:check
+      - task: docs:big
 
   ci:mocks:
     desc: CI group - the Microcks mock cycle (needs Docker)
