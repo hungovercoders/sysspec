@@ -93,6 +93,8 @@ export interface ArtifactRelease {
    * the file existed at its path. */
   elements?: string[];
   digests?: Record<string, string>;
+  /** An event contract's channels, each with the fields it carries. */
+  channels?: Record<string, string[]>;
 }
 
 /** What a contract says about itself: title, servers, how to sign in. */
@@ -279,6 +281,36 @@ export const channelHref = (address: string) =>
 
 /** Every channel in the system, with the service that produces it. */
 export const allChannels: Channel[] = services.flatMap((s) => s.channels);
+
+/** What each release did to one channel: when it first appeared, and
+ * every field that came or went since.
+ * Told by the channel's address, so a message that was renamed is not a
+ * change. Read from what each version of the producer's event contract
+ * held: empty in a build without release tags. Newest first. */
+export function channelHistory(c: Channel) {
+  const out: { version: string; date: string | null; service_version: string; first: boolean; fields: number; added: string[]; removed: string[] }[] = [];
+  const producer = serviceByName[c.producer];
+  for (const artifact of producer?.artifacts.filter((a) => a.kind === 'asyncapi') ?? []) {
+    let before: string[] | null = null;
+    for (const r of [...artifact.history].reverse()) {
+      const now = r.channels?.[c.address];
+      if (!now) {
+        // Not there in this version: gone, if it was there in the last.
+        if (before) out.push({ version: r.version, date: r.date, service_version: r.service_version, first: false, fields: 0, added: [], removed: before });
+        before = null;
+        continue;
+      }
+      const was = before ?? [];
+      const added = now.filter((e) => !was.includes(e));
+      const removed = was.filter((e) => !now.includes(e));
+      if (!before || added.length || removed.length) {
+        out.push({ version: r.version, date: r.date, service_version: r.service_version, first: !before, fields: now.length, added: before ? added : [], removed });
+      }
+      before = now;
+    }
+  }
+  return out.reverse();
+}
 
 /** Where an operation is rendered: its section of the OpenAPI page. */
 export const operationHref = (service: Service, opId: string) => {

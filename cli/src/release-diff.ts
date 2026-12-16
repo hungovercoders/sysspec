@@ -106,6 +106,29 @@ export function elements(kind: string, text: string): Set<string> {
   return out;
 }
 
+/** What each channel of an event contract carries: the field paths of
+ * its messages, whatever the messages are called. A channel keeps its
+ * address through a rename of its message, so its history is told by
+ * address. */
+export function channelFields(text: string): Record<string, string[]> {
+  let doc: Dict;
+  try {
+    doc = (parse(text) ?? {}) as Dict;
+  } catch {
+    return {};
+  }
+  const out: Record<string, string[]> = {};
+  for (const channel of Object.values<Dict>(doc.channels ?? {})) {
+    if (!channel?.address) continue;
+    const fields = new Set<string>();
+    for (const message of Object.values<any>(channel.messages ?? {})) {
+      for (const p of properties(doc, deref(doc, message)?.payload)) fields.add(p);
+    }
+    out[String(channel.address)] = [...fields].sort((x, y) => x.localeCompare(y));
+  }
+  return out;
+}
+
 export function diffElements(kind: string, before: string | null, now: string): ElementDiff {
   const a = before === null ? new Set<string>() : elements(kind, before);
   const b = elements(kind, now);

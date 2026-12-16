@@ -5,11 +5,19 @@ import { system, withBase } from '../lib/specs';
 
 interface Props {
   trail: { label: string; href?: string }[];
+  /** What kind of thing the page is, said before its name in search
+   * results: a search for "orders" finds a service, a contract, a
+   * channel and a feature, and the reader should not have to guess. */
+  kind?: string;
+  /** The name said after the kind; the trail's own labels if not given. */
+  name?: string;
 }
+const { kind } = Astro.props;
+const found = Astro.props.name ?? Astro.props.trail.map((t) => t.label).join(' · ');
 const trail = [{ label: system.title ?? 'System', href: '/' }, ...Astro.props.trail];
 ---
 
-<nav class="sc-crumbs" aria-label="Breadcrumb">
+<nav class="sc-crumbs" aria-label="Breadcrumb" data-pagefind-meta={kind ? `title:${kind}: ${found}` : undefined}>
   <ol>
     {trail.map((item, i) => (
       <li>

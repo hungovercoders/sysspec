@@ -1,7 +1,7 @@
 /** What changed between two versions of an artifact, element by element. */
 
 import { expect, test } from "vitest";
-import { diffElements, elements, levelOfChange } from "../src/release-diff.js";
+import { channelFields, diffElements, elements, levelOfChange } from "../src/release-diff.js";
 
 const openapi = (extra = "", status = "") => `openapi: 3.0.3
 info: { title: Orders, version: 1.0.0 }
@@ -91,4 +91,27 @@ test("a version step is named as the gates name it", () => {
   expect(levelOfChange("1.4.2", "1.5.0")).toBe("additive");
   expect(levelOfChange("1.4.2", "1.4.3")).toBe("clarifying");
   expect(levelOfChange("1.4.2", "1.4.2")).toBe("none");
+});
+
+test("a channel's fields are told by its address, whatever its message is called", () => {
+  const contract = (message: string, field: string) => `asyncapi: 3.0.0
+channels:
+  placed:
+    address: orders.placed.v1
+    messages:
+      ${message}: { $ref: '#/components/messages/${message}' }
+components:
+  messages:
+    ${message}:
+      payload:
+        type: object
+        properties:
+          data:
+            type: object
+            properties:
+              ${field}: { type: string }
+`;
+  expect(channelFields(contract("OrderPlaced", "order_id"))).toEqual({ "orders.placed.v1": ["data", "data.order_id"] });
+  expect(channelFields(contract("order_placed_v1", "order_id"))).toEqual(channelFields(contract("OrderPlaced", "order_id")));
+  expect(channelFields("not: [valid")).toEqual({});
 });

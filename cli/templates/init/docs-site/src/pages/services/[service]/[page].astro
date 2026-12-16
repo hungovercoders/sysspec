@@ -97,6 +97,19 @@ if (artifact?.kind === 'doc') {
   docHtml = await marked.parse(heading ? text.replace(heading[0], '') : text);
 }
 
+// How search names this page: the kind of thing, then whose it is.
+const crumbKind = changelog
+  ? 'Changelog'
+  : features
+    ? 'Scenarios'
+    : slos
+      ? 'Service levels'
+      : ({ openapi: 'API contract', asyncapi: 'Event contract', 'data-contract': 'Data contract', doc: 'Context' } as Record<string, string>)[
+          artifact?.kind ?? ''
+        ] ?? 'Contract';
+const crumbName =
+  artifact?.kind === 'data-contract' ? `${service.title} · ${artifact.odcs?.name ?? artifact.stem}` : service.title;
+
 const title = changelog
   ? `${service.title} — changelog`
   : features
@@ -185,7 +198,7 @@ const description = changelog
     : artifact?.summary || service.summary;
 ---
 <StarlightPage frontmatter={{ title, description }} headings={headings}>
-  <Breadcrumbs trail={[{ label: service.title, href: `/services/${service.name}/` }, { label: title.replace(`${service.title} — `, "") }]} />
+  <Breadcrumbs trail={[{ label: service.title, href: `/services/${service.name}/` }, { label: title.replace(`${service.title} — `, "") }]} kind={crumbKind} name={crumbName} />
   {changelog && (
     <>
       <p>
