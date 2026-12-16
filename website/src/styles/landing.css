@@ -163,7 +163,7 @@
 .ss-shot-cta { position: absolute; right: 1rem; bottom: 1rem; padding: 0.45rem 0.85rem; border-radius: 999px; background: var(--ss-accent); color: var(--ss-on-accent); font-size: 0.8125rem; font-weight: 600; box-shadow: var(--ss-shadow-md); }
 
 /* Who it is for */
-.ss-readers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.ss-readers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .ss-reader { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem; border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius-lg); background: var(--ss-surface); text-decoration: none; color: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
 .ss-reader:hover { border-color: var(--ss-hairline-strong); box-shadow: var(--ss-shadow-md); }
 .ss-reader h3 { margin: 0; font-size: 1.0625rem; letter-spacing: -0.02em; }

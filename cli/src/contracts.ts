@@ -46,7 +46,10 @@ export interface Lock {
 
 /** `owner/repo` is GitHub shorthand; a URL or a path is used as given. */
 export function repoUrl(repo: string): string {
-  return /^[\w.-]+\/[\w.-]+$/.test(repo) && !isDir(repo) ? `https://github.com/${repo}` : repo;
+  // A directory is named absolutely: fetch runs git inside .contracts/,
+  // where a path relative to the lock would point somewhere else.
+  if (isDir(repo)) return path.resolve(repo);
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? `https://github.com/${repo}` : repo;
 }
 
 export function readLock(file: string): Lock {

@@ -51,8 +51,19 @@ export default defineConfig({
           label: 'Start',
           items: [
             { label: 'Getting started', link: '/getting-started/' },
-            { label: 'Tutorial: a first gated change', link: '/tutorial/' },
             { label: 'The live demo', link: '/demo/' },
+          ],
+        },
+        {
+          // One small system, start to finish: the tutorial is its first lesson.
+          label: 'Course',
+          items: [
+            { label: 'The course', link: '/course/' },
+            { label: '1. A first gated change', link: '/tutorial/' },
+            { label: '2. A second service', link: '/course/second-service/' },
+            { label: '3. A breaking change', link: '/course/breaking-change/' },
+            { label: '4. Ask the specs', link: '/course/ask-the-specs/' },
+            { label: '5. Build against a pin', link: '/course/build-against-a-pin/' },
           ],
         },
         {

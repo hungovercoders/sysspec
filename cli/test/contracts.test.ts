@@ -161,6 +161,19 @@ const opts = () => ({
   suite: ["true"],
 });
 
+test("a spec repo named by a relative path is fetched from where the lock is, not from inside .contracts/", () => {
+  const was = process.cwd();
+  process.chdir(work);
+  try {
+    pin("orders@1.0.0", "../specs-repo", "contracts.lock");
+    expect(readFileSync(lock, "utf-8")).toContain("repo: ../specs-repo\n");
+    expect(fetch(null, "contracts.lock", ".contracts")).toBe(0);
+    expect(existsSync(path.join(work, ".contracts/specs/orders/service.yaml"))).toBe(true);
+  } finally {
+    process.chdir(was);
+  }
+});
+
 test("verify refuses a .contracts/ that is not the pin, and a run with nothing to hold", async () => {
   pin("orders@1.0.0", repo, lock);
   await expect(verify(opts())).rejects.toThrow(/run 'sysspec fetch' first/);

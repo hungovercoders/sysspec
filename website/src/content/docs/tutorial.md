@@ -201,6 +201,8 @@ tool over the same specs.
 
 ## Where next
 
+- This tutorial is lesson 1 of [the course](/course/). Keep the repository
+  and carry on with [lesson 2, a second service](/course/second-service/).
 - [The model](/model/): what a service, a gated artifact and a version are.
 - [Gates and CI](/gates-and-ci/): every gate, and the workflows that run them.
 - [Implement or consume a service](/implement-and-consume/): build the

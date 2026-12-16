@@ -41,6 +41,7 @@ const criteriaExample = `> ${callText('get_acceptance_criteria', { service: orde
 const traceExample = `> ${callText('trace_channel', { address: channel })}\nproduced_by: ${traced.produced_by.join(', ')}\nconsumed_by: ${traced.consumed_by.join(', ') || 'nobody yet'}`;
 
 const readers = [
+  { who: 'You are new to it', what: 'Five short lessons on one small system: write a spec, grow it, break it on purpose, ask it questions, and build against a pinned release. About an hour.', href: '/course/', next: 'Take the course' },
   { who: 'You design the system', what: 'Write what each service must do once, in open standards, and have every change to it versioned and gated. See who consumes what before you change it.', href: '/model/', next: 'The model' },
   { who: 'You build a service', what: 'Pin a released contract, fetch it read-only, and let one command say when you are done. Your agent reads the same specs over MCP instead of guessing from code.', href: '/implement-and-consume/', next: 'Implement or consume' },
   { who: 'You only want to ask', what: 'Ask what an event carries, what a customer must supply, or who breaks if a field goes. The answer comes from the specs of record, with its version.', href: '/ask-the-specs/', next: 'Ask the specs' },
