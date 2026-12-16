@@ -157,13 +157,15 @@ const icons: Record<string, string> = {
       <p class="ss-sub">Four steps, run for real against a freshly scaffolded suite each time this page's data is made. What you read is what the commands printed.</p>
     </div>
     <div class="ss-loop" data-loop>
+      <div class="ss-loop-bar">
       <div class="ss-loop-tabs" role="tablist" aria-label="The steps of the loop">
         {loop.steps.map((step, i) => (
           <button type="button" role="tab" id={`ss-loop-tab-${i}`} aria-controls={`ss-loop-panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
             <span class="ss-step-n">0{i + 1}</span> {step.title}
           </button>
         ))}
-        <button type="button" class="ss-loop-play" data-play aria-pressed="false">Play</button>
+      </div>
+      <button type="button" class="ss-loop-play" data-play aria-pressed="false">Play</button>
       </div>
       {loop.steps.map((step, i) => (
         <div class="ss-loop-panel" role="tabpanel" id={`ss-loop-panel-${i}`} aria-labelledby={`ss-loop-tab-${i}`} data-state={step.exit === undefined ? 'edit' : step.exit === 0 ? 'green' : 'red'}>
