@@ -1,6 +1,10 @@
 services:
   microcks:
     image: quay.io/microcks/microcks-uber:1.15.0
+    # Contract tests reach an implementation on the host by this name;
+    # Docker Desktop has it built in, Linux (CI runners included) needs it mapped.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8585:8080"
     environment:
@@ -15,6 +19,10 @@ services:
 
   async-minion:
     image: quay.io/microcks/microcks-uber-async-minion:1.15.0
+    # Contract tests reach an implementation on the host by this name;
+    # Docker Desktop has it built in, Linux (CI runners included) needs it mapped.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8081:8081"
     environment:
