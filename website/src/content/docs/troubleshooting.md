@@ -1,0 +1,87 @@
+---
+title: Troubleshooting
+description: The failures people meet first, what each message means and what to do about it.
+---
+
+A red gate is usually the product working: read what it printed first.
+The cases here are the ones that are about the machine, not the specs.
+
+## "base ref 'origin/main' not found"
+
+The diff gates (`check:version`, `check:compat`, `check:intent`) compare
+your branch with a base, `origin/main` unless told otherwise.
+
+- **Locally, on a new repository** there is no `origin` yet. The gates say
+  `nothing to diff against, skipping` and pass. Point them at a local
+  branch for now: `SYSSPEC_BASE=main task check`.
+- **In CI** the same thing is a failure, because a diff gate with nothing
+  to diff against has checked nothing. Fetch history in the checkout step
+  (`actions/checkout` with `fetch-depth: 0`); the reusable
+  `sysspec-ci.yml` workflow already does. Pass `--allow-missing-base` only
+  where skipping is really what you mean.
+
+## Docker is not running
+
+```text
+failed to connect to the docker API at unix:///var/run/docker.sock
+docker compose pull failed (exit 1) after 3 attempts
+```
+
+Only the mock cycle needs Docker: `mocks:up`, `mocks:load`,
+`contract:test`, `mocks:test`, and so `task ci`. Start Docker, or run
+`task check` and `task lint`, which cover every other gate without it.
+
+## Ports 8585 or 8081 are already in use
+
+The mock stack publishes Microcks on host port 8585 and its async minion
+on 8081. If either is taken, `mocks:up` fails to bind. Stop whatever
+holds the port (`task mocks:down` if it is an earlier stack of your own),
+or change the host side of the mapping in `mocks/docker-compose.yml`.
+
+## The first run is slow
+
+Three things download once and are cached after:
+
+- `lint:datacontracts` fetches datacontract-cli, a Python tool, through
+  `uvx`.
+- `sysspec verify` fetches schemathesis the same way.
+- `docs:check` and `sysspec site check` use Playwright's Chromium. If it
+  is missing, the message names the install command to run.
+
+## `host.docker.internal` does not resolve on Linux
+
+`contract:test` against a real implementation has the mock stack's
+containers call your service. On Docker Desktop they reach the host as
+`host.docker.internal`; on native Linux Docker, GitHub runners included,
+that name does not exist unless the compose file maps it. Add to the
+services in `mocks/docker-compose.yml`:
+
+```yaml
+    extra_hosts: ["host.docker.internal:host-gateway"]
+```
+
+or pass the host's address on the Docker bridge in `REST_ENDPOINT` and
+`ASYNC_ENDPOINT`.
+
+## The docs site on Windows (in the sysspec repository itself)
+
+In a checkout of sysspec, `docs-site` is a symlink into the CLI's
+templates. Git on Windows creates it as a text file unless symlinks are
+enabled (`git config core.symlinks true`, with Developer Mode on), and
+the docs build then fails to find the site. A scaffolded suite is not
+affected: its `docs-site` is a real directory.
+
+## An agent cannot reach the MCP server
+
+Read the specs through the tools when they are there. When they are not
+(no client, the server not installed), an implementation still has the
+pinned copy that `sysspec fetch` wrote to `.contracts/`: that is the
+record for its pin, read-only. In a spec repository, the catalog's
+**Ask these specs** page runs the same tools in a browser.
+
+## A gate fails and you think the gate is wrong
+
+Say so, and stop. A gated artifact is not edited to make a check pass,
+and a gate is not weakened to get green. If a contract or a scenario
+looks wrong, changing it is a deliberate, versioned act with its own
+gates: [the model](/model/) covers how.

@@ -7,6 +7,8 @@ The [`sysspec` package](https://www.npmjs.com/package/sysspec) is the CLI
 behind every gate and task. In a scaffolded repo you rarely call it
 directly, because every command is wrapped in a `task`, but the surface is:
 
+<!-- generated:cli-usage:start - task site:reference -->
+
 ```text
 usage: sysspec <command> <subcommand> [flags]
 
@@ -15,6 +17,7 @@ commands:
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   lint manifest|specs|features|datacontracts
   docs data|diagrams
+  site check --dir <built site>          links, phones, accessibility, outside requests
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
   mocks up|down|load|test|watch
   contract test
@@ -29,6 +32,8 @@ in the repository of an implementation or a consumer:
 
 sysspec <command> --help shows a command's flags; sysspec --version its version.
 ```
+
+<!-- generated:cli-usage:end - task site:reference -->
 
 Stray arguments are errors: `sysspec lint specs orders` says to use
 `--service orders` rather than quietly linting every service. A tool the
@@ -246,3 +251,270 @@ gherkin-lint, datacontract-cli and schemathesis via uvx, the AsyncAPI CLI, merma
 scaffolded repo needs only node and mise. See
 [`cli/README.md`](https://github.com/hungovercoders/sysspec/blob/main/cli/README.md)
 for the development loop.
+
+## Every command's flags
+
+What each command prints for `--help`, written here from the CLI itself.
+
+<!-- generated:cli-flags:start - task site:reference -->
+
+### sysspec check
+
+```text
+usage: sysspec check version|compat|intent|surface [flags]
+
+  version   a changed gated artifact bumps its manifest version and the
+            service version, upwards only; an artifact major forces a
+            service major
+  compat    a breaking contract change carries a major bump
+  intent    every schema element added is named in a feature file
+  surface   changes under --paths bump the version in --version-file
+
+flags:
+  --base <ref>             base to diff against (default $SYSSPEC_BASE, else
+                           origin/$GITHUB_BASE_REF, else origin/main)
+  --specs-dir <dir>        specs root (default specs)
+  --service <name>         compat, intent: one service only
+  --version-file <file>    surface: the JSON or TOML file holding the version
+  --json-key <key>         surface: dotted key of the version (default version)
+  --paths <a/,b/>          surface: comma-separated path prefixes
+  --allow-missing-base     skip, even in CI, when the base ref does not exist
+```
+
+### sysspec bump
+
+```text
+usage: sysspec bump [flags]
+
+  For every gated artifact changed since the base and not yet bumped:
+  a major when the change is breaking, otherwise --level. Writes the
+  version to service.yaml, the contract's own version and the mock
+  example files that name it, and moves the service version to match.
+
+flags:
+  --level <level>          patch, minor or major for a compatible change
+                           (default minor); a breaking change is a major
+  --base <ref>             base to diff against (default as for check)
+  --specs-dir <dir>        specs root (default specs)
+  --mocks-dir <dir>        mock examples (default mocks)
+  --service <name>         one service only
+  --allow-missing-base     skip, even in CI, when the base ref does not exist
+```
+
+### sysspec lint
+
+```text
+usage: sysspec lint manifest|specs|features|datacontracts [flags]
+
+  manifest       manifests against contracts and the spec graph
+  specs          Spectral over the OpenAPI and AsyncAPI contracts
+  features       gherkin-lint over the acceptance criteria
+  datacontracts  ODCS 3.2 schema, datacontract-cli and Spectral
+
+flags:
+  --specs-dir <dir>   specs root (default specs)
+  --service <name>    one service only
+```
+
+### sysspec docs
+
+```text
+usage: sysspec docs data|diagrams [flags]
+
+  data       write the spec data the docs site renders
+  diagrams   parse every mermaid diagram in the generated site
+
+flags:
+  --specs-dir <dir>   specs root (default specs)
+  --site-dir <dir>    docs site (default docs-site)
+  --mocks-dir <dir>   data: mock examples (default mocks)
+  --docs-dir <dir>    diagrams: extra markdown docs (default docs)
+```
+
+### sysspec site
+
+```text
+usage: sysspec site check [flags]
+
+  check   hold a built site to what a build cannot tell you: every
+          internal link and anchor resolves; no page scrolls sideways at
+          390, 768 or 1440 wide; no console error; no request to a host
+          other than the site's own; no serious accessibility violation
+          (axe, WCAG 2 A and AA) in the light or the dark theme
+
+flags:
+  --dir <dir>     the built site (default site)
+  --base <path>   the path the site is served under (default /)
+  --links-only    the link check alone: no browser is started
+```
+
+### sysspec init
+
+```text
+usage: sysspec init <dir> --org <reverse-dns> [flags]
+
+flags:
+  --org <reverse-dns>      event namespace, e.g. com.acme (required)
+  --system <title>         the system's display name
+  --domain <name>          the business domain
+  --sysspec-repo <o/r>     where the reusable workflows live
+                           (default hungovercoders/sysspec)
+```
+
+### sysspec mocks
+
+```text
+usage: sysspec mocks up|down|load|test|watch [flags]
+
+  up, down   start or stop the Microcks stack
+  load       upload every contract and example to Microcks
+  test       smoke-test the loaded mocks
+  watch      print the events published on --channel
+
+flags:
+  --compose-file <file>      up, down, load: compose file (default: bundled)
+  --service <name>           load, test: one service only
+  --specs-dir <dir>          load, test: specs root (default specs)
+  --mocks-dir <dir>          load, test: examples (default mocks)
+  --microcks-url <url>       default http://localhost:8585
+  --async-minion-url <url>   default http://localhost:8081
+  --channel <address>        watch: the channel address (required)
+```
+
+### sysspec contract
+
+```text
+usage: sysspec contract test [flags]
+
+flags:
+  --service <name>          one service only
+  --specs-dir <dir>         specs root (default specs)
+  --microcks-url <url>      default http://localhost:8585
+  --rest-endpoint <url>     the implementation's REST base URL
+  --async-endpoint <url>    the implementation's broker endpoint
+```
+
+### sysspec null
+
+```text
+usage: sysspec null run --results <file> [flags] -- <suite command>
+
+  Runs the suite against a service that answers 200 {} to everything:
+  every scenario must fail, or its step bindings prove nothing.
+
+flags:
+  --results <file>   cucumber JSON the suite writes (required)
+  --port <n>         null service port (default 9099)
+  --timeout <s>      suite timeout in seconds (default 300)
+```
+
+### sysspec pin
+
+```text
+usage: sysspec pin <service>[@version] [flags]
+       sysspec pin --check
+
+  Writes contracts.lock: the service's newest release tag (or the version
+  named) and the commit that tag names. Also keeps .contracts/ out of git.
+
+flags:
+  --repo <owner/repo>   the spec repo, or a git URL or path (default: the
+                        repo the lock already names)
+  --lock <file>         default contracts.lock
+  --check               change nothing: fail unless the lock's sha is the
+                        commit its tag names
+```
+
+### sysspec fetch
+
+```text
+usage: sysspec fetch [flags]
+
+  Checks out specs/<service> and mocks/ at the pinned commit into
+  .contracts/, replacing what is there, with the specs write-protected.
+
+flags:
+  --repo <owner/repo>   default: the repo the lock names
+  --lock <file>         default contracts.lock
+  --dir <dir>           default .contracts
+```
+
+### sysspec verify
+
+```text
+usage: sysspec verify --base-url <url> [flags] -- <suite command>
+       sysspec verify --against-mocks [flags] -- <suite command>
+
+  An implementation (--base-url): the suite passes against it, run
+  through a recording proxy that holds every exchange to the contract;
+  the run record shows every documented response returned, every
+  published event seen and every received message delivered; the suite
+  fails, every scenario, against a service that answers 200 {};
+  schemathesis fuzzes its OpenAPI. With --rest-endpoint or
+  --async-endpoint the mock examples are replayed against it too.
+  A consumer (--against-mocks): the suite passes against the pinned
+  mocks, and fails against the service that answers 200 {}.
+
+  The suite command reads BASE_URL and writes cucumber JSON to
+  $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
+  SYSSPEC_EVENTS_URL. Against an implementation it gets
+  SYSSPEC_EVIDENCE_URL: POST { operation, payload } to
+  $SYSSPEC_EVIDENCE_URL/delivered for each message it delivers, and to
+  /published for an event seen on a transport the proxy cannot listen to.
+
+flags:
+  --base-url <url>         how this machine reaches the implementation
+  --events-url <ws-url>    where its events can be listened for, one
+                           socket per send operation at <url>/<operation>
+  --proxy-port <n>         the recording proxy (default 9098)
+  --record <file>          the run record (default .sysspec/run-record.json)
+  --rest-endpoint <url>    replay the mock examples too: how the mock
+                           stack's containers reach the implementation
+  --async-endpoint <url>   and where they hear its events (ws://, kafka://, ...)
+  --against-mocks          verify a consumer
+  --results <file>         cucumber JSON the suite writes (default .null-results.json)
+  --null-port <n>          default 9099
+  --timeout <s>            per suite run (default 300)
+  --lock <file>            default contracts.lock
+  --dir <dir>              the fetch (default .contracts)
+  --compose-file <file>    the mock stack (default: bundled)
+  --microcks-url <url>     default http://localhost:8585
+  --async-minion-url <url> default http://localhost:8081
+```
+
+### sysspec proxy
+
+```text
+usage: sysspec proxy --target <url> [flags]
+
+  Serves a recording proxy until interrupted: point a suite's base URL
+  at it, in any language. Every exchange is held to the contract and
+  added to the run record, which 'sysspec evidence check' then reads.
+
+flags:
+  --target <url>        the implementation (required)
+  --port <n>            default 9098
+  --record <file>       default .sysspec/run-record.json
+  --events-url <ws-url> listen for each published event at <url>/<operation>
+  --service-dir <dir>   the service's specs (default: the pinned fetch)
+  --lock <file>         default contracts.lock
+  --dir <dir>           the fetch (default .contracts)
+```
+
+### sysspec evidence
+
+```text
+usage: sysspec evidence check [flags]
+
+  Reads a run record: fails unless every exchange was valid, every
+  response the contract documents was returned, every event it says is
+  published was seen and every message it says is received was delivered.
+
+flags:
+  --record <file>       default .sysspec/run-record.json
+  --service-dir <dir>   the service's specs (default: the pinned fetch)
+  --lock <file>         default contracts.lock
+  --dir <dir>           the fetch (default .contracts)
+```
+
+<!-- generated:cli-flags:end - task site:reference -->

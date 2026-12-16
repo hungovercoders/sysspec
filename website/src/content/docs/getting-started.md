@@ -55,6 +55,9 @@ tag, which is the release hook the
 - Renovate wiring, so toolkit updates arrive as pin-bump PRs and green minors
   auto-merge.
 
+New to this? The [tutorial](/tutorial/) takes one change through the
+gates, red then green, in about ten minutes.
+
 ## Where to next
 
 - Understand [the model](/model/), which covers services, gated artifacts

@@ -43,35 +43,52 @@ export default defineConfig({
           href: 'https://github.com/hungovercoders/sysspec',
         },
       ],
+      // By what a reader came to do, then the reference they look things
+      // up in.
       sidebar: [
         { label: 'Overview', link: '/' },
-        { label: 'Getting started', link: '/getting-started/' },
-        // Reading the specs by asking them is the cheapest way in, and
-        // it is not only agents doing the asking - hence top level.
-        { label: 'Ask the specs', link: '/ask-the-specs/' },
         {
-          label: 'The model',
+          label: 'Start',
           items: [
-            { label: 'Services and artifacts', link: '/model/' },
-            { label: 'Conventions', link: '/conventions/' },
-            { label: 'Gates and CI', link: '/gates-and-ci/' },
+            { label: 'Getting started', link: '/getting-started/' },
+            { label: 'Tutorial: a first gated change', link: '/tutorial/' },
+            { label: 'The live demo', link: '/demo/' },
           ],
         },
         {
-          label: 'Journeys',
+          label: 'Write specs',
+          items: [
+            { label: 'Services and artifacts', link: '/model/' },
+            { label: 'Conventions', link: '/conventions/' },
+            { label: 'Mock example files', link: '/mocks-examples/' },
+          ],
+        },
+        {
+          label: 'Implement or consume',
           items: [
             { label: 'Implement or consume a service', link: '/implement-and-consume/' },
             { label: 'contracts.lock & .contracts/', link: '/contracts-lock/' },
-            { label: 'The live demo', link: '/demo/' },
           ],
+        },
+        {
+          // Reading the specs by asking them is the cheapest way in, and
+          // it is not only agents doing the asking.
+          label: 'Ask the specs',
+          items: [
+            { label: 'Ask the specs', link: '/ask-the-specs/' },
+            { label: 'Claude Code plugin & skills', link: '/plugin-and-skills/' },
+          ],
+        },
+        {
+          label: 'Run it in CI',
+          items: [{ label: 'Gates and CI', link: '/gates-and-ci/' }],
         },
         {
           label: 'Reference',
           items: [
             { label: 'CLI (sysspec)', link: '/cli/' },
             { label: 'MCP server (sysspec-mcp)', link: '/mcp/' },
-            { label: 'Claude Code plugin & skills', link: '/plugin-and-skills/' },
-            { label: 'Mock example files', link: '/mocks-examples/' },
+            { label: 'Troubleshooting', link: '/troubleshooting/' },
           ],
         },
       ],

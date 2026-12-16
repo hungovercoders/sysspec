@@ -27,20 +27,27 @@ first one.
 
 ## The tools
 
-| Tool | Use | Narrowing parameters |
-| --- | --- | --- |
-| `get_system()` | The system as a whole: name, domain, event namespace, summary, hosted endpoint. | none |
-| `list_services()` | Discovery, with each service's pinned version and lifecycle `status` (`draft`, `published`, `deprecated`). Start here. | none |
-| `get_service(name)` | Artifact index + produce/consume edges + version and lifecycle `status`, and the service level objectives (`slos`) with their targets. No file contents. | none |
-| `get_message_schema(service, message)` | One event payload, the cheap call. | omit `message` to list message and schema names |
-| `get_operation(service, operation_id)` | One OpenAPI operation with parameters, request body and responses, `$ref`s resolved. | `method` + `path` instead of `operation_id`; neither lists operations; `max_bytes` |
-| `get_data_contract(service)` | An ODCS contract read as tables and columns, with its reader `context`. | `path` for one contract; `table` for one table's columns and relationships |
-| `get_acceptance_criteria(service)` | Gherkin, labelled binding. | `names_only` for the scenario index; `scenario` or `path` for one; `operation` for exactly the scenarios tagged `@operation:<id>`; `max_bytes` |
-| `get_artifact(service, path)` | Any declared artifact, with its authority class. | `section` (RFC 6901 pointer) for one part; `max_bytes` |
-| `trace_channel(address)` | Who produces and consumes it, i.e. who you break. | none |
-| `impact(service, message)` | What a change reaches: channels, consumers, scenarios in every service, and the data contracts recording the stream. | `column="table.column"` instead, for the ODCS relationships pointing at it; `operation=<id>` instead, for one operation: what it is, who consumes it, and exactly its tagged scenarios |
-| `validate_payload(service, message, payload)` | Checks JSON against a message or schema; returns leaf errors with paths. | none |
-| `search_specs(query)` | Ranked matching lines, each with a score and (in YAML) a JSON pointer for `get_artifact`. | `kind` (incl. `manifest`), `service`, `limit` (≤ 100) |
+An argument marked `?` is optional. The table and the descriptions further
+down are written from the server's own tool definitions.
+
+{/* generated:mcp-tools:start - task site:reference */}
+
+| Tool | What it is for |
+| --- | --- |
+| `get_system()` | Describe the system these specs specify: its name, title, business domain, event namespace (org), summary and hosted MCP endpoint. |
+| `list_services()` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
+| `get_service(name)` | Describe one service: its artifact index, event dependencies and service level objectives (how available and how quick it must be). |
+| `get_artifact(service, path, section?, max_bytes?)` | Fetch one declared artifact, or one section of it. |
+| `get_message_schema(service, message?)` | Return one named payload schema — an AsyncAPI message or, failing that, an OpenAPI component schema. |
+| `get_acceptance_criteria(service, path?, scenario?, operation?, names_only?, max_bytes?)` | Return Gherkin acceptance criteria for a service — narrowly. |
+| `trace_channel(address)` | Find which services produce and consume a channel address. |
+| `search_specs(query, kind?, service?, limit?)` | Search artifact contents (and service manifests) across services. |
+| `get_operation(service, operation_id?, method?, path?, max_bytes?)` | Return one OpenAPI operation with its $refs resolved: parameters (path-level included), request body and every response, inline. |
+| `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
+| `impact(service, message?, column?, operation?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers, the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, and exactly the scenarios tagged @operation:&lt;it>; - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it. |
+| `validate_payload(service, message, payload?)` | Validate a JSON payload against a message schema — an AsyncAPI message's payload or, failing that, an OpenAPI component schema — with $refs resolved. |
+
+{/* generated:mcp-tools:end - task site:reference */}
 
 Responses are bounded and narrowly addressable. Any response that had to
 cut content says so with a `truncated` flag; raise `limit`/`max_bytes`
@@ -53,6 +60,178 @@ scenario sits inside a Rule. `rules[rule_index]` is that Rule's block
 and its Background only. Parts that did not fit the budget are flagged
 rather than sent: `header_omitted`, `gherkin_omitted`, `names_omitted`
 and `unlisted_matches`.
+
+## What an agent is told
+
+The description each tool carries is the instruction an agent reads
+before it calls it, narrowing parameters included.
+
+{/* generated:mcp-descriptions:start - task site:reference */}
+
+### get_system
+
+```text
+Describe the system these specs specify: its name, title, business
+domain, event namespace (org), summary and hosted MCP endpoint.
+
+A good first call for a plain-language question about the system as a
+whole; list_services then names its parts.
+```
+
+### list_services
+
+```text
+List every service in the specs with its domain, owner, version and
+summary. The version is the one consumers pin (<service>/v<version>).
+status is draft (not released, cannot be pinned), published, or
+deprecated (deprecation says what its consumers should do).
+
+Start here. Returns no artifact contents — use get_service next.
+```
+
+### get_service
+
+```text
+Describe one service: its artifact index, event dependencies and
+service level objectives (how available and how quick it must be).
+
+Returns an index only, not file contents. Then fetch narrowly:
+get_message_schema for one payload, get_acceptance_criteria with
+names_only/scenario/path filters, or get_artifact with section=,
+before pulling any whole file.
+```
+
+### get_artifact
+
+```text
+Fetch one declared artifact, or one section of it.
+
+Prefer the narrowest call that answers the question: get_message_schema
+for a single payload, or section= (an RFC 6901 JSON pointer such as
+'/components/schemas/Order' or '/paths/~1orders/post' — '~1' escapes
+'/') for one part of a YAML spec. Omit section only when you genuinely
+need the whole document. Responses are capped at max_bytes and say so
+via the truncated flag — never silently cut.
+
+Gated artifacts (asyncapi, openapi, data-contract, feature) are the
+record. If the implementation disagrees with a gated artifact, the
+implementation is wrong — do not edit the artifact to make it pass.
+```
+
+### get_message_schema
+
+```text
+Return one named payload schema — an AsyncAPI message or, failing
+that, an OpenAPI component schema.
+
+Call with no message first to list the names available on a service —
+the response carries names only, no schema bodies. This is the
+cheapest schema accessor for the caller; prefer it over get_artifact
+whenever you only need a shape.
+```
+
+### get_acceptance_criteria
+
+```text
+Return Gherkin acceptance criteria for a service — narrowly.
+
+Start with names_only=true to see the scenario index, then fetch one
+scenario (scenario="substring of its title"), one file (path=...) or
+the scenarios of one operation (operation="place_order_v4": exactly
+those tagged @operation:<it>; get_operation lists the ids).
+Only omit all filters when you are about to implement the whole service.
+
+A scenario= match comes back in matched[] as {name, gherkin}. A
+scenario inside a Rule also has rule_index: rules[rule_index] is that
+Rule's block (Rule line, description, Background). A scenario stands
+alone only as header + rules[rule_index] + gherkin; the header holds
+the Feature and its Background, never a Rule.
+
+Nothing is sent past max_bytes. With truncated=true, what did not
+fit is flagged instead: header_omitted, gherkin_omitted (name only),
+names_omitted (scenario_count only), unlisted_matches (a count of
+matches not even named). Narrow the call or raise max_bytes.
+
+These are binding acceptance criteria. Implement toward them. If a
+scenario looks wrong, say so and stop rather than adjusting it.
+```
+
+### trace_channel
+
+```text
+Find which services produce and consume a channel address.
+
+Use before changing a message shape: the consumers listed are what
+you will break.
+```
+
+### search_specs
+
+```text
+Search artifact contents (and service manifests) across services.
+
+Ranked: every word of the query counts, camelCase and snake_case are
+split, so 'order placed' finds order_placed_v2 and orders.placed.v2, and
+exact matches lead. Returns matching lines only (each capped at 200
+chars) with a score and, in YAML files, the JSON pointer of the line —
+pass it to get_artifact(section=...). Narrow with kind= (asyncapi,
+openapi, data-contract, feature, doc, manifest) and service=; raise
+limit (max 100) only if truncated is true and you need more.
+```
+
+### get_operation
+
+```text
+Return one OpenAPI operation with its $refs resolved: parameters
+(path-level included), request body and every response, inline.
+
+Address it by operation_id, or by method + path ('POST', '/orders').
+Call with neither to list the service's operations. Cheaper and more
+complete than get_artifact on the paths section.
+```
+
+### get_data_contract
+
+```text
+Read an ODCS data contract as tables and columns rather than YAML.
+
+No path: an index of the service's contracts and their tables. With
+path: that contract's purpose, reader context (instructions, verified
+question/answer pairs, constraints) and tables. With table: one table's
+columns (types, required, enum values, synonyms, quality rules) and
+relationships. The context is gated contract text — follow it when
+answering questions about the data.
+```
+
+### impact
+
+```text
+Who and what a change would reach. Pass exactly one of:
+- message= an AsyncAPI message: its channels, their producers and
+  consumers, the operations that carry it and the scenarios tagged
+  with them (scenarios), every scenario in any service naming it or
+  its channel (features), and the data contracts that record the stream;
+- operation= an operationId or AsyncAPI operation: where it is
+  declared, and exactly the scenarios tagged @operation:<it>;
+- column= '<table>.<column>' in one of the service's data contracts:
+  every ODCS relationship pointing at it, and the scenarios naming it.
+
+Use before changing a contract: what is listed is what you break.
+```
+
+### validate_payload
+
+```text
+Validate a JSON payload against a message schema — an AsyncAPI
+message's payload or, failing that, an OpenAPI component schema —
+with $refs resolved.
+
+Returns valid plus leaf errors (instance path and message). Use it to
+check an example, a fixture or a captured event against the contract
+of record; a failure is a finding about the payload, not the schema.
+```
+
+{/* generated:mcp-descriptions:end - task site:reference */}
 
 ## Run it locally
 
