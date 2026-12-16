@@ -3,8 +3,8 @@
 > **For** whoever decides what sysspec builds next. **When** choosing the
 > next piece of work, or asking whether a proposed change belongs here.
 
-This is a plan, not a record. Nothing below is built unless a release note
-says so. It came out of comparing sysspec with
+This is a plan, not a record: each section's issues say what has been
+built, and [What is left](#what-is-left) lists what has not. It came out of comparing sysspec with
 [template-aws-api](https://github.com/hungovercoders/template-aws-api),
 which solved several of the same problems for one stack, and from the
 question of how a second template (Cloudflare) stays in step with the first.
@@ -130,6 +130,25 @@ undersell the tool. These run beside the work above, not after it.
 4. Section 4, as adopters ask for each part.
 5. Section 5 alongside: the gate (#103) and the embedded viewers (#96)
    first, since they are faults a visitor meets today.
+
+## What is left
+
+Sections 0, 1, 2 and 5 are built, and the stack-neutral half of section 3:
+the outlines (`sysspec outline`), the template protocol and its check
+(`sysspec template check`), and the spec-writing skill (`author-service`).
+What remains needs something outside this repository:
+
+- **Publishing.** The npm packages are far behind the repository. Until
+  they are released, no template can pin sysspec and the tutorial's first
+  command installs an old version.
+- **The templates take the protocol** (#87): `template check --peer` in
+  each template's CI, a `contracts.lock` pin, and one example spec built
+  on every stack. Each is a skeleton change in the template's repository.
+- **Smaller pieces left on open issues**: a diff between two chosen
+  versions of a contract (#99), search results labelled by kind and a
+  channel's history (#98), a recording of the loop on the landing page
+  (#101), a what's-new page for the tool once it has releases (#102), and
+  a render-time budget (#103).
 
 ## Decisions that are the owner's
 

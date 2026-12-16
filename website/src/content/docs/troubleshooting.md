@@ -53,11 +53,13 @@ Three things download once and are cached after:
 `contract:test` against a real implementation has the mock stack's
 containers call your service. On Docker Desktop they reach the host as
 `host.docker.internal`; on native Linux Docker, GitHub runners included,
-that name does not exist unless the compose file maps it. Add to the
-services in `mocks/docker-compose.yml`:
+that name exists only when the compose file maps it. The mock stack the
+CLI ships maps it, from sysspec 0.29.0. A suite scaffolded before that
+has its own copy: add to both services in `mocks/docker-compose.yml`
 
 ```yaml
-    extra_hosts: ["host.docker.internal:host-gateway"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 ```
 
 or pass the host's address on the Docker bridge in `REST_ENDPOINT` and
