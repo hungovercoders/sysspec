@@ -4,6 +4,7 @@ import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import SystemGraph from '../../../components/SystemGraph';
 import GraphLegend from '../../../components/GraphLegend.astro';
 import {
+  allReleases,
   anchor,
   artifactPage,
   artifactUrl,
@@ -192,12 +193,21 @@ sha: ${pin.sha}`}</code></pre>
       </p>
     </>
   ) : (
-    <p>
-      No release tag yet; the first merge to main publishes
-      <code> {service.name}/v{service.version}</code> for implementations to
-      pin. The loop it feeds is on{' '}
-      <a href={withBase('/implementing/')}>Drive an implementation</a>.
-    </p>
+    allReleases.length === 0 ? (
+      // Nothing in this build has a release: said once, on the overview.
+      <p>
+        Not released in this build (<a href={withBase('/#releases')}>why</a>). Once it is, an
+        implementation pins <code>{service.name}/v{service.version}</code>; the loop is on{' '}
+        <a href={withBase('/implementing/')}>Drive an implementation</a>.
+      </p>
+    ) : (
+      <p>
+        No release tag yet; the first merge to main publishes
+        <code> {service.name}/v{service.version}</code> for implementations to
+        pin. The loop it feeds is on{' '}
+        <a href={withBase('/implementing/')}>Drive an implementation</a>.
+      </p>
+    )
   )}
 
   {commands.length > 0 && (
