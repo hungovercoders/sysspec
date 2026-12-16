@@ -23,6 +23,7 @@ commands:
   contract test
   null run --results <file> -- <suite command>
   outline operations|http [--service-dir <dir>] what follows from a service's specs
+  template check [--dir <dir>] [--peer <dir>]   a stack template against the template protocol
 
 in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
@@ -236,6 +237,7 @@ has the whole loop.
 | `verify --base-url <url> [--events-url <ws-url>] -- <suite>` | An implementation: the suite run through the recording proxy, the evidence gate over the run record, the suite against the null service, schemathesis. With `--rest-endpoint` / `--async-endpoint`, the mock examples are replayed against it too. |
 | `proxy --target <url>` | Serves the recording proxy on its own (`--port`, default 9098) until interrupted: point any suite's base URL at it. Every exchange is held to the contract and added to the run record (`--record`, default `.sysspec/run-record.json`). `--service-dir specs/<service>` reads a spec repo's own specs instead of the pinned fetch. |
 | `evidence check` | Reads the run record: fails unless every exchange was valid, every documented response was returned, every published event was seen and every received message was delivered. |
+| `template check [--dir <dir>] [--peer <dir>]` | Holds a stack template, or a repository made from one, to [the template protocol](/template-protocol/): the tasks every template offers, where the specs live, `components.json` and the run record. With `--peer`, the stack-neutral files must be the same in both templates. `--protocol` prints the manifest. |
 | `outline operations` | What the specs decide on their own, as JSON (`--format md` for a table): every operation of the contracts, HTTP, `send` and `receive`, with the scenarios tagged `@operation:<id>` and their sentences. A template turns it into its stack's stubs, a handler per operation and a pending step per sentence; `untagged` lists scenarios that answer for no operation. |
 | `outline http` | One ready-to-send request per HTTP operation in the `.http` format editors and httpYac read: path parameters as file variables, required query and headers, a body sampled from the schema (its example first), `Authorization` where every way in asks for a credential. `--out <file>` writes it; `--out <file> --check` fails when the committed file is not what the contract produces. |
 | `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, then against the null service. |
@@ -435,6 +437,24 @@ flags:
   --out <file>          write here instead of standard output
   --check               fail unless --out is what the specs produce
   --format json|md      operations only (default json)
+```
+
+### sysspec template
+
+```text
+usage: sysspec template check [flags]
+
+  Holds a stack template, or a repository made from one, to the
+  template protocol shipped with this CLI: the tasks every template
+  offers by name, where the specs live, components.json, and the run
+  record a full feature run writes.
+
+flags:
+  --dir <dir>     the template (default .)
+  --peer <dir>    another template: the files the protocol names as
+                  stack-neutral must be the same in both
+  --record        fail when the run record is missing (after a full run)
+  --protocol      print the protocol and stop
 ```
 
 ### sysspec pin

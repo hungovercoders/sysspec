@@ -116,17 +116,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path15) {
-      const ctrl = callVisitor(key, node, visitor, path15);
+    function visit_(key, node, visitor, path16) {
+      const ctrl = callVisitor(key, node, visitor, path16);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path15, ctrl);
-        return visit_(key, ctrl, visitor, path15);
+        replaceNode(key, path16, ctrl);
+        return visit_(key, ctrl, visitor, path16);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path15 = Object.freeze(path15.concat(node));
+          path16 = Object.freeze(path16.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path15);
+            const ci = visit_(i, node.items[i], visitor, path16);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -137,13 +137,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path15 = Object.freeze(path15.concat(node));
-          const ck = visit_("key", node.key, visitor, path15);
+          path16 = Object.freeze(path16.concat(node));
+          const ck = visit_("key", node.key, visitor, path16);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path15);
+          const cv = visit_("value", node.value, visitor, path16);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -164,17 +164,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path15) {
-      const ctrl = await callVisitor(key, node, visitor, path15);
+    async function visitAsync_(key, node, visitor, path16) {
+      const ctrl = await callVisitor(key, node, visitor, path16);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path15, ctrl);
-        return visitAsync_(key, ctrl, visitor, path15);
+        replaceNode(key, path16, ctrl);
+        return visitAsync_(key, ctrl, visitor, path16);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path15 = Object.freeze(path15.concat(node));
+          path16 = Object.freeze(path16.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path15);
+            const ci = await visitAsync_(i, node.items[i], visitor, path16);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -185,13 +185,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path15 = Object.freeze(path15.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path15);
+          path16 = Object.freeze(path16.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path16);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path15);
+          const cv = await visitAsync_("value", node.value, visitor, path16);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -218,23 +218,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path15) {
+    function callVisitor(key, node, visitor, path16) {
       if (typeof visitor === "function")
-        return visitor(key, node, path15);
+        return visitor(key, node, path16);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path15);
+        return visitor.Map?.(key, node, path16);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path15);
+        return visitor.Seq?.(key, node, path16);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path15);
+        return visitor.Pair?.(key, node, path16);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path15);
+        return visitor.Scalar?.(key, node, path16);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path15);
+        return visitor.Alias?.(key, node, path16);
       return void 0;
     }
-    function replaceNode(key, path15, node) {
-      const parent = path15[path15.length - 1];
+    function replaceNode(key, path16, node) {
+      const parent = path16[path16.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -844,10 +844,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path15, value) {
+    function collectionFromPath(schema, path16, value) {
       let v = value;
-      for (let i = path15.length - 1; i >= 0; --i) {
-        const k = path15[i];
+      for (let i = path16.length - 1; i >= 0; --i) {
+        const k = path16[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -866,7 +866,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path15) => path15 == null || typeof path15 === "object" && !!path15[Symbol.iterator]().next().done;
+    var isEmptyPath = (path16) => path16 == null || typeof path16 === "object" && !!path16[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -896,11 +896,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path15, value) {
-        if (isEmptyPath(path15))
+      addIn(path16, value) {
+        if (isEmptyPath(path16))
           this.add(value);
         else {
-          const [key, ...rest] = path15;
+          const [key, ...rest] = path16;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -914,8 +914,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path15) {
-        const [key, ...rest] = path15;
+      deleteIn(path16) {
+        const [key, ...rest] = path16;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -929,8 +929,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path15, keepScalar) {
-        const [key, ...rest] = path15;
+      getIn(path16, keepScalar) {
+        const [key, ...rest] = path16;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -948,8 +948,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path15) {
-        const [key, ...rest] = path15;
+      hasIn(path16) {
+        const [key, ...rest] = path16;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -959,8 +959,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path15, value) {
-        const [key, ...rest] = path15;
+      setIn(path16, value) {
+        const [key, ...rest] = path16;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3475,9 +3475,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path15, value) {
+      addIn(path16, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path15, value);
+          this.contents.addIn(path16, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3552,14 +3552,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path15) {
-        if (Collection.isEmptyPath(path15)) {
+      deleteIn(path16) {
+        if (Collection.isEmptyPath(path16)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path15) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path16) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3574,10 +3574,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path15, keepScalar) {
-        if (Collection.isEmptyPath(path15))
+      getIn(path16, keepScalar) {
+        if (Collection.isEmptyPath(path16))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path15, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path16, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path15) {
-        if (Collection.isEmptyPath(path15))
+      hasIn(path16) {
+        if (Collection.isEmptyPath(path16))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path15) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path16) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3608,13 +3608,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path15, value) {
-        if (Collection.isEmptyPath(path15)) {
+      setIn(path16, value) {
+        if (Collection.isEmptyPath(path16)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path15), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path16), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path15, value);
+          this.contents.setIn(path16, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path15) => {
+    visit.itemAtPath = (cst, path16) => {
       let item = cst;
-      for (const [field, index] of path15) {
+      for (const [field, index] of path16) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path15) => {
-      const parent = visit.itemAtPath(cst, path15.slice(0, -1));
-      const field = path15[path15.length - 1][0];
+    visit.parentCollection = (cst, path16) => {
+      const parent = visit.itemAtPath(cst, path16.slice(0, -1));
+      const field = path16[path16.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path15, item, visitor) {
-      let ctrl = visitor(item, path15);
+    function _visit(path16, item, visitor) {
+      let ctrl = visitor(item, path16);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path15.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path16.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path15);
+            ctrl = ctrl(item, path16);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path15) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path16) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7266,7 +7266,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse13(src, reviver, options) {
+    function parse14(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -7307,7 +7307,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse13;
+    exports.parse = parse14;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify4;
@@ -7406,8 +7406,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path15) {
-  const res = run(["git", "show", `${ref}:${path15}`]);
+function blob(ref, path16) {
+  const res = run(["git", "show", `${ref}:${path16}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function mergeBase(base) {
@@ -9826,7 +9826,7 @@ var require_extension = __commonJS({
       if (dest[name] === void 0) dest[name] = [elem];
       else dest[name].push(elem);
     }
-    function parse13(header) {
+    function parse14(header) {
       const offers = /* @__PURE__ */ Object.create(null);
       let params = /* @__PURE__ */ Object.create(null);
       let mustUnescape = false;
@@ -9966,7 +9966,7 @@ var require_extension = __commonJS({
         }).join(", ");
       }).join(", ");
     }
-    module.exports = { format, parse: parse13 };
+    module.exports = { format, parse: parse14 };
   }
 });
 
@@ -10000,7 +10000,7 @@ var require_websocket = __commonJS({
     var {
       EventTarget: { addEventListener, removeEventListener }
     } = require_event_target();
-    var { format, parse: parse13 } = require_extension();
+    var { format, parse: parse14 } = require_extension();
     var { toBuffer } = require_buffer_util();
     var kAborted = /* @__PURE__ */ Symbol("kAborted");
     var protocolVersions = [8, 13];
@@ -10677,7 +10677,7 @@ var require_websocket = __commonJS({
           }
           let extensions;
           try {
-            extensions = parse13(secWebSocketExtensions);
+            extensions = parse14(secWebSocketExtensions);
           } catch (err) {
             const message = "Invalid Sec-WebSocket-Extensions header";
             abortHandshake(websocket, socket, message);
@@ -10969,7 +10969,7 @@ var require_subprotocol = __commonJS({
   "node_modules/ws/lib/subprotocol.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
-    function parse13(header) {
+    function parse14(header) {
       const protocols = /* @__PURE__ */ new Set();
       let start = -1;
       let end = -1;
@@ -11005,7 +11005,7 @@ var require_subprotocol = __commonJS({
       protocols.add(protocol);
       return protocols;
     }
-    module.exports = { parse: parse13 };
+    module.exports = { parse: parse14 };
   }
 });
 
@@ -14668,8 +14668,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path15) {
-      let input = path15;
+    function removeDotSegments(path16) {
+      let input = path16;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -15078,8 +15078,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path15 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path15 && path15 !== "/" ? path15 : void 0;
+        const path16 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path16 && path16 !== "/" ? path16 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -15243,7 +15243,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse13(serialize(uri, options), options);
+        parse14(serialize(uri, options), options);
       }
       return uri;
     }
@@ -15283,8 +15283,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse13(serialize(base, options), options);
-        relative2 = parse13(serialize(relative2, options), options);
+        base = parse14(serialize(base, options), options);
+        relative2 = parse14(serialize(relative2, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative2.scheme) {
@@ -15582,7 +15582,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse13(uri, opts) {
+    function parse14(uri, opts) {
       return parseWithStatus(uri, opts).parsed;
     }
     function normalizeString(uri, opts) {
@@ -15619,7 +15619,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse13
+      parse: parse14
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -20840,7 +20840,7 @@ var require__2 = __commonJS({
 
 // src/cli.ts
 import { realpathSync as realpathSync2 } from "fs";
-import { fileURLToPath as fileURLToPath4 } from "url";
+import { fileURLToPath as fileURLToPath5 } from "url";
 
 // src/args.ts
 init_util();
@@ -21151,10 +21151,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line)) continue;
     const cells = line.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path15 = cells[severity + 2];
+    const path16 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path15) continue;
-    const detail = oldValue ? `${path15} (was ${oldValue})` : path15;
+    if (!path16) continue;
+    const detail = oldValue ? `${path16} (was ${oldValue})` : path16;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -24215,8 +24215,109 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
   return 0;
 }
 
+// src/template-check.ts
+var import_yaml15 = __toESM(require_dist(), 1);
+init_util();
+import { existsSync as existsSync4, readFileSync as readFileSync17 } from "fs";
+import path15 from "path";
+import { fileURLToPath as fileURLToPath4 } from "url";
+function protocolFile() {
+  return path15.join(path15.dirname(fileURLToPath4(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
+}
+var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync17(file, "utf-8"));
+function templateProblems(opts) {
+  const protocol = opts.protocol ?? readProtocol();
+  const problems = [];
+  const at = (rel) => path15.join(opts.dir, rel);
+  for (const [rel, why] of Object.entries(protocol.layout)) {
+    if (!existsSync4(at(rel))) problems.push(`${rel} is missing - ${why}`);
+  }
+  if (existsSync4(at("Taskfile.yml"))) {
+    let tasks = {};
+    try {
+      tasks = (0, import_yaml15.parse)(readFileSync17(at("Taskfile.yml"), "utf-8"))?.tasks ?? {};
+    } catch (e) {
+      problems.push(`Taskfile.yml does not parse: ${e.message.split("\n")[0]}`);
+    }
+    for (const [name, { means }] of Object.entries(protocol.tasks)) {
+      if (!(name in tasks)) problems.push(`task ${name} is missing or renamed - ${means}`);
+      else if (!String(tasks[name]?.desc ?? "").trim()) problems.push(`task ${name} has no desc - a task says what it is for`);
+    }
+  }
+  const componentsFile = at(protocol.components.file);
+  if (existsSync4(componentsFile)) {
+    try {
+      const components = JSON.parse(readFileSync17(componentsFile, "utf-8")).components;
+      if (!components || typeof components !== "object" || Array.isArray(components)) {
+        problems.push(`${protocol.components.file} has no 'components' object`);
+      } else {
+        for (const [name, c] of Object.entries(components)) {
+          for (const key of protocol.components.each) {
+            if (!c?.[key]) problems.push(`${protocol.components.file}: component ${name} has no ${key}`);
+          }
+          if (!protocol.components.oneOf.some((key) => c?.[key])) {
+            problems.push(
+              `${protocol.components.file}: component ${name} owns nothing - it needs ${protocol.components.oneOf.join(" or ")}`
+            );
+          }
+        }
+      }
+    } catch (e) {
+      problems.push(`${protocol.components.file} is not JSON: ${e.message}`);
+    }
+  }
+  const recordFile = at(protocol.runRecord.file);
+  if (existsSync4(recordFile)) {
+    try {
+      const record = JSON.parse(readFileSync17(recordFile, "utf-8"));
+      const pattern = new RegExp(protocol.runRecord.pattern);
+      if (!Array.isArray(record)) problems.push(`${protocol.runRecord.file} is not ${protocol.runRecord.format}`);
+      else {
+        const bad = record.filter((entry) => typeof entry !== "string" || !pattern.test(entry));
+        if (bad.length) {
+          problems.push(
+            `${protocol.runRecord.file}: ${bad.length} entr${bad.length === 1 ? "y is" : "ies are"} not '<operationId> <status>', first ${JSON.stringify(bad[0])}`
+          );
+        }
+      }
+    } catch (e) {
+      problems.push(`${protocol.runRecord.file} is not JSON: ${e.message}`);
+    }
+  } else if (opts.record) {
+    problems.push(`${protocol.runRecord.file} is missing - a full feature run writes it`);
+  }
+  if (opts.peer) {
+    if (!existsSync4(opts.peer)) throw new Exit(`sysspec template check: no such peer directory ${opts.peer}`);
+    for (const rel of protocol.shared.files) {
+      const mine = at(rel);
+      const theirs = path15.join(opts.peer, rel);
+      if (!existsSync4(mine) && !existsSync4(theirs)) continue;
+      if (!existsSync4(mine) || !existsSync4(theirs)) {
+        problems.push(`${rel} is stack-neutral, and only ${existsSync4(mine) ? opts.dir : opts.peer} has it`);
+      } else if (!readFileSync17(mine).equals(readFileSync17(theirs))) {
+        problems.push(`${rel} is stack-neutral, and differs from ${path15.join(opts.peer, rel)}`);
+      }
+    }
+  }
+  return problems;
+}
+function runTemplateCheck(opts) {
+  if (!existsSync4(opts.dir)) throw new Exit(`sysspec template check: no such directory ${opts.dir}`);
+  const protocol = opts.protocol ?? readProtocol();
+  const problems = templateProblems({ ...opts, protocol });
+  if (problems.length) {
+    console.error(`template check failed - ${opts.dir} does not meet template protocol ${protocol.protocol}`);
+    for (const p of problems) console.error(`  - ${p}`);
+    return 1;
+  }
+  console.log(
+    `template check ok: ${opts.dir} meets template protocol ${protocol.protocol} - ${Object.keys(protocol.tasks).length} tasks` + (opts.peer ? `, ${protocol.shared.files.length} stack-neutral files the same as ${opts.peer}` : "")
+  );
+  return 0;
+}
+
 // src/surface.ts
-import { readFileSync as readFileSync17 } from "fs";
+import { readFileSync as readFileSync18 } from "fs";
 
 // node_modules/smol-toml/dist/date.js
 var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[T ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|[-+]\d{2}:\d{2})?$/i;
@@ -24796,7 +24897,7 @@ function peekTable(key, table, meta, type) {
   }
   return [k, t, state.c];
 }
-function parse12(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
+function parse13(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
   let ctx = { s: toml, p: 0, d: maxDepth };
   let res = {};
   let meta = {};
@@ -24867,7 +24968,7 @@ function parse12(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
 init_util();
 function versionOf(text, versionFile, key) {
   if (text === null) return null;
-  let doc = versionFile.endsWith(".toml") ? parse12(text) : JSON.parse(text);
+  let doc = versionFile.endsWith(".toml") ? parse13(text) : JSON.parse(text);
   for (const part of key.split(".")) doc = doc?.[part];
   return typeof doc === "string" || typeof doc === "number" ? String(doc) : null;
 }
@@ -24883,7 +24984,7 @@ function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   }
   const baseText = blob(mb, versionFile);
   const before = versionOf(baseText, versionFile, jsonKey);
-  const now = versionOf(readFileSync17(versionFile, "utf-8"), versionFile, jsonKey);
+  const now = versionOf(readFileSync18(versionFile, "utf-8"), versionFile, jsonKey);
   if (now === null) {
     console.error(`${versionFile} has no version string at '${jsonKey}'`);
     return 1;
@@ -24932,6 +25033,7 @@ commands:
   contract test
   null run --results <file> -- <suite command>
   outline operations|http [--service-dir <dir>] what follows from a service's specs
+  template check [--dir <dir>] [--peer <dir>]   a stack template against the template protocol
 
 in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
@@ -25131,6 +25233,19 @@ flags:
   --out <file>          write here instead of standard output
   --check               fail unless --out is what the specs produce
   --format json|md      operations only (default json)`,
+  template: `usage: sysspec template check [flags]
+
+  Holds a stack template, or a repository made from one, to the
+  template protocol shipped with this CLI: the tasks every template
+  offers by name, where the specs live, components.json, and the run
+  record a full feature run writes.
+
+flags:
+  --dir <dir>     the template (default .)
+  --peer <dir>    another template: the files the protocol names as
+                  stack-neutral must be the same in both
+  --record        fail when the run record is missing (after a full run)
+  --protocol      print the protocol and stop`,
   evidence: `usage: sysspec evidence check [flags]
 
   Reads a run record: fails unless every exchange was valid, every
@@ -25354,6 +25469,14 @@ async function main(argv = process.argv.slice(2)) {
       suite: tail
     });
   }
+  if (command === "template" && sub === "check") {
+    args.only("dir", "peer", "record", "protocol");
+    if (args.bool("protocol")) {
+      process.stdout.write(JSON.stringify(readProtocol(), null, 2) + "\n");
+      return 0;
+    }
+    return runTemplateCheck({ dir: args.get("dir", "."), peer: args.get("peer") ?? null, record: args.bool("record") });
+  }
   if (command === "outline") {
     args.only("service-dir", "lock", "dir", "out", "check", "format");
     return runOutline(
@@ -25408,7 +25531,7 @@ function isEntry() {
   const entry = process.argv[1];
   if (!entry) return false;
   try {
-    return realpathSync2(entry) === realpathSync2(fileURLToPath4(import.meta.url));
+    return realpathSync2(entry) === realpathSync2(fileURLToPath5(import.meta.url));
   } catch {
     return false;
   }

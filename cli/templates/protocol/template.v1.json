@@ -1,0 +1,121 @@
+{
+  "$comment": "The template protocol: what every stack template of an API offers, whatever it is built on. 'sysspec template check' holds a template, or a repository made from one, to it. Derived from what template-aws-api and template-cloudflare-api already share; a change here is a new protocol version, and a breaking one a new file beside this.",
+  "protocol": "1.0.0",
+  "tasks": {
+    "install": {
+      "means": "Install what the repository needs"
+    },
+    "ci": {
+      "means": "Every gate, in order: the definition of done"
+    },
+    "check": {
+      "means": "The fast gates for the repository's stage; nothing started, nothing downloaded"
+    },
+    "dev": {
+      "means": "Run the API locally and keep it up"
+    },
+    "mock": {
+      "means": "Serve a mock of the contract before anything is implemented"
+    },
+    "generate": {
+      "means": "Write what follows from the contracts: types, validators, the route table"
+    },
+    "scaffold": {
+      "means": "A stub for every operation without a file, a pending step for every unbound sentence"
+    },
+    "features": {
+      "means": "The feature files, strict, against the built API; every response held to the contract"
+    },
+    "acceptance": {
+      "means": "Features, that they reach every documented response, then fuzz"
+    },
+    "deploy": {
+      "means": "Build and deploy the stack"
+    },
+    "destroy": {
+      "means": "Remove the deployed stack"
+    },
+    "spec:check": {
+      "means": "The contract is valid and every operation has a tagged scenario"
+    },
+    "spec:lint": {
+      "means": "Every contract meets the house rules and the API's own"
+    },
+    "spec:compat": {
+      "means": "Changes since the last published contract are listed and versioned"
+    },
+    "steps:check": {
+      "means": "Every step definition is used by a sentence in the feature files"
+    },
+    "responses:check": {
+      "means": "Every documented response was returned to a scenario in the last full run"
+    },
+    "slo:check": {
+      "means": "Each SLO is valid OpenSLO and one the template can measure"
+    },
+    "http:generate": {
+      "means": "Write a ready-to-send request for every operation"
+    },
+    "http:check": {
+      "means": "The committed requests match the contract"
+    },
+    "readme:check": {
+      "means": "The README's API section matches the contract"
+    },
+    "skeleton:check": {
+      "means": "No skeleton file differs from skeleton.lock"
+    },
+    "skills:check": {
+      "means": "Every listed skill is present, unedited and at its pinned commit"
+    },
+    "component:list": {
+      "means": "The optional components, and whether this repository has each"
+    },
+    "component:add": {
+      "means": "Bring back a removed component from the template"
+    },
+    "component:remove": {
+      "means": "Remove an optional component this API does not need"
+    }
+  },
+  "layout": {
+    "Taskfile.yml": "every command is a task",
+    "AGENTS.md": "the instructions for every coding agent",
+    "specs/contracts/": "a contract per live major: <kind>.v<N>.yaml",
+    "specs/features/": "the behaviour, in Gherkin, each operation tagged @operation:<id>",
+    "components.json": "the optional components: what may be left out on purpose",
+    "skeleton.lock": "the files that are the same for every API",
+    "skills.json": "the skills the repository carries"
+  },
+  "components": {
+    "file": "components.json",
+    "each": [
+      "title"
+    ],
+    "oneOf": [
+      "files",
+      "gates"
+    ]
+  },
+  "runRecord": {
+    "file": ".local/responses-answered.json",
+    "format": "a JSON array of strings, each '<operationId> <status>': a response the last full feature run was answered with",
+    "pattern": "^[A-Za-z][A-Za-z0-9_]* [1-5][0-9]{2}$"
+  },
+  "shared": {
+    "$comment": "Files that are the same on every stack: with --peer, a difference between two templates is drift.",
+    "files": [
+      "scripts/adopt.ts",
+      "scripts/components.ts",
+      "scripts/consume.ts",
+      "scripts/docs-check.ts",
+      "scripts/rulesets.ts",
+      "scripts/sample.ts",
+      "scripts/scaffold.ts",
+      "scripts/spec-baseline.ts",
+      "scripts/spec-compat.ts",
+      "scripts/steps-check.ts",
+      "rules/asyncapi.yaml"
+    ]
+  }
+}

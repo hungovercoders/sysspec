@@ -24,6 +24,7 @@ import { runOutline } from "./outline.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
 import { ownVersion, runInit } from "./scaffold.js";
 import { runSiteCheck } from "./site-check.js";
+import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
 import { defaultBase, envFlag, Exit } from "./util.js";
 import * as versioning from "./versioning.js";
@@ -41,6 +42,7 @@ commands:
   contract test
   null run --results <file> -- <suite command>
   outline operations|http [--service-dir <dir>] what follows from a service's specs
+  template check [--dir <dir>] [--peer <dir>]   a stack template against the template protocol
 
 in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
@@ -241,6 +243,19 @@ flags:
   --out <file>          write here instead of standard output
   --check               fail unless --out is what the specs produce
   --format json|md      operations only (default json)`,
+  template: `usage: sysspec template check [flags]
+
+  Holds a stack template, or a repository made from one, to the
+  template protocol shipped with this CLI: the tasks every template
+  offers by name, where the specs live, components.json, and the run
+  record a full feature run writes.
+
+flags:
+  --dir <dir>     the template (default .)
+  --peer <dir>    another template: the files the protocol names as
+                  stack-neutral must be the same in both
+  --record        fail when the run record is missing (after a full run)
+  --protocol      print the protocol and stop`,
   evidence: `usage: sysspec evidence check [flags]
 
   Reads a run record: fails unless every exchange was valid, every
@@ -469,6 +484,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       composeFile: args.get("compose-file"),
       suite: tail,
     });
+  }
+  if (command === "template" && sub === "check") {
+    args.only("dir", "peer", "record", "protocol");
+    if (args.bool("protocol")) {
+      process.stdout.write(JSON.stringify(readProtocol(), null, 2) + "\n");
+      return 0;
+    }
+    return runTemplateCheck({ dir: args.get("dir", ".")!, peer: args.get("peer") ?? null, record: args.bool("record") });
   }
   if (command === "outline") {
     args.only("service-dir", "lock", "dir", "out", "check", "format");

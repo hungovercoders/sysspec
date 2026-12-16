@@ -68,6 +68,7 @@ export default defineConfig({
           items: [
             { label: 'Implement or consume a service', link: '/implement-and-consume/' },
             { label: 'contracts.lock & .contracts/', link: '/contracts-lock/' },
+            { label: 'The template protocol', link: '/template-protocol/' },
           ],
         },
         {
