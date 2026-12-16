@@ -19191,6 +19191,24 @@ function elements(kind, text) {
   }
   return out;
 }
+function channelFields(text) {
+  let doc;
+  try {
+    doc = (0, import_yaml8.parse)(text) ?? {};
+  } catch {
+    return {};
+  }
+  const out = {};
+  for (const channel of Object.values(doc.channels ?? {})) {
+    if (!channel?.address) continue;
+    const fields = /* @__PURE__ */ new Set();
+    for (const message of Object.values(channel.messages ?? {})) {
+      for (const p of properties(doc, deref(doc, message)?.payload)) fields.add(p);
+    }
+    out[String(channel.address)] = [...fields].sort((x, y) => x.localeCompare(y));
+  }
+  return out;
+}
 function diffElements(kind, before, now) {
   const a = before === null ? /* @__PURE__ */ new Set() : elements(kind, before);
   const b = elements(kind, now);
@@ -19723,6 +19741,7 @@ function releaseChanges(name, older, tag) {
 }
 function snapshot(kind, text) {
   const out = { elements: [...elements(kind, text)].sort((x, y) => x.localeCompare(y)) };
+  if (kind === "asyncapi") out.channels = channelFields(text);
   if (kind === "feature") {
     out.digests = Object.fromEntries(
       [...scenarios(text)].filter(([name]) => name !== "Background").map(([name, sc]) => [name, createHash("sha1").update(sc.body).digest("hex").slice(0, 10)])

@@ -40,7 +40,7 @@ import {
   surfaceIndex,
 } from "./docs-gen.js";
 import { scenarios as scenarioTags } from "./features.js";
-import { diffElements, elements, levelOfChange } from "./release-diff.js";
+import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
@@ -477,6 +477,7 @@ function releaseChanges(name: string, older: string | null, tag: string): Dict[]
  * changed its meaning shows as changed. */
 export function snapshot(kind: string, text: string): Dict {
   const out: Dict = { elements: [...elements(kind, text)].sort((x, y) => x.localeCompare(y)) };
+  if (kind === "asyncapi") out.channels = channelFields(text);
   if (kind === "feature") {
     out.digests = Object.fromEntries(
       [...scenarioTags(text)]
