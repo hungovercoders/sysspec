@@ -20,6 +20,8 @@ below are the agent-specific sharp edges.
   tools tell you which artifacts are gated and who consumes what.
 - **Skills define the deeper processes.** `skills/sysspec/SKILL.md` covers
   the authoring conventions and how to work against specs.
+  `skills/author-service/SKILL.md` covers writing and changing a service's
+  specs with their owner: ask, propose, confirm, never invent.
   `skills/implement-service/SKILL.md` covers building a real implementation
   of a service, from contracts.lock pinning through the verification loop
   to staying in sync. `skills/consume-service/SKILL.md` covers building a

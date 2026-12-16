@@ -30,7 +30,7 @@ The repo holds three things.
    and to datacontract-cli, fetched on demand by uvx.
 2. **The distribution.** Reusable GitHub workflows
    (`.github/workflows/sysspec-*.yml`) and a Claude Code plugin carrying
-   the MCP tools and the three skills.
+   the MCP tools and the four skills.
 3. **The living example.** **sysspec demo** is the `orders`/`payments`
    spec suite that `specs/system.yaml` names, and it doubles as the
    toolkit's regression suite, so every toolkit change has to keep it
@@ -173,7 +173,8 @@ sysspec/
 ├── mcp/                      sysspec-mcp: the MCP server (stdio + HTTP,
 │                             Dockerfile, optional Cloudflare adapter), npm
 ├── .github/workflows/        sysspec-*.yml reusable; thin local callers
-├── skills/                   sysspec, implement-service, consume-service
+├── skills/                   sysspec, author-service, implement-service,
+│                             consume-service
 ├── .claude-plugin/           plugin + marketplace manifests
 ├── .mcp.json                 plugin root, wires server + specs
 ├── mocks/                    Microcks stack + per-service example files
