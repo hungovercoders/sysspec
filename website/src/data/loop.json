@@ -1,0 +1,32 @@
+{
+  "steps": [
+    {
+      "title": "Change a contract",
+      "note": "A field is added to an event. Nothing says yet what it is for.",
+      "file": "specs/greeter/contracts/asyncapi.v1.yaml",
+      "lang": "yaml",
+      "shown": "  greeted_at: { type: string, format: date-time }\n+ language: { type: string }"
+    },
+    {
+      "title": "The gate goes red",
+      "note": "Shape has arrived without behaviour, so the change cannot merge.",
+      "command": "task check:intent",
+      "exit": 1,
+      "output": "intent ok: specs/greeter/contracts/asyncapi.v1.yaml adds 'data', named in features\n\nSchema additions with no stated behaviour:\n  greeter: new schema element 'language' (contracts/asyncapi.v1.yaml) is not mentioned in specs/greeter/features/*.feature - state the behaviour in a scenario (and bump the feature artifact version)\n\nEvery added element must be named in the service's features. There is no escape hatch: if it is not worth a scenario, it is not worth adding to the contract.\n\nWhat this gate checks and how to fix it: https://sysspec.dev/gates/check-intent/"
+    },
+    {
+      "title": "State the behaviour",
+      "note": "A scenario says when the field appears. Now it has a reason.",
+      "file": "specs/greeter/features/greet.feature",
+      "lang": "gherkin",
+      "shown": "+ @operation:publish_greeter_greeted_v1\n+ Scenario: A greeting may say which language it was given in\n+   When the name \"Ada\" is greeted in \"cy\"\n+   Then the data of the \"greeter_greeted_v1\" event carries language \"cy\""
+    },
+    {
+      "title": "Green, and versioned",
+      "note": "The versions the change owes are written for you, and every gate agrees.",
+      "command": "task bump && task check",
+      "exit": 0,
+      "output": "bump: mocks/greeter.events.examples.yaml names Greeter 1.1.0\nbump: specs/greeter/contracts/asyncapi.v1.yaml 1.0.0 -> 1.1.0 (minor)\nbump: specs/greeter/features/greet.feature 1.0.0 -> 1.1.0 (minor)\nbump: greeter 1.0.0 -> 1.1.0 (minor)\n\n3 version(s) bumped in 3 file(s) - check:version and check:compat have the last word\nintent ok: specs/greeter/contracts/asyncapi.v1.yaml adds 'data', named in features\nintent ok: specs/greeter/contracts/asyncapi.v1.yaml adds 'language', named in features\n\n1 changed spec(s) checked for stated intent.\nok: specs/greeter/contracts/asyncapi.v1.yaml 1.0.0 -> 1.1.0\nok: specs/greeter/features/greet.feature 1.0.0 -> 1.1.0\nok: greeter service version 1.0.0 -> 1.1.0\n\n2 gated artifact(s) changed, all versioned correctly.\nadditive ok: specs/greeter/contracts/asyncapi.v1.yaml\nno existing scenario changed: specs/greeter/features/greet.feature\n\n1 classifiable artifact(s) checked for compatibility."
+    }
+  ]
+}

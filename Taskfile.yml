@@ -218,6 +218,16 @@ tasks:
     cmds:
       - node website/scripts/shots.mjs
 
+  site:loop:
+    desc: Run the landing page's loop (change, red gate, scenario, green) against a fresh scaffold and write what it printed (commit the result)
+    cmds:
+      - node website/scripts/loop.mjs
+
+  check:loop:
+    desc: The landing page's loop is what the gates print today
+    cmds:
+      - node website/scripts/loop.mjs --check
+
   site:reference:
     desc: Write the reference pages' generated parts (CLI usage and flags, MCP tools, scaffold tasks) from the tools
     cmds:
@@ -314,6 +324,7 @@ tasks:
       - task: docs:diagrams
       - task: site:build
       - task: check:reference
+      - task: check:loop
       - task: site:check
       - task: docs:big
 

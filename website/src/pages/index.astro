@@ -6,6 +6,7 @@ import { Code } from 'astro:components';
 import Mark from '../components/Mark.astro';
 import '../styles/landing.css';
 import { ask, callText, demoService } from '../lib/demo';
+import loop from '../data/loop.json';
 import { DEMO_MCP_URL, DEMO_SITE_URL, GITHUB_URL, NPM_CLI_URL } from '../lib/links';
 
 // The hero shows the demo suite as it is, read from specs/ at build time.
@@ -17,6 +18,10 @@ const gates = [
   ['check:intent', 'every added element named in a scenario'],
   ['contract:test', 'mocks and implementations held to it'],
 ];
+// The loop is run for real by scripts/loop.mjs (task site:loop), and
+// check:loop fails when what is committed is not what a run prints.
+const red = loop.steps.find((step) => step.exit)!;
+const redLines = red.output!.split('\n').filter((line) => /^Schema additions|^  /.test(line)).join('\n');
 // Every example below is asked of the demo suite when the page is built:
 // the names are the suite's own and the answers are what the tools return.
 const channel = orders.produces[0];
@@ -140,13 +145,90 @@ const icons: Record<string, string> = {
       <article class="ss-duo-card">
         <h3>Deterministic gates</h3>
         <p>The same specs are packaged and consumed by implementations for local and CI testing. They cannot be quietly amended to make failing code pass, because they live and version separately from every implementation.</p>
-        <Code lang="text" code={`$ task check:intent
-Schema additions with no stated behaviour:
-  orders: new schema element 'idempotency-key'
-  is not mentioned in specs/orders/features/*.feature`} />
+        <Code lang="text" code={`$ ${red.command}\n${redLines}`} />
       </article>
     </div>
   </section>
+
+  <section class="ss-section" id="loop">
+    <div class="ss-section-head">
+      <p class="ss-kicker">The loop</p>
+      <h2>Change a spec, watch the gate, fix it</h2>
+      <p class="ss-sub">Four steps, run for real against a freshly scaffolded suite each time this page's data is made. What you read is what the commands printed.</p>
+    </div>
+    <div class="ss-loop" data-loop>
+      <div class="ss-loop-bar">
+      <div class="ss-loop-tabs" role="tablist" aria-label="The steps of the loop">
+        {loop.steps.map((step, i) => (
+          <button type="button" role="tab" id={`ss-loop-tab-${i}`} aria-controls={`ss-loop-panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+            <span class="ss-step-n">0{i + 1}</span> {step.title}
+          </button>
+        ))}
+      </div>
+      <button type="button" class="ss-loop-play" data-play aria-pressed="false">Play</button>
+      </div>
+      {loop.steps.map((step, i) => (
+        <div class="ss-loop-panel" role="tabpanel" id={`ss-loop-panel-${i}`} aria-labelledby={`ss-loop-tab-${i}`} data-state={step.exit === undefined ? 'edit' : step.exit === 0 ? 'green' : 'red'}>
+          <p class="ss-loop-note">
+            {step.exit !== undefined && <span class={`ss-loop-exit ss-loop-exit--${step.exit === 0 ? 'ok' : 'bad'}`}>{step.exit === 0 ? 'passes' : `fails, exit ${step.exit}`}</span>}
+            {step.note}
+          </p>
+          {step.file ? (
+            <>
+              <p class="ss-loop-file"><code>{step.file}</code></p>
+              <Code lang="diff" code={step.shown!} />
+            </>
+          ) : (
+            <Code lang="text" code={`$ ${step.command}\n${step.output}`} />
+          )}
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <script>
+    for (const root of document.querySelectorAll<HTMLElement>('[data-loop]')) {
+      const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+      const play = root.querySelector<HTMLButtonElement>('[data-play]')!;
+      let at = 0;
+      let timer: number | undefined;
+      const show = (i: number, focus = false) => {
+        at = (i + tabs.length) % tabs.length;
+        tabs.forEach((tab, n) => {
+          tab.setAttribute('aria-selected', String(n === at));
+          tab.tabIndex = n === at ? 0 : -1;
+        });
+        panels.forEach((panel, n) => (panel.hidden = n !== at));
+        if (focus) tabs[at].focus();
+      };
+      const stop = () => {
+        window.clearInterval(timer);
+        timer = undefined;
+        play.setAttribute('aria-pressed', 'false');
+        play.textContent = 'Play';
+      };
+      root.classList.add('ss-loop--live');
+      show(0);
+      tabs.forEach((tab, n) => {
+        tab.addEventListener('click', () => (stop(), show(n)));
+        tab.addEventListener('keydown', (event) => {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            stop();
+            show(at + (event.key === 'ArrowRight' ? 1 : -1), true);
+          }
+        });
+      });
+      play.addEventListener('click', () => {
+        if (timer) return stop();
+        play.setAttribute('aria-pressed', 'true');
+        play.textContent = 'Pause';
+        show(at === tabs.length - 1 ? 0 : at);
+        timer = window.setInterval(() => (at === tabs.length - 1 ? stop() : show(at + 1)), 4000);
+      });
+    }
+  </script>
 
   <section class="ss-section">
     <div class="ss-section-head">

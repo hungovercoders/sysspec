@@ -49,6 +49,7 @@ in order:
 | `docs:diagrams` | every mermaid diagram in the generated site parses (mermaid-cli, headless Chromium) |
 | `site:build` | the sysspec website (`website/`, the tool's own docs) builds |
 | `site:check` | both built sites hold up in a browser: every internal link and anchor resolves, no page scrolls sideways at 390, 768 or 1440 wide, no console error, no request to a host other than the site's own, no page fetching more than its weight budget (1500 KB as served, `--budget-kb`), and no serious accessibility violation (axe, WCAG 2 A and AA) in either theme |
+| `check:loop` | the landing page's loop (change a contract, red `check:intent`, a scenario, green) is run against a fresh scaffold and must print what `website/src/data/loop.json` holds; `task site:loop` writes it again |
 | `docs:big` | the catalog built from a generated suite of 24 services across five domains (`cli/test/fixtures/big-suite.mjs`) builds with every link resolving (`FULL=1` runs the whole site check over it, which takes minutes): what the graph, the indexes and the sidebar are held to beyond the two-service demo. `node cli/test/fixtures/big-suite.mjs <dir> [n]` writes the suite to design against |
 | `check:commits` | conventional commit messages |
 | `check:compat` | breaking contract changes carry major bumps on both artifact and service, checked with oasdiff for OpenAPI, structurally for AsyncAPI, and `datacontract breaking` for ODCS; a feature file whose existing scenario changed or went takes at least a minor, and the gate names the scenario and its operations |
