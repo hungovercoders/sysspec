@@ -242,6 +242,25 @@ async function browserProblems(tools: Tools, origin: string, pages: string[]): P
             }
           }
           if (full) {
+            // Work a page puts off is often put off twice: a code block
+            // hears of its size on a rendered frame, waits a quarter second,
+            // then waits for an idle moment before it takes keyboard focus.
+            // So the page is walked through the same steps before it is
+            // judged: frames, the pause, then an idle callback of our own,
+            // which is queued behind the page's and so runs after it.
+            await page.evaluate(
+              () =>
+                new Promise<void>((resolve) => {
+                  const frame = (fn: () => void) => requestAnimationFrame(() => fn());
+                  const idle = (fn: () => void) =>
+                    (window as any).requestIdleCallback
+                      ? (window as any).requestIdleCallback(fn, { timeout: 3000 })
+                      : setTimeout(fn, 1);
+                  frame(() => frame(() => setTimeout(() => idle(() => frame(resolve)), 350)));
+                  // A page that never settles is judged as it is.
+                  setTimeout(resolve, 5000);
+                }),
+            );
             await page.addScriptTag({ content: tools.axeSource });
             const violations: any[] = await page.evaluate(async () => {
               const result = await (window as any).axe.run(document, {

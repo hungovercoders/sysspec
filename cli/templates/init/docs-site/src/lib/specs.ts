@@ -450,3 +450,44 @@ export const consumersOf = (service: Service): Service[] => {
   const names = new Set(service.channels.flatMap((c) => c.consumers));
   return services.filter((s) => names.has(s.name));
 };
+
+/** What the system graph draws, and what its panel and its table say:
+ * one shape for both pages that show it. */
+export const graphServices = services.map((s) => ({
+  name: s.name,
+  title: s.title,
+  domain: s.domain,
+  version: s.version,
+  owner: s.owner ?? null,
+  summary: s.summary ?? '',
+  operations: s.operations.map((o) => ({ op_id: o.op_id, method: o.method, path: o.path })),
+  data_products: s.data_products,
+}));
+
+export const graphChannels = allChannels.map((c) => ({
+  address: c.address,
+  messages: c.messages.map((m) => m.name),
+}));
+
+/** The graph as rows: every arrow it draws, for a reader who cannot use
+ * the drawing. */
+export const graphRows: { from: string; carries: string; to: string; kind: string }[] = [
+  ...services.flatMap((s) =>
+    s.operations.map((o) => ({ from: 'Clients', carries: `${o.method} ${o.path} (${o.op_id})`, to: s.title, kind: 'HTTP' })),
+  ),
+  ...edges.map((e) => ({
+    from: services.find((s) => s.name === e.from)?.title ?? e.from,
+    carries: e.channel,
+    to: services.find((s) => s.name === e.to)?.title ?? e.to,
+    kind: 'Event',
+  })),
+  ...unconsumed.map((u) => ({
+    from: services.find((s) => s.name === u.producer)?.title ?? u.producer,
+    carries: u.channel,
+    to: 'no consumer yet',
+    kind: 'Event',
+  })),
+  ...services.flatMap((s) =>
+    s.data_products.map((d) => ({ from: s.title, carries: 'records', to: d.title, kind: 'Data product' })),
+  ),
+];

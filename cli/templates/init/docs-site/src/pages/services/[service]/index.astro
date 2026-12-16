@@ -9,6 +9,8 @@ import {
   channelHref,
   channelProducers,
   edges,
+  graphChannels,
+  graphServices,
   KIND_LABELS,
   services,
   sortedArtifacts,
@@ -54,14 +56,6 @@ const hasSurface =
   service.consumes.length > 0 ||
   service.operations.length > 0 ||
   service.data_products.length > 0;
-const graphServices = services.map((s) => ({
-  name: s.name,
-  title: s.title,
-  domain: s.domain,
-  version: s.version,
-  operations: s.operations.map((o) => ({ op_id: o.op_id })),
-  data_products: s.data_products,
-}));
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const pin = service.latest_release;
@@ -138,6 +132,8 @@ const headings = [
       <div class="sc-graph"><SystemGraph
         client:only="react"
         services={graphServices}
+        channels={graphChannels}
+    channels={graphChannels}
         edges={edges}
         unconsumed={unconsumed}
         base={base}

@@ -1,0 +1,21 @@
+---
+// The system graph as rows: every arrow it draws, for a reader who cannot
+// use the drawing, and for anybody who wants to search or copy it.
+interface Props {
+  rows: { from: string; carries: string; to: string; kind: string }[];
+}
+const { rows } = Astro.props;
+---
+<details class="sc-graph-table">
+  <summary>The same graph as a table ({rows.length} arrows)</summary>
+  <div class="sc-table-wrap" tabindex="0" role="region" aria-label="The system graph as a table">
+    <table class="sc-table">
+      <thead><tr><th>From</th><th>Carries</th><th>To</th><th>Kind</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr><td>{r.from}</td><td><code>{r.carries}</code></td><td>{r.to}</td><td>{r.kind}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</details>
