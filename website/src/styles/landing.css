@@ -194,3 +194,10 @@
   .ss-btn, .ss-links a, .ss-feature { transition: none; }
   .ss-btn:hover, .ss-links a:hover { transform: none; }
 }
+.ss-shots { display: grid; gap: 1.25rem; }
+/* On a phone the page is the argument, not the index: the capability grid
+   and the list of docs are a tap away in the menu. */
+@media (max-width: 40rem) {
+  .ss-desk { display: none; }
+  .ss-shots .ss-shot + .ss-shot { display: none; }
+}

@@ -32,3 +32,41 @@ export function demoService(name: string): DemoService {
     produces: m.produces ?? [],
   };
 }
+
+/** The demo suite as the MCP tools read it: declared artifacts as text. */
+function demoBundle() {
+  const specs = path.resolve(process.cwd(), '..', 'specs');
+  const read = (file: string) => {
+    try {
+      return readFileSync(file, 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  const services = ['orders', 'payments'].flatMap((dir) => {
+    const manifestYaml = read(path.join(specs, dir, 'service.yaml'));
+    if (manifestYaml === null) return [];
+    const files: Record<string, string> = {};
+    for (const a of parse(manifestYaml).artifacts ?? []) {
+      const body = read(path.join(specs, dir, a.path));
+      if (body !== null) files[a.path] = body;
+    }
+    return [{ dir, manifestYaml, files }];
+  });
+  return { services, systemYaml: read(path.join(specs, 'system.yaml')) };
+}
+
+/** A tool call as the page prints it. */
+export const callText = (tool: string, args: Record<string, unknown>) =>
+  `${tool}(${Object.entries(args).map(([k, v]) => (typeof v === 'string' ? JSON.stringify(v) : `${k}=${v}`)).join(', ')})`;
+
+/** Run one of the MCP tools over the demo suite, as the server would.
+ * The page shows what comes back, so an example cannot outlive the specs:
+ * a call that fails fails the build. */
+export async function ask(tool: string, args: Record<string, unknown>): Promise<any> {
+  // The tools built for a page: sysspec-mcp's browser build, this repo's own.
+  const { createTools } = await import('../../../mcp/dist/browser.mjs');
+  const out = await createTools(demoBundle()).call(tool, args);
+  if (!out.ok) throw new Error(`landing page: ${callText(tool, args)} failed: ${out.error}`);
+  return out.result;
+}
