@@ -108,13 +108,15 @@ flags:
   check   hold a built site to what a build cannot tell you: every
           internal link and anchor resolves; no page scrolls sideways at
           390, 768 or 1440 wide; no console error; no request to a host
-          other than the site's own; no serious accessibility violation
+          other than the site's own; no page fetches more than the
+          budget from its own site; no serious accessibility violation
           (axe, WCAG 2 A and AA) in the light or the dark theme
 
 flags:
-  --dir <dir>     the built site (default site)
-  --base <path>   the path the site is served under (default /)
-  --links-only    the link check alone: no browser is started`,
+  --dir <dir>       the built site (default site)
+  --base <path>     the path the site is served under (default /)
+  --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
+  --links-only      the link check alone: no browser is started`,
   init: `usage: sysspec init <dir> --org <reverse-dns> [flags]
 
 flags:
@@ -354,8 +356,17 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     }
   }
   if (command === "site" && sub === "check") {
-    args.only("dir", "base", "links-only");
-    return runSiteCheck(args.get("dir", "site")!, args.get("base") ?? undefined, args.bool("links-only"));
+    args.only("dir", "base", "links-only", "budget-kb");
+    const budget = args.get("budget-kb");
+    if (budget !== undefined && budget !== null && !/^\d+$/.test(budget)) {
+      throw new Exit("site check: --budget-kb takes a whole number of KB (0 turns the budget off)");
+    }
+    return runSiteCheck(
+      args.get("dir", "site")!,
+      args.get("base") ?? undefined,
+      args.bool("links-only"),
+      budget ? Number(budget) : undefined,
+    );
   }
   if (command === "mocks") {
     if (sub === "watch") {

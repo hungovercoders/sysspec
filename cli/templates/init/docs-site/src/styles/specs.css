@@ -103,7 +103,15 @@
 /* ---------- Tables -------------------------------------------------- */
 .sc-table-wrap {
   overflow-x: auto; border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius);
-  margin: 0.75rem 0 1.25rem; background: var(--ss-surface);
+  margin: 0.75rem 0 1.25rem;
+  /* A table wider than its box says so: a shadow on whichever side has
+     more, which the covers hide once that side is scrolled to its end. */
+  background:
+    linear-gradient(to right, var(--ss-surface) 40%, transparent) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--ss-surface) 40%, transparent) right center / 2.5rem 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--ss-text) 16%, transparent), transparent) left center / 0.75rem 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--ss-text) 16%, transparent), transparent) right center / 0.75rem 100% no-repeat scroll,
+    var(--ss-surface);
 }
 .sl-markdown-content table.sc-table, .sc-table {
   width: 100%; font-size: 0.8125rem; border: none; border-radius: 0; margin: 0;
@@ -387,3 +395,26 @@
 /* Starlight spaces siblings in prose; inside the drawing that pushes the
    edge layer off the nodes it joins. */
 .sl-markdown-content .sc-graph .react-flow :is(div, svg, g, button) { margin-top: 0; }
+
+/* ---------- Print ---------------------------------------------------
+   Contracts get attached to tickets and reviews. On paper a page is its
+   content: no navigation, nothing that only works with a pointer, every
+   folded part open, and a link followed by where it goes. */
+@media print {
+  header.header, .sidebar, nav.sidebar, starlight-menu-button, .right-sidebar-container, mobile-starlight-toc,
+  .pagination-links, footer .sc-footer-links, site-search, starlight-theme-select,
+  .sc-explorer, .sc-graph-bar, .sc-graph .react-flow__controls, .sc-copy, .sc-button { display: none !important; }
+  :root { --sl-content-inline-start: 0 !important; --sl-nav-height: 0px !important; --sl-mobile-toc-height: 0px !important; }
+  body, .page, .main-frame, .main-pane, .content-panel, .sl-container { background: #fff !important; color: #000 !important; }
+  .main-frame { padding: 0 !important; }
+  .main-pane, .sl-container, .content-panel { width: 100% !important; max-width: none !important; margin: 0 !important; }
+  .sl-markdown-content a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
+  details > :not(summary) { display: block !important; }
+  details::details-content { content-visibility: visible; display: block; }
+  .sc-table-wrap, pre, .sc-explorer pre, .sc-worked pre { overflow: visible !important; max-height: none !important; background: none !important; }
+  pre, pre code { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+  table, pre, .sc-worked > li, .sc-graph { break-inside: avoid; }
+  h2, h3, h4 { break-after: avoid; }
+  .sc-table th, .sc-table td { border-bottom: 1px solid #999; }
+  * { box-shadow: none !important; }
+}
