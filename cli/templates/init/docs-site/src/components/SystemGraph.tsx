@@ -55,6 +55,10 @@ interface Info {
 }
 
 const NODE = { width: 176, height: 56 };
+/** The smallest the graph is drawn to fit: below it the names cannot be
+ * read, so a large graph opens on its middle at this size and is panned,
+ * folded or filtered from there. Zooming out further by hand still works. */
+const READABLE = 0.55;
 /** More services than this and the graph starts out simplified. */
 const BUSY = 12;
 const KINDS: [string, string][] = [
@@ -534,7 +538,7 @@ export default function SystemGraph(props: Props) {
   }, [selected, view, info]);
 
   useEffect(() => {
-    const fit = () => flow.current?.fitView({ padding: 0.08, maxZoom: 1.1, duration: 200 });
+    const fit = () => flow.current?.fitView({ padding: 0.08, minZoom: READABLE, maxZoom: 1.1, duration: 200 });
     const timer = window.setTimeout(fit, 30);
     return () => window.clearTimeout(timer);
   }, [view]);
@@ -687,7 +691,7 @@ export default function SystemGraph(props: Props) {
             edgeTypes={edgeTypes}
             colorMode={theme}
             fitView
-            fitViewOptions={{ padding: 0.08, maxZoom: 1.1 }}
+            fitViewOptions={{ padding: 0.08, minZoom: READABLE, maxZoom: 1.1 }}
             minZoom={0.15}
             nodesConnectable={false}
             nodesDraggable={false}
