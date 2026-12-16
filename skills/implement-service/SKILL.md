@@ -174,6 +174,15 @@ state, so seed the example fixtures at startup (idempotently, behind an env
 switch if you like) or the contract test can never pass against a real
 service.
 
+Start from what the specs already decide rather than from a blank file.
+`sysspec outline operations` lists every operation of the pinned contracts
+with the scenarios that answer for it and their sentences: one handler per
+operation and one step definition per distinct sentence is the whole of
+what you owe, so generate those stubs from it in your stack and fill them
+in. `sysspec outline http --out http/contract.http` writes a request per
+HTTP operation to try the running service by hand; hold it with `--check`
+in CI so it never drifts from the contract.
+
 If the service declares service level objectives (`get_service` lists
 them as `slos`; the files are `.contracts/specs/<service>/slos/*.yaml`,
 OpenSLO), they are requirements too: alarm on each objective and report

@@ -96,7 +96,7 @@ export const emptyRecord = (service: string): RunRecord => ({
 
 /** A schema with its local $refs inlined and OpenAPI 3.0's `nullable`
  * spelled as JSON Schema spells it. A cycle is cut where it closes. */
-function inline(doc: Dict, node: unknown, seen: string[] = []): unknown {
+export function inline(doc: Dict, node: unknown, seen: string[] = []): unknown {
   if (Array.isArray(node)) return node.map((n) => inline(doc, n, seen));
   if (typeof node !== "object" || node === null) return node;
   const obj = node as Dict;
