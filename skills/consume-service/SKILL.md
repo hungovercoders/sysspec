@@ -14,9 +14,13 @@ service's name; a consumer may pin more than one.
 ## Phase 0. Locate the contracts and mocks
 
 - **Interactive sessions** use the `sysspec` MCP tools. `get_service(<name>)`
-  gives the surface, `get_acceptance_criteria(<name>)` what the service
-  guarantees, `get_message_schema(<name>, <Message>)` the event shapes, and
-  `trace_channel(<address>)` who else is on a channel.
+  gives the surface, `get_acceptance_criteria(<name>, names_only=true)` the
+  index of what the service guarantees (then the scenarios you depend on,
+  one at a time), `get_operation(<name>, operation_id=...)` one request
+  and its responses, `get_message_schema(<name>, <Message>)` the event shapes, and
+  `trace_channel(<address>)` who else is on a channel. Without the MCP
+  server, read the fetched files under `.contracts/` instead: the same
+  pinned surface.
 - **CI, and anything needing reproducible paths**, pins a released surface
   in `contracts.lock`, exactly as an implementation repo does, with the
   `sysspec` CLI (the npm package, at one pinned version):

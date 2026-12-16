@@ -37,7 +37,7 @@ your running implementation. Nothing in the spec repo changes.
   contracts under `specs/<service>/` in the spec repo, at one released
   version.
 - A **release tag** is cut for each changed service on every merge to the
-  spec repo's main, named `<service>/v<x.y.z>` (e.g. `orders/v3.1.0`).
+  spec repo's main, named `<service>/v<x.y.z>` (e.g. `orders/v4.1.0`).
   These are the only versions you build against.
 - **The lock** is `contracts.lock`, which records the tag and its commit
   sha. It is the single source of truth for which surface this
@@ -155,9 +155,16 @@ A service may keep more than one major of a contract live at once; an
 implementation serves every file that is there.
 
 In interactive sessions, also use the `sysspec` MCP tools to explore.
-`list_services()`, `get_service(orders)`, `get_acceptance_criteria(orders)`,
-`get_message_schema(orders, order_placed_v2)` and `trace_channel(<address>)`
-will tell you what exists and who you would break. Everything you build and
+`list_services()`, `get_service(orders)`,
+`get_acceptance_criteria(orders, names_only=true)` for the scenario index
+(then one scenario at a time), `get_operation(orders, operation_id=...)`
+for a handler's request and responses, `get_message_schema(orders,
+order_placed_v2)` and `trace_channel(<address>)` will tell you what exists
+and who you would break. `validate_payload` checks a fixture or a captured
+event against its schema, and `impact` lists who reads a shape before you
+rely on it. If the MCP server is not available, nothing is lost: the
+fetched files under `.contracts/` are the same pinned surface, so read
+those. Everything you build and
 everything CI runs still resolves against the fetched files, never a
 remembered copy.
 

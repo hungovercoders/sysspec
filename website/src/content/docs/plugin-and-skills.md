@@ -1,6 +1,6 @@
 ---
 title: Claude Code plugin & skills
-description: The MCP tools plus three skills, installable in any Claude Code session.
+description: The MCP tools plus four skills, installable in any Claude Code session.
 ---
 
 The sysspec repo doubles as a Claude Code plugin: the MCP server plus three
@@ -34,7 +34,7 @@ Also on [the MCP server page](/mcp/).
 
 Whichever route, verify with `/mcp` and then `list_services()`.
 
-## The three skills
+## The four skills
 
 The skills are written to be read as documentation and executed as agent
 process: same steps, same commands, whether a human or an agent is driving.
@@ -42,6 +42,7 @@ process: same steps, same commands, whether a human or an agent is driving.
 | Skill | What it drives |
 | --- | --- |
 | [`sysspec`](https://github.com/hungovercoders/sysspec/blob/main/skills/sysspec/SKILL.md) | Working against specs: the gated/ungated distinction, the order of operations across the twelve tools, implementing from Gherkin, and the full [conventions](/conventions/) list. |
+| [`author-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/author-service/SKILL.md) | Writing and changing a service's specs with their owner, on any stack: features first, then contracts, service levels, and the route for a breaking change. Asks, proposes and confirms; never invents a requirement. |
 | [`implement-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/implement-service/SKILL.md) | Building the real thing: a new repo pinning a released `<service>/v<version>` tag in `contracts.lock`, verified end to end with `task contracts:verify`. |
 | [`consume-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/consume-service/SKILL.md) | Building a consumer (a UI, client, or downstream system) against the pinned mocks, before or without the real service existing. |
 
