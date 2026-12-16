@@ -48,3 +48,15 @@ test("docs data copies raw artifacts under public/specs", () => {
   const original = path.join(tmp, "specs", "orders", "contracts", "openapi.v3.yaml");
   expect(readFileSync(copied, "utf-8")).toBe(readFileSync(original, "utf-8"));
 });
+
+test("docs data bundles the declared artifacts as text for the page's tools", () => {
+  const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
+  const orders = bundle.services.find((s: { dir: string }) => s.dir === "orders");
+  expect(orders.manifestYaml).toBe(readFileSync(path.join(tmp, "specs", "orders", "service.yaml"), "utf-8"));
+  expect(orders.files["contracts/openapi.v3.yaml"]).toBe(
+    readFileSync(path.join(tmp, "specs", "orders", "contracts", "openapi.v3.yaml"), "utf-8"),
+  );
+  // Only what a manifest declares is reachable, as with the server.
+  expect(Object.keys(orders.files)).not.toContain("service.yaml");
+  expect(typeof bundle.systemYaml).toBe("string");
+});

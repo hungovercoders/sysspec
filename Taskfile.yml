@@ -110,6 +110,8 @@ tasks:
     cmds:
       - npm run build --silent
       - git diff --exit-code -- dist || { echo "mcp/dist is stale - run 'npm run build' in mcp/ and commit"; exit 1; }
+      # The catalog template runs the tools in the page from a copy of the browser build.
+      - cmp -s dist/browser.mjs ../cli/templates/init/docs-site/src/lib/spec-tools.mjs || { echo "the catalog's spec-tools.mjs differs from mcp/dist/browser.mjs - run 'npm run build' in mcp/ and commit"; exit 1; }
 
   check:branch:
     desc: Branch name must be main, match the Linear convention (user/gri-123-slug), or be an agent branch (claude/slug)

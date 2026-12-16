@@ -1,6 +1,6 @@
 {
   "name": "sysspec",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "System specs first: enforceable system intent (contracts + gherkin) with deterministic gates, generated docs and mocks. The MCP server is the companion package sysspec-mcp.",
   "license": "MIT",
   "repository": {
@@ -18,6 +18,7 @@
     "!**/node_modules",
     "!templates/init/docs-site/.astro",
     "!templates/init/docs-site/src/data/specs.json",
+    "!templates/init/docs-site/src/data/specs-bundle.json",
     "!templates/init/docs-site/public/specs"
   ],
   "engines": {

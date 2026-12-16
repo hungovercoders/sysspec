@@ -1,4 +1,5 @@
 node_modules/
 .astro/
 src/data/specs.json
+src/data/specs-bundle.json
 public/specs/

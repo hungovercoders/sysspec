@@ -1,6 +1,12 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import ToolExplorer from '../components/ToolExplorer.astro';
+import { callText, choices as toolChoices, workedAnswers } from '../lib/ask';
 import { services, system, withBase } from '../lib/specs';
+
+// Answered when the page is built, by the tools an agent would call.
+const worked = await workedAnswers();
+const choices = await toolChoices();
 
 // The plugin and skills live in the sysspec repo, not this spec repo.
 // `sysspec init` substitutes the token; in the sysspec repo itself the
@@ -115,9 +121,45 @@ const tools = [
 
 // "On this page": the sections below, in order.
 const headings = [
-  { depth: 2, slug: 'connect-in-one-line', text: 'Connect in one line' },
+  { depth: 2, slug: 'answered-here', text: 'Answered here' },
+  { depth: 2, slug: 'try-the-tools', text: 'Try the tools' },
+  { depth: 2, slug: 'check-a-payload', text: 'Check a payload' },
+  { depth: 2, slug: 'connect-a-client', text: 'Connect a client' },
   { depth: 2, slug: 'questions-worth-asking', text: 'Questions worth asking' },
   { depth: 2, slug: 'what-answers-and-what-it-will-not-do', text: 'What answers, and what it will not do' },
+];
+
+// The first thing the explorer shows: who is on a channel somebody reads.
+const firstChannel = namedChannel?.address;
+const checkerService = namedChannel?.producer ?? first?.name;
+const name = system.name ?? 'sysspec';
+const local = { command: 'npx', args: ['-y', 'sysspec-mcp'], env: { SPECS_DIR: '/path/to/checkout/specs' } };
+const json = (v: unknown) => JSON.stringify(v, null, 2);
+const clients: { client: string; where: string; text: string }[] = [
+  {
+    client: 'Claude Code',
+    where: 'Run in the repository you work in.',
+    text: hosted
+      ? `claude mcp add ${name} --scope project \\\n  --transport http ${hosted}`
+      : `claude mcp add ${name} --scope project \\\n  --env SPECS_DIR=/path/to/checkout/specs \\\n  -- npx -y sysspec-mcp`,
+  },
+  {
+    client: 'Cursor',
+    where: 'Save as .cursor/mcp.json in the repository.',
+    text: json({ mcpServers: { [name]: hosted ? { url: hosted } : local } }),
+  },
+  {
+    client: 'VS Code',
+    where: 'Save as .vscode/mcp.json in the repository.',
+    text: json({ servers: { [name]: hosted ? { type: 'http', url: hosted } : { type: 'stdio', ...local } } }),
+  },
+  {
+    client: 'Claude Desktop',
+    where: hosted
+      ? 'Add a custom connector in Settings and give it this address.'
+      : 'Add to claude_desktop_config.json (Settings, Developer, Edit config).',
+    text: hosted ? hosted : json({ mcpServers: { [name]: local } }),
+  },
 ];
 ---
 <StarlightPage
@@ -144,40 +186,85 @@ const headings = [
     agree.
   </p>
 
-  <h2 id="connect-in-one-line">Connect in one line</h2>
+  <h2 id="answered-here">Answered here</h2>
+  <p>
+    No client is needed to see it work. These were answered when this page
+    was built, by the same tools an agent calls, over the specs as they
+    stand; each shows the call that answered it.
+  </p>
+  {worked.length === 0 && (
+    <p class="sc-notice">This suite has nothing to ask about yet: the answers appear once a service declares a contract.</p>
+  )}
+  <ul class="sc-worked">
+    {worked.map((w) => (
+      <li>
+        <p class="sc-worked-q">{w.question}</p>
+        {w.answer.map((line) => <p class="sc-worked-a">{line}</p>)}
+        <details>
+          <summary>{w.calls.map((c) => callText(c.tool, c.args)).join(', then ')}</summary>
+          {w.calls.map((c) => (
+            <pre tabindex="0" aria-label={`Result of ${c.tool}`}><code>{c.outcome.ok ? JSON.stringify(c.outcome.result, null, 2) : c.outcome.error}</code></pre>
+          ))}
+        </details>
+      </li>
+    ))}
+  </ul>
+
+  <h2 id="try-the-tools">Try the tools</h2>
+  <p>
+    Pick a tool and choose its arguments from this suite's own services,
+    messages and channels. It runs in the page over the specs this catalog
+    was built from. No model is involved, so the same question always gets
+    the same answer, and it is what an agent would be served.
+  </p>
+  <ToolExplorer id="explore" choices={choices} start={firstChannel ? { address: firstChannel } : {}} />
+
+  <h2 id="check-a-payload">Check a payload</h2>
+  <p>
+    Paste an event or a request body, choose what it is meant to be, and
+    see whether it meets the contract and where it does not. Nothing is
+    sent anywhere: the check runs in the page.
+  </p>
+  <ToolExplorer
+    id="check"
+    only="validate_payload"
+    run="Check"
+    choices={choices}
+    start={checkerService ? { service: checkerService, ...(namedMessage ? { message: namedMessage } : {}) } : {}}
+  />
+
+  <h2 id="connect-a-client">Connect a client</h2>
   {hosted ? (
-    <>
-      <p>
-        These specs are served live at <a href={hosted}>{hosted}</a>. Point
-        a client at that URL, with nothing to install and nothing to clone:
-      </p>
-      <pre><code>{`claude mcp add ${system.name ?? 'sysspec'} --scope project \\
-  --transport http ${hosted}`}</code></pre>
-      <p>
-        Prefer a local process, or working from a checkout of the spec
-        repo? That works too:
-      </p>
-      <pre><code>{`claude mcp add ${system.name ?? 'sysspec'} --scope project \\
-  --env SPECS_DIR=/path/to/checkout/specs \\
-  -- npx -y sysspec-mcp`}</code></pre>
-    </>
+    <p>
+      To ask in your own words, connect an MCP client. These specs are
+      served live at <a href={hosted}>{hosted}</a>, with nothing to
+      install and nothing to clone:
+    </p>
   ) : (
-    <>
-      <p>
-        Point a client at a checkout of the spec repo. The server is
-        read-only and needs nothing but the specs directory:
-      </p>
-      <pre><code>{`claude mcp add ${system.name ?? 'sysspec'} --scope project \\
-  --env SPECS_DIR=/path/to/checkout/specs \\
-  -- npx -y sysspec-mcp`}</code></pre>
-      <p>
-        The same server also runs behind a URL
-        (<code>--transport http</code>), so one deployment can answer for
-        everybody. Record it as <code>mcp:</code> in
-        <code> specs/system.yaml</code> and this page hands readers the
-        endpoint instead of a command.
-      </p>
-    </>
+    <p>
+      To ask in your own words, connect an MCP client to a checkout of the
+      spec repo. The server is read-only and needs nothing but the specs
+      directory. It also runs behind a URL
+      (<code>--transport http</code>); record that as <code>mcp:</code> in
+      <code> specs/system.yaml</code> and this page hands readers the
+      address instead.
+    </p>
+  )}
+  <div class="sc-clients">
+    {clients.map((c, i) => (
+      <details open={i === 0} name="sc-client">
+        <summary>{c.client}</summary>
+        <p class="sc-graph-hint">{c.where}</p>
+        <div class="sc-copyable"><pre tabindex="0" aria-label={`${c.client} setup`}><code>{c.text}</code></pre></div>
+      </details>
+    ))}
+  </div>
+  {hosted && (
+    <p class="sc-graph-hint">
+      Prefer a local process over a checkout? Use
+      <code> npx -y sysspec-mcp</code> with <code>SPECS_DIR</code> set to
+      its <code>specs</code> directory in place of the address.
+    </p>
   )}
   <p class="sc-graph-hint">
     Any MCP client works. In Claude Code, confirm with <code>/mcp</code>
@@ -188,7 +275,7 @@ const headings = [
 
   <h2 id="questions-worth-asking">Questions worth asking</h2>
   <p>
-    Drawn from these specs, so they are answerable right now:
+    Drawn from these specs, so a connected client can answer them right now:
   </p>
 
   {curated.length > 0 && (
@@ -261,3 +348,19 @@ const headings = [
     <a href={withBase('/consuming/')}> consumer</a> loops.
   </p>
 </StarlightPage>
+
+<script>
+  // A copy button on each block a reader is meant to paste somewhere.
+  for (const box of document.querySelectorAll<HTMLElement>('.sc-copyable')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sc-copy';
+    button.textContent = 'Copy';
+    button.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(box.querySelector('pre')?.textContent ?? '');
+      button.textContent = 'Copied';
+      setTimeout(() => (button.textContent = 'Copy'), 1500);
+    });
+    box.append(button);
+  }
+</script>

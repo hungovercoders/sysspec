@@ -53,6 +53,7 @@ const SKIP = new Set([
   "docs-site/node_modules",
   "docs-site/.astro",
   "docs-site/src/data/specs.json",
+  "docs-site/src/data/specs-bundle.json",
   "docs-site/public/specs",
 ]);
 

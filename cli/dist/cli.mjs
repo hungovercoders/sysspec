@@ -19343,6 +19343,7 @@ __export(docs_data_exports, {
   flattenSchema: () => flattenSchema,
   releaseTags: () => releaseTags2,
   runData: () => runData,
+  specsBundle: () => specsBundle,
   structuredSteps: () => structuredSteps,
   systemEntry: () => systemEntry
 });
@@ -19861,6 +19862,27 @@ function collectMermaid(data) {
   }
   return charts;
 }
+function specsBundle(manifests, specsDir) {
+  const text = (file) => {
+    try {
+      return readFileSync9(file, "utf-8");
+    } catch {
+      return null;
+    }
+  };
+  const services = [...manifests].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map((m) => {
+    const root = path7.resolve(specsDir, m.name);
+    const files = {};
+    for (const a of m.artifacts ?? []) {
+      const file = path7.resolve(root, String(a.path));
+      if (!file.startsWith(root + path7.sep)) continue;
+      const body = text(file);
+      if (body !== null) files[String(a.path)] = body;
+    }
+    return { dir: m.name, manifestYaml: text(path7.join(root, "service.yaml")) ?? "", files };
+  });
+  return { services, systemYaml: text(path7.join(specsDir, "system.yaml")) };
+}
 function runData(specsDir, siteDir, mocksDir = "mocks") {
   const manifests = loadManifests(specsDir);
   if (manifests.length === 0) {
@@ -19880,6 +19902,10 @@ function runData(specsDir, siteDir, mocksDir = "mocks") {
       cpSync(source, target, { preserveTimestamps: true });
     }
   }
+  writeFileSync5(
+    path7.join(path7.dirname(dataFile), "specs-bundle.json"),
+    JSON.stringify(specsBundle(manifests, specsDir)) + "\n"
+  );
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;
 }
@@ -23607,6 +23633,7 @@ var SKIP = /* @__PURE__ */ new Set([
   "docs-site/node_modules",
   "docs-site/.astro",
   "docs-site/src/data/specs.json",
+  "docs-site/src/data/specs-bundle.json",
   "docs-site/public/specs"
 ]);
 function templatesRoot() {

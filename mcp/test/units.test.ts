@@ -235,3 +235,29 @@ describe("get_acceptance_criteria budgets", () => {
     expect(f.scenario_count).toBe(5);
   });
 });
+
+describe("the tools in a page (browser.ts)", () => {
+  test("answers over a bundle exactly as the server's functions do", async () => {
+    const { createTools } = await import("../src/browser.js");
+    const { BundledSpecSource } = await import("../src/source/bundle.js");
+    const core = await import("../src/core.js");
+    const bundle = (await import("../src/generated/specs-bundle.json", { with: { type: "json" } })).default as any;
+    const tools = createTools(bundle);
+    const out = await tools.call("trace_channel", { address: "orders.placed.v2" });
+    expect(out).toEqual({
+      ok: true,
+      result: await core.traceChannel(new BundledSpecSource(bundle), "orders.placed.v2"),
+    });
+  });
+
+  test("treats an empty form field as an argument not passed, and reports a refusal", async () => {
+    const { createTools } = await import("../src/browser.js");
+    const bundle = (await import("../src/generated/specs-bundle.json", { with: { type: "json" } })).default as any;
+    const tools = createTools(bundle);
+    const names = await tools.call("get_message_schema", { service: "orders", message: "" });
+    expect(names.ok && (names.result as any).messages.length).toBeGreaterThan(0);
+    const refused = await tools.call("impact", { service: "orders" });
+    expect(refused.ok).toBe(false);
+    expect((await tools.call("nope")).ok).toBe(false);
+  });
+});
