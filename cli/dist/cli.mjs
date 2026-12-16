@@ -9983,7 +9983,7 @@ var require_websocket = __commonJS({
     var http3 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes, createHash } = __require("crypto");
+    var { randomBytes, createHash: createHash2 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -10651,7 +10651,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        const digest = createHash2("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -11020,7 +11020,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http3 = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash } = __require("crypto");
+    var { createHash: createHash2 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -11327,7 +11327,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        const digest = createHash2("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -19347,10 +19347,12 @@ __export(docs_data_exports, {
   flattenSchema: () => flattenSchema,
   releaseTags: () => releaseTags2,
   runData: () => runData,
+  snapshot: () => snapshot,
   specsBundle: () => specsBundle,
   structuredSteps: () => structuredSteps,
   systemEntry: () => systemEntry
 });
+import { createHash } from "crypto";
 import { cpSync, mkdirSync as mkdirSync3, readFileSync as readFileSync9, rmSync as rmSync4, writeFileSync as writeFileSync5 } from "fs";
 import path7 from "path";
 function unfence(lines) {
@@ -19719,25 +19721,54 @@ function releaseChanges(name, older, tag) {
   }
   return out;
 }
+function snapshot(kind, text) {
+  const out = { elements: [...elements(kind, text)].sort((x, y) => x.localeCompare(y)) };
+  if (kind === "feature") {
+    out.digests = Object.fromEntries(
+      [...scenarios(text)].filter(([name]) => name !== "Background").map(([name, sc]) => [name, createHash("sha1").update(sc.body).digest("hex").slice(0, 10)])
+    );
+  }
+  return out;
+}
 function artifactHistories(m) {
   const name = m.name;
   const histories = /* @__PURE__ */ new Map();
+  let previous = [];
   for (const [serviceVersion2, tag] of releaseTags2(name)) {
     let manifest = null;
-    for (const root of ["specs", "catalog"]) {
-      const out = gitLines("show", `${tag}:${root}/${name}/service.yaml`);
+    let root = "specs";
+    for (const candidate of ["specs", "catalog"]) {
+      const out = gitLines("show", `${tag}:${candidate}/${name}/service.yaml`);
       if (out.length) {
         manifest = parseYamlLines(out) ?? {};
+        root = candidate;
         break;
       }
     }
     if (!manifest || Object.keys(manifest).length === 0) continue;
     const date = gitLines("log", "-1", "--format=%cs", tag)[0] ?? null;
-    for (const a of manifest.artifacts ?? []) {
+    const nowArtifacts = manifest.artifacts ?? [];
+    for (const kind of new Set(nowArtifacts.map((a) => a.kind))) {
+      const gone = previous.filter((b) => b.kind === kind && !nowArtifacts.some((n) => n.path === b.path));
+      const arrived = nowArtifacts.filter((n) => n.kind === kind && !previous.some((b) => b.path === n.path));
+      if (gone.length === 1 && arrived.length === 1 && histories.has(gone[0].path)) {
+        histories.set(arrived[0].path, histories.get(gone[0].path));
+        histories.delete(gone[0].path);
+      }
+    }
+    previous = nowArtifacts;
+    for (const a of nowArtifacts) {
       if (!a.version) continue;
       const entries = histories.get(a.path) ?? [];
       if (!entries.length || entries[entries.length - 1].version !== a.version) {
-        entries.push({ version: a.version, date, service_version: serviceVersion2 });
+        const res = a.kind === "doc" ? null : run(["git", "show", `${tag}:${root}/${name}/${a.path}`]);
+        entries.push({
+          version: a.version,
+          date,
+          service_version: serviceVersion2,
+          // What this version held, so any two can be compared in the page.
+          ...res && res.status === 0 ? snapshot(a.kind, res.stdout) : {}
+        });
       }
       histories.set(a.path, entries);
     }
@@ -19785,6 +19816,12 @@ function buildData(manifests, specs2, mocks) {
         history: histories.get(a.path) ?? []
       };
       const source = path7.join(specs2, name, a.path);
+      if (a.kind !== "doc" && entry.history.length && !entry.history.some((r) => r.version === a.version)) {
+        try {
+          entry.unreleased = snapshot(a.kind, readFileSync9(source, "utf-8"));
+        } catch {
+        }
+      }
       if (a.kind === "data-contract") {
         const odcs = readYaml(source);
         entry.odcs = odcs;
