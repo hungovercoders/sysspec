@@ -3,7 +3,7 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import SystemGraph from '../components/SystemGraph';
 import GraphLegend from '../components/GraphLegend.astro';
 import GraphTable from '../components/GraphTable.astro';
-import { services, edges, graphChannels, graphRows, graphServices, system, unconsumed, withBase } from '../lib/specs';
+import { allReleases, services, edges, graphChannels, graphRows, graphServices, system, unconsumed, withBase } from '../lib/specs';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -104,6 +104,14 @@ const headings = [
     <span><strong>{channelCount}</strong> channels</span>
     {lastRelease && <span><strong>{lastRelease}</strong> last release</span>}
   </div>
+
+  {allReleases.length === 0 && (
+    <p id="releases" class="sc-notice">
+      <strong>This build has no releases.</strong> Either nothing has merged to main yet, or the
+      build could not see the release tags (a shallow clone, a preview). Version history, what
+      changed and what to pin appear once a <code>&lt;service&gt;/v&lt;version&gt;</code> tag is visible.
+    </p>
+  )}
 
   <h2 id="services">Services</h2>
   <div class="sc-artifacts">
