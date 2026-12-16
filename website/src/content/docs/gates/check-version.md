@@ -1,0 +1,42 @@
+---
+title: check:version
+description: A gated artifact that changed must bump its version, and its service's.
+---
+
+**Where it runs:** the spec repo, in `task check:fast`, `task check` and `task ci`.
+
+## What it checks
+
+Every gated artifact (a contract, a feature file, an SLO) that differs
+from the base branch has a higher `version` in its service's
+`service.yaml` than it had there, and the service's own `version` is
+higher too. Versions only go up, and an artifact's major bump takes a
+service major. A service with `status: draft` is left alone until it is
+published.
+
+A consumer pins a version. If a contract could change under the same
+version, a pin would mean nothing.
+
+## What red looks like
+
+A field was added to a contract and nothing else was touched:
+
+```text
+Gated artifact drift:
+  specs/greeter/contracts/asyncapi.v1.yaml (asyncapi) changed but version stayed at 1.0.0
+
+Bump the version in service.yaml, or revert. Contracts and feature files are not edited to match implementations.
+```
+
+## How to fix it
+
+Let the tool write the bumps the change owes:
+
+```bash title="in the spec repo"
+task bump
+```
+
+It reads the same diff the gates read: a major where the change is
+breaking, otherwise a minor (`task bump -- --level patch` for a change of
+wording). If the change was not meant, revert it instead. Never lower a
+version or edit the base to get green.

@@ -20,6 +20,7 @@ import { parse, stringify } from "yaml";
 import { asyncapiChanges, removeTmp, writeTmp } from "./compat.js";
 import {
   blob,
+  explain,
   git,
   isDigits,
   mergeBase,
@@ -308,6 +309,7 @@ export function runGate(
         "There is no escape hatch: if it is not worth a scenario, it is " +
         "not worth adding to the contract.",
     );
+    explain("check-intent");
     return 1;
   }
   console.log(`\n${checked} changed spec(s) checked for stated intent.`);

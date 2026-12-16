@@ -82,7 +82,13 @@ export default defineConfig({
         },
         {
           label: 'Run it in CI',
-          items: [{ label: 'Gates and CI', link: '/gates-and-ci/' }],
+          items: [
+            { label: 'Gates and CI', link: '/gates-and-ci/' },
+            { label: 'check:version', link: '/gates/check-version/' },
+            { label: 'check:compat', link: '/gates/check-compat/' },
+            { label: 'check:intent', link: '/gates/check-intent/' },
+            { label: 'lint:manifest', link: '/gates/lint-manifest/' },
+          ],
         },
         {
           label: 'Reference',
