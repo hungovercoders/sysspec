@@ -418,3 +418,11 @@
   .sc-table th, .sc-table td { border-bottom: 1px solid #999; }
   * { box-shadow: none !important; }
 }
+
+/* Breadcrumbs: where a page sits in the system. */
+.sc-crumbs { font-size: 0.8125rem; color: var(--ss-text-2); margin: 0 0 0.75rem; }
+.sc-crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 0.15rem 0.4rem; margin: 0; padding: 0; }
+.sl-markdown-content .sc-crumbs li { margin: 0; }
+.sc-crumbs li + li::before { content: '/'; margin-right: 0.4rem; opacity: 0.6; }
+.sc-crumbs span[aria-current] { color: var(--ss-text); overflow-wrap: anywhere; }
+@media print { .sc-crumbs { display: none; } }

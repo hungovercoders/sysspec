@@ -1,5 +1,6 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import { Code } from 'astro:components';
 import Mermaid from '../../components/Mermaid.astro';
 import SchemaTable from '../../components/SchemaTable.astro';
@@ -53,6 +54,7 @@ const headings = [
   }}
   headings={headings}
 >
+  <Breadcrumbs trail={[{ label: 'Channels', href: '/channels/' }, { label: c.address }]} />
   <p class="sc-page-meta">
     <span>Channel</span>
     <span class="sc-sep">·</span>

@@ -1,5 +1,6 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import SystemGraph from '../../../components/SystemGraph';
 import GraphLegend from '../../../components/GraphLegend.astro';
 import {
@@ -78,6 +79,7 @@ const headings = [
   frontmatter={{ title: service.title, description: service.summary }}
   headings={headings}
 >
+  <Breadcrumbs trail={[...(service.domain ? [{ label: service.domain }] : []), { label: service.title }]} />
   <p class="sc-page-meta">
     <span class="sc-version">v{service.version ?? '—'}</span>
     <span class="sc-sep">·</span>
