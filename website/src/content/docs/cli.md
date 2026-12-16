@@ -22,6 +22,7 @@ commands:
   mocks up|down|load|test|watch
   contract test
   null run --results <file> -- <suite command>
+  outline operations|http [--service-dir <dir>] what follows from a service's specs
 
 in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
@@ -235,6 +236,8 @@ has the whole loop.
 | `verify --base-url <url> [--events-url <ws-url>] -- <suite>` | An implementation: the suite run through the recording proxy, the evidence gate over the run record, the suite against the null service, schemathesis. With `--rest-endpoint` / `--async-endpoint`, the mock examples are replayed against it too. |
 | `proxy --target <url>` | Serves the recording proxy on its own (`--port`, default 9098) until interrupted: point any suite's base URL at it. Every exchange is held to the contract and added to the run record (`--record`, default `.sysspec/run-record.json`). `--service-dir specs/<service>` reads a spec repo's own specs instead of the pinned fetch. |
 | `evidence check` | Reads the run record: fails unless every exchange was valid, every documented response was returned, every published event was seen and every received message was delivered. |
+| `outline operations` | What the specs decide on their own, as JSON (`--format md` for a table): every operation of the contracts, HTTP, `send` and `receive`, with the scenarios tagged `@operation:<id>` and their sentences. A template turns it into its stack's stubs, a handler per operation and a pending step per sentence; `untagged` lists scenarios that answer for no operation. |
+| `outline http` | One ready-to-send request per HTTP operation in the `.http` format editors and httpYac read: path parameters as file variables, required query and headers, a body sampled from the schema (its example first), `Authorization` where every way in asks for a credential. `--out <file>` writes it; `--out <file> --check` fails when the committed file is not what the contract produces. |
 | `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, then against the null service. |
 
 The suite command reads `BASE_URL` and writes cucumber JSON to
@@ -409,6 +412,29 @@ flags:
   --results <file>   cucumber JSON the suite writes (required)
   --port <n>         null service port (default 9099)
   --timeout <s>      suite timeout in seconds (default 300)
+```
+
+### sysspec outline
+
+```text
+usage: sysspec outline operations|http [flags]
+
+  What a service's specs decide without anybody's judgement, for a
+  template or an editor to start from.
+
+  operations  every operation of the contracts (HTTP, send, receive)
+              with the scenarios tagged @operation:<id> and their
+              sentences: the stubs a stack has to grow
+  http        one ready-to-send request per HTTP operation, in the
+              .http format, bodies sampled from the schemas
+
+flags:
+  --service-dir <dir>   the service's specs (default: the pinned fetch)
+  --lock <file>         default contracts.lock
+  --dir <dir>           the fetch (default .contracts)
+  --out <file>          write here instead of standard output
+  --check               fail unless --out is what the specs produce
+  --format json|md      operations only (default json)
 ```
 
 ### sysspec pin

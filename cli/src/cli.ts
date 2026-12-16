@@ -20,6 +20,7 @@ import * as linters from "./lint.js";
 import { runLint as manifestLint } from "./manifest-lint.js";
 import * as mocks from "./mocks.js";
 import { runNull } from "./nullsvc.js";
+import { runOutline } from "./outline.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
 import { ownVersion, runInit } from "./scaffold.js";
 import { runSiteCheck } from "./site-check.js";
@@ -39,6 +40,7 @@ commands:
   mocks up|down|load|test|watch
   contract test
   null run --results <file> -- <suite command>
+  outline operations|http [--service-dir <dir>] what follows from a service's specs
 
 in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
@@ -221,6 +223,24 @@ flags:
   --service-dir <dir>   the service's specs (default: the pinned fetch)
   --lock <file>         default contracts.lock
   --dir <dir>           the fetch (default .contracts)`,
+  outline: `usage: sysspec outline operations|http [flags]
+
+  What a service's specs decide without anybody's judgement, for a
+  template or an editor to start from.
+
+  operations  every operation of the contracts (HTTP, send, receive)
+              with the scenarios tagged @operation:<id> and their
+              sentences: the stubs a stack has to grow
+  http        one ready-to-send request per HTTP operation, in the
+              .http format, bodies sampled from the schemas
+
+flags:
+  --service-dir <dir>   the service's specs (default: the pinned fetch)
+  --lock <file>         default contracts.lock
+  --dir <dir>           the fetch (default .contracts)
+  --out <file>          write here instead of standard output
+  --check               fail unless --out is what the specs produce
+  --format json|md      operations only (default json)`,
   evidence: `usage: sysspec evidence check [flags]
 
   Reads a run record: fails unless every exchange was valid, every
@@ -449,6 +469,18 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       composeFile: args.get("compose-file"),
       suite: tail,
     });
+  }
+  if (command === "outline") {
+    args.only("service-dir", "lock", "dir", "out", "check", "format");
+    return runOutline(
+      sub,
+      contracts.contractDir(
+        args.get("service-dir"),
+        args.get("lock", "contracts.lock")!,
+        args.get("dir", contracts.CONTRACTS_DIR)!,
+      ),
+      { out: args.get("out") ?? null, check: args.bool("check"), format: args.get("format", "json")! },
+    );
   }
   if (command === "proxy" || (command === "evidence" && sub === "check")) {
     args.only("target", "port", "record", "events-url", "service-dir", "lock", "dir");
