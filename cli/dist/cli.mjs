@@ -23823,8 +23823,13 @@ function serve2(dir, base) {
       res.writeHead(404, { "content-type": "text/plain" }).end("not found");
       return;
     }
-    res.writeHead(200, { "content-type": MIME[path13.extname(file)] ?? "application/octet-stream" });
-    res.end(readFileSync15(file));
+    const body = readFileSync15(file);
+    res.writeHead(200, {
+      "content-type": MIME[path13.extname(file)] ?? "application/octet-stream",
+      // Stated, so a page's weight can be added up from what it fetched.
+      "content-length": body.length
+    });
+    res.end(body);
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
@@ -23851,7 +23856,8 @@ function loadTools() {
   if (!pw || !axe) return null;
   return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync15(axe, "utf-8") };
 }
-async function browserProblems(tools, origin, pages) {
+var DEFAULT_BUDGET_KB = 1500;
+async function browserProblems(tools, origin, pages, budgetKb, weights) {
   const problems = [];
   let browser;
   try {
@@ -23880,6 +23886,10 @@ ${String(e).split("\n")[0]}`
             const u = new URL(r.url());
             if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
           });
+          let bytes = 0;
+          page.on("response", (r) => {
+            if (new URL(r.url()).origin === origin) bytes += Number(r.headers()["content-length"] ?? 0);
+          });
           page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
           page.on("console", (m) => {
             if (m.type() === "error") errors.push(m.text().split("\n")[0]);
@@ -23903,6 +23913,13 @@ ${String(e).split("\n")[0]}`
           );
           if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
           if (full && theme === THEMES[0]) {
+            const kb = Math.round(bytes / 1024);
+            weights.set(pagePath, kb);
+            if (budgetKb > 0 && kb > budgetKb) {
+              problems.push(
+                `${pagePath}: weighs ${kb} KB as served, over the budget of ${budgetKb} KB - load less up front, or raise --budget-kb on purpose`
+              );
+            }
             for (const host of [...outside].sort()) {
               problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
             }
@@ -23947,7 +23964,8 @@ ${String(e).split("\n")[0]}`
   }
   return problems;
 }
-async function runSiteCheck(dirArg, baseArg, linksOnly) {
+async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB) {
+  const weights = /* @__PURE__ */ new Map();
   const dir = path13.resolve(dirArg);
   if (!existsSync2(dir) || !statSync5(dir).isDirectory()) {
     throw new Exit(`site check: ${dirArg} is not a built site - build it first`);
@@ -23973,7 +23991,7 @@ async function runSiteCheck(dirArg, baseArg, linksOnly) {
     const server = await serve2(dir, base);
     try {
       const origin = `http://127.0.0.1:${server.address().port}`;
-      problems.push(...await browserProblems(tools, origin, pages));
+      problems.push(...await browserProblems(tools, origin, pages, budgetKb, weights));
     } finally {
       server.close();
     }
@@ -23983,8 +24001,12 @@ async function runSiteCheck(dirArg, baseArg, linksOnly) {
     for (const p of problems) console.error(`  ${p}`);
     return 1;
   }
-  const what = linksOnly ? "every internal link resolves" : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests and accessibility in both themes`;
+  const what = linksOnly ? "every internal link resolves" : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
   console.log(`site check: ${pages.length} page(s) in ${dirArg} - ${what}`);
+  const heaviest = [...weights].sort((a, b) => b[1] - a[1])[0];
+  if (heaviest) {
+    console.log(`site check: heaviest page ${heaviest[0]} at ${heaviest[1]} KB as served (budget ${budgetKb || "off"})`);
+  }
   return 0;
 }
 
@@ -24772,13 +24794,15 @@ flags:
   check   hold a built site to what a build cannot tell you: every
           internal link and anchor resolves; no page scrolls sideways at
           390, 768 or 1440 wide; no console error; no request to a host
-          other than the site's own; no serious accessibility violation
+          other than the site's own; no page fetches more than the
+          budget from its own site; no serious accessibility violation
           (axe, WCAG 2 A and AA) in the light or the dark theme
 
 flags:
-  --dir <dir>     the built site (default site)
-  --base <path>   the path the site is served under (default /)
-  --links-only    the link check alone: no browser is started`,
+  --dir <dir>       the built site (default site)
+  --base <path>     the path the site is served under (default /)
+  --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
+  --links-only      the link check alone: no browser is started`,
   init: `usage: sysspec init <dir> --org <reverse-dns> [flags]
 
 flags:
@@ -25002,8 +25026,17 @@ async function main(argv = process.argv.slice(2)) {
     }
   }
   if (command === "site" && sub === "check") {
-    args.only("dir", "base", "links-only");
-    return runSiteCheck(args.get("dir", "site"), args.get("base") ?? void 0, args.bool("links-only"));
+    args.only("dir", "base", "links-only", "budget-kb");
+    const budget = args.get("budget-kb");
+    if (budget !== void 0 && budget !== null && !/^\d+$/.test(budget)) {
+      throw new Exit("site check: --budget-kb takes a whole number of KB (0 turns the budget off)");
+    }
+    return runSiteCheck(
+      args.get("dir", "site"),
+      args.get("base") ?? void 0,
+      args.bool("links-only"),
+      budget ? Number(budget) : void 0
+    );
   }
   if (command === "mocks") {
     if (sub === "watch") {

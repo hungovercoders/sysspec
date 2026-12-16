@@ -133,8 +133,13 @@ function serve(dir: string, base: string): Promise<http.Server> {
       res.writeHead(404, { "content-type": "text/plain" }).end("not found");
       return;
     }
-    res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
-    res.end(readFileSync(file));
+    const body = readFileSync(file);
+    res.writeHead(200, {
+      "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
+      // Stated, so a page's weight can be added up from what it fetched.
+      "content-length": body.length,
+    });
+    res.end(body);
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
@@ -173,7 +178,18 @@ function loadTools(): Tools | null {
   return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync(axe, "utf-8") };
 }
 
-async function browserProblems(tools: Tools, origin: string, pages: string[]): Promise<string[]> {
+/** What a page may weigh, in KB as served, before the gate objects. The
+ * figure is everything the page fetches from its own site without being
+ * asked: its HTML, styles, scripts, fonts and pictures. */
+export const DEFAULT_BUDGET_KB = 1500;
+
+async function browserProblems(
+  tools: Tools,
+  origin: string,
+  pages: string[],
+  budgetKb: number,
+  weights: Map<string, number>,
+): Promise<string[]> {
   const problems: string[] = [];
   let browser: any;
   try {
@@ -201,6 +217,10 @@ async function browserProblems(tools: Tools, origin: string, pages: string[]): P
           page.on("request", (r: any) => {
             const u = new URL(r.url());
             if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
+          });
+          let bytes = 0;
+          page.on("response", (r: any) => {
+            if (new URL(r.url()).origin === origin) bytes += Number(r.headers()["content-length"] ?? 0);
           });
           page.on("pageerror", (e: any) => errors.push(String(e).split("\n")[0]));
           page.on("console", (m: any) => {
@@ -234,6 +254,13 @@ async function browserProblems(tools: Tools, origin: string, pages: string[]): P
           );
           if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
           if (full && theme === THEMES[0]) {
+            const kb = Math.round(bytes / 1024);
+            weights.set(pagePath, kb);
+            if (budgetKb > 0 && kb > budgetKb) {
+              problems.push(
+                `${pagePath}: weighs ${kb} KB as served, over the budget of ${budgetKb} KB - load less up front, or raise --budget-kb on purpose`,
+              );
+            }
             for (const host of [...outside].sort()) {
               problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
             }
@@ -292,7 +319,13 @@ async function browserProblems(tools: Tools, origin: string, pages: string[]): P
   return problems;
 }
 
-export async function runSiteCheck(dirArg: string, baseArg: string | undefined, linksOnly: boolean): Promise<number> {
+export async function runSiteCheck(
+  dirArg: string,
+  baseArg: string | undefined,
+  linksOnly: boolean,
+  budgetKb = DEFAULT_BUDGET_KB,
+): Promise<number> {
+  const weights = new Map<string, number>();
   const dir = path.resolve(dirArg);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {
     throw new Exit(`site check: ${dirArg} is not a built site - build it first`);
@@ -321,7 +354,7 @@ export async function runSiteCheck(dirArg: string, baseArg: string | undefined, 
     const server = await serve(dir, base);
     try {
       const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-      problems.push(...(await browserProblems(tools, origin, pages)));
+      problems.push(...(await browserProblems(tools, origin, pages, budgetKb, weights)));
     } finally {
       server.close();
     }
@@ -334,7 +367,11 @@ export async function runSiteCheck(dirArg: string, baseArg: string | undefined, 
   }
   const what = linksOnly
     ? "every internal link resolves"
-    : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests and accessibility in both themes`;
+    : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
   console.log(`site check: ${pages.length} page(s) in ${dirArg} - ${what}`);
+  const heaviest = [...weights].sort((a, b) => b[1] - a[1])[0];
+  if (heaviest) {
+    console.log(`site check: heaviest page ${heaviest[0]} at ${heaviest[1]} KB as served (budget ${budgetKb || "off"})`);
+  }
   return 0;
 }

@@ -339,13 +339,15 @@ usage: sysspec site check [flags]
   check   hold a built site to what a build cannot tell you: every
           internal link and anchor resolves; no page scrolls sideways at
           390, 768 or 1440 wide; no console error; no request to a host
-          other than the site's own; no serious accessibility violation
+          other than the site's own; no page fetches more than the
+          budget from its own site; no serious accessibility violation
           (axe, WCAG 2 A and AA) in the light or the dark theme
 
 flags:
-  --dir <dir>     the built site (default site)
-  --base <path>   the path the site is served under (default /)
-  --links-only    the link check alone: no browser is started
+  --dir <dir>       the built site (default site)
+  --base <path>     the path the site is served under (default /)
+  --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
+  --links-only      the link check alone: no browser is started
 ```
 
 ### sysspec init
