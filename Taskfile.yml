@@ -198,6 +198,16 @@ tasks:
     cmds:
       - node website/scripts/shots.mjs
 
+  site:reference:
+    desc: Write the reference pages' generated parts (CLI usage and flags, MCP tools, scaffold tasks) from the tools
+    cmds:
+      - node website/scripts/reference.mjs
+
+  check:reference:
+    desc: The reference pages must say what the tools say (after site:build, which installs what it needs)
+    cmds:
+      - node website/scripts/reference.mjs --check
+
   site:build:
     desc: Build the sysspec website (the tool's own docs, not the spec catalog) into website/dist
     dir: website
@@ -283,6 +293,7 @@ tasks:
       - task: docs:build
       - task: docs:diagrams
       - task: site:build
+      - task: check:reference
       - task: site:check
 
   ci:mocks:

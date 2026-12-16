@@ -36,6 +36,43 @@ The falsifiability gate (`sysspec null run`) belongs to the
 repo's `task ci`: an implementation's bound suite must fail entirely
 against a service that proves nothing before its green means anything.
 
+## Every task in a scaffolded suite
+
+Run `task` to list them; this is that list, written from the scaffold's
+own Taskfile.
+
+<!-- generated:scaffold-tasks:start - task site:reference -->
+
+| Task | What it does |
+| --- | --- |
+| `task setup` | One-shot onboarding - install the pinned toolchain and the pre-commit hook |
+| `task ci` | Full verification - identical locally and in CI |
+| `task check:fast` | Pre-commit tier - lint and the diff gates, without the docs build |
+| `task check` | Diff gates and the docs build |
+| `task bump` | Write the version bumps a spec change owes - a major when breaking, else a minor (task bump -- --level patch) |
+| `task check:version` | Gated artifacts must bump their manifest versions when they change |
+| `task check:compat` | Breaking contract changes must carry a major version bump |
+| `task check:intent` | Added schema elements must be named in the service's features |
+| `task lint` | Lint specs, features, data contracts and manifests (scope with SERVICE=) |
+| `task lint:specs` | Spectral over the OpenAPI and AsyncAPI contracts |
+| `task lint:features` | gherkin-lint over the acceptance criteria |
+| `task lint:datacontracts` | ODCS schema, datacontract-cli and Spectral over the data contracts |
+| `task lint:manifest` | Manifests against contracts and the spec graph |
+| `task docs:generate` | Emit the spec data the docs site renders from |
+| `task docs:diagrams` | Every mermaid diagram the docs site renders must parse (mermaid-cli) |
+| `task docs:build` | Build the docs site into ./site |
+| `task docs:check` | The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host |
+| `task docs:serve` | Serve the docs site locally with live reload |
+| `task mocks:up` | Start the Microcks mock stack |
+| `task mocks:down` | Stop the Microcks mock stack |
+| `task mocks:load` | Load every service's contracts and examples into Microcks (scope with SERVICE=) |
+| `task mocks:watch` | Watch a mock event channel (CHANNEL=&lt;Title>/&lt;version>/&lt;operation>) |
+| `task contract:test` | Hold a real implementation (REST_ENDPOINT/ASYNC_ENDPOINT) - or, with no overrides, the mocks - to the contracts |
+| `task mocks:test` | Smoke-test the HTTP and event mocks against the example files |
+| `task null:run` | Falsifiability gate - run a bound feature suite against the null service; red unless zero scenarios pass (task null:run RESULTS=&lt;file> -- &lt;suite cmd>) |
+
+<!-- generated:scaffold-tasks:end - task site:reference -->
+
 ## A red gate is information
 
 Gated artifacts are the spec of record. Never edit one to make an
