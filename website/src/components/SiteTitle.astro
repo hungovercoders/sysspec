@@ -14,6 +14,7 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
   <a href="/getting-started/">Docs</a>
   <a href="/ask-the-specs/">Ask the specs</a>
   <a href={DEMO_SITE_URL}>Demo</a>
+  <a class="ss-top-action" href="/getting-started/">Get started</a>
 </nav>
 
 <style>
@@ -45,6 +46,17 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
   }
   .ss-top-nav a:hover {
     color: var(--ss-text);
+  }
+  .ss-top-nav a.ss-top-action {
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    background: var(--ss-accent);
+    color: var(--ss-on-accent);
+    font-weight: 600;
+  }
+  .ss-top-nav a.ss-top-action:hover {
+    background: var(--ss-accent-hover);
+    color: var(--ss-on-accent);
   }
   /* The sidebar's menu carries these links below this width. */
   @media (min-width: 64rem) {

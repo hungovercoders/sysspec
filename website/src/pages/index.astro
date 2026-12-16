@@ -5,7 +5,7 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { Code } from 'astro:components';
 import Mark from '../components/Mark.astro';
 import '../styles/landing.css';
-import { demoService } from '../lib/demo';
+import { ask, callText, demoService } from '../lib/demo';
 import { DEMO_MCP_URL, DEMO_SITE_URL, GITHUB_URL, NPM_CLI_URL } from '../lib/links';
 
 // The hero shows the demo suite as it is, read from specs/ at build time.
@@ -17,11 +17,23 @@ const gates = [
   ['check:intent', 'every added element named in a scenario'],
   ['contract:test', 'mocks and implementations held to it'],
 ];
+// Every example below is asked of the demo suite when the page is built:
+// the names are the suite's own and the answers are what the tools return.
+const channel = orders.produces[0];
+const traced = await ask('trace_channel', { address: channel });
+const message: string = (await ask('get_message_schema', { service: orders.name })).messages[0].name;
+const schema = await ask('get_message_schema', { service: orders.name, message });
+const fields: string[] = Object.keys(schema.payload?.properties?.data?.properties ?? schema.payload?.properties ?? {});
+const criteria = await ask('get_acceptance_criteria', { service: orders.name, names_only: true });
+const scenarios: string[] = criteria.features.flatMap((f: any) => f.scenarios);
+const impact = await ask('impact', { service: orders.name, message });
 const tools = [
-  `get_service("${orders.name}")`,
-  `get_message_schema("${orders.name}", "order_placed_v2")`,
-  `trace_channel("${orders.produces[0]}")`,
+  callText('get_service', { name: orders.name }),
+  callText('get_message_schema', { service: orders.name, message }),
+  callText('trace_channel', { address: channel }),
 ];
+const criteriaExample = `> ${callText('get_acceptance_criteria', { service: orders.name, names_only: true })}\n${scenarios.slice(0, 4).map((t) => `  ${t}`).join('\n')}\n  ... ${scenarios.length} scenarios, all binding`;
+const traceExample = `> ${callText('trace_channel', { address: channel })}\nproduced_by: ${traced.produced_by.join(', ')}\nconsumed_by: ${traced.consumed_by.join(', ') || 'nobody yet'}`;
 
 const readers = [
   { who: 'You design the system', what: 'Write what each service must do once, in open standards, and have every change to it versioned and gated. See who consumes what before you change it.', href: '/model/', next: 'The model' },
@@ -123,10 +135,7 @@ const icons: Record<string, string> = {
       <article class="ss-duo-card">
         <h3>Context to build from</h3>
         <p>Engineers and agents read the specs over MCP at implementation time instead of guessing from code, getting the exact message, scenario or section they need with its authority class attached.</p>
-        <Code lang="text" code={`> get_acceptance_criteria("orders", names_only=true)
-  Replaying an idempotency key returns the original order
-  A conflicting body on a used idempotency key is rejected
-  A settled payment marks the order paid`} />
+        <Code lang="text" code={criteriaExample} />
       </article>
       <article class="ss-duo-card">
         <h3>Deterministic gates</h3>
@@ -150,19 +159,22 @@ Schema additions with no stated behaviour:
         <h3>Questions, not file paths</h3>
         <p>Ask in your own words; the answer arrives with its version and authority class attached, from the same surface implementations are gated against.</p>
         <ul class="ss-asks">
-          <li>Who consumes <code>orders.placed.v2</code>?</li>
-          <li>What does a customer have to supply to place an order?</li>
-          <li>If we dropped <code>customer_id</code>, who breaks, and is that a major?</li>
-          <li>Where is “settled” defined, and does every service mean the same by it?</li>
+          <li>Who consumes <code>{channel}</code>?</li>
+          <li>What does <code>{message}</code> carry?</li>
+          {fields[1] && <li>If we dropped <code>{fields[1]}</code>, who breaks, and is that a major?</li>}
         </ul>
-        <p class="ss-note"><a href="/ask-the-specs/">Ask the specs →</a></p>
+        <Code lang="text" code={traceExample} />
+        <p class="ss-note">
+          Asked of the demo suite as this page was built. Change <code>{message}</code> and {impact.consumers.join(', ') || 'nobody'} would break.{' '}
+          <a href="/ask-the-specs/">Ask the specs →</a>
+        </p>
       </article>
       <article class="ss-duo-card">
         <h3>Connect in one line</h3>
         <p>Point any MCP client at a hosted endpoint. The example suite is live, so you can ask before you scaffold anything.</p>
         <Code lang="bash" code={`claude mcp add sysspec --scope project \\
   --transport http ${DEMO_MCP_URL}`} />
-        <p class="ss-note">Every generated catalog carries its own <strong>Ask these specs</strong> page: the endpoint, plus starter questions drawn from that suite's own services, events and scenarios.</p>
+        <p class="ss-note">No client? Every generated catalog carries an <strong>Ask these specs</strong> page that runs the same tools in the browser: worked answers, a tool explorer and a payload checker. <a href={`${DEMO_SITE_URL}/ask/`}>Try the demo's →</a></p>
       </article>
     </div>
   </section>
@@ -173,11 +185,18 @@ Schema additions with no stated behaviour:
       <h2>The catalog every suite publishes</h2>
       <p class="ss-sub">This is the demo suite's catalog, generated from its specs: the system as a graph, each contract rendered, every scenario readable. Yours looks the same from your first commit.</p>
     </div>
-    <a class="ss-shot" href={DEMO_SITE_URL}>
-      <img class="ss-shot-light" src="/catalog-light.png" width="1440" height="900" loading="lazy" alt="The demo catalog: the Orders and Payments services, their channels and data products drawn as a graph of who produces and consumes what" />
-      <img class="ss-shot-dark" src="/catalog-dark.png" width="1440" height="900" loading="lazy" alt="The demo catalog: the Orders and Payments services, their channels and data products drawn as a graph of who produces and consumes what" />
-      <span class="ss-shot-cta">Open the live catalog →</span>
-    </a>
+    <div class="ss-shots">
+      <a class="ss-shot" href={DEMO_SITE_URL}>
+        <img class="ss-shot-light" src="/catalog-light.png" width="1440" height="900" loading="lazy" alt="The demo catalog's system graph: Orders and Payments, the channels between them and their data products, with Orders selected and a panel saying who owns it and what it publishes" />
+        <img class="ss-shot-dark" src="/catalog-dark.png" width="1440" height="900" loading="lazy" alt="The demo catalog's system graph: Orders and Payments, the channels between them and their data products, with Orders selected and a panel saying who owns it and what it publishes" />
+        <span class="ss-shot-cta">Open the live catalog →</span>
+      </a>
+      <a class="ss-shot" href={`${DEMO_SITE_URL}/ask/`}>
+        <img class="ss-shot-light" src="/ask-light.png" width="1440" height="900" loading="lazy" alt="The demo catalog's Ask these specs page: the trace_channel tool run in the page, answering that orders publishes orders.placed.v2 and payments consumes it" />
+        <img class="ss-shot-dark" src="/ask-dark.png" width="1440" height="900" loading="lazy" alt="The demo catalog's Ask these specs page: the trace_channel tool run in the page, answering that orders publishes orders.placed.v2 and payments consumes it" />
+        <span class="ss-shot-cta">Ask the demo →</span>
+      </a>
+    </div>
   </section>
 
   <section class="ss-section">
@@ -208,7 +227,7 @@ Schema additions with no stated behaviour:
     </ol>
   </section>
 
-  <section class="ss-section">
+  <section class="ss-section ss-desk">
     <div class="ss-section-head">
       <p class="ss-kicker">Capabilities</p>
       <h2>Everything a spec suite needs, by reference</h2>
@@ -243,7 +262,7 @@ Schema additions with no stated behaviour:
     </div>
   </section>
 
-  <section class="ss-section">
+  <section class="ss-section ss-desk">
     <div class="ss-section-head">
       <p class="ss-kicker">Go deeper</p>
       <h2>The pieces</h2>

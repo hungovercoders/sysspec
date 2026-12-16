@@ -192,6 +192,12 @@ tasks:
       - npm install
       - npm run dev
 
+  site:shots:
+    desc: Retake the landing page's pictures of the catalog from the built demo catalog (commit the result)
+    deps: [docs:build]
+    cmds:
+      - node website/scripts/shots.mjs
+
   site:build:
     desc: Build the sysspec website (the tool's own docs, not the spec catalog) into website/dist
     dir: website
