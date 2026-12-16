@@ -350,3 +350,40 @@
 .sl-markdown-content .sc-clients > details { margin-top: 0; }
 .sc-clients summary { cursor: pointer; font-weight: 600; }
 .sc-clients pre { padding-right: 4.5rem; }
+
+/* The system graph: a bar to find and filter, the drawing, and a panel. */
+.sc-graph-wrap { display: grid; container-type: inline-size; }
+.sc-graph-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; padding: 0.625rem 0.875rem; border-bottom: 1px solid var(--ss-hairline); font-size: 0.8125rem; color: var(--ss-text-2); }
+.sc-graph-bar form, .sc-graph-bar label, .sc-graph-bar fieldset { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.sc-graph-bar fieldset { border: 0; padding: 0; flex-wrap: wrap; gap: 0.25rem 0.75rem; min-width: 0; }
+.sc-graph-bar legend { float: left; padding: 0; margin-right: 0.5rem; font-weight: 600; color: var(--ss-text); }
+.sc-graph-bar label > span { font-weight: 600; color: var(--ss-text); }
+.sc-graph-bar input[type=search] { width: 12rem; max-width: 100%; padding: 0.3rem 0.5rem; font: inherit; color: var(--ss-text); background: var(--ss-canvas); border: 1px solid var(--ss-hairline-strong); border-radius: var(--ss-radius-sm); }
+.sc-graph-bar button { appearance: none; cursor: pointer; font: inherit; padding: 0.3rem 0.6rem; color: var(--ss-text); background: var(--ss-surface-2); border: 1px solid var(--ss-hairline-strong); border-radius: var(--ss-radius-sm); }
+.sc-graph-bar :is(input, button):focus-visible { outline: 2px solid var(--ss-accent); outline-offset: 2px; }
+.sc-graph-body { display: grid; grid-template-columns: minmax(0, 1fr); }
+.sc-graph-canvas { min-width: 0; }
+.sc-graph-panel { border-top: 1px solid var(--ss-hairline); padding: 0.875rem 1rem; font-size: 0.8125rem; color: var(--ss-text-2); display: grid; gap: 0.6rem; align-content: start; }
+.sl-markdown-content .sc-graph-wrap :is(p, dl, ul, div, form, fieldset, label, aside, li) { margin-top: 0; }
+.sc-graph-panel p { margin: 0; }
+.sc-graph-panel-kind { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--ss-text-2); }
+.sc-graph-panel-title { font-size: 1rem; font-weight: 650; color: var(--ss-text); overflow-wrap: anywhere; }
+.sc-graph-panel dl { margin: 0; display: grid; gap: 0.25rem; }
+.sc-graph-panel dl > div { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.5rem; }
+.sc-graph-panel dt { color: var(--ss-text-2); }
+.sc-graph-panel dd { margin: 0; color: var(--ss-text); overflow-wrap: anywhere; }
+.sc-graph-panel ul { margin: 0.2rem 0 0; padding-left: 1rem; overflow-wrap: anywhere; }
+.sc-graph-panel-open { font-weight: 600; }
+.sc-graph .react-flow__handle { opacity: 0; pointer-events: none; }
+.sc-graph .react-flow__node:focus-visible { outline: 2px solid var(--ss-accent); outline-offset: 3px; }
+.sc-graph-edge-label { position: absolute; padding: 1px 6px; border-radius: 4px; font-family: var(--ss-font-mono); font-size: 11px; color: var(--ss-text-2); background: var(--ss-surface); border: 1px solid var(--ss-hairline); pointer-events: none; white-space: nowrap; }
+.sc-graph-table { margin: 0.75rem 0 1.5rem; }
+.sc-graph-table summary { cursor: pointer; font-size: 0.875rem; color: var(--ss-text-2); }
+.sc-graph-table .sc-table-wrap { overflow-x: auto; margin-top: 0.5rem; }
+@container (min-width: 58rem) {
+  .sc-graph-body { grid-template-columns: minmax(0, 1fr) 18rem; }
+  .sc-graph-panel { border-top: 0; border-left: 1px solid var(--ss-hairline); overflow: auto; max-height: 75vh; }
+}
+/* Starlight spaces siblings in prose; inside the drawing that pushes the
+   edge layer off the nodes it joins. */
+.sl-markdown-content .sc-graph .react-flow :is(div, svg, g, button) { margin-top: 0; }

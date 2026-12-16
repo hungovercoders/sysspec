@@ -23911,6 +23911,14 @@ ${String(e).split("\n")[0]}`
             }
           }
           if (full) {
+            await page.evaluate(
+              () => new Promise((resolve) => {
+                const frame = (fn) => requestAnimationFrame(() => fn());
+                const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 3e3 }) : setTimeout(fn, 1);
+                frame(() => frame(() => setTimeout(() => idle(() => frame(resolve)), 350)));
+                setTimeout(resolve, 5e3);
+              })
+            );
             await page.addScriptTag({ content: tools.axeSource });
             const violations = await page.evaluate(async () => {
               const result = await window.axe.run(document, {
