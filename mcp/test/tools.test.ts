@@ -406,7 +406,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       operation: "get_order_v5",
       names_only: true,
     });
-    expect(names.features[0].scenarios).toHaveLength(2);
+    expect(names.features[0].scenarios).toHaveLength(3);
     const narrowed: any = await getAcceptanceCriteria(source, {
       service: "orders",
       operation: "get_order_v5",
