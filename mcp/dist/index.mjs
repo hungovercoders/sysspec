@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.6.0",
+  version: "1.6.1",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -31168,7 +31168,7 @@ function createServer(source) {
 
 Start with names_only=true to see the scenario index, then fetch one
 scenario (scenario="substring of its title"), one file (path=...) or
-the scenarios of one operation (operation="place_order_v4": exactly
+the scenarios of one operation (operation="place_order_v5": exactly
 those tagged @operation:<it>; get_operation lists the ids).
 Only omit all filters when you are about to implement the whole service.
 

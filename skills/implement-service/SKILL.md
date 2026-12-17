@@ -37,7 +37,7 @@ your running implementation. Nothing in the spec repo changes.
   contracts under `specs/<service>/` in the spec repo, at one released
   version.
 - A **release tag** is cut for each changed service on every merge to the
-  spec repo's main, named `<service>/v<x.y.z>` (e.g. `orders/v4.1.0`).
+  spec repo's main, named `<service>/v<x.y.z>` (e.g. `orders/v5.0.0`).
   These are the only versions you build against.
 - **The lock** is `contracts.lock`, which records the tag and its commit
   sha. It is the single source of truth for which surface this

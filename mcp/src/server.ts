@@ -140,7 +140,7 @@ export function createServer(source: SpecSource): McpServer {
         "Return Gherkin acceptance criteria for a service — narrowly.\n\n" +
         'Start with names_only=true to see the scenario index, then fetch one\n' +
         'scenario (scenario="substring of its title"), one file (path=...) or\n' +
-        'the scenarios of one operation (operation="place_order_v4": exactly\n' +
+        'the scenarios of one operation (operation="place_order_v5": exactly\n' +
         "those tagged @operation:<it>; get_operation lists the ids).\n" +
         "Only omit all filters when you are about to implement the whole service.\n\n" +
         "A scenario= match comes back in matched[] as {name, gherkin}. A\n" +

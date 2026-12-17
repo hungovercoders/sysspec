@@ -23,13 +23,13 @@ there is no second place to forget to update.
 ## A file per live major
 
 A contract file holds one major of one contract, and its name says which:
-`contracts/openapi.v4.yaml` declares a `4.x.x` version. Whatever two
+`contracts/openapi.v5.yaml` declares a `5.x.x` version. Whatever two
 majors of a contract would share a name in carries the version, so both
 can be served, published and kept side by side:
 
 | In | The name that carries the version |
 | --- | --- |
-| OpenAPI | every path starts `/v<N>`; every `operationId` ends `_v<N>` (`place_order_v4`) |
+| OpenAPI | every path starts `/v<N>`; every `operationId` ends `_v<N>` (`place_order_v5`) |
 | AsyncAPI | an event's own version is its type's `.v<M>`; its message and the operations that carry it end `_v<M>` (`order_placed_v2`, `publish_order_placed_v2`) |
 | ODCS | the contract's `id` ends `-v<N>` |
 

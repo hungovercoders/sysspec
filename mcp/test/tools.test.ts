@@ -54,7 +54,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_artifact_full_content_by_default", async () => {
     const out: any = await getArtifact(source, {
       service: "orders",
-      path: "contracts/openapi.v4.yaml",
+      path: "contracts/openapi.v5.yaml",
     });
     expect(out.authority).toBe("contract of record");
     expect(out.truncated).toBe(false);
@@ -66,7 +66,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_artifact_section_returns_subtree_only", async () => {
     const out: any = await getArtifact(source, {
       service: "orders",
-      path: "contracts/openapi.v4.yaml",
+      path: "contracts/openapi.v5.yaml",
       section: "/components/schemas/Order",
     });
     expect(out.section).toBe("/components/schemas/Order");
@@ -78,7 +78,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     await expect(
       getArtifact(source, {
         service: "orders",
-        path: "contracts/openapi.v4.yaml",
+        path: "contracts/openapi.v5.yaml",
         section: "/components/schemas/Nope",
       }),
     ).rejects.toThrow(/Available there/);
@@ -87,7 +87,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_artifact_truncates_honestly", async () => {
     const out: any = await getArtifact(source, {
       service: "orders",
-      path: "contracts/openapi.v4.yaml",
+      path: "contracts/openapi.v5.yaml",
       max_bytes: 200,
     });
     expect(out.truncated).toBe(true);
@@ -273,16 +273,16 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     const orders: any = await getService(source, "orders");
     expect(orders.slos.map((s: any) => [s.name, s.about, s.operations])).toEqual([
       ["availability", "service", []],
-      ["place-order-v4-latency", "operation", ["place_order_v4"]],
+      ["place-order-v5-latency", "operation", ["place_order_v5"]],
     ]);
     expect(orders.slos[0].objectives[0].target).toBe(0.999);
     expect(orders.slos[1].objectives[0]).toMatchObject({ op: "lte", value: 500, target: 0.99 });
     expect(orders.artifacts.filter((a: any) => a.kind === "slo").every((a: any) => a.gated)).toBe(true);
     expect((await getService(source, "payments") as any).slos).toBeUndefined();
 
-    const place: any = await impact(source, { service: "orders", operation: "place_order_v4" });
-    expect(place.slos.map((s: any) => s.name)).toEqual(["availability", "place-order-v4-latency"]);
-    const get: any = await impact(source, { service: "orders", operation: "get_order_v4" });
+    const place: any = await impact(source, { service: "orders", operation: "place_order_v5" });
+    expect(place.slos.map((s: any) => s.name)).toEqual(["availability", "place-order-v5-latency"]);
+    const get: any = await impact(source, { service: "orders", operation: "get_order_v5" });
     expect(get.slos.map((s: any) => s.name)).toEqual(["availability"]);
   });
 
@@ -291,25 +291,25 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_operation_indexes_then_resolves_refs", async () => {
     const index: any = await getOperation(source, { service: "orders" });
     const ids = index.operations.map((o: any) => o.operation_id);
-    expect(ids).toEqual(expect.arrayContaining(["place_order_v4", "get_order_v4"]));
+    expect(ids).toEqual(expect.arrayContaining(["place_order_v5", "get_order_v5"]));
 
-    const out: any = await getOperation(source, { service: "orders", operation_id: "place_order_v4" });
+    const out: any = await getOperation(source, { service: "orders", operation_id: "place_order_v5" });
     expect(out.method).toBe("POST");
-    expect(out.path).toBe("/v4/orders");
+    expect(out.path).toBe("/v5/orders");
     expect(out.refs_resolved).toBe(true);
     expect(JSON.stringify(out.operation)).not.toContain('"$ref"');
 
-    const byRoute: any = await getOperation(source, { service: "orders", method: "get", path: "/v4/orders/{order_id}" });
-    expect(byRoute.operation_id).toBe("get_order_v4");
+    const byRoute: any = await getOperation(source, { service: "orders", method: "get", path: "/v5/orders/{order_id}" });
+    expect(byRoute.operation_id).toBe("get_order_v5");
   });
 
   test("get_operation_miss_lists_operations_and_budget_keeps_refs", async () => {
     await expect(getOperation(source, { service: "orders", operation_id: "nope" })).rejects.toThrow(
-      /Operations: .*place_order_v4/,
+      /Operations: .*place_order_v5/,
     );
     await expect(getOperation(source, { service: "payments" })).rejects.toThrow(/no OpenAPI contract/);
     await expect(getOperation(source, { service: "orders", method: "GET" })).rejects.toThrow(/go together/);
-    const tight: any = await getOperation(source, { service: "orders", operation_id: "place_order_v4", max_bytes: 50 });
+    const tight: any = await getOperation(source, { service: "orders", operation_id: "place_order_v5", max_bytes: 50 });
     expect(tight.refs_resolved).toBe(false);
     expect(tight.truncated).toBe(true);
   });
@@ -353,8 +353,8 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   });
 
   test("impact_of_an_operation_lists_exactly_its_tagged_scenarios", async () => {
-    const http: any = await impact(source, { service: "orders", operation: "get_order_v4" });
-    expect(http).toMatchObject({ kind: "http", method: "GET", path: "/v4/orders/{order_id}" });
+    const http: any = await impact(source, { service: "orders", operation: "get_order_v5" });
+    expect(http).toMatchObject({ kind: "http", method: "GET", path: "/v5/orders/{order_id}" });
     expect(http.features).toEqual([
       {
         path: "features/place-order.feature",
@@ -372,9 +372,9 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(event.features[0].scenarios).toContain("Order events are CloudEvents envelopes");
     expect(event.features[0].scenarios).not.toContain("Fetching an unknown order returns 404");
     await expect(impact(source, { service: "orders", operation: "nope_v1" })).rejects.toThrow(
-      /No operation 'nope_v1'.*get_order_v4/,
+      /No operation 'nope_v1'.*get_order_v5/,
     );
-    await expect(impact(source, { service: "orders", operation: "get_order_v4", message: "x" })).rejects.toThrow(
+    await expect(impact(source, { service: "orders", operation: "get_order_v5", message: "x" })).rejects.toThrow(
       /exactly one/,
     );
   });
@@ -389,28 +389,28 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   });
 
   test("get_acceptance_criteria_by_operation_is_exact", async () => {
-    const out: any = await getAcceptanceCriteria(source, { service: "orders", operation: "get_order_v4" });
+    const out: any = await getAcceptanceCriteria(source, { service: "orders", operation: "get_order_v5" });
     expect(out.features).toHaveLength(1);
     expect(out.features[0].matched.map((m: any) => m.name)).toEqual([
       "An order can be fetched by its id",
       "Fetching an unknown order returns 404",
     ]);
-    expect(out.features[0].matched[0].operations).toEqual(["get_order_v4"]);
+    expect(out.features[0].matched[0].operations).toEqual(["get_order_v5"]);
     const names: any = await getAcceptanceCriteria(source, {
       service: "orders",
-      operation: "get_order_v4",
+      operation: "get_order_v5",
       names_only: true,
     });
     expect(names.features[0].scenarios).toHaveLength(2);
     const narrowed: any = await getAcceptanceCriteria(source, {
       service: "orders",
-      operation: "get_order_v4",
+      operation: "get_order_v5",
       scenario: "unknown",
     });
     expect(narrowed.features[0].matched.map((m: any) => m.name)).toEqual(["Fetching an unknown order returns 404"]);
     await expect(
       getAcceptanceCriteria(source, { service: "orders", operation: "nope_v1" }),
-    ).rejects.toThrow(/No scenario tagged @operation:nope_v1.*place_order_v4/);
+    ).rejects.toThrow(/No scenario tagged @operation:nope_v1.*place_order_v5/);
   });
 
   test("impact_of_a_column_follows_odcs_relationships_across_services", async () => {
@@ -548,7 +548,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("lifecycle_status_shows_in_listings_and_in_impact", async () => {
     const list: any[] = (await listServices(source)) as any[];
     expect(list.every((s) => s.status === "published" && s.deprecation === undefined)).toBe(true);
-    expect((await impact(source, { service: "orders", operation: "get_order_v4" }) as any).service_status).toBeUndefined();
+    expect((await impact(source, { service: "orders", operation: "get_order_v5" }) as any).service_status).toBeUndefined();
 
     const withStatus = (extra: Record<string, unknown>): SpecSource => {
       const wrapped = Object.create(source) as SpecSource;
@@ -569,7 +569,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     const out: any = await impact(old, { service: "orders", message: "order_placed_v2" });
     expect(out).toMatchObject({ service_status: "deprecated", deprecation: "Use checkout instead." });
     expect(out.lifecycle_note).toMatch(/deprecated/);
-    const draft: any = await impact(withStatus({ status: "draft" }), { service: "orders", operation: "get_order_v4" });
+    const draft: any = await impact(withStatus({ status: "draft" }), { service: "orders", operation: "get_order_v5" });
     expect(draft.service_status).toBe("draft");
   });
 

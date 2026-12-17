@@ -80,7 +80,7 @@ rules:
   # _v<N> ending): operationIds, AsyncAPI operations, channels and
   # messages. They name handlers, mock paths and @operation tags.
   contract-operation-ids-snake-case:
-    description: operationIds are lower_snake_case, e.g. place_order_v4.
+    description: operationIds are lower_snake_case, e.g. place_order_v5.
     message: 'operationId "{{value}}" is not lower_snake_case'
     severity: error
     resolved: false
