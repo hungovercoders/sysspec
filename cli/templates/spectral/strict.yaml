@@ -1,0 +1,53 @@
+# The strict house rules for HTTP contracts: the house rules, and three
+# more about how the API answers. They are opt-in because they describe
+# what a router does, and that is a property of what the contract will be
+# built on. A suite whose services are built on a stack that validates
+# every request against the contract and answers errors as RFC 9457
+# problems takes them with
+#
+#   extends: [sysspec:house-strict]
+#
+# in its .spectral.yaml, in place of sysspec:house (this file includes it).
+#
+# Where a gateway in front of the API answers some statuses with a body
+# of its own (a 401 from an authorizer, a 429 from a throttle), narrow
+# contract-errors-are-problems in the suite's own ruleset: copy the rule
+# and leave those statuses out of `given`.
+extends:
+  - ./house.yaml
+rules:
+  contract-errors-are-problems:
+    description: 4xx and 5xx responses are application/problem+json (RFC 9457).
+    message: 'an error response documents no application/problem+json content'
+    severity: error
+    formats: [oas3]
+    given: $.paths[*][get,put,post,delete,patch,head,options].responses[?(@property && @property.match(/^[45]/))]
+    then:
+      field: content.application/problem+json
+      function: truthy
+
+  contract-bad-request-documented:
+    description: Every operation documents 400, the answer to a request that breaks the contract.
+    message: 'the operation documents no 400 response'
+    severity: error
+    formats: [oas3]
+    given: $.paths[*][get,put,post,delete,patch,head,options].responses
+    then:
+      field: '400'
+      function: truthy
+
+  contract-request-bodies-are-closed:
+    description: Request body objects set additionalProperties false, so an unknown field is refused and not ignored.
+    message: 'a request body schema does not set additionalProperties: false'
+    severity: error
+    formats: [oas3]
+    given: $.paths[*][get,put,post,delete,patch,head,options].requestBody.content[*].schema
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [additionalProperties]
+          properties:
+            additionalProperties:
+              const: false

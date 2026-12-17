@@ -107,3 +107,40 @@ rules:
       function: pattern
       functionOptions:
         match: '^[a-z][a-z0-9]*(_[a-z0-9]+)*$'
+
+  # --- what every reader of an HTTP contract leans on: an operation has
+  # a name (it names the handler, the mock path and the @operation tag)
+  # and one line saying what it does; a schema's name becomes a type's.
+  contract-operation-id-required:
+    description: Every HTTP operation has an operationId.
+    message: 'the operation has no operationId'
+    severity: error
+    resolved: false
+    formats: [oas3]
+    given: $.paths[*][get,put,post,delete,patch,head,options]
+    then:
+      field: operationId
+      function: truthy
+
+  contract-operation-summary-required:
+    description: Every HTTP operation has a one-line summary.
+    message: 'the operation has no summary'
+    severity: error
+    resolved: false
+    formats: [oas3]
+    given: $.paths[*][get,put,post,delete,patch,head,options]
+    then:
+      field: summary
+      function: truthy
+
+  contract-schema-names-pascal-case:
+    description: Schema names are PascalCase, e.g. OrderLine.
+    message: 'schema name "{{property}}" is not PascalCase'
+    severity: error
+    resolved: false
+    formats: [oas3]
+    given: $.components.schemas[*]~
+    then:
+      function: pattern
+      functionOptions:
+        match: '^[A-Z][A-Za-z0-9]*$'

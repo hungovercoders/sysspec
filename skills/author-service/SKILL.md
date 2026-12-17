@@ -34,7 +34,9 @@ is in the spec because the user said so, or agreed when you proposed it.
   design it.
 - **Decide** what the suite's conventions already settle (the dialect, the
   CloudEvents envelope, snake_case): `task lint` enforces them, so apply
-  them without asking.
+  them without asking. If the suite's `.spectral.yaml` extends
+  `sysspec:house-strict`, errors are `application/problem+json`, every
+  operation documents a 400 and request bodies are closed.
 
 Prefer a short round of good questions and a concrete draft over a long
 interview: people find requirements by seeing what is wrong with a draft.

@@ -87,7 +87,9 @@ you do change one deliberately:
    specs, `datacontracts.yaml` for ODCS; neither the JSON Schema nor
    datacontract-cli has a hook for house rules, so Spectral does that
    third). A suite's `.spectral.yaml` extends them as `sysspec:house`,
-   turns single rules off, or replaces them; `.spectral-datacontracts.yaml`
+   takes the stricter `sysspec:house-strict` (problem+json errors, a
+   documented 400, closed request bodies), turns single rules off, or
+   replaces them; `.spectral-datacontracts.yaml`
    does the same with `sysspec:house-datacontracts`. What the tool needs,
    the dialect, is in `lint:manifest` and is not configurable.
    `check:conventions` keeps a suite with other conventions green.

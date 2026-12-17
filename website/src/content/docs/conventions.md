@@ -18,8 +18,9 @@ channel, a contract file per live major with `/v<N>` paths and `_v<N>`
 names, and a scenario tagged for every operation. `lint:manifest` holds
 it, and it is not configurable.
 
-**The house rules** are preferences: `lower_snake_case` names, CloudEvents
-envelopes, money in minor units, reverse-DNS event types. They ship as the
+**The house rules** are preferences: `lower_snake_case` names, an
+`operationId` and a summary on every HTTP operation, PascalCase schema
+names, CloudEvents envelopes, money in minor units, reverse-DNS event types. They ship as the
 default rulesets, `sysspec:house` for OpenAPI and AsyncAPI and
 `sysspec:house-datacontracts` for ODCS, and the rest of this page
 describes them. A suite decides what it takes in its own `.spectral.yaml`:
@@ -37,6 +38,21 @@ extends: [spectral:oas, spectral:asyncapi]
 rules:
   my-property-names-camel-case: { ... }
 ```
+
+```yaml
+# the house rules, and how the API answers
+extends: [sysspec:house-strict]
+```
+
+`sysspec:house-strict` is the house rules and three more, for a suite
+whose services are built on a stack that validates every request against
+the contract: every 4xx and 5xx response is `application/problem+json`,
+every operation documents a 400, and request body objects set
+`additionalProperties: false`. They are opt-in because they describe what
+a router does, which depends on what the contract is built on. Where a
+gateway answers some statuses with its own body (a 401 from an
+authorizer, a 429 from a throttle), copy `contract-errors-are-problems`
+into the suite's ruleset and leave those statuses out.
 
 `.spectral-datacontracts.yaml` does the same for data contracts. A suite
 with neither file gets the defaults. `sysspec init` writes a

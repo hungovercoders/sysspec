@@ -27,6 +27,7 @@ test("npm pack ships templates, lockfile and rulesets; excludes build junk", { t
     "templates/docker-compose.yml",
     "templates/spectral/datacontracts.yaml",
     "templates/spectral/house.yaml",
+    "templates/spectral/strict.yaml",
     // The ODCS schema is a gate input, not a doc: without it in the
     // tarball, `lint datacontracts` has nothing to validate against.
     "templates/odcs/odcs-json-schema-v3.2.0.json",

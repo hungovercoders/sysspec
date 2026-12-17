@@ -10,6 +10,10 @@
 #
 #   extends: [spectral:oas, spectral:asyncapi]    # none of them: your own
 #
+# For services built on a stack that validates every request against the
+# contract, extend `sysspec:house-strict` instead: the same rules, plus
+# problem+json errors, a documented 400 and closed request bodies.
+#
 # What the tool itself needs (a contract file per major, versioned names,
 # tagged scenarios) is held by `lint:manifest` and is not configured here.
 extends:
