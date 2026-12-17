@@ -751,3 +751,23 @@ test("a suite's ruleset extends the house rules by name; one that names none is 
   expect(resolveRuleset("extends: [spectral:oas]\n")).toBeNull();
   expect(() => resolveRuleset("extends: [sysspec:nope]\n")).toThrow(/not a ruleset sysspec ships.*sysspec:house/);
 });
+
+test("the strict rules are the house rules and three about how an API answers, and are opt-in", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { parse } = await import("yaml");
+  const house = parse(readFileSync(HOUSE_RULESETS["sysspec:house"], "utf-8"));
+  const strict = parse(readFileSync(HOUSE_RULESETS["sysspec:house-strict"], "utf-8"));
+  expect(strict.extends).toEqual(["./house.yaml"]);
+  expect(Object.keys(strict.rules)).toEqual([
+    "contract-errors-are-problems",
+    "contract-bad-request-documented",
+    "contract-request-bodies-are-closed",
+  ]);
+  // Nothing the strict set adds is in the default, and what any suite can
+  // take at no cost is.
+  for (const rule of Object.keys(strict.rules)) expect(house.rules[rule]).toBeUndefined();
+  for (const rule of ["contract-operation-id-required", "contract-operation-summary-required", "contract-schema-names-pascal-case"]) {
+    expect(house.rules[rule].severity).toBe("error");
+  }
+  expect(resolveRuleset("extends: [sysspec:house-strict]\n")).toContain("strict.yaml");
+});

@@ -23061,6 +23061,8 @@ var ODCS_SCHEMA = path10.join(TEMPLATES, "odcs", "odcs-json-schema-v3.2.0.json")
 var RULESET_NAME = ".spectral.yaml";
 var HOUSE_RULESETS = {
   "sysspec:house": path10.join(TEMPLATES, "spectral", "house.yaml"),
+  // The house rules and what a contract-validating router adds: opt-in.
+  "sysspec:house-strict": path10.join(TEMPLATES, "spectral", "strict.yaml"),
   "sysspec:house-datacontracts": DC_RULESET_DEFAULT
 };
 var RESOLVED_NAME = ".spectral.sysspec-resolved.yaml";

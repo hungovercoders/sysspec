@@ -36,6 +36,8 @@ const RULESET_NAME = ".spectral.yaml";
 // changes single rules, or leaves them out.
 export const HOUSE_RULESETS: Record<string, string> = {
   "sysspec:house": path.join(TEMPLATES, "spectral", "house.yaml"),
+  // The house rules and what a contract-validating router adds: opt-in.
+  "sysspec:house-strict": path.join(TEMPLATES, "spectral", "strict.yaml"),
   "sysspec:house-datacontracts": DC_RULESET_DEFAULT,
 };
 const RESOLVED_NAME = ".spectral.sysspec-resolved.yaml";
