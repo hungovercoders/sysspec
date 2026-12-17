@@ -358,7 +358,11 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(http.features).toEqual([
       {
         path: "features/place-order.feature",
-        scenarios: ["An order can be fetched by its id", "Fetching an unknown order returns 404"],
+        scenarios: [
+          "An order can be fetched by its id",
+          "Fetching an unknown order returns 404",
+          "Fetching with an order_id that is not a UUID is refused",
+        ],
       },
     ]);
     const event: any = await impact(source, { service: "orders", operation: "publish_order_placed_v2" });
@@ -394,6 +398,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.features[0].matched.map((m: any) => m.name)).toEqual([
       "An order can be fetched by its id",
       "Fetching an unknown order returns 404",
+      "Fetching with an order_id that is not a UUID is refused",
     ]);
     expect(out.features[0].matched[0].operations).toEqual(["get_order_v5"]);
     const names: any = await getAcceptanceCriteria(source, {
