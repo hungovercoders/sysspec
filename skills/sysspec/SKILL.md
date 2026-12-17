@@ -40,7 +40,7 @@ Every `get_artifact` response tells you which class it is. Believe it.
    - `get_acceptance_criteria(service, names_only=true)` for the scenario
      index; then `scenario="..."` or `path="..."` for just the ones you
      need. Omit all filters only when implementing the whole service.
-   - `get_operation(service, operation_id="place_order_v4")` for one REST
+   - `get_operation(service, operation_id="place_order_v5")` for one REST
      operation with its request and responses resolved inline
    - `get_data_contract(service, table="...")` for one table of a data
      contract as columns, enums and relationships; without `table` it
@@ -100,7 +100,7 @@ and the scenario wins on behaviour. Raise the conflict either way.
   `datacontract.daily.v1.yaml`), N the major of the version the file
   declares. What two majors would share a name in carries the version:
   paths start `/v<N>`, `operationId`s are `lower_snake_case` ending `_v<N>`
-  (`place_order_v4`), a message and its operations end `_v<M>`, the major
+  (`place_order_v5`), a message and its operations end `_v<M>`, the major
   of the event's type, and an ODCS `id` ends `-v<N>`. Channel keys are
   `lower_snake_case`, schema names `PascalCase`, channel addresses dotted
   lowercase. `lint:manifest` and Spectral hold all of it.

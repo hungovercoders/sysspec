@@ -2,7 +2,7 @@ apiVersion: sysspec/v1
 kind: Service
 name: orders
 title: Orders
-version: 4.1.0
+version: 5.0.0
 domain: Commerce
 owner: team-commerce
 summary: >
@@ -17,14 +17,14 @@ artifacts:
     summary: Events emitted and consumed by the Order aggregate.
 
   - kind: openapi
-    path: contracts/openapi.v4.yaml
-    version: 4.0.0
+    path: contracts/openapi.v5.yaml
+    version: 5.0.0
     gated: true
     summary: Synchronous order placement and lookup API.
 
   - kind: feature
     path: features/place-order.feature
-    version: 2.4.0
+    version: 3.0.0
     gated: true
     summary: Acceptance criteria for order placement and guaranteed event publication.
 
@@ -41,8 +41,8 @@ artifacts:
     summary: How often the Orders API must answer without a server error.
 
   - kind: slo
-    path: slos/place-order-v4-latency.yaml
-    version: 1.0.0
+    path: slos/place-order-v5-latency.yaml
+    version: 2.0.0
     gated: true
     summary: How quickly an order must be accepted.
 

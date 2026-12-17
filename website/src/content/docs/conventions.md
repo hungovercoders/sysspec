@@ -79,7 +79,7 @@ green through every gate (`task check:conventions`).
   only.
 - The names two majors of a contract would share are `lower_snake_case`
   too, and carry their version: OpenAPI `operationId`s end `_v<N>`, the
-  major of their file (`place_order_v4`); AsyncAPI messages are past tense
+  major of their file (`place_order_v5`); AsyncAPI messages are past tense
   and end `_v<M>`, the major of the event's type (`order_placed_v2`), as
   do the operations that carry them (`publish_order_placed_v2`). Channel
   keys are `lower_snake_case`, schema names `PascalCase`, channel

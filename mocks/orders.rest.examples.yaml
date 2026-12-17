@@ -2,9 +2,9 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Orders API
-  version: 4.0.0
+  version: 5.0.0
 operations:
-  'POST /v4/orders':
+  'POST /v5/orders':
     placed:
       request:
         headers:
@@ -26,7 +26,7 @@ operations:
             "status": "placed",
             "total_pence": 2500
           }
-  'GET /v4/orders/{order_id}':
+  'GET /v5/orders/{order_id}':
     placed:
       request:
         parameters:
@@ -47,7 +47,7 @@ operations:
           order_id: 99999999-9999-9999-9999-999999999999
       response:
         status: "404"
-        mediaType: application/json
+        mediaType: application/problem+json
         body: |-
           {
             "error_code": "order_not_found",

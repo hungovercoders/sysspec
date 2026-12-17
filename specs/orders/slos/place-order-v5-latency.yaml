@@ -1,10 +1,10 @@
 apiVersion: openslo/v1
 kind: SLO
 metadata:
-  name: place-order-v4-latency
+  name: place-order-v5-latency
   displayName: Placing an order is quick
   labels:
-    operation: place_order_v4
+    operation: place_order_v5
 spec:
   description: >
     How long a caller waits for an order to be accepted, measured at the
@@ -12,13 +12,13 @@ spec:
   service: orders
   indicator:
     metadata:
-      name: place-order-v4-latency
+      name: place-order-v5-latency
     spec:
       thresholdMetric:
         metricSource:
           type: Prometheus
           spec:
-            query: histogram_quantile(0.99, sum by (le) (rate(http_request_duration_ms_bucket{service="orders",operation="place_order_v4"}[5m])))
+            query: histogram_quantile(0.99, sum by (le) (rate(http_request_duration_ms_bucket{service="orders",operation="place_order_v5"}[5m])))
   timeWindow:
     - duration: 28d
       isRolling: true

@@ -13,8 +13,8 @@ const payments = path.resolve(__dirname, "../../specs/payments");
 test("every operation of the contracts is listed with the scenarios tagged for it", () => {
   const made = outline(orders);
   expect(made.service).toBe("orders");
-  const place = made.operations.find((o) => o.id === "place_order_v4")!;
-  expect(place).toMatchObject({ kind: "http", method: "POST", path: "/v4/orders" });
+  const place = made.operations.find((o) => o.id === "place_order_v5")!;
+  expect(place).toMatchObject({ kind: "http", method: "POST", path: "/v5/orders" });
   expect(place.scenarios.length).toBeGreaterThan(0);
   expect(place.scenarios[0].steps[0]).toMatch(/^(Given|When|Then) /);
   const send = made.operations.find((o) => o.kind === "send")!;
@@ -51,9 +51,9 @@ test("the .http file has a request per HTTP operation, path parameters as variab
   const { text, requests } = httpFile(orders);
   expect(requests).toBe(outline(orders).operations.filter((o) => o.kind === "http").length);
   expect(text).toContain("@order_id = ");
-  expect(text).toContain("# @name place_order_v4\n");
-  expect(text).toContain("POST {{base_url}}/v4/orders\n");
-  expect(text).toContain("GET {{base_url}}/v4/orders/{{order_id}}");
+  expect(text).toContain("# @name place_order_v5\n");
+  expect(text).toContain("POST {{base_url}}/v5/orders\n");
+  expect(text).toContain("GET {{base_url}}/v5/orders/{{order_id}}");
   const body = text.split("Content-Type: application/json\n\n")[1].split("\n\n###")[0];
   expect(JSON.parse(body)).toHaveProperty("customer_id");
 });

@@ -1,8 +1,8 @@
 # This suite's rules for OpenAPI and AsyncAPI contracts (Spectral).
 #
-# `sysspec:house` is the default ruleset that ships with the sysspec
-# version you run: lower_snake_case names and the rest of the house
-# conventions. They are preferences - keep them, turn one off, or replace
+# `sysspec:house-strict` ships with the sysspec version you run: the house
+# rules (lower_snake_case names and the rest), and how an API answers -
+# problem+json errors, a documented 400, closed request bodies. They are preferences - keep them, turn one off, or replace
 # them:
 #
 #   rules:
@@ -13,4 +13,4 @@
 # What the tool itself needs (a contract file per major, versioned names,
 # tagged scenarios) is held by `lint:manifest` and is not configured here.
 extends:
-  - sysspec:house
+  - sysspec:house-strict
