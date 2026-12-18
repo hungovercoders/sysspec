@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.6.1",
+  version: "1.7.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29890,16 +29890,21 @@ __export(core_exports3, {
   getMessageSchema: () => getMessageSchema,
   getService: () => getService,
   getSystem: () => getSystem,
+  getTeam: () => getTeam,
   isGated: () => isGated,
   lifecycle: () => lifecycle,
   listServices: () => listServices,
+  listTeams: () => listTeams,
   normalizeForSearch: () => normalizeForSearch,
   pointerAt: () => pointerAt,
+  reach: () => reach,
   read: () => read,
   searchSpecs: () => searchSpecs,
   service: () => service,
   serviceSlos: () => serviceSlos,
   summaryOf: () => summaryOf,
+  talkTo: () => talkTo,
+  teamIndex: () => teamIndex,
   traceChannel: () => traceChannel,
   utf8Len: () => utf8Len
 });
@@ -30168,6 +30173,7 @@ async function getService(source, name) {
   const svc = await service(source, name);
   const m = svc.manifest;
   const slos = await serviceSlos(source, svc);
+  const team = reach(await teamIndex(source), m.owner);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -30176,6 +30182,7 @@ async function getService(source, name) {
     version: m.version != null ? String(m.version) : null,
     ...lifecycle(m),
     summary: summaryOf(m.summary),
+    ...team ? { team } : {},
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     artifacts: artifacts(svc).map((a) => ({
@@ -30186,6 +30193,88 @@ async function getService(source, name) {
       summary: summaryOf(a.summary)
     })),
     ...slos.length ? { slos } : {}
+  };
+}
+async function teamIndex(source) {
+  const doc = await source.loadTeams();
+  if (doc === null) return null;
+  const out = /* @__PURE__ */ new Map();
+  for (const raw of Array.isArray(doc.teams) ? doc.teams : []) {
+    if (typeof raw?.name !== "string") continue;
+    out.set(raw.name, {
+      name: raw.name,
+      title: typeof raw.title === "string" ? raw.title : raw.name,
+      summary: summaryOf(raw.summary),
+      contacts: (Array.isArray(raw.contacts) ? raw.contacts : []).filter((c) => c && typeof c.kind === "string" && c.address != null).map((c) => ({ kind: c.kind, address: String(c.address) })),
+      links: (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && typeof l.title === "string" && typeof l.url === "string").map((l) => ({ title: l.title, url: l.url }))
+    });
+  }
+  return out;
+}
+function reach(teams, owner) {
+  const team = typeof owner === "string" ? teams?.get(owner) : void 0;
+  return team ? { name: team.name, title: team.title, contacts: team.contacts } : void 0;
+}
+async function talkTo(source, names) {
+  const teams = await teamIndex(source);
+  if (teams === null) return [];
+  const services = await source.loadServices();
+  const out = [];
+  for (const name of names) {
+    const team = reach(teams, services.get(name)?.manifest.owner);
+    if (team) out.push({ service: name, team: team.name, title: team.title, contacts: team.contacts });
+  }
+  return out;
+}
+var NO_TEAMS = "This suite has no teams.yaml, so a service's owner is a bare name. list_services gives each service's owner.";
+async function owned(source, team) {
+  return pySorted([...(await source.loadServices()).values()].filter((s) => s.manifest.owner === team).map((s) => s.name));
+}
+async function listTeams(source) {
+  const teams = await teamIndex(source);
+  if (teams === null) return { present: false, teams: [], note: NO_TEAMS };
+  const out = [];
+  for (const team of teams.values()) {
+    out.push({
+      name: team.name,
+      title: team.title,
+      summary: team.summary,
+      contacts: team.contacts,
+      services: await owned(source, team.name)
+    });
+  }
+  return { present: true, teams: out };
+}
+async function getTeam(source, name) {
+  const teams = await teamIndex(source);
+  if (teams === null) throw new Error(NO_TEAMS);
+  const team = teams.get(name);
+  if (!team) {
+    throw new Error(`No team ${pyRepr(name)}. Teams: ${pyList(pySorted([...teams.keys()]))}`);
+  }
+  const services = await source.loadServices();
+  const mine = [...services.values()].filter((s) => s.manifest.owner === team.name);
+  const produces = pySorted(new Set(mine.flatMap((s) => s.manifest.produces ?? [])));
+  const consumes = pySorted(new Set(mine.flatMap((s) => s.manifest.consumes ?? [])));
+  const others = [...services.values()].filter((s) => s.manifest.owner !== team.name);
+  const neighbours = (theirs, ours) => pySorted(
+    new Set(
+      others.filter((s) => (s.manifest[theirs] ?? []).some((a) => ours.includes(a))).map((s) => String(s.manifest.owner ?? "")).filter(Boolean)
+    )
+  );
+  return {
+    ...team,
+    services: mine.map((s) => ({
+      name: s.name,
+      title: s.manifest.title ?? s.name,
+      version: s.manifest.version != null ? String(s.manifest.version) : null,
+      ...lifecycle(s.manifest)
+    })),
+    produces,
+    consumes,
+    // Who reads what this team publishes, and whose events it reads.
+    consumed_by_teams: neighbours("consumes", produces),
+    depends_on_teams: neighbours("produces", consumes)
   };
 }
 async function getSystem(source) {
@@ -30449,10 +30538,13 @@ async function traceChannel(source, address) {
   if (producers.length === 0 && consumers.length === 0) {
     note = "No service produces or consumes this address. Check the spelling against get_service(...)['produces'/'consumes'] \u2014 addresses are dotted lowercase like 'orders.placed.v2'.";
   }
+  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...producers, ...consumers])));
   return {
     address,
     produced_by: pySorted(producers),
     consumed_by: pySorted(consumers),
+    // Who owns each end, and how they are reached.
+    ...talk.length ? { talk_to: talk } : {},
     note
   };
 }
@@ -30917,11 +31009,14 @@ async function messageImpact(source, svc, message) {
     }
   }
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
+  const talk = await talkTo(source, consumers);
   return {
     service: svc.name,
     message,
     channels,
     consumers,
+    // The teams behind those consumers: who to agree a change with.
+    ...talk.length ? { talk_to: talk } : {},
     operations,
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
@@ -31135,10 +31230,26 @@ function createServer(source) {
   registerTool(
     "get_service",
     {
-      description: "Describe one service: its artifact index, event dependencies and\nservice level objectives (how available and how quick it must be).\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
+      description: "Describe one service: its artifact index, event dependencies,\nservice level objectives (how available and how quick it must be)\nand, when the suite declares its teams, the owning team and how it\nis reached.\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
       inputSchema: { name: external_exports.string() }
     },
     async ({ name }) => run(() => getService(source, name))
+  );
+  registerTool(
+    "list_teams",
+    {
+      description: "List the teams that own the system's services: each team's title,\nhow it is reached (contacts: slack, email, ...) and the services it\nowns.\n\nUse for 'who owns what' and 'who do I talk to'. present is false when\nthe suite declares no teams; a service's owner is then a bare name.",
+      inputSchema: {}
+    },
+    async () => run(() => listTeams(source))
+  );
+  registerTool(
+    "get_team",
+    {
+      description: "Describe one team: how it is reached, its links, the services it\nowns, the channels those produce and consume, and the other teams on\nthe far end of them (consumed_by_teams read what this team publishes;\ndepends_on_teams publish what it reads).\n\nname is the team's name as a service's owner gives it (list_teams\nlists them). Teams, not people: membership is behind a team's links.",
+      inputSchema: { name: external_exports.string() }
+    },
+    async ({ name }) => run(() => getTeam(source, name))
   );
   registerTool(
     "get_artifact",
@@ -31199,7 +31310,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "trace_channel",
     {
-      description: "Find which services produce and consume a channel address.\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
+      description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached.\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
       inputSchema: { address: external_exports.string() }
     },
     async ({ address }) => run(() => traceChannel(source, address))
@@ -31246,7 +31357,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "impact",
     {
-      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers, the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the stream;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, and exactly the scenarios tagged @operation:<it>;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it.\n\nUse before changing a contract: what is listed is what you break.",
+      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the stream;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, and exactly the scenarios tagged @operation:<it>;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it.\n\nUse before changing a contract: what is listed is what you break.",
       inputSchema: {
         service: external_exports.string(),
         message: external_exports.string().nullable().optional(),
@@ -33416,10 +33527,17 @@ var FsSpecSource = class {
     return services;
   }
   async loadSystem() {
+    return this.suiteFile("system.yaml");
+  }
+  async loadTeams() {
+    return this.suiteFile("teams.yaml");
+  }
+  /** A suite-level YAML file beside the services, or null without one. */
+  async suiteFile(name) {
     const root = await this.specsDir();
     let text;
     try {
-      text = await fs.readFile(path.join(root, "system.yaml"), "utf-8");
+      text = await fs.readFile(path.join(root, name), "utf-8");
     } catch {
       return null;
     }
@@ -33447,6 +33565,7 @@ var BundledSpecSource = class {
   services = /* @__PURE__ */ new Map();
   files = /* @__PURE__ */ new Map();
   system;
+  teams;
   constructor(bundle) {
     for (const svc of bundle.services) {
       const manifest = (0, import_yaml4.parse)(svc.manifestYaml) ?? {};
@@ -33455,9 +33574,13 @@ var BundledSpecSource = class {
       this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
     }
     this.system = bundle.systemYaml ? (0, import_yaml4.parse)(bundle.systemYaml) ?? null : null;
+    this.teams = bundle.teamsYaml ? (0, import_yaml4.parse)(bundle.teamsYaml) ?? null : null;
   }
   async loadSystem() {
     return this.system;
+  }
+  async loadTeams() {
+    return this.teams;
   }
   async loadServices() {
     return new Map(this.services);

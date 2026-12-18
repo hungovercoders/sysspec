@@ -45,6 +45,11 @@ teams:
         url: https://github.com/orgs/acme/teams/commerce
 ```
 
+The catalog gives each team a page (what it owns, how to reach it, and
+the teams on the far end of its channels), and the MCP tools answer with
+it: `list_teams`, `get_team`, and a `talk_to` on `impact` and
+`trace_channel` naming the team behind each consumer.
+
 It lists teams, not people. Who is on a team is kept wherever membership
 is managed, and a team links to it. The file is optional: a suite without
 one is not held to it.

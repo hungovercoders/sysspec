@@ -17,7 +17,9 @@ import {
   getMessageSchema,
   getService,
   getSystem,
+  getTeam,
   listServices,
+  listTeams,
   searchSpecs,
   traceChannel,
 } from "../src/core.js";
@@ -475,6 +477,57 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     await expect(
       validatePayload(source, { service: "orders", message: "order_placed_v2", payload: "{not json" }),
     ).rejects.toThrow(/not valid JSON/);
+  });
+
+  // -- teams ----------------------------------------------------------------
+
+  test("list_teams_names_each_team_its_contacts_and_what_it_owns", async () => {
+    const out: any = await listTeams(source);
+    expect(out.present).toBe(true);
+    expect(out.teams.map((t: any) => [t.name, t.services])).toEqual([
+      ["team-commerce", ["orders"]],
+      ["team-payments", ["payments"]],
+    ]);
+    expect(out.teams[0].contacts).toEqual([{ kind: "email", address: "team-commerce@hungovercoders.com" }]);
+  });
+
+  test("get_team_says_who_is_on_the_far_end_of_its_channels", async () => {
+    const out: any = await getTeam(source, "team-commerce");
+    expect(out.title).toBe("Commerce");
+    expect(out.services.map((s: any) => s.name)).toEqual(["orders"]);
+    expect(out.produces).toContain("orders.placed.v2");
+    expect(out.consumes).toEqual(["payments.settled.v2"]);
+    expect(out.consumed_by_teams).toEqual(["team-payments"]);
+    expect(out.depends_on_teams).toEqual(["team-payments"]);
+    expect(out.links).toEqual([{ title: "GitHub", url: "https://github.com/hungovercoders" }]);
+  });
+
+  test("get_team_unknown_lists_the_teams_there_are", async () => {
+    await expect(getTeam(source, "team-nope")).rejects.toThrow(/No team 'team-nope'. Teams: \['team-commerce', 'team-payments'\]/);
+  });
+
+  test("a_service_and_a_change_both_say_who_to_talk_to", async () => {
+    const orders: any = await getService(source, "orders");
+    expect(orders.team).toEqual({
+      name: "team-commerce",
+      title: "Commerce",
+      contacts: [{ kind: "email", address: "team-commerce@hungovercoders.com" }],
+    });
+    const reach: any = await impact(source, { service: "orders", message: "order_placed_v2" });
+    expect(reach.consumers).toEqual(["payments"]);
+    expect(reach.talk_to).toEqual([
+      {
+        service: "payments",
+        team: "team-payments",
+        title: "Payments",
+        contacts: [{ kind: "email", address: "team-payments@hungovercoders.com" }],
+      },
+    ]);
+    const trace: any = await traceChannel(source, "orders.placed.v2");
+    expect(trace.talk_to.map((t: any) => [t.service, t.team])).toEqual([
+      ["orders", "team-commerce"],
+      ["payments", "team-payments"],
+    ]);
   });
 
   // -- trace_channel --------------------------------------------------------

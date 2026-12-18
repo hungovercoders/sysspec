@@ -58,10 +58,19 @@ export class FsSpecSource implements SpecSource {
   }
 
   async loadSystem(): Promise<Record<string, unknown> | null> {
+    return this.suiteFile("system.yaml");
+  }
+
+  async loadTeams(): Promise<Record<string, unknown> | null> {
+    return this.suiteFile("teams.yaml");
+  }
+
+  /** A suite-level YAML file beside the services, or null without one. */
+  private async suiteFile(name: string): Promise<Record<string, unknown> | null> {
     const root = await this.specsDir();
     let text: string;
     try {
-      text = await fs.readFile(path.join(root, "system.yaml"), "utf-8");
+      text = await fs.readFile(path.join(root, name), "utf-8");
     } catch {
       return null;
     }

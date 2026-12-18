@@ -106,6 +106,8 @@ export default defineConfig({
           ? [{ label: 'Channels', link: '/channels/' }]
           : []),
         { label: 'Fields', link: '/fields/' },
+        // Who owns what, once the suite declares its teams.
+        ...((specs.teams ?? []).length ? [{ label: 'Teams', link: '/teams/' }] : []),
         { label: "What's new", link: '/whats-new/' },
         ...serviceGroups,
       ],

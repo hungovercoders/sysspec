@@ -1,0 +1,139 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import {
+  channelHref,
+  channelProducers,
+  contactHref,
+  serviceByName,
+  teamByName,
+  teamHref,
+  teamNeighbours,
+  teams,
+  withBase,
+} from '../../lib/specs';
+import type { Team } from '../../lib/specs';
+
+export function getStaticPaths() {
+  return teams.map((team) => ({ params: { team: team.name }, props: { team } }));
+}
+
+interface Props {
+  team: Team;
+}
+const { team } = Astro.props;
+const owned = team.services.map((n) => serviceByName[n]).filter(Boolean);
+const { produces, consumes, readers, sources } = teamNeighbours(team);
+// One row a team, however many ways it is on the far end.
+const partners = [...new Set([...readers, ...sources])].sort();
+const works = partners.length > 0;
+
+const headings = [
+  { depth: 2, slug: 'reach-it', text: 'Reach it' },
+  { depth: 2, slug: 'owns', text: 'Owns' },
+  ...(works ? [{ depth: 2, slug: 'works-with', text: 'Works with' }] : []),
+  ...(produces.length ? [{ depth: 2, slug: 'publishes', text: 'Publishes' }] : []),
+  ...(consumes.length ? [{ depth: 2, slug: 'reads', text: 'Reads' }] : []),
+];
+const teamLink = (name: string) => teamByName[name]?.title ?? name;
+---
+<StarlightPage
+  frontmatter={{ title: team.title, description: team.summary || `The ${team.title} team: what it owns and how to reach it.` }}
+  headings={headings}
+>
+  <Breadcrumbs trail={[{ label: 'Teams', href: '/teams/' }, { label: team.title }]} kind="Team" name={team.title} />
+  <p class="sc-page-meta">
+    <code>{team.name}</code>
+    <span class="sc-sep">·</span>
+    <span>{owned.length} {owned.length === 1 ? 'service' : 'services'}</span>
+  </p>
+  {team.summary && <p>{team.summary}</p>}
+
+  <h2 id="reach-it">Reach it</h2>
+  {team.contacts.length === 0 && <p>This team gives no contact.</p>}
+  {team.contacts.length > 0 && (
+    <div class="sc-table-wrap"><table class="sc-table">
+      <thead><tr><th>Where</th><th>Address</th></tr></thead>
+      <tbody>
+        {team.contacts.map((c) => (
+          <tr>
+            <td>{c.kind}</td>
+            <td>{contactHref(c) ? <a href={contactHref(c)}>{c.address}</a> : <code>{c.address}</code>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+  {team.links.length > 0 && (
+    <ul>
+      {team.links.map((l) => <li><a href={l.url}>{l.title}</a></li>)}
+    </ul>
+  )}
+
+  <h2 id="owns">Owns</h2>
+  {owned.length === 0 && <p>No service names this team as its owner yet.</p>}
+  {owned.length > 0 && (
+    <div class="sc-table-wrap"><table class="sc-table">
+      <thead><tr><th>Service</th><th>Version</th><th>What it does</th></tr></thead>
+      <tbody>
+        {owned.map((s) => (
+          <tr>
+            <td>
+              <a href={withBase(`/services/${s.name}/`)}>{s.title}</a>
+              {s.status === 'draft' && <> <span class="sc-chip">draft</span></>}
+              {s.status === 'deprecated' && <> <span class="sc-chip sc-chip--warn">deprecated</span></>}
+            </td>
+            <td><span class="sc-version">v{s.version ?? '—'}</span></td>
+            <td>{s.summary}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+
+  {works && (
+    <>
+      <h2 id="works-with">Works with</h2>
+      <p>The teams on the far end of this team's channels: who to agree a change with.</p>
+      <div class="sc-table-wrap"><table class="sc-table">
+        <thead><tr><th>Team</th><th>Because</th></tr></thead>
+        <tbody>
+          {partners.map((n) => (
+            <tr>
+              <td>{teamByName[n] ? <a href={teamHref(n)}>{teamLink(n)}</a> : <code>{n}</code>}</td>
+              <td>
+                {[
+                  readers.includes(n) && `reads what ${team.title} publishes`,
+                  sources.includes(n) && `publishes what ${team.title} reads`,
+                ].filter(Boolean).join(', and ')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </>
+  )}
+
+  {produces.length > 0 && (
+    <>
+      <h2 id="publishes">Publishes</h2>
+      <ul>
+        {produces.map((a) => <li><a href={channelHref(a)}><code>{a}</code></a></li>)}
+      </ul>
+    </>
+  )}
+
+  {consumes.length > 0 && (
+    <>
+      <h2 id="reads">Reads</h2>
+      <ul>
+        {consumes.map((a) => (
+          <li>
+            <a href={channelHref(a)}><code>{a}</code></a>
+            {channelProducers[a] && <>, from <a href={withBase(`/services/${channelProducers[a].name}/`)}>{channelProducers[a].title}</a></>}
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+</StarlightPage>

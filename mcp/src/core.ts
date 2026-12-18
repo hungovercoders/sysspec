@@ -161,6 +161,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
   const svc = await service(source, name);
   const m = svc.manifest;
   const slos = await serviceSlos(source, svc);
+  const team = reach(await teamIndex(source), m.owner);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -169,6 +170,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
     version: m.version != null ? String(m.version) : null,
     ...lifecycle(m),
     summary: summaryOf(m.summary),
+    ...(team ? { team } : {}),
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     artifacts: artifacts(svc).map((a) => ({
@@ -179,6 +181,129 @@ export async function getService(source: SpecSource, name: string): Promise<obje
       summary: summaryOf(a.summary),
     })),
     ...(slos.length ? { slos } : {}),
+  };
+}
+
+// --------------------------------------------------------------------------
+// Teams
+// --------------------------------------------------------------------------
+
+export interface Team {
+  name: string;
+  title: string;
+  summary: string;
+  contacts: { kind: string; address: string }[];
+  links: { title: string; url: string }[];
+}
+
+/** The teams the suite declares, by name; null when it has no teams.yaml. */
+export async function teamIndex(source: SpecSource): Promise<Map<string, Team> | null> {
+  const doc = await source.loadTeams();
+  if (doc === null) return null;
+  const out = new Map<string, Team>();
+  for (const raw of Array.isArray(doc.teams) ? (doc.teams as Record<string, any>[]) : []) {
+    if (typeof raw?.name !== "string") continue;
+    out.set(raw.name, {
+      name: raw.name,
+      title: typeof raw.title === "string" ? raw.title : raw.name,
+      summary: summaryOf(raw.summary),
+      contacts: (Array.isArray(raw.contacts) ? raw.contacts : [])
+        .filter((c: any) => c && typeof c.kind === "string" && c.address != null)
+        .map((c: any) => ({ kind: c.kind, address: String(c.address) })),
+      links: (Array.isArray(raw.links) ? raw.links : [])
+        .filter((l: any) => l && typeof l.title === "string" && typeof l.url === "string")
+        .map((l: any) => ({ title: l.title, url: l.url })),
+    });
+  }
+  return out;
+}
+
+/** Who to talk to about a service: its owning team and how it is reached.
+ * Undefined when the suite declares no teams or the owner is not one. */
+export function reach(
+  teams: Map<string, Team> | null,
+  owner: unknown,
+): { name: string; title: string; contacts: Team["contacts"] } | undefined {
+  const team = typeof owner === "string" ? teams?.get(owner) : undefined;
+  return team ? { name: team.name, title: team.title, contacts: team.contacts } : undefined;
+}
+
+/** For each named service, the team to talk to about it. Empty when the
+ * suite declares no teams. */
+export async function talkTo(
+  source: SpecSource,
+  names: string[],
+): Promise<{ service: string; team: string; title: string; contacts: Team["contacts"] }[]> {
+  const teams = await teamIndex(source);
+  if (teams === null) return [];
+  const services = await source.loadServices();
+  const out = [];
+  for (const name of names) {
+    const team = reach(teams, services.get(name)?.manifest.owner);
+    if (team) out.push({ service: name, team: team.name, title: team.title, contacts: team.contacts });
+  }
+  return out;
+}
+
+const NO_TEAMS =
+  "This suite has no teams.yaml, so a service's owner is a bare name. " +
+  "list_services gives each service's owner.";
+
+async function owned(source: SpecSource, team: string): Promise<string[]> {
+  return pySorted([...(await source.loadServices()).values()].filter((s) => s.manifest.owner === team).map((s) => s.name));
+}
+
+export async function listTeams(source: SpecSource): Promise<object> {
+  const teams = await teamIndex(source);
+  if (teams === null) return { present: false, teams: [], note: NO_TEAMS };
+  const out = [];
+  for (const team of teams.values()) {
+    out.push({
+      name: team.name,
+      title: team.title,
+      summary: team.summary,
+      contacts: team.contacts,
+      services: await owned(source, team.name),
+    });
+  }
+  return { present: true, teams: out };
+}
+
+export async function getTeam(source: SpecSource, name: string): Promise<object> {
+  const teams = await teamIndex(source);
+  if (teams === null) throw new Error(NO_TEAMS);
+  const team = teams.get(name);
+  if (!team) {
+    throw new Error(`No team ${pyRepr(name)}. Teams: ${pyList(pySorted([...teams.keys()]))}`);
+  }
+  const services = await source.loadServices();
+  const mine = [...services.values()].filter((s) => s.manifest.owner === team.name);
+  const produces = pySorted(new Set(mine.flatMap((s) => (s.manifest.produces ?? []) as string[])));
+  const consumes = pySorted(new Set(mine.flatMap((s) => (s.manifest.consumes ?? []) as string[])));
+  // The teams this one shares a channel with, and which way it flows.
+  const others = [...services.values()].filter((s) => s.manifest.owner !== team.name);
+  const neighbours = (theirs: "produces" | "consumes", ours: string[]) =>
+    pySorted(
+      new Set(
+        others
+          .filter((s) => ((s.manifest[theirs] ?? []) as string[]).some((a) => ours.includes(a)))
+          .map((s) => String(s.manifest.owner ?? ""))
+          .filter(Boolean),
+      ),
+    );
+  return {
+    ...team,
+    services: mine.map((s) => ({
+      name: s.name,
+      title: s.manifest.title ?? s.name,
+      version: s.manifest.version != null ? String(s.manifest.version) : null,
+      ...lifecycle(s.manifest),
+    })),
+    produces,
+    consumes,
+    // Who reads what this team publishes, and whose events it reads.
+    consumed_by_teams: neighbours("consumes", produces),
+    depends_on_teams: neighbours("produces", consumes),
   };
 }
 
@@ -513,10 +638,13 @@ export async function traceChannel(source: SpecSource, address: string): Promise
       "against get_service(...)['produces'/'consumes'] — addresses are " +
       "dotted lowercase like 'orders.placed.v2'.";
   }
+  const talk = await talkTo(source, pySorted(new Set([...producers, ...consumers])));
   return {
     address,
     produced_by: pySorted(producers),
     consumed_by: pySorted(consumers),
+    // Who owns each end, and how they are reached.
+    ...(talk.length ? { talk_to: talk } : {}),
     note,
   };
 }

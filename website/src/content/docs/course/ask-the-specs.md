@@ -69,7 +69,7 @@ and ask in your own words:
 The agent calls `impact`, `get_message_schema` and
 `get_acceptance_criteria` and answers from what they return. It is the
 same answer the catalog gave, because it is the same tool. The
-[tool reference](/mcp/) lists all twelve.
+[tool reference](/mcp/) lists all fourteen.
 
 The server is read-only. Specs change through commits and gates, as in
 lessons 1 to 3, never through a tool.

@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,4 +59,45 @@ test("docs data bundles the declared artifacts as text for the page's tools", ()
   // Only what a manifest declares is reachable, as with the server.
   expect(Object.keys(orders.files)).not.toContain("service.yaml");
   expect(typeof bundle.systemYaml).toBe("string");
+});
+
+test("a teams file reaches the catalog data and the bundle the tools read", () => {
+  writeFileSync(
+    path.join(tmp, "specs", "teams.yaml"),
+    [
+      "apiVersion: sysspec/v1",
+      "kind: Teams",
+      "teams:",
+      "  - name: team-commerce",
+      "    title: Commerce",
+      "    summary: >",
+      "      Owns the order,",
+      "      end to end.",
+      "    contacts:",
+      "      - kind: slack",
+      "        address: '#commerce'",
+      "    links:",
+      "      - title: Members",
+      "        url: https://example.com/teams/commerce",
+      "  - name: team-idle",
+      "    title: Idle",
+      "    contacts: []",
+      "",
+    ].join("\n"),
+  );
+  execFileSync(process.execPath, [cliEntry, "docs", "data", "--site-dir", "site"], { cwd: tmp });
+  const data = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs.json"), "utf-8"));
+  expect(data.teams).toEqual([
+    {
+      name: "team-commerce",
+      title: "Commerce",
+      summary: "Owns the order, end to end.",
+      contacts: [{ kind: "slack", address: "#commerce" }],
+      links: [{ title: "Members", url: "https://example.com/teams/commerce" }],
+      services: ["orders"],
+    },
+    { name: "team-idle", title: "Idle", summary: "", contacts: [], links: [], services: [] },
+  ]);
+  const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
+  expect(bundle.teamsYaml).toContain("name: team-commerce");
 });

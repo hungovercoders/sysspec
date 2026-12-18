@@ -48,13 +48,20 @@ try {
   // No suite manifest: get_system reports that rather than failing.
 }
 
+let teamsYaml = null;
+try {
+  teamsYaml = await fs.readFile(path.join(specsDir, "teams.yaml"), "utf-8");
+} catch {
+  // No teams file: owners are then bare names, and the tools say so.
+}
+
 // Write-then-rename: a rename within one directory is atomic, so a reader
 // running alongside (parallel test files, a build) sees the old bundle or
 // the new one, never a half-written file.
 await fs.mkdir(path.dirname(outFile), { recursive: true });
 const tmpFile = `${outFile}.${process.pid}.tmp`;
 try {
-  await fs.writeFile(tmpFile, JSON.stringify({ services, systemYaml }));
+  await fs.writeFile(tmpFile, JSON.stringify({ services, systemYaml, teamsYaml }));
   // Windows refuses to replace a file another process has open (EPERM /
   // EBUSY) - a parallel reader, briefly. Retry before giving up.
   for (let attempt = 1; ; attempt++) {

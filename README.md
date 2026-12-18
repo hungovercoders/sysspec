@@ -196,19 +196,21 @@ there is no second place to forget to update.
 
 ## Tools
 
-Twelve read-only tools, the same ones behind both uses above:
+Fourteen read-only tools, the same ones behind both uses above:
 
 | Tool | Use |
 | --- | --- |
 | `get_system()` | The system as a whole: name, domain, event namespace, summary. |
 | `list_services()` | Discovery, with the version each service is pinned at and its lifecycle status. Start here. |
-| `get_service(name)` | Artifact index, produce/consume edges and service level objectives. No file contents. |
+| `get_service(name)` | Artifact index, produce/consume edges, service level objectives and the owning team. No file contents. |
+| `list_teams()` | The teams that own the services: what each owns and how it is reached. |
+| `get_team(name)` | One team: its contacts, services and channels, and the teams on the far end of them. |
 | `get_message_schema(service, message)` | One event payload, the cheap call. |
 | `get_operation(service, operation_id)` | One OpenAPI operation, `$ref`s resolved. |
 | `get_data_contract(service, table)` | An ODCS contract as tables, columns and reader context. |
 | `get_acceptance_criteria(service)` | Gherkin, labelled binding. |
 | `get_artifact(service, path)` | Any declared artifact, with its authority class. |
-| `trace_channel(address)` | Who produces and consumes it, i.e. who you break. |
+| `trace_channel(address)` | Who produces and consumes it, i.e. who you break, and the team to talk to at each end. |
 | `impact(service, message \| column \| operation)` | Consumers, scenarios, records and relationships a change reaches; for an operation, exactly its tagged scenarios. |
 | `validate_payload(service, message, payload)` | Does this JSON meet the contract? Leaf errors if not. |
 | `search_specs(query, kind)` | Ranked matching lines with JSON pointers, not whole files. |

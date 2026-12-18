@@ -42,6 +42,7 @@ import {
 import { scenarios as scenarioTags } from "./features.js";
 import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
+import { loadTeams } from "./teams.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
 /** A fenced ```mermaid block from docs-gen as a bare chart string. */
@@ -674,6 +675,11 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
   }
   return {
     system: systemEntry(manifests, loadSystem(specs)),
+    // The teams the suite declares, each with the services it owns.
+    teams: loadTeams(specs).map((team) => ({
+      ...team,
+      services: pySorted(manifests.filter((m) => m.owner === team.name).map((m) => String(m.name))),
+    })),
     services,
     edges,
     unconsumed: Object.entries(unconsumed)
@@ -699,7 +705,8 @@ export function collectMermaid(data: Dict): [string, string][] {
 }
 
 /** The spec tree in the shape sysspec-mcp's bundled source reads: each
- * service's manifest and declared artifacts as raw text, and system.yaml. */
+ * service's manifest and declared artifacts as raw text, system.yaml and
+ * teams.yaml. */
 export function specsBundle(manifests: Dict[], specsDir: string): Dict {
   const text = (file: string): string | null => {
     try {
@@ -722,7 +729,11 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
       }
       return { dir: m.name, manifestYaml: text(path.join(root, "service.yaml")) ?? "", files };
     });
-  return { services, systemYaml: text(path.join(specsDir, "system.yaml")) };
+  return {
+    services,
+    systemYaml: text(path.join(specsDir, "system.yaml")),
+    teamsYaml: text(path.join(specsDir, "teams.yaml")),
+  };
 }
 
 export function runData(specsDir: string, siteDir: string, mocksDir = "mocks"): number {

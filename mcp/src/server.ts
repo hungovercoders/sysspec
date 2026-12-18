@@ -9,7 +9,9 @@ import {
   getMessageSchema,
   getService,
   getSystem,
+  getTeam,
   listServices,
+  listTeams,
   searchSpecs,
   traceChannel,
 } from "./core.js";
@@ -83,8 +85,10 @@ export function createServer(source: SpecSource): McpServer {
     "get_service",
     {
       description:
-        "Describe one service: its artifact index, event dependencies and\n" +
-        "service level objectives (how available and how quick it must be).\n\n" +
+        "Describe one service: its artifact index, event dependencies,\n" +
+        "service level objectives (how available and how quick it must be)\n" +
+        "and, when the suite declares its teams, the owning team and how it\n" +
+        "is reached.\n\n" +
         "Returns an index only, not file contents. Then fetch narrowly:\n" +
         "get_message_schema for one payload, get_acceptance_criteria with\n" +
         "names_only/scenario/path filters, or get_artifact with section=,\n" +
@@ -92,6 +96,35 @@ export function createServer(source: SpecSource): McpServer {
       inputSchema: { name: z.string() },
     },
     async ({ name }) => run(() => getService(source, name)),
+  );
+
+  registerTool(
+    "list_teams",
+    {
+      description:
+        "List the teams that own the system's services: each team's title,\n" +
+        "how it is reached (contacts: slack, email, ...) and the services it\n" +
+        "owns.\n\n" +
+        "Use for 'who owns what' and 'who do I talk to'. present is false when\n" +
+        "the suite declares no teams; a service's owner is then a bare name.",
+      inputSchema: {},
+    },
+    async () => run(() => listTeams(source)),
+  );
+
+  registerTool(
+    "get_team",
+    {
+      description:
+        "Describe one team: how it is reached, its links, the services it\n" +
+        "owns, the channels those produce and consume, and the other teams on\n" +
+        "the far end of them (consumed_by_teams read what this team publishes;\n" +
+        "depends_on_teams publish what it reads).\n\n" +
+        "name is the team's name as a service's owner gives it (list_teams\n" +
+        "lists them). Teams, not people: membership is behind a team's links.",
+      inputSchema: { name: z.string() },
+    },
+    async ({ name }) => run(() => getTeam(source, name)),
   );
 
   registerTool(
@@ -170,7 +203,8 @@ export function createServer(source: SpecSource): McpServer {
     "trace_channel",
     {
       description:
-        "Find which services produce and consume a channel address.\n\n" +
+        "Find which services produce and consume a channel address, and\n" +
+        "(talk_to) the team that owns each and how it is reached.\n\n" +
         "Use before changing a message shape: the consumers listed are what\n" +
         "you will break.",
       inputSchema: { address: z.string() },
@@ -246,7 +280,8 @@ export function createServer(source: SpecSource): McpServer {
       description:
         "Who and what a change would reach. Pass exactly one of:\n" +
         "- message= an AsyncAPI message: its channels, their producers and\n" +
-        "  consumers, the operations that carry it and the scenarios tagged\n" +
+        "  consumers (talk_to: the team behind each consumer and how it is\n" +
+        "  reached), the operations that carry it and the scenarios tagged\n" +
         "  with them (scenarios), every scenario in any service naming it or\n" +
         "  its channel (features), and the data contracts that record the stream;\n" +
         "- operation= an operationId or AsyncAPI operation: where it is\n" +
