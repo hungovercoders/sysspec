@@ -116,17 +116,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path16) {
-      const ctrl = callVisitor(key, node, visitor, path16);
+    function visit_(key, node, visitor, path17) {
+      const ctrl = callVisitor(key, node, visitor, path17);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path16, ctrl);
-        return visit_(key, ctrl, visitor, path16);
+        replaceNode(key, path17, ctrl);
+        return visit_(key, ctrl, visitor, path17);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path16 = Object.freeze(path16.concat(node));
+          path17 = Object.freeze(path17.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path16);
+            const ci = visit_(i, node.items[i], visitor, path17);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -137,13 +137,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path16 = Object.freeze(path16.concat(node));
-          const ck = visit_("key", node.key, visitor, path16);
+          path17 = Object.freeze(path17.concat(node));
+          const ck = visit_("key", node.key, visitor, path17);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path16);
+          const cv = visit_("value", node.value, visitor, path17);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -164,17 +164,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path16) {
-      const ctrl = await callVisitor(key, node, visitor, path16);
+    async function visitAsync_(key, node, visitor, path17) {
+      const ctrl = await callVisitor(key, node, visitor, path17);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path16, ctrl);
-        return visitAsync_(key, ctrl, visitor, path16);
+        replaceNode(key, path17, ctrl);
+        return visitAsync_(key, ctrl, visitor, path17);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path16 = Object.freeze(path16.concat(node));
+          path17 = Object.freeze(path17.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path16);
+            const ci = await visitAsync_(i, node.items[i], visitor, path17);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -185,13 +185,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path16 = Object.freeze(path16.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path16);
+          path17 = Object.freeze(path17.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path17);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path16);
+          const cv = await visitAsync_("value", node.value, visitor, path17);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -218,23 +218,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path16) {
+    function callVisitor(key, node, visitor, path17) {
       if (typeof visitor === "function")
-        return visitor(key, node, path16);
+        return visitor(key, node, path17);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path16);
+        return visitor.Map?.(key, node, path17);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path16);
+        return visitor.Seq?.(key, node, path17);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path16);
+        return visitor.Pair?.(key, node, path17);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path16);
+        return visitor.Scalar?.(key, node, path17);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path16);
+        return visitor.Alias?.(key, node, path17);
       return void 0;
     }
-    function replaceNode(key, path16, node) {
-      const parent = path16[path16.length - 1];
+    function replaceNode(key, path17, node) {
+      const parent = path17[path17.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -844,10 +844,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path16, value) {
+    function collectionFromPath(schema, path17, value) {
       let v = value;
-      for (let i = path16.length - 1; i >= 0; --i) {
-        const k = path16[i];
+      for (let i = path17.length - 1; i >= 0; --i) {
+        const k = path17[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -866,7 +866,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path16) => path16 == null || typeof path16 === "object" && !!path16[Symbol.iterator]().next().done;
+    var isEmptyPath = (path17) => path17 == null || typeof path17 === "object" && !!path17[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -896,11 +896,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path16, value) {
-        if (isEmptyPath(path16))
+      addIn(path17, value) {
+        if (isEmptyPath(path17))
           this.add(value);
         else {
-          const [key, ...rest] = path16;
+          const [key, ...rest] = path17;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -914,8 +914,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path16) {
-        const [key, ...rest] = path16;
+      deleteIn(path17) {
+        const [key, ...rest] = path17;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -929,8 +929,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path16, keepScalar) {
-        const [key, ...rest] = path16;
+      getIn(path17, keepScalar) {
+        const [key, ...rest] = path17;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -948,8 +948,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path16) {
-        const [key, ...rest] = path16;
+      hasIn(path17) {
+        const [key, ...rest] = path17;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -959,8 +959,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path16, value) {
-        const [key, ...rest] = path16;
+      setIn(path17, value) {
+        const [key, ...rest] = path17;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3475,9 +3475,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path16, value) {
+      addIn(path17, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path16, value);
+          this.contents.addIn(path17, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3552,14 +3552,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path16) {
-        if (Collection.isEmptyPath(path16)) {
+      deleteIn(path17) {
+        if (Collection.isEmptyPath(path17)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path16) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path17) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3574,10 +3574,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path16, keepScalar) {
-        if (Collection.isEmptyPath(path16))
+      getIn(path17, keepScalar) {
+        if (Collection.isEmptyPath(path17))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path16, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path17, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path16) {
-        if (Collection.isEmptyPath(path16))
+      hasIn(path17) {
+        if (Collection.isEmptyPath(path17))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path16) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path17) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3608,13 +3608,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path16, value) {
-        if (Collection.isEmptyPath(path16)) {
+      setIn(path17, value) {
+        if (Collection.isEmptyPath(path17)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path16), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path17), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path16, value);
+          this.contents.setIn(path17, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path16) => {
+    visit.itemAtPath = (cst, path17) => {
       let item = cst;
-      for (const [field, index] of path16) {
+      for (const [field, index] of path17) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path16) => {
-      const parent = visit.itemAtPath(cst, path16.slice(0, -1));
-      const field = path16[path16.length - 1][0];
+    visit.parentCollection = (cst, path17) => {
+      const parent = visit.itemAtPath(cst, path17.slice(0, -1));
+      const field = path17[path17.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path16, item, visitor) {
-      let ctrl = visitor(item, path16);
+    function _visit(path17, item, visitor) {
+      let ctrl = visitor(item, path17);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path16.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path17.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path16);
+            ctrl = ctrl(item, path17);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path16) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path17) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7266,7 +7266,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse14(src, reviver, options) {
+    function parse15(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -7307,7 +7307,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse14;
+    exports.parse = parse15;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify4;
@@ -7406,8 +7406,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path16) {
-  const res = run(["git", "show", `${ref}:${path16}`]);
+function blob(ref, path17) {
+  const res = run(["git", "show", `${ref}:${path17}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function mergeBase(base) {
@@ -9830,7 +9830,7 @@ var require_extension = __commonJS({
       if (dest[name] === void 0) dest[name] = [elem];
       else dest[name].push(elem);
     }
-    function parse14(header) {
+    function parse15(header) {
       const offers = /* @__PURE__ */ Object.create(null);
       let params = /* @__PURE__ */ Object.create(null);
       let mustUnescape = false;
@@ -9962,15 +9962,15 @@ var require_extension = __commonJS({
         return configurations.map((params) => {
           return [extension2].concat(
             Object.keys(params).map((k) => {
-              let values = params[k];
-              if (!Array.isArray(values)) values = [values];
-              return values.map((v) => v === true ? k : `${k}=${v}`).join("; ");
+              let values2 = params[k];
+              if (!Array.isArray(values2)) values2 = [values2];
+              return values2.map((v) => v === true ? k : `${k}=${v}`).join("; ");
             })
           ).join("; ");
         }).join(", ");
       }).join(", ");
     }
-    module.exports = { format, parse: parse14 };
+    module.exports = { format, parse: parse15 };
   }
 });
 
@@ -10004,7 +10004,7 @@ var require_websocket = __commonJS({
     var {
       EventTarget: { addEventListener, removeEventListener }
     } = require_event_target();
-    var { format, parse: parse14 } = require_extension();
+    var { format, parse: parse15 } = require_extension();
     var { toBuffer } = require_buffer_util();
     var kAborted = /* @__PURE__ */ Symbol("kAborted");
     var protocolVersions = [8, 13];
@@ -10681,7 +10681,7 @@ var require_websocket = __commonJS({
           }
           let extensions;
           try {
-            extensions = parse14(secWebSocketExtensions);
+            extensions = parse15(secWebSocketExtensions);
           } catch (err) {
             const message = "Invalid Sec-WebSocket-Extensions header";
             abortHandshake(websocket, socket, message);
@@ -10973,7 +10973,7 @@ var require_subprotocol = __commonJS({
   "node_modules/ws/lib/subprotocol.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
-    function parse14(header) {
+    function parse15(header) {
       const protocols = /* @__PURE__ */ new Set();
       let start = -1;
       let end = -1;
@@ -11009,7 +11009,7 @@ var require_subprotocol = __commonJS({
       protocols.add(protocol);
       return protocols;
     }
-    module.exports = { parse: parse14 };
+    module.exports = { parse: parse15 };
   }
 });
 
@@ -11698,24 +11698,24 @@ var require_scope = __commonJS({
           return;
         return vs.get(keyOrRef);
       }
-      scopeRefs(scopeName, values = this._values) {
-        return this._reduceValues(values, (name) => {
+      scopeRefs(scopeName, values2 = this._values) {
+        return this._reduceValues(values2, (name) => {
           if (name.scopePath === void 0)
             throw new Error(`CodeGen: name "${name}" has no value`);
           return (0, code_1._)`${scopeName}${name.scopePath}`;
         });
       }
-      scopeCode(values = this._values, usedValues, getCode) {
-        return this._reduceValues(values, (name) => {
+      scopeCode(values2 = this._values, usedValues, getCode) {
+        return this._reduceValues(values2, (name) => {
           if (name.value === void 0)
             throw new Error(`CodeGen: name "${name}" has no value`);
           return name.value.code;
         }, usedValues, getCode);
       }
-      _reduceValues(values, valueCode, usedValues = {}, getCode) {
+      _reduceValues(values2, valueCode, usedValues = {}, getCode) {
         let code = code_1.nil;
-        for (const prefix in values) {
-          const vs = values[prefix];
+        for (const prefix in values2) {
+          const vs = values2[prefix];
           if (!vs)
             continue;
           const nameSet = usedValues[prefix] = usedValues[prefix] || /* @__PURE__ */ new Map();
@@ -12912,37 +12912,37 @@ var require_dataType = __commonJS({
       DataType2[DataType2["Wrong"] = 1] = "Wrong";
     })(DataType || (exports.DataType = DataType = {}));
     function getSchemaTypes(schema) {
-      const types = getJSONTypes(schema.type);
-      const hasNull = types.includes("null");
+      const types2 = getJSONTypes(schema.type);
+      const hasNull = types2.includes("null");
       if (hasNull) {
         if (schema.nullable === false)
           throw new Error("type: null contradicts nullable: false");
       } else {
-        if (!types.length && schema.nullable !== void 0) {
+        if (!types2.length && schema.nullable !== void 0) {
           throw new Error('"nullable" cannot be used without "type"');
         }
         if (schema.nullable === true)
-          types.push("null");
+          types2.push("null");
       }
-      return types;
+      return types2;
     }
     exports.getSchemaTypes = getSchemaTypes;
     function getJSONTypes(ts) {
-      const types = Array.isArray(ts) ? ts : ts ? [ts] : [];
-      if (types.every(rules_1.isJSONType))
-        return types;
-      throw new Error("type must be JSONType or JSONType[]: " + types.join(","));
+      const types2 = Array.isArray(ts) ? ts : ts ? [ts] : [];
+      if (types2.every(rules_1.isJSONType))
+        return types2;
+      throw new Error("type must be JSONType or JSONType[]: " + types2.join(","));
     }
     exports.getJSONTypes = getJSONTypes;
-    function coerceAndCheckDataType(it, types) {
+    function coerceAndCheckDataType(it, types2) {
       const { gen, data, opts } = it;
-      const coerceTo = coerceToTypes(types, opts.coerceTypes);
-      const checkTypes = types.length > 0 && !(coerceTo.length === 0 && types.length === 1 && (0, applicability_1.schemaHasRulesForType)(it, types[0]));
+      const coerceTo = coerceToTypes(types2, opts.coerceTypes);
+      const checkTypes = types2.length > 0 && !(coerceTo.length === 0 && types2.length === 1 && (0, applicability_1.schemaHasRulesForType)(it, types2[0]));
       if (checkTypes) {
-        const wrongType = checkDataTypes(types, data, opts.strictNumbers, DataType.Wrong);
+        const wrongType = checkDataTypes(types2, data, opts.strictNumbers, DataType.Wrong);
         gen.if(wrongType, () => {
           if (coerceTo.length)
-            coerceData(it, types, coerceTo);
+            coerceData(it, types2, coerceTo);
           else
             reportTypeError(it);
         });
@@ -12951,15 +12951,15 @@ var require_dataType = __commonJS({
     }
     exports.coerceAndCheckDataType = coerceAndCheckDataType;
     var COERCIBLE = /* @__PURE__ */ new Set(["string", "number", "integer", "boolean", "null"]);
-    function coerceToTypes(types, coerceTypes) {
-      return coerceTypes ? types.filter((t) => COERCIBLE.has(t) || coerceTypes === "array" && t === "array") : [];
+    function coerceToTypes(types2, coerceTypes) {
+      return coerceTypes ? types2.filter((t) => COERCIBLE.has(t) || coerceTypes === "array" && t === "array") : [];
     }
-    function coerceData(it, types, coerceTo) {
+    function coerceData(it, types2, coerceTo) {
       const { gen, data, opts } = it;
       const dataType = gen.let("dataType", (0, codegen_1._)`typeof ${data}`);
       const coerced = gen.let("coerced", (0, codegen_1._)`undefined`);
       if (opts.coerceTypes === "array") {
-        gen.if((0, codegen_1._)`${dataType} == 'object' && Array.isArray(${data}) && ${data}.length == 1`, () => gen.assign(data, (0, codegen_1._)`${data}[0]`).assign(dataType, (0, codegen_1._)`typeof ${data}`).if(checkDataTypes(types, data, opts.strictNumbers), () => gen.assign(coerced, data)));
+        gen.if((0, codegen_1._)`${dataType} == 'object' && Array.isArray(${data}) && ${data}.length == 1`, () => gen.assign(data, (0, codegen_1._)`${data}[0]`).assign(dataType, (0, codegen_1._)`typeof ${data}`).if(checkDataTypes(types2, data, opts.strictNumbers), () => gen.assign(coerced, data)));
       }
       gen.if((0, codegen_1._)`${coerced} !== undefined`);
       for (const t of coerceTo) {
@@ -13035,19 +13035,19 @@ var require_dataType = __commonJS({
         return checkDataType(dataTypes[0], data, strictNums, correct);
       }
       let cond;
-      const types = (0, util_1.toHash)(dataTypes);
-      if (types.array && types.object) {
+      const types2 = (0, util_1.toHash)(dataTypes);
+      if (types2.array && types2.object) {
         const notObj = (0, codegen_1._)`typeof ${data} != "object"`;
-        cond = types.null ? notObj : (0, codegen_1._)`!${data} || ${notObj}`;
-        delete types.null;
-        delete types.array;
-        delete types.object;
+        cond = types2.null ? notObj : (0, codegen_1._)`!${data} || ${notObj}`;
+        delete types2.null;
+        delete types2.array;
+        delete types2.object;
       } else {
         cond = codegen_1.nil;
       }
-      if (types.number)
-        delete types.integer;
-      for (const t in types)
+      if (types2.number)
+        delete types2.integer;
+      for (const t in types2)
         cond = (0, codegen_1.and)(cond, checkDataType(t, data, strictNums, correct));
       return cond;
     }
@@ -13852,9 +13852,9 @@ var require_validate = __commonJS({
     function typeAndKeywords(it, errsCount) {
       if (it.opts.jtd)
         return schemaKeywords(it, [], false, errsCount);
-      const types = (0, dataType_1.getSchemaTypes)(it.schema);
-      const checkedTypes = (0, dataType_1.coerceAndCheckDataType)(it, types);
-      schemaKeywords(it, types, !checkedTypes, errsCount);
+      const types2 = (0, dataType_1.getSchemaTypes)(it.schema);
+      const checkedTypes = (0, dataType_1.coerceAndCheckDataType)(it, types2);
+      schemaKeywords(it, types2, !checkedTypes, errsCount);
     }
     function checkRefsAndKeywords(it) {
       const { schema, errSchemaPath, opts, self } = it;
@@ -13904,7 +13904,7 @@ var require_validate = __commonJS({
       if (items instanceof codegen_1.Name)
         gen.assign((0, codegen_1._)`${evaluated}.items`, items);
     }
-    function schemaKeywords(it, types, typeErrors, errsCount) {
+    function schemaKeywords(it, types2, typeErrors, errsCount) {
       const { gen, schema, data, allErrors, opts, self } = it;
       const { RULES } = self;
       if (schema.$ref && (opts.ignoreKeywordsWithRef || !(0, util_1.schemaHasRulesButRef)(schema, RULES))) {
@@ -13912,7 +13912,7 @@ var require_validate = __commonJS({
         return;
       }
       if (!opts.jtd)
-        checkStrictTypes(it, types);
+        checkStrictTypes(it, types2);
       gen.block(() => {
         for (const group of RULES.rules)
           groupKeywords(group);
@@ -13924,7 +13924,7 @@ var require_validate = __commonJS({
         if (group.type) {
           gen.if((0, dataType_2.checkDataType)(group.type, data, opts.strictNumbers));
           iterateKeywords(it, group);
-          if (types.length === 1 && types[0] === group.type && typeErrors) {
+          if (types2.length === 1 && types2[0] === group.type && typeErrors) {
             gen.else();
             (0, dataType_2.reportTypeError)(it);
           }
@@ -13948,27 +13948,27 @@ var require_validate = __commonJS({
         }
       });
     }
-    function checkStrictTypes(it, types) {
+    function checkStrictTypes(it, types2) {
       if (it.schemaEnv.meta || !it.opts.strictTypes)
         return;
-      checkContextTypes(it, types);
+      checkContextTypes(it, types2);
       if (!it.opts.allowUnionTypes)
-        checkMultipleTypes(it, types);
+        checkMultipleTypes(it, types2);
       checkKeywordTypes(it, it.dataTypes);
     }
-    function checkContextTypes(it, types) {
-      if (!types.length)
+    function checkContextTypes(it, types2) {
+      if (!types2.length)
         return;
       if (!it.dataTypes.length) {
-        it.dataTypes = types;
+        it.dataTypes = types2;
         return;
       }
-      types.forEach((t) => {
+      types2.forEach((t) => {
         if (!includesType(it.dataTypes, t)) {
           strictTypesError(it, `type "${t}" not allowed by context "${it.dataTypes.join(",")}"`);
         }
       });
-      narrowSchemaTypes(it, types);
+      narrowSchemaTypes(it, types2);
     }
     function checkMultipleTypes(it, ts) {
       if (ts.length > 1 && !(ts.length === 2 && ts.includes("null"))) {
@@ -14672,8 +14672,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path16) {
-      let input = path16;
+    function removeDotSegments(path17) {
+      let input = path17;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -15082,8 +15082,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path16 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path16 && path16 !== "/" ? path16 : void 0;
+        const path17 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path17 && path17 !== "/" ? path17 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -15247,7 +15247,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse14(serialize(uri, options), options);
+        parse15(serialize(uri, options), options);
       }
       return uri;
     }
@@ -15287,8 +15287,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse14(serialize(base, options), options);
-        relative2 = parse14(serialize(relative2, options), options);
+        base = parse15(serialize(base, options), options);
+        relative2 = parse15(serialize(relative2, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative2.scheme) {
@@ -15586,7 +15586,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse14(uri, opts) {
+    function parse15(uri, opts) {
       return parseWithStatus(uri, opts).parsed;
     }
     function normalizeString(uri, opts) {
@@ -15623,7 +15623,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse14
+      parse: parse15
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -21212,10 +21212,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line)) continue;
     const cells = line.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path16 = cells[severity + 2];
+    const path17 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path16) continue;
-    const detail = oldValue ? `${path16} (was ${oldValue})` : path16;
+    if (!path17) continue;
+    const detail = oldValue ? `${path17} (was ${oldValue})` : path17;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -22967,9 +22967,9 @@ function odcsAdded(baseFile, current) {
   for (const [key, name] of head.names) {
     if (!base.names.has(key)) tokens.add(name);
   }
-  for (const [key, values] of head.enums) {
+  for (const [key, values2] of head.enums) {
     const before = base.enums.get(key);
-    for (const value of values) {
+    for (const value of values2) {
       if (before && !before.has(value)) tokens.add(value);
     }
   }
@@ -23187,18 +23187,143 @@ function datacontracts(only, specsDir) {
 }
 
 // src/manifest-lint.ts
+var import_yaml14 = __toESM(require_dist(), 1);
+import { readdirSync as readdirSync7, readFileSync as readFileSync14 } from "fs";
+import path12 from "path";
+
+// src/consumer-drift.ts
 var import_yaml13 = __toESM(require_dist(), 1);
+import { readFileSync as readFileSync13 } from "fs";
+import path11 from "path";
+init_util();
+var isObject2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var show = (v) => JSON.stringify(v);
+var types = (schema) => schema.type === void 0 ? null : [].concat(schema.type);
+var values = (schema) => schema.const !== void 0 ? [schema.const] : Array.isArray(schema.enum) ? schema.enum : null;
+function copyDrift(producer, consumer, at = "") {
+  if (!isObject2(producer) || !isObject2(consumer)) return [];
+  const where = at || "the payload";
+  const out = [];
+  const want = types(consumer);
+  const sent = types(producer);
+  if (want && sent) {
+    const stray = sent.filter((t) => !want.includes(t) && !(t === "integer" && want.includes("number")));
+    if (stray.length) out.push(`${where} is sent as ${stray.join(" or ")}, and the copy expects ${want.join(" or ")}`);
+  } else if (want && !sent) {
+    out.push(`${where} is ${want.join(" or ")} in the copy, and the producer gives it no type`);
+  }
+  if (consumer.format !== void 0 && consumer.format !== producer.format) {
+    out.push(
+      `${where} has format ${consumer.format} in the copy, and ` + (producer.format === void 0 ? "none" : producer.format) + " in the producer's contract"
+    );
+  }
+  const allowed = values(consumer);
+  if (allowed) {
+    const possible = values(producer);
+    if (!possible) {
+      out.push(`${where} is limited to ${show(allowed)} in the copy, and the producer does not limit it`);
+    } else {
+      const stray = possible.filter((v) => !allowed.some((a) => show(a) === show(v)));
+      if (stray.length) out.push(`${where} can be sent as ${show(stray)}, which the copy does not allow`);
+    }
+  }
+  const theirs = isObject2(producer.properties) ? producer.properties : {};
+  const mine = isObject2(consumer.properties) ? consumer.properties : {};
+  const guaranteed = new Set(Array.isArray(producer.required) ? producer.required : []);
+  for (const field of Array.isArray(consumer.required) ? consumer.required : []) {
+    if (!guaranteed.has(field)) {
+      out.push(
+        `${at}${field} is required by the copy, and ` + (field in theirs ? "optional in the producer's contract" : "not in the producer's contract")
+      );
+    }
+  }
+  for (const [field, schema] of Object.entries(mine)) {
+    if (field in theirs) out.push(...copyDrift(theirs[field], schema, `${at}${field}.`));
+    else if (!guaranteed.has(field) && !(consumer.required ?? []).includes(field)) {
+      out.push(`${at}${field} is read by the copy, and not in the producer's contract`);
+    }
+  }
+  if (consumer.additionalProperties === false) {
+    const unknown = Object.keys(theirs).filter((field) => !(field in mine));
+    if (unknown.length) {
+      out.push(
+        `${where} is closed in the copy (additionalProperties: false), and the producer also sends ${unknown.join(", ")}`
+      );
+    } else if (producer.additionalProperties !== false) {
+      out.push(`${where} is closed in the copy (additionalProperties: false), and open in the producer's contract`);
+    }
+  }
+  if (isObject2(consumer.items) && isObject2(producer.items)) {
+    out.push(...copyDrift(producer.items, consumer.items, `${at}[].`));
+  }
+  return out.map((line) => line.replace(/^(\S*)\. /, "$1 "));
+}
+function carried(dirs) {
+  const out = [];
+  for (const dir of dirs) {
+    for (const file of artifactFiles(dir, "asyncapi")) {
+      let doc;
+      try {
+        doc = (0, import_yaml13.parse)(readFileSync13(file, "utf-8")) ?? {};
+      } catch {
+        continue;
+      }
+      for (const [operation, op] of Object.entries(doc.operations ?? {})) {
+        if (op?.action !== "send" && op?.action !== "receive") continue;
+        const channel = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
+        const address = doc.channels?.[channel]?.address;
+        if (typeof address !== "string") continue;
+        for (const ref of Array.isArray(op.messages) ? op.messages : []) {
+          const message = String(ref?.$ref ?? "").split("/").pop() ?? "";
+          const payload = inline(doc, ref)?.payload;
+          if (message) {
+            out.push({
+              service: path11.basename(dir),
+              file: path11.basename(file),
+              operation,
+              action: op.action,
+              address,
+              message,
+              payload
+            });
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+function driftProblems(dirs, only = null) {
+  const all = carried(dirs);
+  const problems = [];
+  for (const copy2 of all.filter((c) => c.action === "receive")) {
+    const sends = all.filter((c) => c.action === "send" && c.address === copy2.address && c.service !== copy2.service);
+    if (!sends.length) continue;
+    if (only && copy2.service !== only && !sends.some((s) => s.service === only)) continue;
+    const head = `${copy2.service}: ${copy2.file} ${copy2.operation} reads ${copy2.message} on '${copy2.address}'`;
+    const source = sends.find((s) => s.message === copy2.message);
+    if (!source) {
+      const names = [...new Set(sends.map((s) => s.message))].join(", ");
+      problems.push(`${head}, but ${sends[0].service} publishes ${names} there`);
+      continue;
+    }
+    for (const drift of copyDrift(source.payload, copy2.payload)) {
+      problems.push(`${head}, and its copy has drifted from ${source.service}'s (${source.file}): ${drift}`);
+    }
+  }
+  return problems;
+}
+
+// src/manifest-lint.ts
 init_slo();
 init_util();
 init_util();
-import { readdirSync as readdirSync7, readFileSync as readFileSync13 } from "fs";
-import path11 from "path";
 var SPEC_SUFFIXES = /* @__PURE__ */ new Set([".yaml", ".yml", ".feature"]);
 var MESSAGE_RE = /"([a-z][a-z0-9]*(?:_[a-z0-9]+)*_v\d+)"/g;
 var CHANNEL_RE = /"([a-z0-9]+(?:\.[a-z0-9-]+)*\.v\d+)"/g;
 var HTTP_METHODS3 = ["get", "put", "post", "delete", "patch", "head", "options"];
 function readYaml2(file) {
-  return (0, import_yaml13.parse)(readFileSync13(file, "utf-8")) ?? {};
+  return (0, import_yaml14.parse)(readFileSync14(file, "utf-8")) ?? {};
 }
 function channelList(value) {
   return Array.isArray(value) ? value.map(String) : [];
@@ -23223,7 +23348,7 @@ function messageIndex(dirs) {
         }
       }
     }
-    own.set(path11.basename(d), names);
+    own.set(path12.basename(d), names);
   }
   return [byAddress, own];
 }
@@ -23279,7 +23404,7 @@ function relationshipProblems(doc, file) {
         const [maybeFile, pointer] = text.includes("#") ? text.split("#") : [null, text];
         let doc2 = doc;
         if (maybeFile) {
-          const resolved = path11.resolve(path11.dirname(file), maybeFile);
+          const resolved = path12.resolve(path12.dirname(file), maybeFile);
           const loaded = load2(resolved);
           if (!loaded) {
             problems.push(`relationship ${side} '${text}': no contract at ${maybeFile}`);
@@ -23323,11 +23448,11 @@ function relationshipProblems(doc, file) {
   return problems;
 }
 function lintSystem(specsDir) {
-  const file = path11.join(specsDir, "system.yaml");
+  const file = path12.join(specsDir, "system.yaml");
   if (!isFile(file)) return [];
   const manifest = readYaml2(file);
   const problems = [];
-  const where = path11.join(specsDir, "system.yaml");
+  const where = path12.join(specsDir, "system.yaml");
   if (manifest.kind !== "System") {
     problems.push(`${where}: kind must be 'System', got ${pyRepr(manifest.kind ?? null)}`);
   }
@@ -23451,10 +23576,10 @@ function dialectProblems(kind, rel, version, doc) {
 }
 function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
   const problems = [];
-  const manifest = readYaml2(path11.join(serviceDir, "service.yaml"));
+  const manifest = readYaml2(path12.join(serviceDir, "service.yaml"));
   const name = manifest.name;
   const artifacts = manifest.artifacts ?? [];
-  const dirName = path11.basename(serviceDir);
+  const dirName = path12.basename(serviceDir);
   if (name !== dirName) {
     problems.push(
       `${dirName}: manifest name ${pyRepr(name ?? null)} must equal its directory name ${pyRepr(dirName)}`
@@ -23484,7 +23609,7 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
   const operationIds = /* @__PURE__ */ new Map();
   const slos = [];
   for (const a of artifacts) {
-    const file = path11.join(serviceDir, a.path);
+    const file = path12.join(serviceDir, a.path);
     if (!isFile(file)) {
       problems.push(`${name}: declared artifact missing on disk: ${a.path}`);
       continue;
@@ -23540,18 +23665,18 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
     }
   }
   for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR, SLOS_SUBDIR]) {
-    const dir = path11.join(serviceDir, subdir);
+    const dir = path12.join(serviceDir, subdir);
     if (!isDir(dir)) continue;
     for (const f of readdirSync7(dir).sort()) {
-      const rel = path11.join(subdir, f);
-      if (SPEC_SUFFIXES.has(path11.extname(f)) && !declared.has(rel)) {
+      const rel = path12.join(subdir, f);
+      if (SPEC_SUFFIXES.has(path12.extname(f)) && !declared.has(rel)) {
         problems.push(`${name}: file on disk but not in manifest: ${rel}`);
       }
     }
   }
   for (const old of ["asyncapi", "openapi", "data-contracts"]) {
-    const dir = path11.join(serviceDir, old);
-    if (isDir(dir) && readdirSync7(dir).some((f) => SPEC_SUFFIXES.has(path11.extname(f)))) {
+    const dir = path12.join(serviceDir, old);
+    if (isDir(dir) && readdirSync7(dir).some((f) => SPEC_SUFFIXES.has(path12.extname(f)))) {
       problems.push(
         `${name}: ${old}/ is not read: contracts are kept in ${CONTRACTS_SUBDIR}/, a file per major (openapi.v<N>.yaml, asyncapi.v<N>.yaml, datacontract.v<N>.yaml)`
       );
@@ -23590,17 +23715,17 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
       problems.push(`${name}: consumes '${address}' but no service produces it`);
     }
   }
-  const allowedMessages = new Set(ownMessages.get(path11.basename(serviceDir)) ?? []);
+  const allowedMessages = new Set(ownMessages.get(path12.basename(serviceDir)) ?? []);
   for (const address of consumes) {
     for (const msg of messagesByAddress.get(address) ?? []) allowedMessages.add(msg);
   }
   const allowedChannels = /* @__PURE__ */ new Set([...produces, ...consumes]);
-  const featuresDir = path11.join(serviceDir, FEATURES_SUBDIR);
+  const featuresDir = path12.join(serviceDir, FEATURES_SUBDIR);
   const featureFiles = isDir(featuresDir) ? readdirSync7(featuresDir).filter((f) => f.endsWith(".feature")).sort() : [];
   const tagged = /* @__PURE__ */ new Set();
   for (const f of featureFiles) {
-    const rel = path11.join(FEATURES_SUBDIR, f);
-    for (const id of operationTags(readFileSync13(path11.join(featuresDir, f), "utf-8"))) {
+    const rel = path12.join(FEATURES_SUBDIR, f);
+    for (const id of operationTags(readFileSync14(path12.join(featuresDir, f), "utf-8"))) {
       tagged.add(id);
       if (!operationIds.has(id)) {
         problems.push(`${name}: ${rel} is tagged @operation:${id}, which no contract of ${name} declares`);
@@ -23611,8 +23736,8 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages) {
     if (!tagged.has(id)) problems.push(`${name}: operation ${id} has no scenario tagged @operation:${id}`);
   }
   for (const f of featureFiles) {
-    const rel = path11.join(FEATURES_SUBDIR, f);
-    const text = readFileSync13(path11.join(featuresDir, f), "utf-8");
+    const rel = path12.join(FEATURES_SUBDIR, f);
+    const text = readFileSync14(path12.join(featuresDir, f), "utf-8");
     for (const token of pySorted([...findAll(MESSAGE_RE, text)].filter((t) => !allowedMessages.has(t)))) {
       problems.push(
         `${name}: ${rel} references message "${token}" which no owned or consumed AsyncAPI channel defines`
@@ -23635,11 +23760,11 @@ function runLint(only, specsDir) {
   const producedBy = /* @__PURE__ */ new Map();
   const party = /* @__PURE__ */ new Set();
   for (const d of dirs) {
-    const manifest = readYaml2(path11.join(d, "service.yaml"));
+    const manifest = readYaml2(path12.join(d, "service.yaml"));
     for (const address of channelList(manifest.produces)) {
-      producedBy.set(address, (producedBy.get(address) ?? /* @__PURE__ */ new Set()).add(path11.basename(d)));
+      producedBy.set(address, (producedBy.get(address) ?? /* @__PURE__ */ new Set()).add(path12.basename(d)));
     }
-    if (path11.basename(d) === only) {
+    if (path12.basename(d) === only) {
       for (const address of [...channelList(manifest.produces), ...channelList(manifest.consumes)]) {
         party.add(address);
       }
@@ -23657,7 +23782,7 @@ function runLint(only, specsDir) {
   }
   let checked = 0;
   for (const d of dirs) {
-    if (only && path11.basename(d) !== only) continue;
+    if (only && path12.basename(d) !== only) continue;
     checked += 1;
     problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages));
   }
@@ -23665,6 +23790,7 @@ function runLint(only, specsDir) {
     console.error(`no such service: ${only}`);
     return 1;
   }
+  problems.push(...driftProblems(dirs, only));
   if (problems.length) {
     console.error("Manifest drift:\n  " + problems.join("\n  "));
     explain("lint-manifest");
@@ -23675,18 +23801,18 @@ function runLint(only, specsDir) {
 }
 
 // src/outline.ts
-var import_yaml14 = __toESM(require_dist(), 1);
+var import_yaml15 = __toESM(require_dist(), 1);
 init_features();
-import { existsSync as existsSync2, mkdirSync as mkdirSync4, readFileSync as readFileSync14, writeFileSync as writeFileSync8 } from "fs";
-import path12 from "path";
+import { existsSync as existsSync2, mkdirSync as mkdirSync4, readFileSync as readFileSync15, writeFileSync as writeFileSync8 } from "fs";
+import path13 from "path";
 init_util();
 var METHODS2 = ["get", "put", "post", "delete", "patch", "head", "options"];
 var STEP = /^(Given|When|Then|And|But|\*)\s+/;
-var relative = (serviceDir, file) => path12.relative(serviceDir, file).split(path12.sep).join("/");
+var relative = (serviceDir, file) => path13.relative(serviceDir, file).split(path13.sep).join("/");
 function allScenarios(serviceDir) {
   const out = [];
   for (const file of artifactFiles(serviceDir, "feature")) {
-    for (const [name, s] of scenarios(readFileSync14(file, "utf-8"))) {
+    for (const [name, s] of scenarios(readFileSync15(file, "utf-8"))) {
       if (name === "Background") continue;
       out.push({
         scenario: {
@@ -23705,12 +23831,12 @@ var securedBy = (doc, op) => {
   return security.length > 0 && security.every((requirement) => Object.keys(requirement).length > 0);
 };
 function outline(serviceDir) {
-  const manifest = (0, import_yaml14.parse)(readFileSync14(path12.join(serviceDir, "service.yaml"), "utf-8")) ?? {};
+  const manifest = (0, import_yaml15.parse)(readFileSync15(path13.join(serviceDir, "service.yaml"), "utf-8")) ?? {};
   const tagged = allScenarios(serviceDir);
   const answering = (id) => tagged.filter((t) => t.operations.includes(id)).map((t) => t.scenario);
   const operations = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
-    const doc = (0, import_yaml14.parse)(readFileSync14(file, "utf-8")) ?? {};
+    const doc = (0, import_yaml15.parse)(readFileSync15(file, "utf-8")) ?? {};
     for (const [route, rawItem] of Object.entries(doc.paths ?? {})) {
       const item = inline(doc, rawItem);
       for (const method of METHODS2.filter((m) => item?.[m])) {
@@ -23730,7 +23856,7 @@ function outline(serviceDir) {
     }
   }
   for (const file of artifactFiles(serviceDir, "asyncapi")) {
-    const doc = (0, import_yaml14.parse)(readFileSync14(file, "utf-8")) ?? {};
+    const doc = (0, import_yaml15.parse)(readFileSync15(file, "utf-8")) ?? {};
     for (const [id, op] of Object.entries(doc.operations ?? {})) {
       if (op?.action !== "send" && op?.action !== "receive") continue;
       const channel = inline(doc, op.channel ?? {});
@@ -23747,7 +23873,7 @@ function outline(serviceDir) {
   }
   const known = new Set(operations.map((o) => o.id));
   return {
-    service: String(manifest.name ?? path12.basename(serviceDir)),
+    service: String(manifest.name ?? path13.basename(serviceDir)),
     version: manifest.version === void 0 ? null : String(manifest.version),
     operations,
     untagged: tagged.filter((t) => !t.operations.some((id) => known.has(id))).map((t) => t.scenario)
@@ -23794,7 +23920,7 @@ function httpFile(serviceDir) {
   const requests = [];
   const sources = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
-    const doc = (0, import_yaml14.parse)(readFileSync14(file, "utf-8")) ?? {};
+    const doc = (0, import_yaml15.parse)(readFileSync15(file, "utf-8")) ?? {};
     sources.push(relative(serviceDir, file));
     for (const [route, rawItem] of Object.entries(doc.paths ?? {})) {
       const item = inline(doc, rawItem);
@@ -23860,7 +23986,7 @@ function runOutline(what, serviceDir, opts) {
   }
   if (opts.check) {
     if (!opts.out) throw new Exit("sysspec outline: --check compares with a file - name it with --out");
-    if (!existsSync2(opts.out) || readFileSync14(opts.out, "utf-8") !== text) {
+    if (!existsSync2(opts.out) || readFileSync15(opts.out, "utf-8") !== text) {
       console.error(
         `outline ${what}: ${opts.out} is not what the specs produce - run 'sysspec outline ${what} --out ${opts.out}' and commit it`
       );
@@ -23873,7 +23999,7 @@ function runOutline(what, serviceDir, opts) {
     process.stdout.write(text);
     return 0;
   }
-  mkdirSync4(path12.dirname(path12.resolve(opts.out)), { recursive: true });
+  mkdirSync4(path13.dirname(path13.resolve(opts.out)), { recursive: true });
   writeFileSync8(opts.out, text);
   console.log(`outline ${what}: wrote ${opts.out}, ${summary}`);
   return 0;
@@ -23882,8 +24008,8 @@ function runOutline(what, serviceDir, opts) {
 // src/scaffold.ts
 init_pins();
 init_util();
-import { chmodSync as chmodSync2, mkdirSync as mkdirSync5, readdirSync as readdirSync8, readFileSync as readFileSync15, statSync as statSync4, writeFileSync as writeFileSync9 } from "fs";
-import path13 from "path";
+import { chmodSync as chmodSync2, mkdirSync as mkdirSync5, readdirSync as readdirSync8, readFileSync as readFileSync16, statSync as statSync4, writeFileSync as writeFileSync9 } from "fs";
+import path14 from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var RENAMES = {
   gitignore: ".gitignore",
@@ -23909,28 +24035,28 @@ var SKIP = /* @__PURE__ */ new Set([
   "docs-site/public/specs"
 ]);
 function templatesRoot() {
-  return path13.join(path13.dirname(fileURLToPath3(import.meta.url)), "..", "templates", "init");
+  return path14.join(path14.dirname(fileURLToPath3(import.meta.url)), "..", "templates", "init");
 }
 function ownVersion() {
-  const pkg = path13.join(path13.dirname(fileURLToPath3(import.meta.url)), "..", "package.json");
-  return JSON.parse(readFileSync15(pkg, "utf-8")).version;
+  const pkg = path14.join(path14.dirname(fileURLToPath3(import.meta.url)), "..", "package.json");
+  return JSON.parse(readFileSync16(pkg, "utf-8")).version;
 }
 function copy(node, target, subs, rel = "") {
   const written = [];
   for (const child of readdirSync8(node, { withFileTypes: true })) {
     const childRel = rel ? `${rel}/${child.name}` : child.name;
     if (SKIP.has(childRel)) continue;
-    const out = path13.join(target, RENAMES[child.name] ?? child.name);
-    const source = path13.join(node, child.name);
+    const out = path14.join(target, RENAMES[child.name] ?? child.name);
+    const source = path14.join(node, child.name);
     if (child.isDirectory()) {
       mkdirSync5(out, { recursive: true });
       written.push(...copy(source, out, subs, childRel));
     } else {
-      let text = readFileSync15(source, "utf-8");
+      let text = readFileSync16(source, "utf-8");
       for (const [key, value] of Object.entries(subs)) {
         text = text.replaceAll(key, value);
       }
-      mkdirSync5(path13.dirname(out), { recursive: true });
+      mkdirSync5(path14.dirname(out), { recursive: true });
       writeFileSync9(out, text);
       chmodSync2(out, statSync4(source).mode & 511);
       written.push(out);
@@ -23972,7 +24098,7 @@ function runInit(targetDir, org, sysspecRepo, system = null, domain = null) {
   };
   const written = copy(templatesRoot(), target, subs);
   for (const p of written.sort()) {
-    console.log(`  ${path13.relative(target, p)}`);
+    console.log(`  ${path14.relative(target, p)}`);
   }
   console.log(
     `
@@ -23993,10 +24119,10 @@ Next steps:
 // src/site-check.ts
 init_pins();
 init_util();
-import { existsSync as existsSync3, readFileSync as readFileSync16, readdirSync as readdirSync9, realpathSync, statSync as statSync5 } from "fs";
+import { existsSync as existsSync3, readFileSync as readFileSync17, readdirSync as readdirSync9, realpathSync, statSync as statSync5 } from "fs";
 import http2 from "http";
 import { createRequire } from "module";
-import path14 from "path";
+import path15 from "path";
 var WIDTHS = [390, 768, 1440];
 var THEMES = ["light", "dark"];
 var CHILD = "SYSSPEC_SITE_CHECK_CHILD";
@@ -24025,15 +24151,15 @@ function normalBase(base) {
 }
 function walk(dir, out = []) {
   for (const name of readdirSync9(dir).sort()) {
-    const full = path14.join(dir, name);
+    const full = path15.join(dir, name);
     if (statSync5(full).isDirectory()) walk(full, out);
     else out.push(full);
   }
   return out;
 }
 function sitePages(dir, base = "/") {
-  return walk(dir).filter((f) => f.endsWith(".html") && path14.basename(f) !== "404.html").map((f) => {
-    const rel = path14.relative(dir, f).split(path14.sep).join("/");
+  return walk(dir).filter((f) => f.endsWith(".html") && path15.basename(f) !== "404.html").map((f) => {
+    const rel = path15.relative(dir, f).split(path15.sep).join("/");
     return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
   });
 }
@@ -24049,9 +24175,9 @@ function resolveFile(dir, base, urlPath) {
     p = base;
   }
   const rel = p.slice(base.length);
-  const full = path14.join(dir, rel);
+  const full = path15.join(dir, rel);
   if (!full.startsWith(dir)) return null;
-  const candidates = rel === "" || rel.endsWith("/") ? [path14.join(full, "index.html")] : [full, path14.join(full, "index.html")];
+  const candidates = rel === "" || rel.endsWith("/") ? [path15.join(full, "index.html")] : [full, path15.join(full, "index.html")];
   for (const c of candidates) {
     if (existsSync3(c) && statSync5(c).isFile()) return c;
   }
@@ -24062,12 +24188,12 @@ function brokenLinks(dir, base = "/") {
   const problems = [];
   const ids = /* @__PURE__ */ new Map();
   const idsFor = (file) => {
-    if (!ids.has(file)) ids.set(file, idsOf(readFileSync16(file, "utf-8")));
+    if (!ids.has(file)) ids.set(file, idsOf(readFileSync17(file, "utf-8")));
     return ids.get(file);
   };
   for (const page of sitePages(dir, base)) {
     const file = resolveFile(dir, base, page);
-    const html = readFileSync16(file, "utf-8");
+    const html = readFileSync17(file, "utf-8");
     const seen = /* @__PURE__ */ new Set();
     for (const m of html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']*)["']/g)) {
       const href = m[1].replace(/&amp;/g, "&");
@@ -24095,9 +24221,9 @@ function serve2(dir, base) {
       res.writeHead(404, { "content-type": "text/plain" }).end("not found");
       return;
     }
-    const body = readFileSync16(file);
+    const body = readFileSync17(file);
     res.writeHead(200, {
-      "content-type": MIME[path14.extname(file)] ?? "application/octet-stream",
+      "content-type": MIME[path15.extname(file)] ?? "application/octet-stream",
       // Stated, so a page's weight can be added up from what it fetched.
       "content-length": body.length
     });
@@ -24106,9 +24232,9 @@ function serve2(dir, base) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 function moduleRoots() {
-  const roots = [path14.join(process.cwd(), "noop.js")];
-  for (const dir of (process.env.PATH ?? "").split(path14.delimiter)) {
-    const bin = path14.join(dir, "playwright");
+  const roots = [path15.join(process.cwd(), "noop.js")];
+  for (const dir of (process.env.PATH ?? "").split(path15.delimiter)) {
+    const bin = path15.join(dir, "playwright");
     if (existsSync3(bin)) roots.push(realpathSync(bin));
   }
   return roots;
@@ -24126,7 +24252,7 @@ function loadTools() {
   const pw = resolveModule("playwright");
   const axe = resolveModule("axe-core/axe.min.js");
   if (!pw || !axe) return null;
-  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync16(axe, "utf-8") };
+  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync17(axe, "utf-8") };
 }
 var DEFAULT_BUDGET_KB = 1500;
 async function browserProblems(tools, origin, pages, budgetKb, weights) {
@@ -24238,7 +24364,7 @@ ${String(e).split("\n")[0]}`
 }
 async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB) {
   const weights = /* @__PURE__ */ new Map();
-  const dir = path14.resolve(dirArg);
+  const dir = path15.resolve(dirArg);
   if (!existsSync3(dir) || !statSync5(dir).isDirectory()) {
     throw new Exit(`site check: ${dirArg} is not a built site - build it first`);
   }
@@ -24283,26 +24409,26 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
 }
 
 // src/template-check.ts
-var import_yaml15 = __toESM(require_dist(), 1);
+var import_yaml16 = __toESM(require_dist(), 1);
 init_util();
-import { existsSync as existsSync4, readFileSync as readFileSync17 } from "fs";
-import path15 from "path";
+import { existsSync as existsSync4, readFileSync as readFileSync18 } from "fs";
+import path16 from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 function protocolFile() {
-  return path15.join(path15.dirname(fileURLToPath4(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
+  return path16.join(path16.dirname(fileURLToPath4(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
 }
-var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync17(file, "utf-8"));
+var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync18(file, "utf-8"));
 function templateProblems(opts) {
   const protocol = opts.protocol ?? readProtocol();
   const problems = [];
-  const at = (rel) => path15.join(opts.dir, rel);
+  const at = (rel) => path16.join(opts.dir, rel);
   for (const [rel, why] of Object.entries(protocol.layout)) {
     if (!existsSync4(at(rel))) problems.push(`${rel} is missing - ${why}`);
   }
   if (existsSync4(at("Taskfile.yml"))) {
     let tasks = {};
     try {
-      tasks = (0, import_yaml15.parse)(readFileSync17(at("Taskfile.yml"), "utf-8"))?.tasks ?? {};
+      tasks = (0, import_yaml16.parse)(readFileSync18(at("Taskfile.yml"), "utf-8"))?.tasks ?? {};
     } catch (e) {
       problems.push(`Taskfile.yml does not parse: ${e.message.split("\n")[0]}`);
     }
@@ -24314,7 +24440,7 @@ function templateProblems(opts) {
   const componentsFile = at(protocol.components.file);
   if (existsSync4(componentsFile)) {
     try {
-      const components = JSON.parse(readFileSync17(componentsFile, "utf-8")).components;
+      const components = JSON.parse(readFileSync18(componentsFile, "utf-8")).components;
       if (!components || typeof components !== "object" || Array.isArray(components)) {
         problems.push(`${protocol.components.file} has no 'components' object`);
       } else {
@@ -24336,7 +24462,7 @@ function templateProblems(opts) {
   const recordFile = at(protocol.runRecord.file);
   if (existsSync4(recordFile)) {
     try {
-      const record = JSON.parse(readFileSync17(recordFile, "utf-8"));
+      const record = JSON.parse(readFileSync18(recordFile, "utf-8"));
       const pattern = new RegExp(protocol.runRecord.pattern);
       if (!Array.isArray(record)) problems.push(`${protocol.runRecord.file} is not ${protocol.runRecord.format}`);
       else {
@@ -24357,12 +24483,12 @@ function templateProblems(opts) {
     if (!existsSync4(opts.peer)) throw new Exit(`sysspec template check: no such peer directory ${opts.peer}`);
     for (const rel of protocol.shared.files) {
       const mine = at(rel);
-      const theirs = path15.join(opts.peer, rel);
+      const theirs = path16.join(opts.peer, rel);
       if (!existsSync4(mine) && !existsSync4(theirs)) continue;
       if (!existsSync4(mine) || !existsSync4(theirs)) {
         problems.push(`${rel} is stack-neutral, and only ${existsSync4(mine) ? opts.dir : opts.peer} has it`);
-      } else if (!readFileSync17(mine).equals(readFileSync17(theirs))) {
-        problems.push(`${rel} is stack-neutral, and differs from ${path15.join(opts.peer, rel)}`);
+      } else if (!readFileSync18(mine).equals(readFileSync18(theirs))) {
+        problems.push(`${rel} is stack-neutral, and differs from ${path16.join(opts.peer, rel)}`);
       }
     }
   }
@@ -24384,7 +24510,7 @@ function runTemplateCheck(opts) {
 }
 
 // src/surface.ts
-import { readFileSync as readFileSync18 } from "fs";
+import { readFileSync as readFileSync19 } from "fs";
 
 // node_modules/smol-toml/dist/date.js
 var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[T ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|[-+]\d{2}:\d{2})?$/i;
@@ -24964,7 +25090,7 @@ function peekTable(key, table, meta, type) {
   }
   return [k, t, state.c];
 }
-function parse13(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
+function parse14(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
   let ctx = { s: toml, p: 0, d: maxDepth };
   let res = {};
   let meta = {};
@@ -25035,7 +25161,7 @@ function parse13(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
 init_util();
 function versionOf(text, versionFile, key) {
   if (text === null) return null;
-  let doc = versionFile.endsWith(".toml") ? parse13(text) : JSON.parse(text);
+  let doc = versionFile.endsWith(".toml") ? parse14(text) : JSON.parse(text);
   for (const part of key.split(".")) doc = doc?.[part];
   return typeof doc === "string" || typeof doc === "number" ? String(doc) : null;
 }
@@ -25051,7 +25177,7 @@ function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   }
   const baseText = blob(mb, versionFile);
   const before = versionOf(baseText, versionFile, jsonKey);
-  const now = versionOf(readFileSync18(versionFile, "utf-8"), versionFile, jsonKey);
+  const now = versionOf(readFileSync19(versionFile, "utf-8"), versionFile, jsonKey);
   if (now === null) {
     console.error(`${versionFile} has no version string at '${jsonKey}'`);
     return 1;

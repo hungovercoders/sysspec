@@ -94,6 +94,10 @@ something, say so and get a yes.
 - **Tag every scenario** with the operations it exercises:
   `@operation:<operation id>`, for HTTP operations and for `send` and
   `receive` operations alike.
+- **A received message is a copy of the producer's.** Take its shape from
+  the producer's contract, keep only the fields this service reads, and
+  leave the object open; `lint manifest` fails a copy that expects
+  anything the producer does not send.
 - **Reuse sentences.** Each distinct sentence is a step someone has to
   implement on every stack.
 - **Independent scenarios.** Each sets up what it needs.

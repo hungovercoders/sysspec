@@ -18,6 +18,10 @@
  *   6. For data contracts, the ODCS `version` must equal the manifest version,
  *      and every declared relationship (ODCS 3.2 foreign keys) must resolve -
  *      inside the document, or in the contract file it names.
+ *   7. The message a `receive` operation carries is a copy of the producer's:
+ *      every message the producer may send must be one the copy accepts, and
+ *      every field the copy reads must be one the producer declares
+ *      (consumer-drift.ts).
  *
  * Suite-wide: the optional `<specs>/system.yaml` - the annotation every
  * generated catalog page carries - must be complete when it exists.
@@ -26,6 +30,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 export { serviceDirs } from "./util.js";
 import {
@@ -648,6 +653,9 @@ export function runLint(only: string | null, specsDir: string): number {
     console.error(`no such service: ${only}`);
     return 1;
   }
+  // A consumer's copy of a message is held to the producer's; a scoped
+  // run reports its service's copies and the copies others hold of it.
+  problems.push(...driftProblems(dirs, only));
   if (problems.length) {
     console.error("Manifest drift:\n  " + problems.join("\n  "));
     explain("lint-manifest");
