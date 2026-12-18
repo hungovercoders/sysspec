@@ -1,0 +1,21 @@
+{
+  "name": "greeter-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A reference implementation of the sysspec starter service, small enough to read in one sitting.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "cucumber-js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^13.3.0"
+  }
+}

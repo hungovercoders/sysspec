@@ -310,6 +310,7 @@ tasks:
       - task: check:init
       - task: check:conventions
       - task: check:null
+      - task: check:example
 
   ci:mcp:
     desc: CI group - MCP bundle freshness and tests
@@ -396,6 +397,11 @@ tasks:
         node {{.ROOT_DIR}}/cli/dist/cli.mjs null run --port 9909 --results "$tmp/r.json" -- \
           sh -c "curl -fsS -X PATCH -d probe http://127.0.0.1:9909/any/path | grep -qx '{}' && cp '$tmp/honest.json' '$tmp/r.json' && exit 1"
         rm -rf "$tmp"
+
+  check:example:
+    desc: The reference implementation satisfies a fresh scaffold - pinned, fetched and held by verify, as an implementation repo runs it
+    cmds:
+      - bash {{.ROOT_DIR}}/examples/check.sh {{.ROOT_DIR}}
 
   check:verify:
     desc: Self-test fetch and verify as a consumer repo runs them - this commit pinned, its mocks loaded, a suite that must pass against them and fail against the null service (needs Docker)
