@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Payments
-  version: 3.0.0
+  version: 3.1.0
   description: >
     Payment lifecycle events as CloudEvents 1.0 structured envelopes.
     payment_settled_v2 is the only event safe to treat as terminal;
@@ -24,6 +24,13 @@ channels:
     messages:
       payment_settled_v2:
         $ref: '#/components/messages/payment_settled_v2'
+  order_placed:
+    address: orders.placed.v2
+    bindings:
+      ws: {}
+    messages:
+      order_placed_v2:
+        $ref: '#/components/messages/order_placed_v2'
 
 operations:
   publish_payment_settled_v2:
@@ -33,6 +40,13 @@ operations:
       $ref: '#/channels/payment_settled'
     messages:
       - $ref: '#/channels/payment_settled/messages/payment_settled_v2'
+  receive_order_placed_v2:
+    action: receive
+    description: Consumed from Orders to anchor a settlement to a placed order. The message is owned by Orders; this is the shape Payments reads.
+    channel:
+      $ref: '#/channels/order_placed'
+    messages:
+      - $ref: '#/channels/order_placed/messages/order_placed_v2'
 
 components:
   messages:
@@ -60,3 +74,27 @@ components:
               order_id: { type: string, format: uuid }
               settled_at: { type: string, format: date-time }
               amount_pence: { type: integer, minimum: 0 }
+    order_placed_v2:
+      name: order_placed_v2
+      title: Order placed
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        additionalProperties: false
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /orders }
+          type: { type: string, const: com.hungovercoders.orders.placed.v2 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [order_id, customer_id, placed_at, total_pence]
+            additionalProperties: false
+            properties:
+              order_id: { type: string, format: uuid }
+              customer_id: { type: string, format: uuid }
+              placed_at: { type: string, format: date-time }
+              total_pence: { type: integer, minimum: 0 }

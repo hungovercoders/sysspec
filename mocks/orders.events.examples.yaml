@@ -2,7 +2,7 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Orders
-  version: 4.0.0
+  version: 4.1.0
 operations:
   'SEND publish_order_placed_v2':
     placed:

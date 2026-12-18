@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Orders
-  version: 4.0.0
+  version: 4.1.0
   description: >
     Events emitted by the Orders aggregate as CloudEvents 1.0 structured
     envelopes. Consumers must not assume ordering across channels, only
@@ -31,6 +31,13 @@ channels:
     messages:
       order_cancelled_v2:
         $ref: '#/components/messages/order_cancelled_v2'
+  payment_settled:
+    address: payments.settled.v2
+    bindings:
+      ws: {}
+    messages:
+      payment_settled_v2:
+        $ref: '#/components/messages/payment_settled_v2'
 
 operations:
   publish_order_placed_v2:
@@ -47,6 +54,13 @@ operations:
       $ref: '#/channels/order_cancelled'
     messages:
       - $ref: '#/channels/order_cancelled/messages/order_cancelled_v2'
+  receive_payment_settled_v2:
+    action: receive
+    description: Consumed from Payments to mark the order paid. The message is owned by Payments; this is the shape Orders reads.
+    channel:
+      $ref: '#/channels/payment_settled'
+    messages:
+      - $ref: '#/channels/payment_settled/messages/payment_settled_v2'
 
 components:
   messages:
@@ -99,3 +113,27 @@ components:
               reason:
                 type: string
                 enum: [customer_request, payment_failed, out_of_stock]
+    payment_settled_v2:
+      name: payment_settled_v2
+      title: Payment settled
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        additionalProperties: false
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /payments }
+          type: { type: string, const: com.hungovercoders.payments.settled.v2 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [payment_id, order_id, settled_at, amount_pence]
+            additionalProperties: false
+            properties:
+              payment_id: { type: string, format: uuid }
+              order_id: { type: string, format: uuid }
+              settled_at: { type: string, format: date-time }
+              amount_pence: { type: integer, minimum: 0 }

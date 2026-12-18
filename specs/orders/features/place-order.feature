@@ -71,6 +71,7 @@ Feature: Placing an order
       | payment_failed   | no payment settled inside the window             |
       | out_of_stock     | the order cannot be fulfilled from stock         |
 
+  @operation:receive_payment_settled_v2
   Scenario: A settled payment marks the order paid
     Given the customer placed an order
     When a "payment_settled_v2" event arrives on "payments.settled.v2" for that order_id
