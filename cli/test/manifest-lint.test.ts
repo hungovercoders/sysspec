@@ -439,3 +439,70 @@ test("no teams file at all is fine - owners are then not held to anything", () =
   writeFileSync(f, readFileSync(f, "utf-8").replace(/^owner: .*$/m, "owner: nobody-in-particular"));
   expect(runLint(null, specs)).toBe(0);
 });
+
+// --- domains -----------------------------------------------------------------
+
+const DOMAINS = `apiVersion: sysspec/v1
+kind: Domains
+domains:
+  - name: commerce
+    title: Commerce
+    summary: Taking an order and seeing it through.
+    owner: team-commerce
+`;
+const inDomain = (service: string, domain: string) => {
+  const f = path.join(specs, service, "service.yaml");
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/^domain: .*$/m, `domain: ${domain}`));
+};
+
+test("with a domains file, every service in a declared domain is consistent", () => {
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
+  writeFileSync(path.join(specs, "domains.yaml"), DOMAINS);
+  inDomain("orders", "commerce");
+  inDomain("payments", "commerce");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+});
+
+test("a service's domain is a declared domain, by name, on a scoped run too", () => {
+  const errs = captureErr();
+  writeFileSync(path.join(specs, "domains.yaml"), DOMAINS);
+  inDomain("orders", "commerce");
+  inDomain("payments", "Commerce");
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain(
+    "payments: domain 'Commerce' is not a domain declared in domains.yaml (commerce) - a service names its domain by name, not title",
+  );
+  expect(runLint("payments", specs)).toBe(1);
+  expect(runLint("orders", specs)).toBe(0);
+});
+
+test("a domain says what problem it is and which declared team owns it", () => {
+  const errs = captureErr();
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
+  writeFileSync(
+    path.join(specs, "domains.yaml"),
+    DOMAINS.replace("owner: team-commerce", "owner: team-nobody") +
+      "  - name: commerce\n    title: Again\n    summary: Twice.\n    owner: team-payments\n" +
+      "  - name: billing\n" +
+      "  - name: Not A Name\n",
+  );
+  inDomain("orders", "commerce");
+  inDomain("payments", "commerce");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("domain 'commerce' owner 'team-nobody' is not a team declared in teams.yaml (team-commerce, team-payments)");
+  expect(out).toContain("domain 'commerce' is declared more than once");
+  expect(out).toContain("domain 'billing' needs a title");
+  expect(out).toContain("domain 'billing' needs a summary - the business problem it is");
+  expect(out).toContain("domain 'billing' needs an owner - the team that owns it");
+  expect(out).toContain("domains[3] needs a lower-kebab-case name, got 'Not A Name'");
+});
+
+test("without a teams file a domain still names its owner, unchecked", () => {
+  writeFileSync(path.join(specs, "domains.yaml"), DOMAINS.replace("team-commerce", "whoever"));
+  inDomain("orders", "commerce");
+  inDomain("payments", "commerce");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+});

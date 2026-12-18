@@ -106,6 +106,8 @@ export default defineConfig({
           ? [{ label: 'Channels', link: '/channels/' }]
           : []),
         { label: 'Fields', link: '/fields/' },
+        // The business problem areas, once the suite declares them.
+        ...((specs.domains ?? []).length ? [{ label: 'Domains', link: '/domains/' }] : []),
         // Who owns what, once the suite declares its teams.
         ...((specs.teams ?? []).length ? [{ label: 'Teams', link: '/teams/' }] : []),
         { label: "What's new", link: '/whats-new/' },

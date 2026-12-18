@@ -19,6 +19,8 @@ import {
   getSystem,
   getTeam,
   listServices,
+  listDomains,
+  getDomain,
   listTeams,
   searchSpecs,
   traceChannel,
@@ -477,6 +479,38 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     await expect(
       validatePayload(source, { service: "orders", message: "order_placed_v2", payload: "{not json" }),
     ).rejects.toThrow(/not valid JSON/);
+  });
+
+  // -- domains --------------------------------------------------------------
+
+  test("list_domains_names_each_domain_its_owner_and_its_services", async () => {
+    const out: any = await listDomains(source);
+    expect(out.present).toBe(true);
+    expect(out.domains.map((d: any) => [d.name, d.title, d.owner, d.services])).toEqual([
+      ["commerce", "Commerce", "team-commerce", ["orders"]],
+      ["payments", "Payments", "team-payments", ["payments"]],
+    ]);
+    expect(out.domains[0].summary).toMatch(/order/);
+  });
+
+  test("get_domain_says_who_owns_it_and_which_domains_are_on_the_far_end", async () => {
+    const out: any = await getDomain(source, "commerce");
+    expect(out.team.name).toBe("team-commerce");
+    expect(out.team.contacts).toEqual([{ kind: "email", address: "team-commerce@hungovercoders.com" }]);
+    expect(out.services.map((s: any) => [s.name, s.owner])).toEqual([["orders", "team-commerce"]]);
+    expect(out.consumes).toEqual(["payments.settled.v2"]);
+    expect(out.consumed_by_domains).toEqual(["payments"]);
+    expect(out.depends_on_domains).toEqual(["payments"]);
+  });
+
+  test("get_domain_unknown_lists_the_domains_there_are", async () => {
+    await expect(getDomain(source, "Commerce")).rejects.toThrow(/No domain 'Commerce'. Domains: \['commerce', 'payments'\]/);
+  });
+
+  test("a_service_says_which_declared_domain_it_is_in", async () => {
+    const payments: any = await getService(source, "payments");
+    expect(payments.domain).toBe("payments");
+    expect(payments.in_domain).toEqual({ name: "payments", title: "Payments", owner: "team-payments" });
   });
 
   // -- teams ----------------------------------------------------------------

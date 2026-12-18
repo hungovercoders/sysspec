@@ -1,0 +1,15 @@
+# The business problem areas this system is divided into, and the team
+# that owns each. A service's `domain` names one of them; `lint manifest`
+# fails one that does not.
+apiVersion: sysspec/v1
+kind: Domains
+domains:
+  - name: commerce
+    title: Commerce
+    summary: Taking a customer's order and seeing it through, from placement to close-out.
+    owner: team-commerce
+
+  - name: payments
+    title: Payments
+    summary: Taking the money for an order - authorising and settling payments, and accounting for them.
+    owner: team-payments

@@ -18,6 +18,9 @@ indexes:
   messages and their operations end `_v<M>`, an ODCS `id` ends `-v<N>`
 - every operation has a scenario tagged `@operation:<id>`, and every such
   tag names a real operation
+- when the suite has a [`domains.yaml`](/model/#domains), every service's
+  `domain` is a domain declared there, and every domain says what
+  business problem it is and which team owns it
 - when the suite has a [`teams.yaml`](/model/#teams), every service's
   `owner` is a team declared there, and every team says how it is reached
   (and, where it lists `members`, lists GitHub logins, each once;
@@ -48,6 +51,13 @@ A service is owned by a team nobody declared:
 ```text
 Manifest drift:
   payments: owner 'team-payments' is not a team declared in teams.yaml (team-commerce, team-money)
+```
+
+A service sits in a domain nobody declared:
+
+```text
+Manifest drift:
+  payments: domain 'Commerce' is not a domain declared in domains.yaml (commerce, payments) - a service names its domain by name, not title
 ```
 
 A consumer's copy of a message no longer describes what arrives:

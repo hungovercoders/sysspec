@@ -5,6 +5,8 @@ import {
   channelHref,
   channelProducers,
   contactHref,
+  domainHref,
+  domains,
   serviceByName,
   teamByName,
   teamHref,
@@ -22,6 +24,7 @@ interface Props {
   team: Team;
 }
 const { team } = Astro.props;
+const owning = domains.filter((d) => d.owner === team.name);
 const owned = team.services.map((n) => serviceByName[n]).filter(Boolean);
 const { produces, consumes, readers, sources } = teamNeighbours(team);
 // One row a team, however many ways it is on the far end.
@@ -71,6 +74,18 @@ const teamLink = (name: string) => teamByName[name]?.title ?? name;
   )}
 
   <h2 id="owns">Owns</h2>
+  {owning.length > 0 && (
+    <p>
+      {owning.length === 1 ? 'The domain' : 'The domains'}{' '}
+      {owning.map((d, i) => (
+        <>
+          {i > 0 && ', '}
+          <a href={domainHref(d.name)}>{d.title}</a>
+        </>
+      ))}
+      , and these services:
+    </p>
+  )}
   {owned.length === 0 && <p>No service names this team as its owner yet.</p>}
   {owned.length > 0 && (
     <div class="sc-table-wrap"><table class="sc-table">

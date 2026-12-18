@@ -1,0 +1,142 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import {
+  channelHref,
+  channelProducers,
+  contactHref,
+  domainByName,
+  domainHref,
+  domains,
+  serviceByName,
+  services,
+  teamByName,
+  teamHref,
+  withBase,
+} from '../../lib/specs';
+import type { Domain } from '../../lib/specs';
+
+export function getStaticPaths() {
+  return domains.map((domain) => ({ params: { domain: domain.name }, props: { domain } }));
+}
+
+interface Props {
+  domain: Domain;
+}
+const { domain } = Astro.props;
+const inside = domain.services.map((n) => serviceByName[n]).filter(Boolean);
+const owner = teamByName[domain.owner];
+const uniq = (xs: string[]) => [...new Set(xs)].sort();
+const produces = uniq(inside.flatMap((s) => s.produces));
+const consumes = uniq(inside.flatMap((s) => s.consumes));
+// What crosses the domain's edge: channels read by, or read from, a
+// service in another domain.
+const outside = services.filter((s) => s.domain_name !== domain.name);
+const leaves = produces.filter((a) => outside.some((s) => s.consumes.includes(a)));
+const enters = consumes.filter((a) => outside.some((s) => s.produces.includes(a)));
+const other = (address: string, side: 'produces' | 'consumes') =>
+  uniq(outside.filter((s) => s[side].includes(address)).map((s) => s.domain_name ?? '').filter(Boolean));
+const crosses = leaves.length > 0 || enters.length > 0;
+
+const headings = [
+  { depth: 2, slug: 'owned-by', text: 'Owned by' },
+  { depth: 2, slug: 'services', text: 'Services' },
+  ...(crosses ? [{ depth: 2, slug: 'across-its-edge', text: 'Across its edge' }] : []),
+];
+---
+<StarlightPage
+  frontmatter={{ title: domain.title, description: domain.summary || `The ${domain.title} domain: who owns it and the services in it.` }}
+  headings={headings}
+>
+  <Breadcrumbs trail={[{ label: 'Domains', href: '/domains/' }, { label: domain.title }]} kind="Domain" name={domain.title} />
+  <p class="sc-page-meta">
+    <code>{domain.name}</code>
+    <span class="sc-sep">·</span>
+    <span>{inside.length} {inside.length === 1 ? 'service' : 'services'}</span>
+  </p>
+  {domain.summary && <p>{domain.summary}</p>}
+
+  <h2 id="owned-by">Owned by</h2>
+  {owner ? (
+    <>
+      <p><a href={teamHref(owner.name)}>{owner.title}</a>{owner.summary && <>: {owner.summary}</>}</p>
+      {owner.contacts.length > 0 && (
+        <ul>
+          {owner.contacts.map((c) => (
+            <li>
+              <span class="sc-opt">{c.kind}</span>{' '}
+              {contactHref(c) ? <a href={contactHref(c)}>{c.address}</a> : <code>{c.address}</code>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  ) : (
+    <p><code>{domain.owner}</code></p>
+  )}
+
+  <h2 id="services">Services</h2>
+  {inside.length === 0 && <p>No service names this domain yet.</p>}
+  {inside.length > 0 && (
+    <div class="sc-table-wrap"><table class="sc-table">
+      <thead><tr><th>Service</th><th>Version</th><th>Owned by</th><th>What it does</th></tr></thead>
+      <tbody>
+        {inside.map((s) => (
+          <tr>
+            <td>
+              <a href={withBase(`/services/${s.name}/`)}>{s.title}</a>
+              {s.status === 'draft' && <> <span class="sc-chip">draft</span></>}
+              {s.status === 'deprecated' && <> <span class="sc-chip sc-chip--warn">deprecated</span></>}
+            </td>
+            <td><span class="sc-version">v{s.version ?? '—'}</span></td>
+            <td>
+              {teamByName[s.owner] ? <a href={teamHref(s.owner)}>{teamByName[s.owner].title}</a> : <code>{s.owner}</code>}
+              {s.owner !== domain.owner && <> <span class="sc-chip" title="This service is owned by a team other than the domain's owner">another team</span></>}
+            </td>
+            <td>{s.summary}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+
+  {crosses && (
+    <>
+      <h2 id="across-its-edge">Across its edge</h2>
+      <p>The channels that leave or enter this domain: what it has agreed with the others.</p>
+      <div class="sc-table-wrap"><table class="sc-table">
+        <thead><tr><th>Channel</th><th>Direction</th><th>Other domain</th></tr></thead>
+        <tbody>
+          {leaves.map((a) => (
+            <tr>
+              <td><a href={channelHref(a)}><code>{a}</code></a></td>
+              <td>published here, read by</td>
+              <td>
+                {other(a, 'consumes').map((n, i) => (
+                  <>
+                    {i > 0 && ', '}
+                    <a href={domainHref(n)}>{domainByName[n]?.title ?? n}</a>
+                  </>
+                ))}
+              </td>
+            </tr>
+          ))}
+          {enters.map((a) => (
+            <tr>
+              <td><a href={channelHref(a)}><code>{a}</code></a></td>
+              <td>read here, published{channelProducers[a] && <> by <a href={withBase(`/services/${channelProducers[a].name}/`)}>{channelProducers[a].title}</a></>} in</td>
+              <td>
+                {other(a, 'produces').map((n, i) => (
+                  <>
+                    {i > 0 && ', '}
+                    <a href={domainHref(n)}>{domainByName[n]?.title ?? n}</a>
+                  </>
+                ))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </>
+  )}
+</StarlightPage>

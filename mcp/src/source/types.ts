@@ -52,4 +52,6 @@ export interface SpecSource {
   loadSystem(): Promise<Record<string, unknown> | null>;
   /** The parsed suite-level `teams.yaml`, or null when there is none. */
   loadTeams(): Promise<Record<string, unknown> | null>;
+  /** The parsed suite-level `domains.yaml`, or null when there is none. */
+  loadDomains(): Promise<Record<string, unknown> | null>;
 }

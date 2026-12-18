@@ -162,6 +162,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
   const m = svc.manifest;
   const slos = await serviceSlos(source, svc);
   const team = reach(await teamIndex(source), m.owner);
+  const declared = typeof m.domain === "string" ? (await domainIndex(source))?.get(m.domain) : undefined;
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -171,6 +172,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
     ...lifecycle(m),
     summary: summaryOf(m.summary),
     ...(team ? { team } : {}),
+    ...(declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {}),
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     artifacts: artifacts(svc).map((a) => ({
@@ -304,6 +306,92 @@ export async function getTeam(source: SpecSource, name: string): Promise<object>
     // Who reads what this team publishes, and whose events it reads.
     consumed_by_teams: neighbours("consumes", produces),
     depends_on_teams: neighbours("produces", consumes),
+  };
+}
+
+// --------------------------------------------------------------------------
+// Domains
+// --------------------------------------------------------------------------
+
+export interface Domain {
+  name: string;
+  title: string;
+  summary: string;
+  owner: string;
+}
+
+/** The domains the suite declares, by name; null when it has no domains.yaml. */
+export async function domainIndex(source: SpecSource): Promise<Map<string, Domain> | null> {
+  const doc = await source.loadDomains();
+  if (doc === null) return null;
+  const out = new Map<string, Domain>();
+  for (const raw of Array.isArray(doc.domains) ? (doc.domains as Record<string, any>[]) : []) {
+    if (typeof raw?.name !== "string") continue;
+    out.set(raw.name, {
+      name: raw.name,
+      title: typeof raw.title === "string" ? raw.title : raw.name,
+      summary: summaryOf(raw.summary),
+      owner: typeof raw.owner === "string" ? raw.owner : "",
+    });
+  }
+  return out;
+}
+
+const NO_DOMAINS =
+  "This suite has no domains.yaml, so a service's domain is a bare label. " +
+  "list_services gives each service's domain.";
+
+export async function listDomains(source: SpecSource): Promise<object> {
+  const domains = await domainIndex(source);
+  if (domains === null) return { present: false, domains: [], note: NO_DOMAINS };
+  const services = [...(await source.loadServices()).values()];
+  return {
+    present: true,
+    domains: [...domains.values()].map((d) => ({
+      ...d,
+      services: pySorted(services.filter((s) => s.manifest.domain === d.name).map((s) => s.name)),
+    })),
+  };
+}
+
+export async function getDomain(source: SpecSource, name: string): Promise<object> {
+  const domains = await domainIndex(source);
+  if (domains === null) throw new Error(NO_DOMAINS);
+  const domain = domains.get(name);
+  if (!domain) {
+    throw new Error(`No domain ${pyRepr(name)}. Domains: ${pyList(pySorted([...domains.keys()]))}`);
+  }
+  const all = [...(await source.loadServices()).values()];
+  const inside = all.filter((s) => s.manifest.domain === domain.name);
+  const outside = all.filter((s) => s.manifest.domain !== domain.name);
+  const produces = pySorted(new Set(inside.flatMap((s) => (s.manifest.produces ?? []) as string[])));
+  const consumes = pySorted(new Set(inside.flatMap((s) => (s.manifest.consumes ?? []) as string[])));
+  // The domains on the far end of this one's channels, and which way.
+  const neighbours = (theirs: "produces" | "consumes", ours: string[]) =>
+    pySorted(
+      new Set(
+        outside
+          .filter((s) => ((s.manifest[theirs] ?? []) as string[]).some((a) => ours.includes(a)))
+          .map((s) => String(s.manifest.domain ?? ""))
+          .filter(Boolean),
+      ),
+    );
+  const team = reach(await teamIndex(source), domain.owner);
+  return {
+    ...domain,
+    ...(team ? { team } : {}),
+    services: inside.map((s) => ({
+      name: s.name,
+      title: s.manifest.title ?? s.name,
+      owner: s.manifest.owner ?? "",
+      version: s.manifest.version != null ? String(s.manifest.version) : null,
+      ...lifecycle(s.manifest),
+    })),
+    produces,
+    consumes,
+    // Who reads what this domain publishes, and whose events it reads.
+    consumed_by_domains: neighbours("consumes", produces),
+    depends_on_domains: neighbours("produces", consumes),
   };
 }
 

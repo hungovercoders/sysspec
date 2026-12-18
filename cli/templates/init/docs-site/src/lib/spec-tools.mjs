@@ -7622,6 +7622,7 @@ async function getService(source, name) {
   const m = svc.manifest;
   const slos = await serviceSlos(source, svc);
   const team = reach(await teamIndex(source), m.owner);
+  const declared = typeof m.domain === "string" ? (await domainIndex(source))?.get(m.domain) : void 0;
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -7631,6 +7632,7 @@ async function getService(source, name) {
     ...lifecycle(m),
     summary: summaryOf(m.summary),
     ...team ? { team } : {},
+    ...declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {},
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     artifacts: artifacts(svc).map((a) => ({
@@ -7723,6 +7725,69 @@ async function getTeam(source, name) {
     // Who reads what this team publishes, and whose events it reads.
     consumed_by_teams: neighbours("consumes", produces),
     depends_on_teams: neighbours("produces", consumes)
+  };
+}
+async function domainIndex(source) {
+  const doc = await source.loadDomains();
+  if (doc === null) return null;
+  const out = /* @__PURE__ */ new Map();
+  for (const raw of Array.isArray(doc.domains) ? doc.domains : []) {
+    if (typeof raw?.name !== "string") continue;
+    out.set(raw.name, {
+      name: raw.name,
+      title: typeof raw.title === "string" ? raw.title : raw.name,
+      summary: summaryOf(raw.summary),
+      owner: typeof raw.owner === "string" ? raw.owner : ""
+    });
+  }
+  return out;
+}
+var NO_DOMAINS = "This suite has no domains.yaml, so a service's domain is a bare label. list_services gives each service's domain.";
+async function listDomains(source) {
+  const domains = await domainIndex(source);
+  if (domains === null) return { present: false, domains: [], note: NO_DOMAINS };
+  const services = [...(await source.loadServices()).values()];
+  return {
+    present: true,
+    domains: [...domains.values()].map((d) => ({
+      ...d,
+      services: pySorted(services.filter((s) => s.manifest.domain === d.name).map((s) => s.name))
+    }))
+  };
+}
+async function getDomain(source, name) {
+  const domains = await domainIndex(source);
+  if (domains === null) throw new Error(NO_DOMAINS);
+  const domain = domains.get(name);
+  if (!domain) {
+    throw new Error(`No domain ${pyRepr(name)}. Domains: ${pyList(pySorted([...domains.keys()]))}`);
+  }
+  const all = [...(await source.loadServices()).values()];
+  const inside = all.filter((s) => s.manifest.domain === domain.name);
+  const outside = all.filter((s) => s.manifest.domain !== domain.name);
+  const produces = pySorted(new Set(inside.flatMap((s) => s.manifest.produces ?? [])));
+  const consumes = pySorted(new Set(inside.flatMap((s) => s.manifest.consumes ?? [])));
+  const neighbours = (theirs, ours) => pySorted(
+    new Set(
+      outside.filter((s) => (s.manifest[theirs] ?? []).some((a) => ours.includes(a))).map((s) => String(s.manifest.domain ?? "")).filter(Boolean)
+    )
+  );
+  const team = reach(await teamIndex(source), domain.owner);
+  return {
+    ...domain,
+    ...team ? { team } : {},
+    services: inside.map((s) => ({
+      name: s.name,
+      title: s.manifest.title ?? s.name,
+      owner: s.manifest.owner ?? "",
+      version: s.manifest.version != null ? String(s.manifest.version) : null,
+      ...lifecycle(s.manifest)
+    })),
+    produces,
+    consumes,
+    // Who reads what this domain publishes, and whose events it reads.
+    consumed_by_domains: neighbours("consumes", produces),
+    depends_on_domains: neighbours("produces", consumes)
   };
 }
 async function getSystem(source) {
@@ -8645,6 +8710,7 @@ var BundledSpecSource = class {
   files = /* @__PURE__ */ new Map();
   system;
   teams;
+  domains;
   constructor(bundle) {
     for (const svc of bundle.services) {
       const manifest = parse(svc.manifestYaml) ?? {};
@@ -8654,6 +8720,10 @@ var BundledSpecSource = class {
     }
     this.system = bundle.systemYaml ? parse(bundle.systemYaml) ?? null : null;
     this.teams = bundle.teamsYaml ? parse(bundle.teamsYaml) ?? null : null;
+    this.domains = bundle.domainsYaml ? parse(bundle.domainsYaml) ?? null : null;
+  }
+  async loadDomains() {
+    return this.domains;
   }
   async loadSystem() {
     return this.system;
@@ -8678,6 +8748,8 @@ var TOOL_NAMES = [
   "get_system",
   "list_services",
   "get_service",
+  "list_domains",
+  "get_domain",
   "list_teams",
   "get_team",
   "get_artifact",
@@ -8703,6 +8775,8 @@ function createTools(bundle) {
     get_system: () => getSystem(source),
     list_services: () => listServices(source),
     get_service: (a) => getService(source, a.name),
+    list_domains: () => listDomains(source),
+    get_domain: (a) => getDomain(source, a.name),
     list_teams: () => listTeams(source),
     get_team: (a) => getTeam(source, a.name),
     get_artifact: (a) => getArtifact(source, a),

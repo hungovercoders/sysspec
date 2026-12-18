@@ -101,3 +101,39 @@ test("a teams file reaches the catalog data and the bundle the tools read", () =
   const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
   expect(bundle.teamsYaml).toContain("name: team-commerce");
 });
+
+test("a domains file reaches the catalog data: services show the title and link by name", () => {
+  writeFileSync(
+    path.join(tmp, "specs", "domains.yaml"),
+    [
+      "apiVersion: sysspec/v1",
+      "kind: Domains",
+      "domains:",
+      "  - name: ordering",
+      "    title: Ordering",
+      "    summary: >",
+      "      Taking an order,",
+      "      end to end.",
+      "    owner: team-commerce",
+      "  - name: empty",
+      "    title: Empty",
+      "    summary: Nothing yet.",
+      "    owner: team-idle",
+      "",
+    ].join("\n"),
+  );
+  const manifest = path.join(tmp, "specs", "orders", "service.yaml");
+  writeFileSync(manifest, readFileSync(manifest, "utf-8").replace(/^domain: .*$/m, "domain: ordering"));
+  execFileSync(process.execPath, [cliEntry, "docs", "data", "--site-dir", "site"], { cwd: tmp });
+  const data = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs.json"), "utf-8"));
+  expect(data.domains).toEqual([
+    { name: "ordering", title: "Ordering", summary: "Taking an order, end to end.", owner: "team-commerce", services: ["orders"] },
+    { name: "empty", title: "Empty", summary: "Nothing yet.", owner: "team-idle", services: [] },
+  ]);
+  const orders = data.services.find((s: { name: string }) => s.name === "orders");
+  expect(orders.domain).toBe("Ordering");
+  expect(orders.domain_name).toBe("ordering");
+  expect(data.system.domains).toContain("Ordering");
+  const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
+  expect(bundle.domainsYaml).toContain("name: ordering");
+});

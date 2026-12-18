@@ -84,6 +84,11 @@ test("the system manifest carries the instance's own name, domain and org", () =
   expect(system).toContain("domain: Commerce");
   expect(system).toContain("org: com.acme");
   expect(system).not.toContain("__SYSTEM");
+  // The starter service sits in that domain, by name, and domains.yaml declares it.
+  expect(readFileSync(path.join(target, "specs", "domains.yaml"), "utf-8")).toContain(
+    "- name: commerce\n    title: Commerce\n",
+  );
+  expect(readFileSync(path.join(target, "specs", "greeter", "service.yaml"), "utf-8")).toContain("domain: commerce\n");
   // The README heads with the same name, so the repo introduces itself.
   expect(readFileSync(path.join(target, "README.md"), "utf-8")).toContain("# Acme Commerce");
 });
