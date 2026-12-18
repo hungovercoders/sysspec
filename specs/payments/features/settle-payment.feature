@@ -19,7 +19,7 @@ Feature: Settling a payment
     And the data carries the payment_id, order_id, settled_at and amount_pence
     And handlers dedupe on the envelope id
 
-  @operation:publish_payment_settled_v2
+  @operation:publish_payment_settled_v2 @operation:receive_order_placed_v2
   Scenario: Settlement is anchored to an observed order placement
     Given an "order_placed_v2" event arrived on "orders.placed.v2" for order "o-4"
     When the payment for "o-4" is authorised and the processor confirms settlement

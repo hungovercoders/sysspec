@@ -2,7 +2,7 @@ apiVersion: sysspec/v1
 kind: Service
 name: orders
 title: Orders
-version: 5.0.0
+version: 5.1.0
 domain: Commerce
 owner: team-commerce
 summary: >
@@ -12,7 +12,7 @@ summary: >
 artifacts:
   - kind: asyncapi
     path: contracts/asyncapi.v4.yaml
-    version: 4.0.0
+    version: 4.1.0
     gated: true
     summary: Events emitted and consumed by the Order aggregate.
 
@@ -24,7 +24,7 @@ artifacts:
 
   - kind: feature
     path: features/place-order.feature
-    version: 3.0.0
+    version: 3.1.0
     gated: true
     summary: Acceptance criteria for order placement and guaranteed event publication.
 
