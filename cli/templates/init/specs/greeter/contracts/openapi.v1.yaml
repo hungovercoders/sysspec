@@ -1,0 +1,99 @@
+openapi: 3.1.0
+info:
+  title: Greeter API
+  version: 1.0.0
+  description: Greets a name and looks a greeting up.
+  contact:
+    name: team-greeter
+
+tags:
+  - name: greetings
+    description: Greeting and lookup.
+
+paths:
+  /v1/greetings:
+    post:
+      operationId: greet_v1
+      summary: Greet a name
+      description: >
+        Records a greeting for the name. On success a greeter_greeted_v1
+        event is published.
+      tags: [greetings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GreetRequest'
+      responses:
+        '201':
+          description: Greeted; a greeter_greeted_v1 event will be published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Greeting'
+        '400':
+          description: The name is missing or empty.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/greetings/{greeting_id}:
+    get:
+      operationId: get_greeting_v1
+      summary: Fetch a greeting
+      description: Returns the greeting by its id.
+      tags: [greetings]
+      parameters:
+        - name: greeting_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The greeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Greeting'
+        '400':
+          description: The greeting_id is not a UUID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such greeting.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+components:
+  schemas:
+    GreetRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+    Greeting:
+      type: object
+      required: [greeting_id, name, greeted_at]
+      additionalProperties: false
+      properties:
+        greeting_id: { type: string, format: uuid }
+        name: { type: string }
+        greeted_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [error_code, message]
+      additionalProperties: false
+      properties:
+        error_code:
+          type: string
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_name, invalid_greeting_id, greeting_not_found).
+        message:
+          type: string
+          description: Human-readable explanation of the failure.

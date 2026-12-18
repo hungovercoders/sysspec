@@ -22,9 +22,10 @@ mise install && task setup
 git add -A && git commit -m "chore: scaffold specs"
 ```
 
-You now have one starter service, `greeter`, with an AsyncAPI contract
-and a feature file. It publishes one event, `greeter_greeted_v1`, on
-`greeter.greeted.v1`. Everything passes:
+You now have one starter service, `greeter`, with an OpenAPI contract, an
+AsyncAPI contract and a feature file. It greets a name over HTTP
+(`greet_v1`, `get_greeting_v1`) and publishes one event,
+`greeter_greeted_v1`, on `greeter.greeted.v1`. Everything passes:
 
 ```bash title="in the spec repo"
 task check

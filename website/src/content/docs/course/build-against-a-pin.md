@@ -52,8 +52,10 @@ fetched greeter/v1.2.0 (7148df585051) into .contracts/, read-only
 
 ```text
 .contracts/mocks/greeter.events.examples.yaml
+.contracts/mocks/greeter.rest.examples.yaml
 .contracts/specs/greeter/contracts/asyncapi.v1.yaml
 .contracts/specs/greeter/contracts/asyncapi.v2.yaml
+.contracts/specs/greeter/contracts/openapi.v1.yaml
 .contracts/specs/greeter/features/greet.feature
 .contracts/specs/greeter/service.yaml
 ```
@@ -71,7 +73,9 @@ sysspec outline operations --format md
 ```text
 | Operation | Kind | Where | Scenarios |
 | --- | --- | --- | --- |
-| `publish_greeter_greeted_v1` | send | `greeter.greeted.v1` | 2 |
+| `greet_v1` | http | `POST /v1/greetings` | 2 |
+| `get_greeting_v1` | http | `GET /v1/greetings/{greeting_id}` | 3 |
+| `publish_greeter_greeted_v1` | send | `greeter.greeted.v1` | 3 |
 | `publish_greeter_greeted_v2` | send | `greeter.greeted.v2` | 1 |
 ```
 

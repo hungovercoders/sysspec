@@ -1,0 +1,48 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: APIExamples
+metadata:
+  name: Greeter API
+  version: 1.0.0
+operations:
+  'POST /v1/greetings':
+    greeted:
+      request:
+        headers:
+          Content-Type: application/json
+        body: |-
+          { "name": "Ada" }
+      response:
+        status: "201"
+        mediaType: application/json
+        body: |-
+          {
+            "greeting_id": "11111111-1111-1111-1111-111111111111",
+            "name": "Ada",
+            "greeted_at": "2026-01-01T09:00:00Z"
+          }
+  'GET /v1/greetings/{greeting_id}':
+    greeted:
+      request:
+        parameters:
+          greeting_id: 11111111-1111-1111-1111-111111111111
+      response:
+        status: "200"
+        mediaType: application/json
+        body: |-
+          {
+            "greeting_id": "11111111-1111-1111-1111-111111111111",
+            "name": "Ada",
+            "greeted_at": "2026-01-01T09:00:00Z"
+          }
+    not_found:
+      request:
+        parameters:
+          greeting_id: 99999999-9999-9999-9999-999999999999
+      response:
+        status: "404"
+        mediaType: application/problem+json
+        body: |-
+          {
+            "error_code": "greeting_not_found",
+            "message": "No greeting 99999999-9999-9999-9999-999999999999"
+          }

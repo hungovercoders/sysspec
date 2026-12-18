@@ -47,7 +47,9 @@ sysspec outline operations --service-dir specs/greeter --format md
 ```text
 | Operation | Kind | Where | Scenarios |
 | --- | --- | --- | --- |
-| `publish_greeter_greeted_v1` | send | `greeter.greeted.v1` | 2 |
+| `greet_v1` | http | `POST /v1/greetings` | 2 |
+| `get_greeting_v1` | http | `GET /v1/greetings/{greeting_id}` | 3 |
+| `publish_greeter_greeted_v1` | send | `greeter.greeted.v1` | 3 |
 | `publish_greeter_greeted_v2` | send | `greeter.greeted.v2` | 1 |
 ```
 
