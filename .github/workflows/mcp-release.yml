@@ -1,42 +1,127 @@
-# Cut a sysspec-mcp release: push a tag mcp-v<version> matching
-# mcp/package.json. Stages the package on npm via trusted publishing
-# (OIDC — no token stored; provenance attached automatically). The staged
-# version goes live only after a maintainer approves it with 2FA:
+# Release sysspec-mcp to npm. Two ways in:
+#
+# - On merge: when the contracts workflow goes green on main and
+#   mcp/package.json carries a version with no mcp-v<version> tag yet,
+#   that commit is released and tagged. Off until the repository variable
+#   RELEASE_ON_MERGE is set to "true" (Settings > Secrets and variables >
+#   Actions > Variables), so a repository that has not done the one-time
+#   npm setup below does not fail on every merge.
+# - By hand: push a tag mcp-v<version> matching mcp/package.json.
+#
+# Either way the package is staged on npm via trusted publishing (OIDC -
+# no token stored; provenance attached automatically). The staged version
+# goes live only after a maintainer approves it with 2FA:
 # `npm stage approve sysspec-mcp@<version>` or on npmjs.com.
 #
-# One-time setup on npmjs.com: publish 1.0.0 manually once so the package
-# exists, then add a "trusted publisher" for sysspec-mcp pointing at this
-# repository and workflow mcp-release.yml, allowed action: stage publish.
+# The jobs are split so the write token never meets third-party code: the
+# publish job (checkout, mise, npm) holds only read and id-token; the tag
+# job holds contents: write and runs nothing but git. Tags are written
+# only once staging has succeeded. A tag this workflow pushes does not
+# start it again (GitHub does not trigger workflows from its own token).
+#
+# One-time setup on npmjs.com: publish the first version manually so the
+# package exists, then add a "trusted publisher" for sysspec-mcp pointing at
+# this repository and workflow mcp-release.yml, allowed action: stage publish.
 name: mcp-release
 
 on:
   push:
     tags: ["mcp-v[0-9]*"]
+  workflow_run:
+    workflows: [contracts]
+    types: [completed]
+    branches: [main]
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
+
+concurrency:
+  group: mcp-release
+  cancel-in-progress: false
 
 jobs:
+  decide:
+    # A fork's PR from a branch named main also reports head_branch main;
+    # only this repository's own pushes count.
+    if: >-
+      github.event_name == 'push' ||
+      (vars.RELEASE_ON_MERGE == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      version: ${{ steps.decide.outputs.version }}
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Decide whether this commit is a release
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          version=$(node -p "require('./mcp/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "push" ]; then
+            tag="${GITHUB_REF_NAME#mcp-v}"
+            [ "$tag" = "$version" ] || { echo "tag mcp-v$tag != mcp version $version"; exit 1; }
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/mcp-v$version" >/dev/null; then
+            echo "mcp-v$version is already tagged - nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "mcp is at $version and mcp-v$version is not tagged - releasing"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   publish:
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.decide.outputs.sha }}
           persist-credentials: false
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
-      - name: Verify the tag matches the package version
-        run: |
-          tag="${GITHUB_REF_NAME#mcp-v}"
-          version=$(node -p "require('./package.json').version")
-          [ "$tag" = "$version" ] || { echo "tag mcp-v$tag != mcp version $version"; exit 1; }
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npx vitest run
       - name: Verify the committed dist matches the build
         run: git diff --exit-code -- dist
       - run: npm stage publish
+
+  tag:
+    needs: [decide, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.decide.outputs.sha }}
+      - name: Tag the release
+        env:
+          VERSION: ${{ needs.decide.outputs.version }}
+        run: |
+          tag="mcp-v$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag exists"
+          else
+            git tag "$tag"
+            git push origin "refs/tags/$tag"
+          fi

@@ -46,6 +46,8 @@ npm test
 npm run build   # refresh dist/, then commit it
 ```
 
-To cut a release, tag `v<version>` matching `package.json`. `release.yml`
-publishes to npm via trusted publishing and moves the floating `v<major>`
-tag adopter workflows reference. See CONTRIBUTING.md.
+`release.yml` stages each new `package.json` version on npm via trusted
+publishing and moves the floating `v<major>` tag adopter workflows
+reference: on every green `main` once the repository variable
+`RELEASE_ON_MERGE` is `true`, or when a `v<version>` tag is pushed by
+hand. See CONTRIBUTING.md.

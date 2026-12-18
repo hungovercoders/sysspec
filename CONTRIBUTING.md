@@ -141,13 +141,20 @@ change also means rebuilding it (`npm run build` in `mcp/`);
 ## Releasing sysspec
 
 The CLI (gates, mocks, docs, `init` scaffold) is published to npm as
-`sysspec`. To cut a release: make sure `cli/package.json` carries the new
-version (`check:cli` forces this whenever `cli/` changes), then tag the
-merge commit `v<version>` and push the tag. `release.yml` verifies the tag
-matches the package version, builds and tests, publishes via npm trusted
+`sysspec`. `check:cli` forces a new version in `cli/package.json` whenever
+`cli/` changes, and `release.yml` releases it one of two ways:
+
+- **On merge.** With the repository variable `RELEASE_ON_MERGE` set to
+  `true`, every green `main` whose `cli/package.json` version has no
+  `v<version>` tag is released and tagged. Nothing to remember.
+- **By hand.** Tag the merge commit `v<version>` and push the tag.
+
+Either way it builds and tests, stages the package via npm trusted
 publishing (OIDC, so provenance is attached and no token is stored), and
-force-moves the floating `v<major>` tag that adopter workflows reference.
-Product `v*` tags live alongside the `<service>/v*` contract tags.
+moves the floating `v<major>` tag that adopter workflows reference. A
+staged version goes live when a maintainer approves it:
+`npm stage approve sysspec@<version>`. Product `v*` tags live alongside
+the `<service>/v*` contract tags.
 
 One-time setup: publish the first version manually (`npm publish` from
 `cli/`, so the package exists), then on npmjs.com add a *trusted
@@ -156,14 +163,15 @@ publisher* for `sysspec` pointing at this repository and workflow
 
 ## Releasing sysspec-mcp
 
-The MCP server (`mcp/`) is published to npm as `sysspec-mcp`. To cut a
-release: make sure `mcp/package.json` carries the new version
-(`check:mcp` forces this whenever `mcp/` changes) and that
-`SYSSPEC_MCP` in `cli/src/pins.ts` points at the version
-scaffolded repos should pin, then tag the merge commit `mcp-v<version>`
-and push the tag. `mcp-release.yml` verifies the tag matches the package
-version, builds and tests, and publishes via npm trusted publishing
-(OIDC, so provenance is attached and no token is stored).
+The MCP server (`mcp/`) is published to npm as `sysspec-mcp`, the same
+two ways by `mcp-release.yml`: on merge under `RELEASE_ON_MERGE`, whenever
+`mcp/package.json` carries a version with no `mcp-v<version>` tag, or by
+pushing that tag by hand. Approve the staged version with
+`npm stage approve sysspec-mcp@<version>`.
+
+`SYSSPEC_MCP` in `cli/src/pins.ts` is the version scaffolded repos pin.
+Move it only to a version that is live on npm, or every new scaffold's
+`.mcp.json` names a package that does not exist.
 
 One-time setup: publish the first version manually (`npm publish` from
 `mcp/`, so the package exists), then on npmjs.com add a *trusted
