@@ -362,6 +362,9 @@
 /* The system graph: a bar to find and filter, the drawing, and a panel. */
 .sc-graph-wrap { display: grid; container-type: inline-size; }
 .sc-graph-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; padding: 0.625rem 0.875rem; border-bottom: 1px solid var(--ss-hairline); font-size: 0.8125rem; color: var(--ss-text-2); }
+.sc-graph-how { margin: 0; padding: 0.375rem 0.875rem; font-size: 0.75rem; color: var(--ss-text-3); border-bottom: 1px solid var(--ss-hairline); }
+/* One finger scrolls the page past the graph; two reach the graph. */
+.sc-graph-touch .react-flow__pane, .sc-graph-touch .react-flow__renderer, .sc-graph-touch .react-flow__node { touch-action: pan-y !important; }
 .sc-graph-bar form, .sc-graph-bar label, .sc-graph-bar fieldset { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
 .sc-graph-bar fieldset { border: 0; padding: 0; flex-wrap: wrap; gap: 0.25rem 0.75rem; min-width: 0; }
 .sc-graph-bar legend { float: left; padding: 0; margin-right: 0.5rem; font-weight: 600; color: var(--ss-text); }
@@ -390,7 +393,7 @@
 .sc-graph-table .sc-table-wrap { overflow-x: auto; margin-top: 0.5rem; }
 @container (min-width: 58rem) {
   .sc-graph-body { grid-template-columns: minmax(0, 1fr) 18rem; }
-  .sc-graph-panel { border-top: 0; border-left: 1px solid var(--ss-hairline); overflow: auto; max-height: 75vh; }
+  .sc-graph-panel { border-top: 0; border-left: 1px solid var(--ss-hairline); overflow: auto; max-height: 60vh; }
 }
 /* Starlight spaces siblings in prose; inside the drawing that pushes the
    edge layer off the nodes it joins. */
