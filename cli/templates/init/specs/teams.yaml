@@ -1,0 +1,14 @@
+# The teams that own this system's services, and how each is reached.
+# A service's `owner` names one of them; `lint manifest` fails one that
+# does not. Teams, not people: membership is kept where it is managed,
+# and a team may link to it.
+apiVersion: sysspec/v1
+kind: Teams
+teams:
+  - name: team-greeter
+    title: Greeter
+    summary: Owns the starter service. Replace it with your first real team.
+    contacts:
+      # Any kind you use: slack, email, teams, ...
+      - kind: email
+        address: team-greeter@example.com

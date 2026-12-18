@@ -68,6 +68,8 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
     path.join("specs", "greeter", "contracts", "openapi.v1.yaml"),
     path.join("mocks", "greeter.rest.examples.yaml"),
     path.join("mocks", "greeter.events.examples.yaml"),
+    // The starter's owner is a declared team, so the reference is held from day one.
+    path.join("specs", "teams.yaml"),
   ]) {
     expect(existsSync(path.join(target, file)), file).toBe(true);
   }

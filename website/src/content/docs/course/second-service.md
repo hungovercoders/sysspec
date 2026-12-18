@@ -62,6 +62,20 @@ consumes:
 version gates leave it alone while you shape it. The `consumes` line has
 a mistake in it. Leave it; the linter will find it.
 
+`owner` names a team, and the suite keeps its teams in one file. Add this
+one to the end of `specs/teams.yaml`, with how to reach it:
+
+```yaml
+
+  - name: team-badges
+    title: Badges
+    contacts:
+      - kind: email
+        address: team-badges@example.com
+```
+
+A service owned by a team that is not in that file fails the linter.
+
 ## 3. Write the behaviour first
 
 `specs/badges/features/award-badge.feature`:

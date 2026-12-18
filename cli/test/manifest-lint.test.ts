@@ -369,3 +369,73 @@ test("status is draft, published or deprecated, and a deprecated service says wh
   edit("orders/service.yaml", "status: deprecated\n", "");
   expect(drift()).toContain("deprecation is set, but status is not deprecated");
 });
+
+// --- teams -------------------------------------------------------------------
+
+const TEAMS = `apiVersion: sysspec/v1
+kind: Teams
+teams:
+  - name: team-commerce
+    title: Commerce
+    contacts:
+      - kind: slack
+        address: '#commerce'
+  - name: team-payments
+    title: Payments
+    contacts:
+      - kind: email
+        address: payments@example.com
+    links:
+      - title: Members
+        url: https://example.com/teams/payments
+`;
+
+test("with a teams file, every owner being a declared team is consistent", () => {
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+});
+
+test("an owner that is not a declared team is drift, on a scoped run too", () => {
+  const errs = captureErr();
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS.replace("name: team-payments", "name: team-money"));
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain(
+    "payments: owner 'team-payments' is not a team declared in teams.yaml (team-commerce, team-money)",
+  );
+  expect(runLint("payments", specs)).toBe(1);
+  expect(runLint("orders", specs)).toBe(0);
+});
+
+test("a service with no owner is drift once the suite declares its teams", () => {
+  const errs = captureErr();
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
+  const f = path.join(specs, "orders", "service.yaml");
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/^owner: .*\n/m, ""));
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("orders: owner is required - the suite declares its teams in teams.yaml");
+});
+
+test("a team says how it is reached, once, under a usable name", () => {
+  const errs = captureErr();
+  writeFileSync(
+    path.join(specs, "teams.yaml"),
+    TEAMS.replace("    contacts:\n      - kind: slack\n        address: '#commerce'\n", "") +
+      "  - name: team-payments\n    title: Again\n    contacts:\n      - kind: Slack Channel\n        address: ''\n" +
+      "  - name: Team Three\n",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("team 'team-commerce' needs at least one contact (kind and address) - how it is reached");
+  expect(out).toContain("team 'team-payments' is declared more than once");
+  expect(out).toContain("team 'team-payments' contacts[0] needs a kind, one lower-case word");
+  expect(out).toContain("team 'team-payments' contacts[0] needs an address");
+  expect(out).toContain("teams[3] needs a lower-kebab-case name, got 'Team Three'");
+});
+
+test("no teams file at all is fine - owners are then not held to anything", () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const f = path.join(specs, "orders", "service.yaml");
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/^owner: .*$/m, "owner: nobody-in-particular"));
+  expect(runLint(null, specs)).toBe(0);
+});

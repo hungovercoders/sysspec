@@ -1,0 +1,26 @@
+# The teams that own this system's services, and how each is reached.
+# A service's `owner` names one of them; `lint manifest` fails one that
+# does not. Teams, not people: membership is kept where it is managed,
+# and a team may link to it.
+apiVersion: sysspec/v1
+kind: Teams
+teams:
+  - name: team-commerce
+    title: Commerce
+    summary: Owns the Order aggregate, from placement to close-out.
+    contacts:
+      - kind: email
+        address: team-commerce@hungovercoders.com
+    links:
+      - title: GitHub
+        url: https://github.com/hungovercoders
+
+  - name: team-payments
+    title: Payments
+    summary: Authorises and settles payments, and publishes the reconciliation data.
+    contacts:
+      - kind: email
+        address: team-payments@hungovercoders.com
+    links:
+      - title: GitHub
+        url: https://github.com/hungovercoders
