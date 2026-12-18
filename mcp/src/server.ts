@@ -11,6 +11,8 @@ import {
   getSystem,
   getTeam,
   listServices,
+  listDomains,
+  getDomain,
   listTeams,
   searchSpecs,
   traceChannel,
@@ -96,6 +98,38 @@ export function createServer(source: SpecSource): McpServer {
       inputSchema: { name: z.string() },
     },
     async ({ name }) => run(() => getService(source, name)),
+  );
+
+  registerTool(
+    "list_domains",
+    {
+      description:
+        "List the business domains the system is divided into: each domain's\n" +
+        "title, the business problem it is (summary), the team that owns it and\n" +
+        "the services in it.\n\n" +
+        "Use for 'what are the parts of this business' and 'which team owns\n" +
+        "this area'. present is false when the suite declares no domains; a\n" +
+        "service's domain is then a bare label.",
+      inputSchema: {},
+    },
+    async () => run(() => listDomains(source)),
+  );
+
+  registerTool(
+    "get_domain",
+    {
+      description:
+        "Describe one business domain: the problem it is, the team that owns it\n" +
+        "and how that team is reached, the services in it (each with its own\n" +
+        "owner, which may be another team), the channels those produce and\n" +
+        "consume, and the other domains on the far end of them\n" +
+        "(consumed_by_domains read what this domain publishes;\n" +
+        "depends_on_domains publish what it reads).\n\n" +
+        "name is the domain's name as a service's domain gives it (list_domains\n" +
+        "lists them).",
+      inputSchema: { name: z.string() },
+    },
+    async ({ name }) => run(() => getDomain(source, name)),
   );
 
   registerTool(

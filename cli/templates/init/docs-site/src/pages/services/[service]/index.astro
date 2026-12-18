@@ -16,6 +16,7 @@ import {
   graphServices,
   services,
   sortedArtifacts,
+  domainHref,
   teamByName,
   teamHref,
   unconsumed,
@@ -82,11 +83,13 @@ const headings = [
   frontmatter={{ title: service.title, description: service.summary }}
   headings={headings}
 >
-  <Breadcrumbs trail={[...(service.domain ? [{ label: service.domain }] : []), { label: service.title }]} kind="Service" name={service.title} />
+  <Breadcrumbs trail={[...(service.domain ? [{ label: service.domain, ...(service.domain_name ? { href: `/domains/${service.domain_name}/` } : {}) }] : []), { label: service.title }]} kind="Service" name={service.title} />
   <p class="sc-page-meta">
     <span class="sc-version">v{service.version ?? '—'}</span>
     <span class="sc-sep">·</span>
-    <span>{service.domain}</span>
+    {service.domain_name
+      ? <span>in <a href={domainHref(service.domain_name)} title="The business domain this service sits in, and who owns it">{service.domain}</a></span>
+      : <span>{service.domain}</span>}
     <span class="sc-sep">·</span>
     {teamByName[service.owner]
       ? <span>owned by <a href={teamHref(service.owner)} title="The team that owns this service, and how to reach it">{teamByName[service.owner].title}</a></span>

@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.7.0",
+  version: "1.8.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29885,14 +29885,17 @@ __export(core_exports3, {
   SEARCH_KINDS: () => SEARCH_KINDS,
   artifactMeta: () => artifactMeta,
   artifacts: () => artifacts,
+  domainIndex: () => domainIndex,
   getAcceptanceCriteria: () => getAcceptanceCriteria,
   getArtifact: () => getArtifact,
+  getDomain: () => getDomain,
   getMessageSchema: () => getMessageSchema,
   getService: () => getService,
   getSystem: () => getSystem,
   getTeam: () => getTeam,
   isGated: () => isGated,
   lifecycle: () => lifecycle,
+  listDomains: () => listDomains,
   listServices: () => listServices,
   listTeams: () => listTeams,
   normalizeForSearch: () => normalizeForSearch,
@@ -30174,6 +30177,7 @@ async function getService(source, name) {
   const m = svc.manifest;
   const slos = await serviceSlos(source, svc);
   const team = reach(await teamIndex(source), m.owner);
+  const declared = typeof m.domain === "string" ? (await domainIndex(source))?.get(m.domain) : void 0;
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -30183,6 +30187,7 @@ async function getService(source, name) {
     ...lifecycle(m),
     summary: summaryOf(m.summary),
     ...team ? { team } : {},
+    ...declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {},
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     artifacts: artifacts(svc).map((a) => ({
@@ -30275,6 +30280,69 @@ async function getTeam(source, name) {
     // Who reads what this team publishes, and whose events it reads.
     consumed_by_teams: neighbours("consumes", produces),
     depends_on_teams: neighbours("produces", consumes)
+  };
+}
+async function domainIndex(source) {
+  const doc = await source.loadDomains();
+  if (doc === null) return null;
+  const out = /* @__PURE__ */ new Map();
+  for (const raw of Array.isArray(doc.domains) ? doc.domains : []) {
+    if (typeof raw?.name !== "string") continue;
+    out.set(raw.name, {
+      name: raw.name,
+      title: typeof raw.title === "string" ? raw.title : raw.name,
+      summary: summaryOf(raw.summary),
+      owner: typeof raw.owner === "string" ? raw.owner : ""
+    });
+  }
+  return out;
+}
+var NO_DOMAINS = "This suite has no domains.yaml, so a service's domain is a bare label. list_services gives each service's domain.";
+async function listDomains(source) {
+  const domains = await domainIndex(source);
+  if (domains === null) return { present: false, domains: [], note: NO_DOMAINS };
+  const services = [...(await source.loadServices()).values()];
+  return {
+    present: true,
+    domains: [...domains.values()].map((d) => ({
+      ...d,
+      services: pySorted(services.filter((s) => s.manifest.domain === d.name).map((s) => s.name))
+    }))
+  };
+}
+async function getDomain(source, name) {
+  const domains = await domainIndex(source);
+  if (domains === null) throw new Error(NO_DOMAINS);
+  const domain = domains.get(name);
+  if (!domain) {
+    throw new Error(`No domain ${pyRepr(name)}. Domains: ${pyList(pySorted([...domains.keys()]))}`);
+  }
+  const all = [...(await source.loadServices()).values()];
+  const inside = all.filter((s) => s.manifest.domain === domain.name);
+  const outside = all.filter((s) => s.manifest.domain !== domain.name);
+  const produces = pySorted(new Set(inside.flatMap((s) => s.manifest.produces ?? [])));
+  const consumes = pySorted(new Set(inside.flatMap((s) => s.manifest.consumes ?? [])));
+  const neighbours = (theirs, ours) => pySorted(
+    new Set(
+      outside.filter((s) => (s.manifest[theirs] ?? []).some((a) => ours.includes(a))).map((s) => String(s.manifest.domain ?? "")).filter(Boolean)
+    )
+  );
+  const team = reach(await teamIndex(source), domain.owner);
+  return {
+    ...domain,
+    ...team ? { team } : {},
+    services: inside.map((s) => ({
+      name: s.name,
+      title: s.manifest.title ?? s.name,
+      owner: s.manifest.owner ?? "",
+      version: s.manifest.version != null ? String(s.manifest.version) : null,
+      ...lifecycle(s.manifest)
+    })),
+    produces,
+    consumes,
+    // Who reads what this domain publishes, and whose events it reads.
+    consumed_by_domains: neighbours("consumes", produces),
+    depends_on_domains: neighbours("produces", consumes)
   };
 }
 async function getSystem(source) {
@@ -31234,6 +31302,22 @@ function createServer(source) {
       inputSchema: { name: external_exports.string() }
     },
     async ({ name }) => run(() => getService(source, name))
+  );
+  registerTool(
+    "list_domains",
+    {
+      description: "List the business domains the system is divided into: each domain's\ntitle, the business problem it is (summary), the team that owns it and\nthe services in it.\n\nUse for 'what are the parts of this business' and 'which team owns\nthis area'. present is false when the suite declares no domains; a\nservice's domain is then a bare label.",
+      inputSchema: {}
+    },
+    async () => run(() => listDomains(source))
+  );
+  registerTool(
+    "get_domain",
+    {
+      description: "Describe one business domain: the problem it is, the team that owns it\nand how that team is reached, the services in it (each with its own\nowner, which may be another team), the channels those produce and\nconsume, and the other domains on the far end of them\n(consumed_by_domains read what this domain publishes;\ndepends_on_domains publish what it reads).\n\nname is the domain's name as a service's domain gives it (list_domains\nlists them).",
+      inputSchema: { name: external_exports.string() }
+    },
+    async ({ name }) => run(() => getDomain(source, name))
   );
   registerTool(
     "list_teams",
@@ -33532,6 +33616,9 @@ var FsSpecSource = class {
   async loadTeams() {
     return this.suiteFile("teams.yaml");
   }
+  async loadDomains() {
+    return this.suiteFile("domains.yaml");
+  }
   /** A suite-level YAML file beside the services, or null without one. */
   async suiteFile(name) {
     const root = await this.specsDir();
@@ -33566,6 +33653,7 @@ var BundledSpecSource = class {
   files = /* @__PURE__ */ new Map();
   system;
   teams;
+  domains;
   constructor(bundle) {
     for (const svc of bundle.services) {
       const manifest = (0, import_yaml4.parse)(svc.manifestYaml) ?? {};
@@ -33575,6 +33663,10 @@ var BundledSpecSource = class {
     }
     this.system = bundle.systemYaml ? (0, import_yaml4.parse)(bundle.systemYaml) ?? null : null;
     this.teams = bundle.teamsYaml ? (0, import_yaml4.parse)(bundle.teamsYaml) ?? null : null;
+    this.domains = bundle.domainsYaml ? (0, import_yaml4.parse)(bundle.domainsYaml) ?? null : null;
+  }
+  async loadDomains() {
+    return this.domains;
   }
   async loadSystem() {
     return this.system;

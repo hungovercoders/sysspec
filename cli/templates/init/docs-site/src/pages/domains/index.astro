@@ -1,0 +1,52 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { domainHref, domains, serviceByName, system, teamByName, teamHref, withBase } from '../../lib/specs';
+
+const sorted = [...domains].sort((a, b) => a.title.localeCompare(b.title));
+---
+<StarlightPage
+  frontmatter={{
+    title: 'Domains',
+    description: `The business domains of ${system.title}: the problem each is, the team that owns it and the services in it.`,
+  }}
+>
+  <p>
+    A domain is a business problem area, not a piece of software. A team
+    owns it, and the services that solve it sit inside it.
+  </p>
+  {sorted.length === 0 && (
+    <p>
+      This suite declares no domains. Add a <code>specs/domains.yaml</code> and
+      every service's <code>domain</code> becomes a domain with a page here.
+    </p>
+  )}
+  {sorted.length > 0 && (
+    <div class="sc-table-wrap"><table class="sc-table">
+      <thead>
+        <tr><th>Domain</th><th>Owned by</th><th>Services</th></tr>
+      </thead>
+      <tbody>
+        {sorted.map((d) => (
+          <tr>
+            <td>
+              <a href={domainHref(d.name)}>{d.title}</a>
+              {d.summary && <div class="sc-opt">{d.summary}</div>}
+            </td>
+            <td>
+              {teamByName[d.owner] ? <a href={teamHref(d.owner)}>{teamByName[d.owner].title}</a> : <code>{d.owner}</code>}
+            </td>
+            <td>
+              {d.services.length === 0 && <span class="sc-opt">no service yet</span>}
+              {d.services.map((n, i) => (
+                <>
+                  {i > 0 && ', '}
+                  <a href={withBase(`/services/${n}/`)}>{serviceByName[n]?.title ?? n}</a>
+                </>
+              ))}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+</StarlightPage>

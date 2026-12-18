@@ -37,7 +37,10 @@ Every `get_artifact` response tells you which class it is. Believe it.
    service and how they are reached. `list_teams()` and `get_team(name)`
    answer "who owns what" directly, and `impact` and `trace_channel`
    return `talk_to`, the team behind each consumer: name them when you
-   report a change that reaches someone else.
+   report a change that reaches someone else. When it declares its
+   domains it gives `in_domain` too; `list_domains()` and
+   `get_domain(name)` answer "what business areas are there, who owns
+   each and what is inside".
 3. Then fetch narrowly:
    - `get_message_schema(service)`, with no message argument, to list
      message and schema names; `get_message_schema(service, message)` for

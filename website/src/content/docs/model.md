@@ -46,6 +46,11 @@ domain can be worked on by more than one team, and the service's own
 `owner` is who to talk to about that service. The file is optional: a
 suite without one is not held to it, and `domain` is then a label.
 
+The catalog gives each domain a page (the problem, its owner, the
+services inside and the channels that cross its edge), and the MCP tools
+answer with it: `list_domains`, `get_domain`, and an `in_domain` on
+`get_service`.
+
 ## Teams
 
 A service's `owner` names a team. `specs/teams.yaml` declares the teams,

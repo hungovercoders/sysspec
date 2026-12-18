@@ -13,8 +13,8 @@ below are the agent-specific sharp edges.
   green. Do not re-implement checks ad hoc or bypass a failing gate; a red
   gate is information, and the negative result gets reported as it is.
 - **Read the specs through the MCP tools when available** (`sysspec`
-  server: `get_system`, `list_services`, `get_service`, `list_teams`,
-  `get_team`, `get_artifact`,
+  server: `get_system`, `list_services`, `get_service`, `list_domains`,
+  `get_domain`, `list_teams`, `get_team`, `get_artifact`,
   `get_message_schema`, `get_operation`, `get_data_contract`,
   `get_acceptance_criteria`, `trace_channel`, `impact`,
   `validate_payload`, `search_specs`) rather than grepping files. The

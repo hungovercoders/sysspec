@@ -65,6 +65,10 @@ export class FsSpecSource implements SpecSource {
     return this.suiteFile("teams.yaml");
   }
 
+  async loadDomains(): Promise<Record<string, unknown> | null> {
+    return this.suiteFile("domains.yaml");
+  }
+
   /** A suite-level YAML file beside the services, or null without one. */
   private async suiteFile(name: string): Promise<Record<string, unknown> | null> {
     const root = await this.specsDir();

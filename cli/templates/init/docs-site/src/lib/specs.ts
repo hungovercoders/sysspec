@@ -163,7 +163,10 @@ export interface Service {
   /** draft: not released yet, cannot be pinned. deprecated: on its way out. */
   status: 'draft' | 'published' | 'deprecated';
   deprecation: string;
+  /** The domain's title - what is shown. */
   domain: string;
+  /** Its name in specs/domains.yaml, when the suite declares it there. */
+  domain_name?: string;
   owner: string;
   summary: string;
   implementation_repo: string | null;
@@ -203,6 +206,22 @@ export const system = (data as { system?: System }).system ?? {
 };
 
 export const services = data.services as Service[];
+
+/** A domain the suite declares in specs/domains.yaml: a business problem
+ * area, the team that owns it and the services in it. */
+export interface Domain {
+  name: string;
+  title: string;
+  summary: string;
+  /** The owning team's name. */
+  owner: string;
+  /** Names of the services in this domain. */
+  services: string[];
+}
+
+/** Empty when the suite has no domains.yaml: a domain is then a label. */
+export const domains = ((data as { domains?: Domain[] }).domains ?? []) as Domain[];
+export const domainByName: Record<string, Domain> = Object.fromEntries(domains.map((d) => [d.name, d]));
 
 /** A team the suite declares in specs/teams.yaml: who owns services, and
  * how it is reached. Teams, not people. */
@@ -269,6 +288,7 @@ export const sortedArtifacts = (s: Service) =>
 export const withBase = (path: string) =>
   `${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`;
 
+export const domainHref = (name: string) => withBase(`/domains/${name}/`);
 export const teamHref = (name: string) => withBase(`/teams/${name}/`);
 
 /** A contact as a link where its kind has one: mail for an email

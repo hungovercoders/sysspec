@@ -1,6 +1,6 @@
 ---
 title: MCP server (sysspec-mcp)
-description: Fourteen read-only tools over any spec tree, stdio locally and streamable HTTP behind a URL.
+description: Sixteen read-only tools over any spec tree, stdio locally and streamable HTTP behind a URL.
 ---
 
 import { DEMO_MCP_URL } from '../../lib/links';
@@ -37,6 +37,8 @@ down are written from the server's own tool definitions.
 | `get_system()` | Describe the system these specs specify: its name, title, business domain, event namespace (org), summary and hosted MCP endpoint. |
 | `list_services()` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
 | `get_service(name)` | Describe one service: its artifact index, event dependencies, service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
+| `list_domains()` | List the business domains the system is divided into: each domain's title, the business problem it is (summary), the team that owns it and the services in it. |
+| `get_domain(name)` | Describe one business domain: the problem it is, the team that owns it and how that team is reached, the services in it (each with its own owner, which may be another team), the channels those produce and consume, and the other domains on the far end of them (consumed_by_domains read what this domain publishes; depends_on_domains publish what it reads). |
 | `list_teams()` | List the teams that own the system's services: each team's title, how it is reached (contacts: slack, email, ...) and the services it owns. |
 | `get_team(name)` | Describe one team: how it is reached, its links, the services it owns, the channels those produce and consume, and the other teams on the far end of them (consumed_by_teams read what this team publishes; depends_on_teams publish what it reads). |
 | `get_artifact(service, path, section?, max_bytes?)` | Fetch one declared artifact, or one section of it. |
@@ -103,6 +105,32 @@ Returns an index only, not file contents. Then fetch narrowly:
 get_message_schema for one payload, get_acceptance_criteria with
 names_only/scenario/path filters, or get_artifact with section=,
 before pulling any whole file.
+```
+
+### list_domains
+
+```text
+List the business domains the system is divided into: each domain's
+title, the business problem it is (summary), the team that owns it and
+the services in it.
+
+Use for 'what are the parts of this business' and 'which team owns
+this area'. present is false when the suite declares no domains; a
+service's domain is then a bare label.
+```
+
+### get_domain
+
+```text
+Describe one business domain: the problem it is, the team that owns it
+and how that team is reached, the services in it (each with its own
+owner, which may be another team), the channels those produce and
+consume, and the other domains on the far end of them
+(consumed_by_domains read what this domain publishes;
+depends_on_domains publish what it reads).
+
+name is the domain's name as a service's domain gives it (list_domains
+lists them).
 ```
 
 ### list_teams
