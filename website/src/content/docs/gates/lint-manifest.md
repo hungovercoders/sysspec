@@ -20,6 +20,8 @@ indexes:
   tag names a real operation
 - when the suite has a [`teams.yaml`](/model/#teams), every service's
   `owner` is a team declared there, and every team says how it is reached
+  (and, where it lists `members`, lists GitHub logins, each once;
+  [`check:teams`](/gates/check-teams/) holds them to GitHub)
 - the message a `receive` operation carries is a copy of its producer's,
   and has not drifted from it: every message the producer may send is one
   the copy accepts, and every field the copy reads is one the producer

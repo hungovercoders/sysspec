@@ -69,6 +69,11 @@ tasks:
         git fetch -q origin "${base#origin/}" 2>/dev/null || true
         npx -y {{.SYSSPEC}} check intent --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
+  check:teams:
+    desc: Members declared in specs/teams.yaml are the members of the GitHub teams it names (needs GH_TOKEN; not in ci - run it on a schedule)
+    cmds:
+      - npx -y {{.SYSSPEC}} check teams {{.CLI_ARGS}}
+
   lint:
     desc: Lint specs, features, data contracts and manifests (scope with SERVICE=)
     cmds:

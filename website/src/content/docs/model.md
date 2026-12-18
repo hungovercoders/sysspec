@@ -50,9 +50,25 @@ the teams on the far end of its channels), and the MCP tools answer with
 it: `list_teams`, `get_team`, and a `talk_to` on `impact` and
 `trace_channel` naming the team behind each consumer.
 
-It lists teams, not people. Who is on a team is kept wherever membership
-is managed, and a team links to it. The file is optional: a suite without
-one is not held to it.
+A team may say who is on it, by GitHub login, and which GitHub team that
+is:
+
+```yaml
+  - name: team-commerce
+    # ...
+    github: acme/commerce        # github.com/orgs/acme/teams/commerce
+    members:
+      - octocat
+      - hubot
+```
+
+`lint:manifest` holds the shape (logins, each once), and
+[`check:teams`](/gates/check-teams/) asks GitHub and fails when the two
+lists differ, in either direction. Membership then changes by pull
+request, and the history of who was on a team is the history of this
+file. Both keys are optional, and so is the file: a suite without one is
+not held to it. Members are not shown in the catalog or returned by the
+MCP tools.
 
 ## A file per live major
 

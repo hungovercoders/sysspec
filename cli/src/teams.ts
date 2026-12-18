@@ -20,6 +20,10 @@ export const TEAMS_FILE = "teams.yaml";
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 const URL_RE = /^https?:\/\/[^\s]+$/;
+/** A GitHub login: letters, digits and single hyphens, 39 at most. */
+export const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+/** `<org>/<team-slug>`, as in github.com/orgs/<org>/teams/<team-slug>. */
+export const GITHUB_TEAM_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/[a-z0-9][a-z0-9._-]*$/;
 const text = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
 export interface Teams {
@@ -70,6 +74,31 @@ export function readTeams(specsDir: string): Teams {
         }
         if (!text(contact?.address)) problems.push(`${where}: team '${name}' contacts[${j}] needs an address`);
       });
+    }
+    if (team.github !== undefined && (typeof team.github !== "string" || !GITHUB_TEAM_RE.test(team.github))) {
+      problems.push(
+        `${where}: team '${name}' github must be <org>/<team-slug> ` +
+          `(as in github.com/orgs/<org>/teams/<team-slug>), got ${pyRepr(team.github ?? null)}`,
+      );
+    }
+    if (team.members !== undefined) {
+      if (!Array.isArray(team.members)) {
+        problems.push(`${where}: team '${name}' members must be a list of GitHub logins`);
+      } else {
+        const seen = new Set<string>();
+        team.members.forEach((member: unknown, j: number) => {
+          if (typeof member !== "string" || !LOGIN_RE.test(member)) {
+            problems.push(
+              `${where}: team '${name}' members[${j}] must be a GitHub login (no @, no name, no email), ` +
+                `got ${pyRepr(member ?? null)}`,
+            );
+            return;
+          }
+          // GitHub logins are case-insensitive: Octocat and octocat are one person.
+          if (seen.has(member.toLowerCase())) problems.push(`${where}: team '${name}' lists member '${member}' more than once`);
+          seen.add(member.toLowerCase());
+        });
+      }
     }
     const links: unknown = team.links ?? [];
     if (!Array.isArray(links)) {

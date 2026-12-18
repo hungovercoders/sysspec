@@ -116,17 +116,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path18) {
-      const ctrl = callVisitor(key, node, visitor, path18);
+    function visit_(key, node, visitor, path19) {
+      const ctrl = callVisitor(key, node, visitor, path19);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path18, ctrl);
-        return visit_(key, ctrl, visitor, path18);
+        replaceNode(key, path19, ctrl);
+        return visit_(key, ctrl, visitor, path19);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path18 = Object.freeze(path18.concat(node));
+          path19 = Object.freeze(path19.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path18);
+            const ci = visit_(i, node.items[i], visitor, path19);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -137,13 +137,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path18 = Object.freeze(path18.concat(node));
-          const ck = visit_("key", node.key, visitor, path18);
+          path19 = Object.freeze(path19.concat(node));
+          const ck = visit_("key", node.key, visitor, path19);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path18);
+          const cv = visit_("value", node.value, visitor, path19);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -164,17 +164,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path18) {
-      const ctrl = await callVisitor(key, node, visitor, path18);
+    async function visitAsync_(key, node, visitor, path19) {
+      const ctrl = await callVisitor(key, node, visitor, path19);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path18, ctrl);
-        return visitAsync_(key, ctrl, visitor, path18);
+        replaceNode(key, path19, ctrl);
+        return visitAsync_(key, ctrl, visitor, path19);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path18 = Object.freeze(path18.concat(node));
+          path19 = Object.freeze(path19.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path18);
+            const ci = await visitAsync_(i, node.items[i], visitor, path19);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -185,13 +185,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path18 = Object.freeze(path18.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path18);
+          path19 = Object.freeze(path19.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path19);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path18);
+          const cv = await visitAsync_("value", node.value, visitor, path19);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -218,23 +218,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path18) {
+    function callVisitor(key, node, visitor, path19) {
       if (typeof visitor === "function")
-        return visitor(key, node, path18);
+        return visitor(key, node, path19);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path18);
+        return visitor.Map?.(key, node, path19);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path18);
+        return visitor.Seq?.(key, node, path19);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path18);
+        return visitor.Pair?.(key, node, path19);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path18);
+        return visitor.Scalar?.(key, node, path19);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path18);
+        return visitor.Alias?.(key, node, path19);
       return void 0;
     }
-    function replaceNode(key, path18, node) {
-      const parent = path18[path18.length - 1];
+    function replaceNode(key, path19, node) {
+      const parent = path19[path19.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -844,10 +844,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path18, value) {
+    function collectionFromPath(schema, path19, value) {
       let v = value;
-      for (let i = path18.length - 1; i >= 0; --i) {
-        const k = path18[i];
+      for (let i = path19.length - 1; i >= 0; --i) {
+        const k = path19[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -866,7 +866,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path18) => path18 == null || typeof path18 === "object" && !!path18[Symbol.iterator]().next().done;
+    var isEmptyPath = (path19) => path19 == null || typeof path19 === "object" && !!path19[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -896,11 +896,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path18, value) {
-        if (isEmptyPath(path18))
+      addIn(path19, value) {
+        if (isEmptyPath(path19))
           this.add(value);
         else {
-          const [key, ...rest] = path18;
+          const [key, ...rest] = path19;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -914,8 +914,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path18) {
-        const [key, ...rest] = path18;
+      deleteIn(path19) {
+        const [key, ...rest] = path19;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -929,8 +929,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path18, keepScalar) {
-        const [key, ...rest] = path18;
+      getIn(path19, keepScalar) {
+        const [key, ...rest] = path19;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -948,8 +948,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path18) {
-        const [key, ...rest] = path18;
+      hasIn(path19) {
+        const [key, ...rest] = path19;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -959,8 +959,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path18, value) {
-        const [key, ...rest] = path18;
+      setIn(path19, value) {
+        const [key, ...rest] = path19;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3475,9 +3475,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path18, value) {
+      addIn(path19, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path18, value);
+          this.contents.addIn(path19, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3552,14 +3552,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path18) {
-        if (Collection.isEmptyPath(path18)) {
+      deleteIn(path19) {
+        if (Collection.isEmptyPath(path19)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path18) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path19) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3574,10 +3574,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path18, keepScalar) {
-        if (Collection.isEmptyPath(path18))
+      getIn(path19, keepScalar) {
+        if (Collection.isEmptyPath(path19))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path18, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path19, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path18) {
-        if (Collection.isEmptyPath(path18))
+      hasIn(path19) {
+        if (Collection.isEmptyPath(path19))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path18) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path19) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3608,13 +3608,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path18, value) {
-        if (Collection.isEmptyPath(path18)) {
+      setIn(path19, value) {
+        if (Collection.isEmptyPath(path19)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path18), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path19), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path18, value);
+          this.contents.setIn(path19, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path18) => {
+    visit.itemAtPath = (cst, path19) => {
       let item = cst;
-      for (const [field, index] of path18) {
+      for (const [field, index] of path19) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path18) => {
-      const parent = visit.itemAtPath(cst, path18.slice(0, -1));
-      const field = path18[path18.length - 1][0];
+    visit.parentCollection = (cst, path19) => {
+      const parent = visit.itemAtPath(cst, path19.slice(0, -1));
+      const field = path19[path19.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path18, item, visitor) {
-      let ctrl = visitor(item, path18);
+    function _visit(path19, item, visitor) {
+      let ctrl = visitor(item, path19);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path18.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path19.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path18);
+            ctrl = ctrl(item, path19);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path18) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path19) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7266,7 +7266,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse16(src, reviver, options) {
+    function parse17(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -7307,7 +7307,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse16;
+    exports.parse = parse17;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify4;
@@ -7406,8 +7406,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path18) {
-  const res = run(["git", "show", `${ref}:${path18}`]);
+function blob(ref, path19) {
+  const res = run(["git", "show", `${ref}:${path19}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function mergeBase(base) {
@@ -9830,7 +9830,7 @@ var require_extension = __commonJS({
       if (dest[name] === void 0) dest[name] = [elem];
       else dest[name].push(elem);
     }
-    function parse16(header) {
+    function parse17(header) {
       const offers = /* @__PURE__ */ Object.create(null);
       let params = /* @__PURE__ */ Object.create(null);
       let mustUnescape = false;
@@ -9970,7 +9970,7 @@ var require_extension = __commonJS({
         }).join(", ");
       }).join(", ");
     }
-    module.exports = { format, parse: parse16 };
+    module.exports = { format, parse: parse17 };
   }
 });
 
@@ -10004,7 +10004,7 @@ var require_websocket = __commonJS({
     var {
       EventTarget: { addEventListener, removeEventListener }
     } = require_event_target();
-    var { format, parse: parse16 } = require_extension();
+    var { format, parse: parse17 } = require_extension();
     var { toBuffer } = require_buffer_util();
     var kAborted = /* @__PURE__ */ Symbol("kAborted");
     var protocolVersions = [8, 13];
@@ -10681,7 +10681,7 @@ var require_websocket = __commonJS({
           }
           let extensions;
           try {
-            extensions = parse16(secWebSocketExtensions);
+            extensions = parse17(secWebSocketExtensions);
           } catch (err) {
             const message = "Invalid Sec-WebSocket-Extensions header";
             abortHandshake(websocket, socket, message);
@@ -10973,7 +10973,7 @@ var require_subprotocol = __commonJS({
   "node_modules/ws/lib/subprotocol.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
-    function parse16(header) {
+    function parse17(header) {
       const protocols = /* @__PURE__ */ new Set();
       let start = -1;
       let end = -1;
@@ -11009,7 +11009,7 @@ var require_subprotocol = __commonJS({
       protocols.add(protocol);
       return protocols;
     }
-    module.exports = { parse: parse16 };
+    module.exports = { parse: parse17 };
   }
 });
 
@@ -14672,8 +14672,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path18) {
-      let input = path18;
+    function removeDotSegments(path19) {
+      let input = path19;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -15082,8 +15082,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path18 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path18 && path18 !== "/" ? path18 : void 0;
+        const path19 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path19 && path19 !== "/" ? path19 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -15247,7 +15247,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse16(serialize(uri, options), options);
+        parse17(serialize(uri, options), options);
       }
       return uri;
     }
@@ -15287,8 +15287,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse16(serialize(base, options), options);
-        relative2 = parse16(serialize(relative2, options), options);
+        base = parse17(serialize(base, options), options);
+        relative2 = parse17(serialize(relative2, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative2.scheme) {
@@ -15586,7 +15586,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse16(uri, opts) {
+    function parse17(uri, opts) {
       return parseWithStatus(uri, opts).parsed;
     }
     function normalizeString(uri, opts) {
@@ -15623,7 +15623,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse16
+      parse: parse17
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -19399,6 +19399,28 @@ function readTeams(specsDir) {
         if (!text(contact?.address)) problems.push(`${where}: team '${name}' contacts[${j}] needs an address`);
       });
     }
+    if (team.github !== void 0 && (typeof team.github !== "string" || !GITHUB_TEAM_RE.test(team.github))) {
+      problems.push(
+        `${where}: team '${name}' github must be <org>/<team-slug> (as in github.com/orgs/<org>/teams/<team-slug>), got ${pyRepr(team.github ?? null)}`
+      );
+    }
+    if (team.members !== void 0) {
+      if (!Array.isArray(team.members)) {
+        problems.push(`${where}: team '${name}' members must be a list of GitHub logins`);
+      } else {
+        const seen = /* @__PURE__ */ new Set();
+        team.members.forEach((member, j) => {
+          if (typeof member !== "string" || !LOGIN_RE.test(member)) {
+            problems.push(
+              `${where}: team '${name}' members[${j}] must be a GitHub login (no @, no name, no email), got ${pyRepr(member ?? null)}`
+            );
+            return;
+          }
+          if (seen.has(member.toLowerCase())) problems.push(`${where}: team '${name}' lists member '${member}' more than once`);
+          seen.add(member.toLowerCase());
+        });
+      }
+    }
     const links = team.links ?? [];
     if (!Array.isArray(links)) {
       problems.push(`${where}: team '${name}' links must be a list of title and url`);
@@ -19437,7 +19459,7 @@ function ownerProblems(service, owner, names) {
   const known = [...names].sort().join(", ");
   return [`${service}: owner '${owner}' is not a team declared in ${TEAMS_FILE}${known ? ` (${known})` : ""}`];
 }
-var import_yaml9, TEAMS_FILE, NAME_RE2, URL_RE, text;
+var import_yaml9, TEAMS_FILE, NAME_RE2, URL_RE, LOGIN_RE, GITHUB_TEAM_RE, text;
 var init_teams = __esm({
   "src/teams.ts"() {
     "use strict";
@@ -19446,6 +19468,8 @@ var init_teams = __esm({
     TEAMS_FILE = "teams.yaml";
     NAME_RE2 = /^[a-z0-9][a-z0-9-]*$/;
     URL_RE = /^https?:\/\/[^\s]+$/;
+    LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+    GITHUB_TEAM_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/[a-z0-9][a-z0-9._-]*$/;
     text = (v) => typeof v === "string" && v.trim() !== "";
   }
 });
@@ -21317,10 +21341,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line)) continue;
     const cells = line.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path18 = cells[severity + 2];
+    const path19 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path18) continue;
-    const detail = oldValue ? `${path18} (was ${oldValue})` : path18;
+    if (!path19) continue;
+    const detail = oldValue ? `${path19} (was ${oldValue})` : path19;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -25320,12 +25344,127 @@ ${versionFile} version is ${now} (base ${before})${wrong ? ` - ${wrong.message}`
   return 1;
 }
 
+// src/team-members.ts
+var import_yaml18 = __toESM(require_dist(), 1);
+init_teams();
+init_util();
+import { readFileSync as readFileSync21 } from "fs";
+import path18 from "path";
+var ApiError = class extends Error {
+};
+async function githubMembers(apiUrl, token, team) {
+  const [org, slug] = team.split("/");
+  const logins = /* @__PURE__ */ new Map();
+  for (let page = 1; ; page++) {
+    const url = `${apiUrl.replace(/\/+$/, "")}/orgs/${org}/teams/${slug}/members?per_page=100&page=${page}`;
+    let res;
+    try {
+      res = await fetch(url, {
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/vnd.github+json",
+          "x-github-api-version": "2022-11-28",
+          "user-agent": "sysspec"
+        }
+      });
+    } catch (err) {
+      throw new ApiError(`could not reach ${apiUrl} (${err.message})`);
+    }
+    if (res.status === 404) {
+      throw new ApiError(
+        `GitHub has no team ${team} that this token can see - check the name, and that the token may read the organisation's teams`
+      );
+    }
+    if (res.status === 401 || res.status === 403) {
+      throw new ApiError(`GitHub refused the token for ${team} (${res.status}) - it must be able to read the organisation's teams`);
+    }
+    if (!res.ok) throw new ApiError(`GitHub answered ${res.status} for ${team}`);
+    const body = await res.json();
+    if (!Array.isArray(body)) throw new ApiError(`GitHub's answer for ${team} was not a list of members`);
+    for (const m of body) if (typeof m?.login === "string") logins.set(m.login.toLowerCase(), m.login);
+    if (body.length < 100) return logins;
+  }
+}
+async function runTeamsCheck(specsDir, opts) {
+  const where = path18.join(specsDir, TEAMS_FILE);
+  const read = readTeams(specsDir);
+  if (read.names === null) {
+    console.log(`no ${where} - no teams to check.`);
+    return 0;
+  }
+  if (read.problems.length) {
+    for (const p of read.problems) console.error(p);
+    console.error(`
+${where} is not valid - fix it (sysspec lint manifest) before checking it against GitHub.`);
+    return 1;
+  }
+  const doc = (0, import_yaml18.parse)(readFileSync21(where, "utf-8"));
+  let teams = doc.teams;
+  if (opts.team !== null) {
+    teams = teams.filter((t) => t.name === opts.team);
+    if (!teams.length) {
+      console.error(`${where}: no team '${opts.team}' (${[...read.names].sort().join(", ")})`);
+      return 1;
+    }
+  }
+  const held = teams.filter((t) => t.github !== void 0 && t.members !== void 0);
+  for (const t of teams) {
+    if (t.github !== void 0 && t.members === void 0) {
+      console.log(`${t.name}: names GitHub team ${t.github} but declares no members - not checked.`);
+    } else if (t.members !== void 0 && t.github === void 0) {
+      console.log(`${t.name}: declares members but no github team to hold them to - not checked.`);
+    }
+  }
+  if (!held.length) {
+    console.log("no team declares both members and a github team - nothing to check.");
+    return 0;
+  }
+  if (!opts.token) {
+    console.error(
+      `${held.length} team(s) to check against GitHub, and no token: set GH_TOKEN or GITHUB_TOKEN to one that can read the organisation's teams.`
+    );
+    explain("check-teams");
+    return 1;
+  }
+  let failed = 0;
+  for (const t of held) {
+    const declared = new Map(t.members.map((m) => [m.toLowerCase(), m]));
+    let actual;
+    try {
+      actual = await githubMembers(opts.apiUrl, opts.token, t.github);
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      console.error(`${t.name}: ${err.message}`);
+      failed++;
+      continue;
+    }
+    const absent = [...declared].filter(([k]) => !actual.has(k)).map(([, v]) => v).sort();
+    const undeclared = [...actual].filter(([k]) => !declared.has(k)).map(([, v]) => v).sort();
+    if (!absent.length && !undeclared.length) {
+      console.log(`${t.name}: ${declared.size} member(s), as on GitHub team ${t.github}.`);
+      continue;
+    }
+    failed++;
+    console.error(`${t.name}: members have drifted from GitHub team ${t.github}`);
+    for (const m of absent) console.error(`  ${m}: declared in ${TEAMS_FILE}, not on the GitHub team`);
+    for (const m of undeclared) console.error(`  ${m}: on the GitHub team, not declared in ${TEAMS_FILE}`);
+  }
+  if (!failed) return 0;
+  console.error(
+    `
+${failed} of ${held.length} team(s) failed. ${TEAMS_FILE} says who should be on a team: change it there (reviewed, versioned) or put GitHub back - whichever is wrong.`
+  );
+  explain("check-teams");
+  return 1;
+}
+
 // src/cli.ts
 init_util();
 var USAGE = `usage: sysspec <command> <subcommand> [flags]
 
 commands:
   check version|compat|intent|surface   diff-based gates against a base ref
+  check teams                           declared team members against GitHub's
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   lint manifest|specs|features|datacontracts
   docs data|diagrams
@@ -25354,6 +25493,9 @@ var HELP = {
   compat    a breaking contract change carries a major bump
   intent    every schema element added is named in a feature file
   surface   changes under --paths bump the version in --version-file
+  teams     the members teams.yaml declares are the members of the GitHub
+            team it names; not a diff - it asks GitHub, with $GH_TOKEN or
+            $GITHUB_TOKEN (a token that can read the organisation's teams)
 
 flags:
   --base <ref>             base to diff against (default $SYSSPEC_BASE, else
@@ -25363,7 +25505,10 @@ flags:
   --version-file <file>    surface: the JSON or TOML file holding the version
   --json-key <key>         surface: dotted key of the version (default version)
   --paths <a/,b/>          surface: comma-separated path prefixes
-  --allow-missing-base     skip, even in CI, when the base ref does not exist`,
+  --allow-missing-base     skip, even in CI, when the base ref does not exist
+  --team <name>            teams: one team only
+  --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
+                           else https://api.github.com)`,
   bump: `usage: sysspec bump [flags]
 
   For every gated artifact changed since the base and not yet bumped:
@@ -25609,6 +25754,14 @@ async function main(argv = process.argv.slice(2)) {
     if (sub === "intent") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
       return runGate3(base, args.get("service"), specsDir, allowMissing);
+    }
+    if (sub === "teams") {
+      args.only("specs-dir", "team", "api-url");
+      return runTeamsCheck(specsDir, {
+        team: args.get("team"),
+        apiUrl: args.get("api-url", process.env.GITHUB_API_URL || "https://api.github.com"),
+        token: process.env.GH_TOKEN || process.env.GITHUB_TOKEN || null
+      });
     }
     if (sub === "surface") {
       args.only("base", "specs-dir", "version-file", "json-key", "paths", "allow-missing-base");

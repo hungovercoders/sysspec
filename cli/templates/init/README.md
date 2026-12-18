@@ -38,7 +38,9 @@ system intent as versioned, gated artifacts. Built on
   fill it in for real once the starter service is gone.
 
 - `specs/teams.yaml` declares the teams that own the services and how
-  each is reached. A service's `owner` must be one of them.
+  each is reached. A service's `owner` must be one of them. A team may
+  list its `members` by GitHub login; `task check:teams` holds the list
+  to the GitHub team it names.
 
 The `greeter` service is scaffold output - replace it with your first real
 service.

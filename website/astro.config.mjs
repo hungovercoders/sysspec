@@ -100,6 +100,7 @@ export default defineConfig({
             { label: 'check:compat', link: '/gates/check-compat/' },
             { label: 'check:intent', link: '/gates/check-intent/' },
             { label: 'lint:manifest', link: '/gates/lint-manifest/' },
+            { label: 'check:teams', link: '/gates/check-teams/' },
           ],
         },
         {
