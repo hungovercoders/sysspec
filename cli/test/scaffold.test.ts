@@ -60,6 +60,17 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   );
   expect(asyncapi).toContain("com.example");
   expect(asyncapi).not.toContain("__ORG__");
+
+  // The starter shows both kinds of contract, and a mock for each.
+  const manifest = readFileSync(path.join(target, "specs", "greeter", "service.yaml"), "utf-8");
+  expect(manifest).toContain("contracts/openapi.v1.yaml");
+  for (const file of [
+    path.join("specs", "greeter", "contracts", "openapi.v1.yaml"),
+    path.join("mocks", "greeter.rest.examples.yaml"),
+    path.join("mocks", "greeter.events.examples.yaml"),
+  ]) {
+    expect(existsSync(path.join(target, file)), file).toBe(true);
+  }
 });
 
 test("the system manifest carries the instance's own name, domain and org", () => {

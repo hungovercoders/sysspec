@@ -16,6 +16,12 @@ artifacts:
     gated: true
     summary: Greeting lifecycle events.
 
+  - kind: openapi
+    path: contracts/openapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: Greeting and lookup over HTTP.
+
   - kind: feature
     path: features/greet.feature
     version: 1.0.0
