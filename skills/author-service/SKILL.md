@@ -17,7 +17,9 @@ This skill works in the spec repo (the one `sysspec init` made), on
 - `contracts/asyncapi.v<N>.yaml` - the events published and the messages received
 - `contracts/datacontract.<name>.v<N>.yaml` - data kept for others to read (ODCS)
 - `slos/*.yaml` - how available and how quick it must be (OpenSLO)
-- `service.yaml` - the index of all of it, with a version for each
+- `service.yaml` - the index of all of it, with a version for each. Its `owner`
+  is a team declared in `specs/teams.yaml` when the suite has one; ask the
+  user which team, and add the team (with how it is reached) if it is new
 
 ## Whose decision is what
 

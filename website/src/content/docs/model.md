@@ -9,6 +9,7 @@ produces and consumes, so the spec suite is a graph rather than a folder:
 ```text
 specs/
 ├── system.yaml          the system these services add up to
+├── teams.yaml           the teams that own them, and how each is reached
 └── <service>/
     ├── service.yaml      manifest: version, status, artifacts, produces, consumes
     ├── contracts/        a file per live major: openapi.v<N>.yaml,
@@ -19,6 +20,34 @@ specs/
 
 `service.yaml` is the single source of truth for an artifact's version, so
 there is no second place to forget to update.
+
+## Teams
+
+A service's `owner` names a team. `specs/teams.yaml` declares the teams,
+and with it the name is a reference `lint:manifest` holds: an owner that
+is not a declared team fails, and so does a team that does not say how it
+is reached.
+
+```yaml
+apiVersion: sysspec/v1
+kind: Teams
+teams:
+  - name: team-commerce          # what a service's owner names
+    title: Commerce
+    summary: Owns the Order aggregate, from placement to close-out.
+    contacts:                    # at least one; any kind you use
+      - kind: slack
+        address: '#commerce-dev'
+      - kind: email
+        address: team-commerce@example.com
+    links:                       # optional
+      - title: Members
+        url: https://github.com/orgs/acme/teams/commerce
+```
+
+It lists teams, not people. Who is on a team is kept wherever membership
+is managed, and a team links to it. The file is optional: a suite without
+one is not held to it.
 
 ## A file per live major
 

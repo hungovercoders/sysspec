@@ -18,6 +18,8 @@ indexes:
   messages and their operations end `_v<M>`, an ODCS `id` ends `-v<N>`
 - every operation has a scenario tagged `@operation:<id>`, and every such
   tag names a real operation
+- when the suite has a [`teams.yaml`](/model/#teams), every service's
+  `owner` is a team declared there, and every team says how it is reached
 - the message a `receive` operation carries is a copy of its producer's,
   and has not drifted from it: every message the producer may send is one
   the copy accepts, and every field the copy reads is one the producer
@@ -37,6 +39,13 @@ An operation was named without its version:
 ```text
 Manifest drift:
   greeter: contracts/asyncapi.v1.yaml: operation publish_greeter_greeted carries v1 messages, so its name ends _v1 (publish_greeter_greeted_v1)
+```
+
+A service is owned by a team nobody declared:
+
+```text
+Manifest drift:
+  payments: owner 'team-payments' is not a team declared in teams.yaml (team-commerce, team-money)
 ```
 
 A consumer's copy of a message no longer describes what arrives:

@@ -37,5 +37,8 @@ system intent as versioned, gated artifacts. Built on
   endpoint these specs answer questions on. It annotates every page of the generated catalog, so
   fill it in for real once the starter service is gone.
 
+- `specs/teams.yaml` declares the teams that own the services and how
+  each is reached. A service's `owner` must be one of them.
+
 The `greeter` service is scaffold output - replace it with your first real
 service.
