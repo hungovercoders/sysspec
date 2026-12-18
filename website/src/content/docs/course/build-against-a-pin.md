@@ -84,8 +84,9 @@ versions of the event are there, because both are live at this release.
 
 ## 5. Where it goes from here
 
-From this point the work is code, and it is the subject of
-[Implement or consume a service](/implement-and-consume/):
+From this point the work is code. [Lesson 6](/course/make-it-pass/) does
+it for greeter itself, and [Implement or consume a service](/implement-and-consume/)
+covers both sides in full:
 
 - A **consumer** runs its tests against mocks built from the pinned
   examples: `sysspec verify --against-mocks -- <your test command>`.
@@ -126,13 +127,8 @@ mocks loaded from them, so the mocks are pinned at the same commit as the
 contract they illustrate.
 </details>
 
-## You have finished the course
+## Next
 
-You scaffolded a suite, made a gated change, added a service the linter
-held to its neighbour, shipped a breaking change without breaking anyone,
-asked the system about itself, and pinned a release from outside.
-
-- To write specs for something real, with an agent that asks before it
-  assumes: the [`author-service` skill](/plugin-and-skills/).
-- To build the service: [Implement or consume a service](/implement-and-consume/).
-- To put the gates in CI: [Gates and CI](/gates-and-ci/).
+A pin and a fetch are where the code starts. [Lesson 6](/course/make-it-pass/)
+builds the greeter service against this release and runs `sysspec verify`
+until it passes.

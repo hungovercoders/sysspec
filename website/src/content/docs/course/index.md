@@ -1,9 +1,9 @@
 ---
-title: 'Course: sysspec from nothing to a pinned contract'
-description: Five lessons on one small system. Write a spec, grow it, break it on purpose, ask it questions, and build against a pinned release.
+title: 'Course: sysspec from nothing to a verified service'
+description: Six lessons on one small system. Write a spec, grow it, break it on purpose, ask it questions, pin a release, and build a service the release accepts.
 ---
 
-Five lessons, about an hour in all. You build one small system and keep
+Six lessons, about an hour and a half in all. You build one small system and keep
 it through the whole course: a `greeter` service that publishes an event,
 and a `badges` service that reacts to it. Each lesson ends with something
 that works and a few questions to check yourself against.
@@ -18,6 +18,7 @@ when the course was written.
 | 3 | [A breaking change](/course/breaking-change/) | try to change a published event, be refused, and ship a second version beside the first | 15 min |
 | 4 | [Ask the specs](/course/ask-the-specs/) | get answers about the system from the tools, without opening a file | 10 min |
 | 5 | [Build against a pin](/course/build-against-a-pin/) | pin a release from another repository and fetch it read-only | 10 min |
+| 6 | [Make it pass](/course/make-it-pass/) | run a real implementation against the pin until `verify` accepts it, and fix what the spec forgot | 25 min |
 
 ## Before you start
 
@@ -45,5 +46,7 @@ export SYSSPEC_BASE=main
   move across.
 - How to ask who consumes what before you change it.
 - How another repository builds against a release without copying it.
+- What `sysspec verify` proves about an implementation, and what to do
+  when it finds a hole in the spec.
 
 Start with [lesson 1](/tutorial/).
