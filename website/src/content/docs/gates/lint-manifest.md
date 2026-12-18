@@ -18,6 +18,10 @@ indexes:
   messages and their operations end `_v<M>`, an ODCS `id` ends `-v<N>`
 - every operation has a scenario tagged `@operation:<id>`, and every such
   tag names a real operation
+- the message a `receive` operation carries is a copy of its producer's,
+  and has not drifted from it: every message the producer may send is one
+  the copy accepts, and every field the copy reads is one the producer
+  declares
 
 ## What red looks like
 
@@ -35,6 +39,13 @@ Manifest drift:
   greeter: contracts/asyncapi.v1.yaml: operation publish_greeter_greeted carries v1 messages, so its name ends _v1 (publish_greeter_greeted_v1)
 ```
 
+A consumer's copy of a message no longer describes what arrives:
+
+```text
+Manifest drift:
+  orders: asyncapi.v4.yaml receive_payment_settled_v2 reads payment_settled_v2 on 'payments.settled.v2', and its copy has drifted from payments's (asyncapi.v3.yaml): data.amount_pence is sent as integer, and the copy expects string
+```
+
 ## How to fix it
 
 Each line names the service, the file and what it expected, usually with
@@ -42,3 +53,12 @@ the corrected name in brackets. Change the manifest or the contract so the
 two agree. An operation with no scenario is a promise nobody has
 described: write the scenario, tagged with the operation's name, or take
 the operation out.
+
+A drifted copy is fixed in the consumer: its copy says what it reads, and
+the producer's contract says what is sent. A copy may read less than is
+sent. Leave fields out and leave the object open (no
+`additionalProperties: false`), and a field the producer adds later does
+not touch it. A closed copy has to list every field the producer sends,
+so it fails each time the producer adds one. The check compares type,
+format, const, enum, required, properties, additionalProperties and
+items; numeric and length bounds are not compared.
