@@ -511,6 +511,9 @@ export default function SystemGraph(props: Props) {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [find, setFind] = useState('');
   const [ready, setReady] = useState(false);
+  // A finger that drags the canvas cannot also scroll the page, so on a
+  // touch screen one finger belongs to the page and two to the graph.
+  const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
   const flow = useRef<ReactFlowInstance | null>(null);
   const graph = useMemo(() => buildGraph(props, view), [props, view]);
   const { nodes, edges, info, names } = graph;
@@ -625,6 +628,51 @@ export default function SystemGraph(props: Props) {
     setSelected(hit[0]);
   };
 
+  // Two fingers on a touch screen: pinch zooms about the point between
+  // them and moving both pans. The library's own touch handling is off
+  // there (panOnDrag), because it would also take the one finger that
+  // scrolls the page.
+  const canvas = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = canvas.current;
+    if (!touch || !el) return;
+    let from: { x: number; y: number; zoom: number; cx: number; cy: number; span: number } | null = null;
+    const read = (e: TouchEvent) => {
+      const box = el.getBoundingClientRect();
+      const [a, b] = [e.touches[0], e.touches[1]];
+      return {
+        cx: (a.clientX + b.clientX) / 2 - box.left,
+        cy: (a.clientY + b.clientY) / 2 - box.top,
+        span: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+      };
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !flow.current) return void (from = null);
+      from = { ...flow.current.getViewport(), ...read(e) };
+    };
+    const move = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !from || !flow.current) return;
+      e.preventDefault();
+      const now = read(e);
+      const zoom = Math.min(2, Math.max(0.15, (from.zoom * now.span) / from.span));
+      // The graph point that was between the fingers stays between them.
+      const gx = (from.cx - from.x) / from.zoom;
+      const gy = (from.cy - from.y) / from.zoom;
+      flow.current.setViewport({ x: now.cx - gx * zoom, y: now.cy - gy * zoom, zoom });
+    };
+    const end = () => void (from = null);
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, [touch, ready]);
+
   const about = chosen ? info.get(chosen) : null;
   const height = Math.round(Math.max(320, Math.min(props.height ?? 640, graph.height + 48)));
   const foldable = graph.domains.length > 1 || view.folded.size > 0;
@@ -678,10 +726,16 @@ export default function SystemGraph(props: Props) {
           </fieldset>
         )}
       </div>
+      <p className="sc-graph-how">
+        {touch
+          ? 'Pinch to zoom and move the graph. One finger scrolls the page.'
+          : 'Drag to move the graph. Zoom with the buttons, or hold Ctrl (⌘ on a Mac) and scroll.'}
+      </p>
       <div className="sc-graph-body">
         <div
-          className="sc-graph-canvas"
-          style={{ height: `min(${height}px, 75vh)` }}
+          ref={canvas}
+          className={`sc-graph-canvas${touch ? ' sc-graph-touch' : ''}`}
+          style={{ height: `min(${height}px, 60vh)` }}
           role="group"
           aria-label="System graph: services, the channels between them, and their data products. The same arrows are listed in the table below."
         >
@@ -693,6 +747,12 @@ export default function SystemGraph(props: Props) {
             fitView
             fitViewOptions={{ padding: 0.08, minZoom: READABLE, maxZoom: 1.1 }}
             minZoom={0.15}
+            // The wheel belongs to the page: a graph that zooms under the
+            // cursor traps a reader who is only scrolling past it.
+            zoomOnScroll={false}
+            preventScrolling={false}
+            panOnDrag={!touch}
+            zoomOnPinch={!touch}
             nodesConnectable={false}
             nodesDraggable={false}
             edgesFocusable={false}
