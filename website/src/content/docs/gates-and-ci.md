@@ -53,6 +53,7 @@ own Taskfile.
 | `task check:version` | Gated artifacts must bump their manifest versions when they change |
 | `task check:compat` | Breaking contract changes must carry a major version bump |
 | `task check:intent` | Added schema elements must be named in the service's features |
+| `task check:teams` | Members declared in specs/teams.yaml are the members of the GitHub teams it names (needs GH_TOKEN; not in ci - run it on a schedule) |
 | `task lint` | Lint specs, features, data contracts and manifests (scope with SERVICE=) |
 | `task lint:specs` | Spectral over the OpenAPI and AsyncAPI contracts |
 | `task lint:features` | gherkin-lint over the acceptance criteria |

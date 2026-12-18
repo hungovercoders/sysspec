@@ -20,6 +20,8 @@ This skill works in the spec repo (the one `sysspec init` made), on
 - `service.yaml` - the index of all of it, with a version for each. Its `owner`
   is a team declared in `specs/teams.yaml` when the suite has one; ask the
   user which team, and add the team (with how it is reached) if it is new
+  A team's `members` are GitHub logins the user gives you - never guess or
+  look them up; `sysspec check teams` holds them to the GitHub team
 
 ## Whose decision is what
 

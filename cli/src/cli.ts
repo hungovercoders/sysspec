@@ -26,6 +26,7 @@ import { ownVersion, runInit } from "./scaffold.js";
 import { runSiteCheck } from "./site-check.js";
 import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
+import { runTeamsCheck } from "./team-members.js";
 import { defaultBase, envFlag, Exit } from "./util.js";
 import * as versioning from "./versioning.js";
 
@@ -33,6 +34,7 @@ const USAGE = `usage: sysspec <command> <subcommand> [flags]
 
 commands:
   check version|compat|intent|surface   diff-based gates against a base ref
+  check teams                           declared team members against GitHub's
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   lint manifest|specs|features|datacontracts
   docs data|diagrams
@@ -62,6 +64,9 @@ const HELP: Record<string, string> = {
   compat    a breaking contract change carries a major bump
   intent    every schema element added is named in a feature file
   surface   changes under --paths bump the version in --version-file
+  teams     the members teams.yaml declares are the members of the GitHub
+            team it names; not a diff - it asks GitHub, with $GH_TOKEN or
+            $GITHUB_TOKEN (a token that can read the organisation's teams)
 
 flags:
   --base <ref>             base to diff against (default $SYSSPEC_BASE, else
@@ -71,7 +76,10 @@ flags:
   --version-file <file>    surface: the JSON or TOML file holding the version
   --json-key <key>         surface: dotted key of the version (default version)
   --paths <a/,b/>          surface: comma-separated path prefixes
-  --allow-missing-base     skip, even in CI, when the base ref does not exist`,
+  --allow-missing-base     skip, even in CI, when the base ref does not exist
+  --team <name>            teams: one team only
+  --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
+                           else https://api.github.com)`,
   bump: `usage: sysspec bump [flags]
 
   For every gated artifact changed since the base and not yet bumped:
@@ -331,6 +339,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (sub === "intent") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
       return intent.runGate(base, args.get("service"), specsDir, allowMissing);
+    }
+    if (sub === "teams") {
+      args.only("specs-dir", "team", "api-url");
+      return runTeamsCheck(specsDir, {
+        team: args.get("team"),
+        apiUrl: args.get("api-url", process.env.GITHUB_API_URL || "https://api.github.com")!,
+        token: process.env.GH_TOKEN || process.env.GITHUB_TOKEN || null,
+      });
     }
     if (sub === "surface") {
       args.only("base", "specs-dir", "version-file", "json-key", "paths", "allow-missing-base");

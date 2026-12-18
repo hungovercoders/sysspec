@@ -1,7 +1,8 @@
 # The teams that own this system's services, and how each is reached.
 # A service's `owner` names one of them; `lint manifest` fails one that
-# does not. Teams, not people: membership is kept where it is managed,
-# and a team may link to it.
+# does not. A team may also say who is on it - `members`, by GitHub
+# login, with `github: <org>/<team-slug>` - and `task check:teams` holds
+# that list to the GitHub team.
 apiVersion: sysspec/v1
 kind: Teams
 teams:
@@ -12,3 +13,5 @@ teams:
       # Any kind you use: slack, email, teams, ...
       - kind: email
         address: team-greeter@example.com
+    # github: your-org/greeter
+    # members: [a-github-login]
