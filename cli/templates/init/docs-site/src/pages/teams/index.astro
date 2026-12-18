@@ -1,0 +1,59 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { contactHref, serviceByName, system, teamHref, teams, withBase } from '../../lib/specs';
+
+const sorted = [...teams].sort((a, b) => a.title.localeCompare(b.title));
+---
+<StarlightPage
+  frontmatter={{
+    title: 'Teams',
+    description: `The teams that own ${system.title}: what each owns and how to reach it.`,
+  }}
+>
+  <p>
+    Every service is owned by one team. This is who to talk to about a
+    service, and where. It lists teams, not people: who is on a team is
+    behind its links.
+  </p>
+  {sorted.length === 0 && (
+    <p>
+      This suite declares no teams. Add a <code>specs/teams.yaml</code> and
+      every service's <code>owner</code> becomes a team with a page here.
+    </p>
+  )}
+  {sorted.length > 0 && (
+    <div class="sc-table-wrap"><table class="sc-table">
+      <thead>
+        <tr><th>Team</th><th>Owns</th><th>Reach it</th></tr>
+      </thead>
+      <tbody>
+        {sorted.map((t) => (
+          <tr>
+            <td>
+              <a href={teamHref(t.name)}>{t.title}</a>
+              {t.summary && <div class="sc-opt">{t.summary}</div>}
+            </td>
+            <td>
+              {t.services.length === 0 && <span class="sc-opt">no service yet</span>}
+              {t.services.map((n, i) => (
+                <>
+                  {i > 0 && ', '}
+                  <a href={withBase(`/services/${n}/`)}>{serviceByName[n]?.title ?? n}</a>
+                </>
+              ))}
+            </td>
+            <td>
+              {t.contacts.map((c, i) => (
+                <>
+                  {i > 0 && <br />}
+                  <span class="sc-opt">{c.kind}</span>{' '}
+                  {contactHref(c) ? <a href={contactHref(c)}>{c.address}</a> : <code>{c.address}</code>}
+                </>
+              ))}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+</StarlightPage>

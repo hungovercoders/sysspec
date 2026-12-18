@@ -18,6 +18,7 @@ import {
   service,
   serviceSlos,
   summaryOf,
+  talkTo,
   utf8Len,
 } from "./core.js";
 import { splitGherkin } from "./gherkin.js";
@@ -431,11 +432,14 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
   }
 
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
+  const talk = await talkTo(source, consumers);
   return {
     service: svc.name,
     message,
     channels,
     consumers,
+    // The teams behind those consumers: who to agree a change with.
+    ...(talk.length ? { talk_to: talk } : {}),
     operations,
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),

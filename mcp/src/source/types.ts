@@ -50,4 +50,6 @@ export interface SpecSource {
   readFile(service: ServiceEntry, relPath: string): Promise<string>;
   /** The parsed suite-level `system.yaml`, or null when there is none. */
   loadSystem(): Promise<Record<string, unknown> | null>;
+  /** The parsed suite-level `teams.yaml`, or null when there is none. */
+  loadTeams(): Promise<Record<string, unknown> | null>;
 }

@@ -203,6 +203,22 @@ export const system = (data as { system?: System }).system ?? {
 };
 
 export const services = data.services as Service[];
+
+/** A team the suite declares in specs/teams.yaml: who owns services, and
+ * how it is reached. Teams, not people. */
+export interface Team {
+  name: string;
+  title: string;
+  summary: string;
+  contacts: { kind: string; address: string }[];
+  links: { title: string; url: string }[];
+  /** Names of the services whose owner is this team. */
+  services: string[];
+}
+
+/** Empty when the suite has no teams.yaml: an owner is then a bare name. */
+export const teams = ((data as { teams?: Team[] }).teams ?? []) as Team[];
+export const teamByName: Record<string, Team> = Object.fromEntries(teams.map((t) => [t.name, t]));
 export const edges = data.edges as { from: string; channel: string; to: string }[];
 export const unconsumed = data.unconsumed as { channel: string; producer: string }[];
 
@@ -252,6 +268,30 @@ export const sortedArtifacts = (s: Service) =>
 /** Prefix a root-relative path with the configured base (GitHub Pages subpath). */
 export const withBase = (path: string) =>
   `${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`;
+
+export const teamHref = (name: string) => withBase(`/teams/${name}/`);
+
+/** A contact as a link where its kind has one: mail for an email
+ * address, the address itself when it is a URL. Slack and the like are
+ * shown as text - a channel name is not a link without a workspace. */
+export const contactHref = (c: { kind: string; address: string }): string | null =>
+  /^https?:\/\//.test(c.address) ? c.address : c.kind === 'email' && c.address.includes('@') ? `mailto:${c.address}` : null;
+
+/** The teams on the far end of a team's channels: who reads what it
+ * publishes, and whose events it reads. */
+export const teamNeighbours = (team: Team) => {
+  const mine = services.filter((s) => s.owner === team.name);
+  const others = services.filter((s) => s.owner !== team.name);
+  const produces = [...new Set(mine.flatMap((s) => s.produces))].sort();
+  const consumes = [...new Set(mine.flatMap((s) => s.consumes))].sort();
+  const owners = (list: Service[]) => [...new Set(list.map((s) => s.owner).filter(Boolean))].sort();
+  return {
+    produces,
+    consumes,
+    readers: owners(others.filter((s) => s.consumes.some((a) => produces.includes(a)))),
+    sources: owners(others.filter((s) => s.produces.some((a) => consumes.includes(a)))),
+  };
+};
 
 /** URL of the raw artifact copied under public/ by `sysspec docs data`. */
 export const artifactUrl = (service: string, artifact: Artifact | { path: string }) =>

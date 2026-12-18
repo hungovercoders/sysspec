@@ -1,8 +1,9 @@
 # sysspec-mcp
 
 Read-only MCP access to a sysspec spec tree: AsyncAPI, OpenAPI, ODCS data
-contracts and Gherkin acceptance criteria, served as twelve narrow tools
-(`get_system`, `list_services`, `get_service`, `get_artifact`,
+contracts and Gherkin acceptance criteria, served as fourteen narrow tools
+(`get_system`, `list_services`, `get_service`, `list_teams`, `get_team`,
+`get_artifact`,
 `get_message_schema`, `get_operation`, `get_data_contract`,
 `get_acceptance_criteria`, `trace_channel`, `impact`, `validate_payload`,
 `search_specs`), all annotated read-only and idempotent. One

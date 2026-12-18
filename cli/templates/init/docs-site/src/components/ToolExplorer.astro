@@ -64,6 +64,19 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
 
   const list = (items: string[]) => (items.length ? items.join(', ') : 'nobody');
 
+  /** Who owns what a result names, when the suite declares its teams. */
+  const talk = (r: any): [string, string][] =>
+    (r.talk_to ?? []).length
+      ? [
+          [
+            'Talk to',
+            r.talk_to
+              .map((t: any) => `${t.title} (${t.service}): ${list((t.contacts ?? []).map((c: any) => c.address))}`)
+              .join('; '),
+          ],
+        ]
+      : [];
+
   /** The result as a person reads it, for the tools with a plain answer. */
   function summarise(tool: string, out: Outcome): HTMLElement {
     const box = el('div', { class: 'sc-explorer-summary' });
@@ -78,7 +91,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
       return dl;
     };
     if (tool === 'trace_channel') {
-      box.append(rows([['Published by', list(r.produced_by ?? [])], ['Consumed by', list(r.consumed_by ?? [])]]));
+      box.append(rows([['Published by', list(r.produced_by ?? [])], ['Consumed by', list(r.consumed_by ?? [])], ...talk(r)]));
       if (r.note) box.append(el('p', {}, r.note));
     } else if (tool === 'validate_payload') {
       box.append(
@@ -105,11 +118,33 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
           ['Consumers', list(r.consumers)],
           ['Channels', list((r.channels ?? []).map((c: any) => c.address))],
           ['Scenarios naming it', String((r.features ?? []).reduce((n: number, f: any) => n + f.scenarios.length, 0))],
+          ...talk(r),
         ]),
       );
       if (r.note) box.append(el('p', {}, r.note));
     } else if (tool === 'list_services' && Array.isArray(r)) {
       box.append(rows(r.map((s: any) => [`${s.title} v${s.version}`, `${s.owner ?? ''} - ${s.summary ?? ''}`])));
+    } else if (tool === 'list_teams' && Array.isArray(r.teams)) {
+      if (r.teams.length) {
+        box.append(
+          rows(
+            r.teams.map((t: any) => [
+              t.title,
+              `owns ${list(t.services ?? [])}; reach it at ${list((t.contacts ?? []).map((c: any) => `${c.address} (${c.kind})`))}`,
+            ]),
+          ),
+        );
+      }
+      if (r.note) box.append(el('p', {}, r.note));
+    } else if (tool === 'get_team' && r.name) {
+      box.append(
+        rows([
+          ['Reach it', list((r.contacts ?? []).map((c: any) => `${c.address} (${c.kind})`))],
+          ['Owns', list((r.services ?? []).map((s: any) => s.name))],
+          ['Read by', list(r.consumed_by_teams ?? [])],
+          ['Depends on', list(r.depends_on_teams ?? [])],
+        ]),
+      );
     } else if (tool === 'search_specs') {
       box.append(el('p', {}, `${r.hits?.length ?? 0} matching line(s)${r.truncated ? ', more not shown' : ''}.`));
     }

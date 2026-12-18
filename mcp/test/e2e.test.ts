@@ -20,6 +20,8 @@ const TOOL_NAMES = [
   "get_system",
   "list_services",
   "get_service",
+  "list_teams",
+  "get_team",
   "get_artifact",
   "get_message_schema",
   "get_acceptance_criteria",

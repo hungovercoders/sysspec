@@ -32,7 +32,12 @@ Every `get_artifact` response tells you which class it is. Believe it.
    without telling the user.
 2. `get_service(name)` gives the artifact index, the produce/consume
    edges and the service level objectives (`slos`: how available and how
-   quick it must be). It returns no file contents, so it is cheap.
+   quick it must be). It returns no file contents, so it is cheap. When
+   the suite declares its teams it also gives `team`: who owns the
+   service and how they are reached. `list_teams()` and `get_team(name)`
+   answer "who owns what" directly, and `impact` and `trace_channel`
+   return `talk_to`, the team behind each consumer: name them when you
+   report a change that reaches someone else.
 3. Then fetch narrowly:
    - `get_message_schema(service)`, with no message argument, to list
      message and schema names; `get_message_schema(service, message)` for

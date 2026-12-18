@@ -7621,6 +7621,7 @@ async function getService(source, name) {
   const svc = await service(source, name);
   const m = svc.manifest;
   const slos = await serviceSlos(source, svc);
+  const team = reach(await teamIndex(source), m.owner);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -7629,6 +7630,7 @@ async function getService(source, name) {
     version: m.version != null ? String(m.version) : null,
     ...lifecycle(m),
     summary: summaryOf(m.summary),
+    ...team ? { team } : {},
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     artifacts: artifacts(svc).map((a) => ({
@@ -7639,6 +7641,88 @@ async function getService(source, name) {
       summary: summaryOf(a.summary)
     })),
     ...slos.length ? { slos } : {}
+  };
+}
+async function teamIndex(source) {
+  const doc = await source.loadTeams();
+  if (doc === null) return null;
+  const out = /* @__PURE__ */ new Map();
+  for (const raw of Array.isArray(doc.teams) ? doc.teams : []) {
+    if (typeof raw?.name !== "string") continue;
+    out.set(raw.name, {
+      name: raw.name,
+      title: typeof raw.title === "string" ? raw.title : raw.name,
+      summary: summaryOf(raw.summary),
+      contacts: (Array.isArray(raw.contacts) ? raw.contacts : []).filter((c) => c && typeof c.kind === "string" && c.address != null).map((c) => ({ kind: c.kind, address: String(c.address) })),
+      links: (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && typeof l.title === "string" && typeof l.url === "string").map((l) => ({ title: l.title, url: l.url }))
+    });
+  }
+  return out;
+}
+function reach(teams, owner) {
+  const team = typeof owner === "string" ? teams?.get(owner) : void 0;
+  return team ? { name: team.name, title: team.title, contacts: team.contacts } : void 0;
+}
+async function talkTo(source, names) {
+  const teams = await teamIndex(source);
+  if (teams === null) return [];
+  const services = await source.loadServices();
+  const out = [];
+  for (const name of names) {
+    const team = reach(teams, services.get(name)?.manifest.owner);
+    if (team) out.push({ service: name, team: team.name, title: team.title, contacts: team.contacts });
+  }
+  return out;
+}
+var NO_TEAMS = "This suite has no teams.yaml, so a service's owner is a bare name. list_services gives each service's owner.";
+async function owned(source, team) {
+  return pySorted([...(await source.loadServices()).values()].filter((s) => s.manifest.owner === team).map((s) => s.name));
+}
+async function listTeams(source) {
+  const teams = await teamIndex(source);
+  if (teams === null) return { present: false, teams: [], note: NO_TEAMS };
+  const out = [];
+  for (const team of teams.values()) {
+    out.push({
+      name: team.name,
+      title: team.title,
+      summary: team.summary,
+      contacts: team.contacts,
+      services: await owned(source, team.name)
+    });
+  }
+  return { present: true, teams: out };
+}
+async function getTeam(source, name) {
+  const teams = await teamIndex(source);
+  if (teams === null) throw new Error(NO_TEAMS);
+  const team = teams.get(name);
+  if (!team) {
+    throw new Error(`No team ${pyRepr(name)}. Teams: ${pyList(pySorted([...teams.keys()]))}`);
+  }
+  const services = await source.loadServices();
+  const mine = [...services.values()].filter((s) => s.manifest.owner === team.name);
+  const produces = pySorted(new Set(mine.flatMap((s) => s.manifest.produces ?? [])));
+  const consumes = pySorted(new Set(mine.flatMap((s) => s.manifest.consumes ?? [])));
+  const others = [...services.values()].filter((s) => s.manifest.owner !== team.name);
+  const neighbours = (theirs, ours) => pySorted(
+    new Set(
+      others.filter((s) => (s.manifest[theirs] ?? []).some((a) => ours.includes(a))).map((s) => String(s.manifest.owner ?? "")).filter(Boolean)
+    )
+  );
+  return {
+    ...team,
+    services: mine.map((s) => ({
+      name: s.name,
+      title: s.manifest.title ?? s.name,
+      version: s.manifest.version != null ? String(s.manifest.version) : null,
+      ...lifecycle(s.manifest)
+    })),
+    produces,
+    consumes,
+    // Who reads what this team publishes, and whose events it reads.
+    consumed_by_teams: neighbours("consumes", produces),
+    depends_on_teams: neighbours("produces", consumes)
   };
 }
 async function getSystem(source) {
@@ -7902,10 +7986,13 @@ async function traceChannel(source, address) {
   if (producers.length === 0 && consumers.length === 0) {
     note = "No service produces or consumes this address. Check the spelling against get_service(...)['produces'/'consumes'] \u2014 addresses are dotted lowercase like 'orders.placed.v2'.";
   }
+  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...producers, ...consumers])));
   return {
     address,
     produced_by: pySorted(producers),
     consumed_by: pySorted(consumers),
+    // Who owns each end, and how they are reached.
+    ...talk.length ? { talk_to: talk } : {},
     note
   };
 }
@@ -8370,11 +8457,14 @@ async function messageImpact(source, svc, message) {
     }
   }
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
+  const talk = await talkTo(source, consumers);
   return {
     service: svc.name,
     message,
     channels,
     consumers,
+    // The teams behind those consumers: who to agree a change with.
+    ...talk.length ? { talk_to: talk } : {},
     operations,
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
@@ -8554,6 +8644,7 @@ var BundledSpecSource = class {
   services = /* @__PURE__ */ new Map();
   files = /* @__PURE__ */ new Map();
   system;
+  teams;
   constructor(bundle) {
     for (const svc of bundle.services) {
       const manifest = parse(svc.manifestYaml) ?? {};
@@ -8562,9 +8653,13 @@ var BundledSpecSource = class {
       this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
     }
     this.system = bundle.systemYaml ? parse(bundle.systemYaml) ?? null : null;
+    this.teams = bundle.teamsYaml ? parse(bundle.teamsYaml) ?? null : null;
   }
   async loadSystem() {
     return this.system;
+  }
+  async loadTeams() {
+    return this.teams;
   }
   async loadServices() {
     return new Map(this.services);
@@ -8583,6 +8678,8 @@ var TOOL_NAMES = [
   "get_system",
   "list_services",
   "get_service",
+  "list_teams",
+  "get_team",
   "get_artifact",
   "get_message_schema",
   "get_acceptance_criteria",
@@ -8606,6 +8703,8 @@ function createTools(bundle) {
     get_system: () => getSystem(source),
     list_services: () => listServices(source),
     get_service: (a) => getService(source, a.name),
+    list_teams: () => listTeams(source),
+    get_team: (a) => getTeam(source, a.name),
     get_artifact: (a) => getArtifact(source, a),
     get_message_schema: (a) => getMessageSchema(source, a.service, a.message),
     get_acceptance_criteria: (a) => getAcceptanceCriteria(source, a),

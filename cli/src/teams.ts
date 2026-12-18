@@ -85,6 +85,42 @@ export function readTeams(specsDir: string): Teams {
   return { names, problems };
 }
 
+export interface Team {
+  name: string;
+  title: string;
+  summary: string;
+  contacts: { kind: string; address: string }[];
+  links: { title: string; url: string }[];
+}
+
+/** The declared teams as the catalog shows them. Lenient where the lint
+ * is strict: a half-filled entry renders with what it has, and no file
+ * (or an unreadable one) is no teams. */
+export function loadTeams(specsDir: string): Team[] {
+  const where = path.join(specsDir, TEAMS_FILE);
+  if (!isFile(where)) return [];
+  let doc: Dict;
+  try {
+    doc = (parse(readFileSync(where, "utf-8")) ?? {}) as Dict;
+  } catch {
+    return [];
+  }
+  const line = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+  return (Array.isArray(doc.teams) ? doc.teams : [])
+    .filter((t: Dict) => typeof t?.name === "string")
+    .map((t: Dict) => ({
+      name: t.name,
+      title: line(t.title) || t.name,
+      summary: line(t.summary),
+      contacts: (Array.isArray(t.contacts) ? t.contacts : [])
+        .filter((c: Dict) => typeof c?.kind === "string" && c.address != null)
+        .map((c: Dict) => ({ kind: c.kind, address: String(c.address) })),
+      links: (Array.isArray(t.links) ? t.links : [])
+        .filter((l: Dict) => text(l?.title) && URL_RE.test(String(l?.url ?? "")))
+        .map((l: Dict) => ({ title: line(l.title), url: String(l.url) })),
+    }));
+}
+
 /** A service's owner, held to the declared teams. */
 export function ownerProblems(service: string, owner: unknown, names: Set<string> | null): string[] {
   if (names === null) return [];

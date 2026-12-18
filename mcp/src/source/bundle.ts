@@ -13,12 +13,15 @@ export interface SpecsBundle {
   }[];
   /** Raw text of the suite's system.yaml; absent in older bundles. */
   systemYaml?: string | null;
+  /** Raw text of the suite's teams.yaml; absent in older bundles. */
+  teamsYaml?: string | null;
 }
 
 export class BundledSpecSource implements SpecSource {
   private readonly services = new Map<string, ServiceEntry>();
   private readonly files = new Map<string, Record<string, string>>();
   private readonly system: Record<string, unknown> | null;
+  private readonly teams: Record<string, unknown> | null;
 
   constructor(bundle: SpecsBundle) {
     for (const svc of bundle.services) {
@@ -30,10 +33,17 @@ export class BundledSpecSource implements SpecSource {
     this.system = bundle.systemYaml
       ? ((parse(bundle.systemYaml) ?? null) as Record<string, unknown> | null)
       : null;
+    this.teams = bundle.teamsYaml
+      ? ((parse(bundle.teamsYaml) ?? null) as Record<string, unknown> | null)
+      : null;
   }
 
   async loadSystem(): Promise<Record<string, unknown> | null> {
     return this.system;
+  }
+
+  async loadTeams(): Promise<Record<string, unknown> | null> {
+    return this.teams;
   }
 
   async loadServices(): Promise<Map<string, ServiceEntry>> {

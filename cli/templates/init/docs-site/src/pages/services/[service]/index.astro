@@ -4,6 +4,7 @@ import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import SystemGraph from '../../../components/SystemGraph';
 import GraphLegend from '../../../components/GraphLegend.astro';
 import {
+  KIND_LABELS,
   allReleases,
   anchor,
   artifactPage,
@@ -13,9 +14,10 @@ import {
   edges,
   graphChannels,
   graphServices,
-  KIND_LABELS,
   services,
   sortedArtifacts,
+  teamByName,
+  teamHref,
   unconsumed,
   withBase,
 } from '../../../lib/specs';
@@ -86,7 +88,9 @@ const headings = [
     <span class="sc-sep">·</span>
     <span>{service.domain}</span>
     <span class="sc-sep">·</span>
-    <code>{service.owner}</code>
+    {teamByName[service.owner]
+      ? <span>owned by <a href={teamHref(service.owner)} title="The team that owns this service, and how to reach it">{teamByName[service.owner].title}</a></span>
+      : <code>{service.owner}</code>}
     {service.status === 'draft' && <span class="sc-chip">draft</span>}
     {service.status === 'deprecated' && <span class="sc-chip sc-chip--warn">deprecated</span>}
     {pin && !service.ahead && <span class="sc-chip sc-chip--ok">released {pin.tag}</span>}

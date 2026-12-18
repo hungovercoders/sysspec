@@ -1,6 +1,6 @@
 ---
 title: MCP server (sysspec-mcp)
-description: Twelve read-only tools over any spec tree, stdio locally and streamable HTTP behind a URL.
+description: Fourteen read-only tools over any spec tree, stdio locally and streamable HTTP behind a URL.
 ---
 
 import { DEMO_MCP_URL } from '../../lib/links';
@@ -36,15 +36,17 @@ down are written from the server's own tool definitions.
 | --- | --- |
 | `get_system()` | Describe the system these specs specify: its name, title, business domain, event namespace (org), summary and hosted MCP endpoint. |
 | `list_services()` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
-| `get_service(name)` | Describe one service: its artifact index, event dependencies and service level objectives (how available and how quick it must be). |
+| `get_service(name)` | Describe one service: its artifact index, event dependencies, service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
+| `list_teams()` | List the teams that own the system's services: each team's title, how it is reached (contacts: slack, email, ...) and the services it owns. |
+| `get_team(name)` | Describe one team: how it is reached, its links, the services it owns, the channels those produce and consume, and the other teams on the far end of them (consumed_by_teams read what this team publishes; depends_on_teams publish what it reads). |
 | `get_artifact(service, path, section?, max_bytes?)` | Fetch one declared artifact, or one section of it. |
 | `get_message_schema(service, message?)` | Return one named payload schema — an AsyncAPI message or, failing that, an OpenAPI component schema. |
 | `get_acceptance_criteria(service, path?, scenario?, operation?, names_only?, max_bytes?)` | Return Gherkin acceptance criteria for a service — narrowly. |
-| `trace_channel(address)` | Find which services produce and consume a channel address. |
+| `trace_channel(address)` | Find which services produce and consume a channel address, and (talk_to) the team that owns each and how it is reached. |
 | `search_specs(query, kind?, service?, limit?)` | Search artifact contents (and service manifests) across services. |
 | `get_operation(service, operation_id?, method?, path?, max_bytes?)` | Return one OpenAPI operation with its $refs resolved: parameters (path-level included), request body and every response, inline. |
 | `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
-| `impact(service, message?, column?, operation?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers, the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, and exactly the scenarios tagged @operation:&lt;it>; - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it. |
+| `impact(service, message?, column?, operation?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, and exactly the scenarios tagged @operation:&lt;it>; - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it. |
 | `validate_payload(service, message, payload?)` | Validate a JSON payload against a message schema — an AsyncAPI message's payload or, failing that, an OpenAPI component schema — with $refs resolved. |
 
 {/* generated:mcp-tools:end - task site:reference */}
@@ -92,13 +94,38 @@ Start here. Returns no artifact contents — use get_service next.
 ### get_service
 
 ```text
-Describe one service: its artifact index, event dependencies and
-service level objectives (how available and how quick it must be).
+Describe one service: its artifact index, event dependencies,
+service level objectives (how available and how quick it must be)
+and, when the suite declares its teams, the owning team and how it
+is reached.
 
 Returns an index only, not file contents. Then fetch narrowly:
 get_message_schema for one payload, get_acceptance_criteria with
 names_only/scenario/path filters, or get_artifact with section=,
 before pulling any whole file.
+```
+
+### list_teams
+
+```text
+List the teams that own the system's services: each team's title,
+how it is reached (contacts: slack, email, ...) and the services it
+owns.
+
+Use for 'who owns what' and 'who do I talk to'. present is false when
+the suite declares no teams; a service's owner is then a bare name.
+```
+
+### get_team
+
+```text
+Describe one team: how it is reached, its links, the services it
+owns, the channels those produce and consume, and the other teams on
+the far end of them (consumed_by_teams read what this team publishes;
+depends_on_teams publish what it reads).
+
+name is the team's name as a service's owner gives it (list_teams
+lists them). Teams, not people: membership is behind a team's links.
 ```
 
 ### get_artifact
@@ -159,7 +186,8 @@ scenario looks wrong, say so and stop rather than adjusting it.
 ### trace_channel
 
 ```text
-Find which services produce and consume a channel address.
+Find which services produce and consume a channel address, and
+(talk_to) the team that owns each and how it is reached.
 
 Use before changing a message shape: the consumers listed are what
 you will break.
@@ -208,7 +236,8 @@ answering questions about the data.
 ```text
 Who and what a change would reach. Pass exactly one of:
 - message= an AsyncAPI message: its channels, their producers and
-  consumers, the operations that carry it and the scenarios tagged
+  consumers (talk_to: the team behind each consumer and how it is
+  reached), the operations that carry it and the scenarios tagged
   with them (scenarios), every scenario in any service naming it or
   its channel (features), and the data contracts that record the stream;
 - operation= an operationId or AsyncAPI operation: where it is
