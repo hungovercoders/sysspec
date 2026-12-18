@@ -37,6 +37,9 @@ system intent as versioned, gated artifacts. Built on
   endpoint these specs answer questions on. It annotates every page of the generated catalog, so
   fill it in for real once the starter service is gone.
 
+- `specs/domains.yaml` declares the business domains the services sit in
+  and the team that owns each. A service's `domain` must be one of them.
+
 - `specs/teams.yaml` declares the teams that own the services and how
   each is reached. A service's `owner` must be one of them. A team may
   list its `members` by GitHub login; `task check:teams` holds the list

@@ -21,6 +21,31 @@ specs/
 `service.yaml` is the single source of truth for an artifact's version, so
 there is no second place to forget to update.
 
+## Domains
+
+A domain is a business problem area - ordering, payments - not a piece of
+software. Services sit inside one, and a team owns it. A service's
+`domain` names its domain; `specs/domains.yaml` declares them, and with it
+the name is a reference `lint:manifest` holds: a service in a domain
+nobody declared fails, and so does a domain that does not say what
+problem it is or which team owns it.
+
+```yaml
+apiVersion: sysspec/v1
+kind: Domains
+domains:
+  - name: payments               # what a service's domain names
+    title: Payments
+    summary: Taking the money for an order, and accounting for it.
+    owner: team-payments         # a team in teams.yaml
+```
+
+A team owns a domain and, normally, the services in it. A service may
+still name another team as its `owner`: the lint allows it, since a
+domain can be worked on by more than one team, and the service's own
+`owner` is who to talk to about that service. The file is optional: a
+suite without one is not held to it, and `domain` is then a label.
+
 ## Teams
 
 A service's `owner` names a team. `specs/teams.yaml` declares the teams,

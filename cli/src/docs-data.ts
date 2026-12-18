@@ -42,6 +42,7 @@ import {
 import { scenarios as scenarioTags } from "./features.js";
 import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
+import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
@@ -556,9 +557,14 @@ function parseYamlLines(lines: string[]): unknown {
  * `domains` is derived, never authored: the distinct domains the
  * services declare, which is what the catalog groups and colours by.
  */
-export function systemEntry(manifests: Dict[], raw: Dict | null): Dict {
+export function systemEntry(manifests: Dict[], raw: Dict | null, titles: Map<string, string> = new Map()): Dict {
   const domains = pySorted([
-    ...new Set(manifests.map((m) => m.domain).filter(Boolean).map(String)),
+    ...new Set(
+      manifests
+        .map((m) => m.domain)
+        .filter(Boolean)
+        .map((d) => titles.get(String(d)) ?? String(d)),
+    ),
   ]);
   const text = (value: unknown) => (value == null ? null : clean(String(value)) || null);
   return {
@@ -577,6 +583,11 @@ export function systemEntry(manifests: Dict[], raw: Dict | null): Dict {
 export function buildData(manifests: Dict[], specs: string, mocks: string): Dict {
   const [index, consumers] = channelIndex(manifests, specs);
   const surfaces = surfaceIndex(manifests, specs);
+
+  // With a domains.yaml a service names its domain by name; the catalog
+  // shows the title, and links by the name.
+  const domains = loadDomains(specs);
+  const domainTitles = new Map(domains.map((d) => [d.name, d.title]));
 
   const services: Dict[] = [];
   for (const m of manifests) {
@@ -638,7 +649,8 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
       version: m.version ?? null,
       status: m.status === "draft" || m.status === "deprecated" ? m.status : "published",
       deprecation: m.status === "deprecated" ? clean(m.deprecation ?? "") : "",
-      domain: m.domain,
+      domain: domainTitles.get(String(m.domain)) ?? m.domain,
+      ...(domainTitles.has(String(m.domain)) ? { domain_name: m.domain } : {}),
       owner: m.owner,
       summary: clean(m.summary),
       implementation_repo: m.implementationRepo ?? null,
@@ -674,7 +686,12 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
     }
   }
   return {
-    system: systemEntry(manifests, loadSystem(specs)),
+    system: systemEntry(manifests, loadSystem(specs), domainTitles),
+    // The domains the suite declares, each with the services in it.
+    domains: domains.map((domain) => ({
+      ...domain,
+      services: pySorted(manifests.filter((m) => m.domain === domain.name).map((m) => String(m.name))),
+    })),
     // The teams the suite declares, each with the services it owns.
     teams: loadTeams(specs).map((team) => ({
       ...team,
@@ -705,8 +722,8 @@ export function collectMermaid(data: Dict): [string, string][] {
 }
 
 /** The spec tree in the shape sysspec-mcp's bundled source reads: each
- * service's manifest and declared artifacts as raw text, system.yaml and
- * teams.yaml. */
+ * service's manifest and declared artifacts as raw text, system.yaml,
+ * teams.yaml and domains.yaml. */
 export function specsBundle(manifests: Dict[], specsDir: string): Dict {
   const text = (file: string): string | null => {
     try {
@@ -733,6 +750,7 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
     services,
     systemYaml: text(path.join(specsDir, "system.yaml")),
     teamsYaml: text(path.join(specsDir, "teams.yaml")),
+    domainsYaml: text(path.join(specsDir, "domains.yaml")),
   };
 }
 

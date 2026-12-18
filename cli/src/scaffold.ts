@@ -126,6 +126,8 @@ export function runInit(
     // The starter service sits in the Examples domain; the system it
     // belongs to says so until a real service replaces it.
     __SYSTEM_DOMAIN__: systemDomain,
+    // What the starter service and domains.yaml call it: the title, as a name.
+    __DOMAIN_NAME__: systemName(systemDomain),
     __KIT_VERSION__: version,
     __KIT_MAJOR__: `v${version.split(".")[0]}`,
     __MCP_VERSION__: SYSSPEC_MCP.split("@")[1],

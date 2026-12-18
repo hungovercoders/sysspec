@@ -3,7 +3,7 @@ kind: Service
 name: orders
 title: Orders
 version: 5.1.0
-domain: Commerce
+domain: commerce
 owner: team-commerce
 summary: >
   Owns the Order aggregate. Accepts order placement over HTTP, emits

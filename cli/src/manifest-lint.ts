@@ -23,7 +23,9 @@
  *      every field the copy reads must be one the producer declares
  *      (consumer-drift.ts).
  *
- * Suite-wide: the optional `<specs>/teams.yaml` - when it exists, every
+ * Suite-wide: the optional `<specs>/domains.yaml` - when it exists, every
+ * service's `domain` is a domain declared there, owned by a team
+ * (domains.ts). The optional `<specs>/teams.yaml` - when it exists, every
  * team in it says how it is reached and every service's `owner` is one of
  * them (teams.ts). And the optional `<specs>/system.yaml` - the annotation every
  * generated catalog page carries - must be complete when it exists.
@@ -34,6 +36,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
+import { domainProblems, readDomains } from "./domains.js";
 import { ownerProblems, readTeams } from "./teams.js";
 export { serviceDirs } from "./util.js";
 import {
@@ -396,11 +399,13 @@ function lintService(
   messagesByAddress: Map<string, Set<string>>,
   ownMessages: Map<string, Set<string>>,
   teams: Set<string> | null = null,
+  domains: Set<string> | null = null,
 ): string[] {
   const problems: string[] = [];
   const manifest = readYaml(path.join(serviceDir, "service.yaml"));
   const name = manifest.name;
   problems.push(...ownerProblems(String(name ?? path.basename(serviceDir)), manifest.owner, teams));
+  problems.push(...domainProblems(String(name ?? path.basename(serviceDir)), manifest.domain, domains));
   const artifacts: any[] = manifest.artifacts ?? [];
 
   const dirName = path.basename(serviceDir);
@@ -639,6 +644,9 @@ export function runLint(only: string | null, specsDir: string): number {
   // every run.
   const teams = readTeams(specsDir);
   if (!only) problems.push(...teams.problems);
+  // Likewise the domains file: a domain's owner is one of those teams.
+  const domains = readDomains(specsDir, teams.names);
+  if (!only) problems.push(...domains.problems);
   // One channel, one owner: two producers make the channel's schema a
   // negotiation and trace_channel's answer a coin toss. Reported once per
   // channel, not once per producer; a scoped run reports the channels its
@@ -655,7 +663,7 @@ export function runLint(only: string | null, specsDir: string): number {
   for (const d of dirs) {
     if (only && path.basename(d) !== only) continue;
     checked += 1;
-    problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names));
+    problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains.names));
   }
 
   if (!checked) {

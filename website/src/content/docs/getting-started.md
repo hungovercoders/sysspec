@@ -44,6 +44,9 @@ tag, which is the release hook the
   catalog, so the site is unmistakably yours rather than a generic
   "System specs". `--system` and `--domain` seed it, and you edit it in
   place from there.
+- A `specs/domains.yaml` declaring the business domain the starter
+  service sits in and the team that owns it. A service's `domain` has to
+  be a domain in this file.
 - A `specs/teams.yaml` declaring the team that owns the starter service
   and how to reach it. A service's `owner` has to be a team in this file.
 - A generated docs site (Astro/Starlight) rendering your services, contracts

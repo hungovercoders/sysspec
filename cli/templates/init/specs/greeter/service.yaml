@@ -3,7 +3,7 @@ kind: Service
 name: greeter
 title: Greeter
 version: 1.0.0
-domain: Examples
+domain: __DOMAIN_NAME__
 owner: team-greeter
 summary: >
   Scaffold starter service. Replace it with your first real service - the

@@ -1,0 +1,11 @@
+# The business problem areas this system is divided into, and the team
+# that owns each. A service's `domain` names one of them; `lint manifest`
+# fails one that does not, and a domain whose owner is not a team in
+# teams.yaml.
+apiVersion: sysspec/v1
+kind: Domains
+domains:
+  - name: __DOMAIN_NAME__
+    title: __SYSTEM_DOMAIN__
+    summary: Holds the starter service. Replace it with your first real business domain.
+    owner: team-greeter
