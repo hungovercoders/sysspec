@@ -2,7 +2,7 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Payments
-  version: 3.1.0
+  version: 3.2.0
 operations:
   'SEND publish_payment_settled_v2':
     settled:
