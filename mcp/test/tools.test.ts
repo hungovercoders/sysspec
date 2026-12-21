@@ -495,8 +495,8 @@ describe.each(sources)("%s source", (_label, makeSource) => {
         type: "ui",
         owner: "team-commerce",
         domain: "commerce",
-        summary: "The web shop where customers place an order and look it up afterwards.",
-        uses: ["orders"],
+        summary: "The web shop where customers place an order and follow it afterwards, until it is paid for and on its way.",
+        uses: ["fulfilment", "orders"],
       },
     ]);
   });
@@ -506,10 +506,14 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.calls).toEqual([
       { service: "orders", operation: "place_order_v5" },
       { service: "orders", operation: "get_order_v5" },
+      { service: "fulfilment", operation: "get_shipment_v1" },
     ]);
-    expect(out.depends_on).toEqual(["orders"]);
+    expect(out.depends_on).toEqual(["fulfilment", "orders"]);
     expect(out.team.name).toBe("team-commerce");
-    expect(out.talk_to.map((t: any) => [t.service, t.team])).toEqual([["orders", "team-commerce"]]);
+    expect(out.talk_to.map((t: any) => [t.service, t.team])).toEqual([
+      ["fulfilment", "team-commerce"],
+      ["orders", "team-commerce"],
+    ]);
     await expect(getClient(source, "nope")).rejects.toThrow(/No client 'nope'. Clients: \['storefront'\]/);
   });
 
@@ -518,19 +522,21 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.journeys).toEqual([
       {
         path: "features/buy-and-follow-an-order.feature",
-        version: "1.0.0",
-        summary: "A customer places an order and follows it until it is paid.",
+        version: "1.1.0",
+        summary: "A customer places an order and follows it until it is paid and shipped.",
         scenarios: [
           { name: "A customer places an order and sees it was taken", operations: ["place_order_v5", "get_order_v5"] },
           { name: "The customer sees the order paid once the payment settles", operations: ["place_order_v5", "get_order_v5"] },
+          { name: "The customer sees the order shipped, with how to track it", operations: ["get_order_v5", "get_shipment_v1"] },
+          { name: "An order that has not shipped yet says so", operations: ["get_order_v5", "get_shipment_v1"] },
           { name: "An order that does not exist is not shown", operations: ["get_order_v5"] },
         ],
       },
     ]);
     const one: any = await getClient(source, "storefront", "features/buy-and-follow-an-order.feature");
-    expect(one).toMatchObject({ client: "storefront", version: "1.0.0", gated: true });
+    expect(one).toMatchObject({ client: "storefront", version: "1.1.0", gated: true });
     expect(one.gherkin).toContain("Feature: Buying something and following the order");
-    expect(one.scenarios).toHaveLength(3);
+    expect(one.scenarios).toHaveLength(5);
     await expect(getClient(source, "storefront", "features/nope.feature")).rejects.toThrow(
       /No journey 'features\/nope.feature' on 'storefront'. Journeys: \['features\/buy-and-follow-an-order.feature'\]/,
     );
@@ -550,6 +556,12 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     ]);
     const none: any = await impact(source, { service: "fulfilment", operation: "ship_order_v1" });
     expect(none.journeys).toEqual([]);
+    const shipment: any = await impact(source, { service: "fulfilment", operation: "get_shipment_v1" });
+    expect(shipment.called_by_clients).toEqual(["storefront"]);
+    expect(shipment.journeys[0].scenarios).toEqual([
+      "The customer sees the order shipped, with how to track it",
+      "An order that has not shipped yet says so",
+    ]);
   });
 
   test("a_change_to_an_operation_reaches_the_clients_that_call_it", async () => {

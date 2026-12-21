@@ -8,17 +8,20 @@ type: ui
 domain: commerce
 owner: team-commerce
 summary: >
-  The web shop where customers place an order and look it up afterwards.
+  The web shop where customers place an order and follow it afterwards,
+  until it is paid for and on its way.
 
 calls:
   - service: orders
     operation: place_order_v5
   - service: orders
     operation: get_order_v5
+  - service: fulfilment
+    operation: get_shipment_v1
 
 # What a customer does with it, across the services it calls. Gated: a
 # changed journey moves its version here.
 journeys:
   - path: features/buy-and-follow-an-order.feature
-    version: 1.0.0
-    summary: A customer places an order and follows it until it is paid.
+    version: 1.1.0
+    summary: A customer places an order and follows it until it is paid and shipped.
