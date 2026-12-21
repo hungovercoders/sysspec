@@ -18,6 +18,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isScalar, parseDocument } from "yaml";
+import { CLIENT_FILE, journeyList, journeyVersions } from "./clients.js";
 import { CLASSIFIERS, nextMajorFile, removeTmp, writeTmp } from "./compat.js";
 import { behaviourChanges } from "./features.js";
 import {
@@ -203,6 +204,42 @@ export function runBump(
         bumped += 1;
       }
     }
+    if (manifest !== read(manifestPath)) writes.set(manifestPath, manifest);
+  }
+
+  // A client's journeys: the same arithmetic, with no surface version.
+  for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
+    const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
+    if (only && clientDir.split("/").pop() !== only) continue;
+    const baseManifest = blob(mb, manifestPath);
+    if (baseManifest === null) continue;
+    let manifest = read(manifestPath);
+    const before = journeyVersions(baseManifest);
+    const journeys = journeyList((parseDocument(manifest).toJS() ?? {}).journeys) ?? [];
+    journeys.forEach((j, index) => {
+      const full = `${clientDir}/${j.path}`;
+      if (!changed.has(full)) return;
+      const was = moved.get(full) ?? full;
+      const versionBefore = before.get(was.slice(clientDir.length + 1)) ?? null;
+      const baseText = blob(mb, was);
+      if (versionBefore === null || baseText === null) {
+        console.log(`new: ${full} @ ${j.version}`);
+        return;
+      }
+      if (j.version !== versionBefore) {
+        console.log(`already bumped: ${full} ${versionBefore} -> ${j.version}`);
+        return;
+      }
+      const behaviour = behaviourChanges(baseText, readFileSync(full, "utf-8")).length > 0;
+      if (behaviour && asked === "patch") console.log(`behaviour changed: ${full} takes at least a minor`);
+      const to: Level = behaviour && asked === "patch" ? "minor" : asked;
+      const next = increment(versionBefore, to);
+      const edited = setScalar(manifest, ["journeys", index, "version"], next);
+      if (edited === null) throw new Exit(`${manifestPath}: no version to set for ${j.path}`);
+      manifest = edited;
+      console.log(`bump: ${full} ${versionBefore} -> ${next} (${to})`);
+      bumped += 1;
+    });
     if (manifest !== read(manifestPath)) writes.set(manifestPath, manifest);
   }
 

@@ -254,3 +254,44 @@ test("a published service cannot return to draft", () => {
   expect(versionGate("base", "specs")).toBe(1);
   expect(errs.join("\n")).toMatch(/orders: a published service cannot return to draft - its releases are pinned/);
 });
+
+// --- client journeys ---------------------------------------------------------
+
+const withJourney = () => {
+  mkdirSync(file("specs/storefront/features"), { recursive: true });
+  writeFileSync(
+    file("specs/storefront/client.yaml"),
+    "kind: Client\nname: storefront\njourneys:\n  - path: features/buy.feature\n    version: 1.0.0   # gated\n    summary: Buying.\n",
+  );
+  writeFileSync(file("specs/storefront/features/buy.feature"), rules());
+  git("add", "-A");
+  git("commit", "-q", "-m", "journey");
+  git("branch", "-f", "base");
+};
+
+test("a changed journey must move its version in client.yaml, and bump writes it", () => {
+  withJourney();
+  expect(versionGate("base", "specs")).toBe(0);
+  writeFileSync(file("specs/storefront/features/buy.feature"), rules("10", "\n  Scenario: More\n    Then more\n"));
+  const errs: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
+  expect(versionGate("base", "specs")).toBe(1);
+  expect(errs.join("\n")).toContain("specs/storefront/features/buy.feature (journey) changed but version stayed at 1.0.0");
+  const before = read("specs/storefront/client.yaml");
+  expect(bump("patch")).toBe(0);
+  expect(read("specs/storefront/client.yaml")).toBe(before.replace("version: 1.0.0 ", "version: 1.0.1 "));
+  expect(read("specs/orders/service.yaml")).toContain("version: 2.1.0 ");
+  expect(versionGate("base", "specs")).toBe(0);
+});
+
+test("a journey whose existing scenario changed takes at least a minor, and never goes backwards", () => {
+  withJourney();
+  writeFileSync(file("specs/storefront/features/buy.feature"), rules("20"));
+  expect(bump("patch")).toBe(0);
+  expect(read("specs/storefront/client.yaml")).toContain("version: 1.1.0 ");
+  writeFileSync(file("specs/storefront/client.yaml"), read("specs/storefront/client.yaml").replace("1.1.0", "0.9.0"));
+  const errs: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
+  expect(versionGate("base", "specs")).toBe(1);
+  expect(errs.join("\n")).toContain("(journey) version moved backwards 1.0.0 -> 0.9.0");
+});

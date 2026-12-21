@@ -35,7 +35,11 @@ channels it reads under `consumes`.
 Something that only uses the system - a UI, a partner's integration, a
 report, a job - is not a service. It is a `specs/<name>/client.yaml`
 (`kind: Client`): type, owner, domain and what it `calls`, `consumes`
-and `reads`. It has no contracts, features or version.
+and `reads`. It has no contracts and no version of its own. What its
+users do across services is a journey: a feature file under its
+`features/`, listed under `journeys` with a version and a summary, each
+scenario tagged `@operation:<id>` with operations the client `calls`.
+A journey is a requirement like any other: the user's to state.
 
 ## Whose decision is what
 

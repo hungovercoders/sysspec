@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2019.js";
 import { parse } from "yaml";
+import { clientDirs } from "./clients.js";
 import { serviceDirs } from "./mocks.js";
 import { DATACONTRACT_CLI, GHERKIN_LINT, SPECTRAL_CLI } from "./pins.js";
 import { artifactFiles, Exit, isFile, run } from "./util.js";
@@ -100,7 +101,8 @@ export function specs(only: string | null, specsDir: string): number {
 }
 
 export function features(only: string | null, specsDir: string): number {
-  const dirs = serviceDirs(specsDir, only)
+  // A client's journeys are feature files too; a scoped run is one service's.
+  const dirs = [...serviceDirs(specsDir, only), ...(only ? [] : clientDirs(specsDir))]
     .map((d) => path.join(d, "features"))
     .filter((d) => {
       try {

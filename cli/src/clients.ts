@@ -3,11 +3,18 @@
  * partner's integration, a report over a data contract, a scheduled job.
  *
  * A service serves; a client only uses. Nothing depends on a client, so
- * it has no contracts, no versions and no compatibility to hold. What it
- * does have is a list of what it depends on, and that is what makes a
- * contract change able to say it reaches one. `lint manifest` holds the
- * list: every operation it calls, channel it consumes and data contract
- * it reads is one a service declares.
+ * it has no contracts, no version of its own and no compatibility to
+ * hold. What it does have is a list of what it depends on, and that is
+ * what makes a contract change able to say it reaches one. `lint
+ * manifest` holds the list: every operation it calls, channel it
+ * consumes and data contract it reads is one a service declares.
+ *
+ * A client may also state journeys: feature files under its `features/`
+ * that cross the services it calls (place an order, pay, see it paid).
+ * Each is listed under `journeys` with a version and is gated like a
+ * service's feature file - `check version` fails a changed journey whose
+ * version did not move - and every scenario is tagged with the
+ * operations it takes, each one the client lists under `calls`.
  *
  * Something that publishes a contract of its own - a backend-for-
  * frontend, a distribution API - is a service, not a client.
@@ -18,7 +25,8 @@ import path from "node:path";
 import { parse } from "yaml";
 import { DOMAINS_FILE } from "./domains.js";
 import { TEAMS_FILE } from "./teams.js";
-import { artifactFiles, isDir, isFile, pyRepr, pySorted } from "./util.js";
+import { scenarios } from "./features.js";
+import { artifactFiles, isDir, isFile, parseSemver, pyRepr, pySorted } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -113,6 +121,91 @@ export function loadClients(specsDir: string): ClientEntry[] {
       ...clientUse(m),
     };
   });
+}
+
+export interface Journey {
+  path: string;
+  version: string | null;
+  summary: string;
+}
+
+/** A client manifest's `journeys`, when it is a well-formed list; null
+ * when it is not. */
+export function journeyList(value: unknown): Journey[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  if (value.some((x) => !x || typeof x !== "object" || !text(x.path))) return null;
+  return value.map((x) => ({
+    path: x.path,
+    version: x.version != null ? String(x.version) : null,
+    summary: typeof x.summary === "string" ? x.summary.replace(/\s+/g, " ").trim() : "",
+  }));
+}
+
+/** journey path -> version, as the version gates read a client manifest. */
+export function journeyVersions(manifestText: string | null): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  if (manifestText === null) return out;
+  let doc: Dict;
+  try {
+    doc = (parse(manifestText) ?? {}) as Dict;
+  } catch {
+    return out;
+  }
+  for (const j of journeyList(doc.journeys) ?? []) out.set(j.path, j.version);
+  return out;
+}
+
+const JOURNEY_PATH_RE = /^features\/[^/]+\.feature$/;
+
+function journeyProblems(name: string, dir: string, m: Dict, calls: { service: string; operation: string }[]): string[] {
+  const p: string[] = [];
+  const journeys = journeyList(m.journeys);
+  if (journeys === null) return [`${name}: journeys must be a list of path, version and summary`];
+  const called = new Set(calls.map((c) => c.operation));
+  const listed = new Set<string>();
+  for (const j of journeys) {
+    if (listed.has(j.path)) p.push(`${name}: journey ${j.path} is listed more than once`);
+    listed.add(j.path);
+    if (!JOURNEY_PATH_RE.test(j.path)) {
+      p.push(`${name}: journey path '${j.path}' must be a feature file under features/`);
+      continue;
+    }
+    if (j.version === null || !parseSemver(j.version)) {
+      p.push(`${name}: journey ${j.path} needs a version (x.y.z), got ${pyRepr(j.version)} - a journey is gated`);
+    }
+    if (!j.summary) p.push(`${name}: journey ${j.path} needs a summary`);
+    const file = path.join(dir, j.path);
+    if (!isFile(file)) {
+      p.push(`${name}: journey ${j.path} is listed but there is no such file`);
+      continue;
+    }
+    // A journey says which operations each step of the way takes, and
+    // takes none the client has not said it calls.
+    for (const [scenario, body] of scenarios(readFileSync(file, "utf-8"))) {
+      if (scenario === "Background") continue;
+      if (body.operations.length === 0) {
+        p.push(`${name}: ${j.path} scenario '${scenario}' has no @operation tag - a journey names the operations it takes`);
+      }
+      for (const id of body.operations) {
+        if (!called.has(id)) {
+          p.push(
+            `${name}: ${j.path} is tagged @operation:${id}, which ${name} does not list under calls` +
+              (called.size ? ` (${pySorted(called).join(", ")})` : ""),
+          );
+        }
+      }
+    }
+  }
+  const featuresDir = path.join(dir, "features");
+  if (isDir(featuresDir)) {
+    for (const f of readdirSync(featuresDir).filter((f) => f.endsWith(".feature")).sort()) {
+      if (!listed.has(`features/${f}`)) {
+        p.push(`${name}: features/${f} is not listed under journeys in ${CLIENT_FILE}`);
+      }
+    }
+  }
+  return p;
 }
 
 /** The services a client depends on, by directory name. */
@@ -248,6 +341,7 @@ export function lintClient(
     seen.add(key);
   };
   p.push(...callProblems(name, use.calls, specsDir, services));
+  p.push(...journeyProblems(name, dir, m, use.calls));
   for (const address of use.consumes) {
     once(`channel '${address}'`, `e:${address}`);
     if (!producedBy.has(address)) p.push(`${name}: consumes channel '${address}', which no service produces`);

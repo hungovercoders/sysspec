@@ -21,6 +21,15 @@ it reaches this consumer. If it is not declared, or you are about to use
 an operation it does not list, say so and propose the change to the spec
 repo; do not use what it does not declare.
 
+A client's **journeys** are feature files under `specs/<name>/features/`
+in the spec repo, listed in its `client.yaml`: what its users do, across
+the services it calls. They are yours to bind: write the step
+definitions in the client's repository and run them against the pinned
+mocks in phase 3. They are gated in the spec repo, so a journey that
+looks wrong is a change to propose there, with its owner, never a file
+to edit here. Pin with `--client <name>` and `fetch` brings them to
+`.contracts/specs/<name>/features/`.
+
 ## Phase 0. Locate the contracts and mocks
 
 - **Interactive sessions** use the `sysspec` MCP tools. `get_service(<name>)`
@@ -112,6 +121,11 @@ suite with `SYSSPEC_REST_URL` (also `BASE_URL`) and `SYSSPEC_EVENTS_URL`
 pointing at the mocks; then runs it again against the null service. What
 the suite must cover:
 
+0. **The client's journeys, where it declares any.** Every scenario in
+   `.contracts/specs/<client>/features/` has step definitions and passes
+   against the mocks. A journey step the mocks have no example for (an
+   order becoming `paid`) is driven through the client's own seam for
+   that state, and says so.
 1. **Client flows against the REST mocks.** Every call the consumer makes
    is exercised against Microcks, with responses parsed through the
    generated types.

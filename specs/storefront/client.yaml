@@ -15,3 +15,10 @@ calls:
     operation: place_order_v5
   - service: orders
     operation: get_order_v5
+
+# What a customer does with it, across the services it calls. Gated: a
+# changed journey moves its version here.
+journeys:
+  - path: features/buy-and-follow-an-order.feature
+    version: 1.0.0
+    summary: A customer places an order and follows it until it is paid.

@@ -121,8 +121,8 @@ MCP tools.
 A service serves; a client only uses. A UI, a mobile app, a partner's
 integration, a report over a data contract and a scheduled job all use
 the system's contracts and publish none of their own. Nothing depends on
-a client, so it has no contracts, no version and no compatibility to
-hold. What it has is a list of what it depends on, in
+a client, so it has no contracts, no version of its own and no
+compatibility to hold. What it has is a list of what it depends on, in
 `specs/<name>/client.yaml`:
 
 ```yaml
@@ -154,6 +154,40 @@ manages the relationship.
 The MCP tools answer with clients: `list_clients`, `get_client`, and on
 `impact`, `get_operation`, `get_service` and `trace_channel` the clients
 and services that use what you asked about.
+
+### Journeys
+
+A feature file belongs to one service, and a journey does not: placing
+an order, paying and seeing it paid crosses three. A client states its
+journeys as feature files under its own `features/`, listed in
+`client.yaml`:
+
+```yaml
+journeys:
+  - path: features/buy-and-follow-an-order.feature
+    version: 1.0.0
+    summary: A customer places an order and follows it until it is paid.
+```
+
+```gherkin
+@operation:place_order_v5 @operation:get_order_v5
+Scenario: A customer places an order and sees it was taken
+```
+
+A journey is gated like a service's feature file. `lint:manifest` holds
+that every journey file is listed with a version, that every scenario is
+tagged with the operations it takes, and that each of those is an
+operation the client lists under `calls`, whichever service defines it.
+[`check:version`](/gates/check-version/) fails a changed journey whose
+version did not move, and `sysspec bump` writes it. Nothing pins a
+client, so a journey has no compatibility gate and no surface version to
+move with it.
+
+A journey says what the client does with the operations; what each
+operation promises stays in its service's feature files. The client's
+own repository runs its journeys against the pinned mocks: name the
+client when pinning (`sysspec pin <service> --client <name>`) and
+`sysspec fetch` brings `specs/<name>/` with the service's contracts.
 
 Something that publishes a contract of its own is a service, however
 little it does: a backend-for-frontend, or an API that only translates
