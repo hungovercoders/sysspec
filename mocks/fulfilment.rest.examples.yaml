@@ -2,7 +2,7 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Fulfilment API
-  version: 1.0.0
+  version: 1.1.0
 operations:
   'POST /v1/shipments':
     shipped:
@@ -25,4 +25,32 @@ operations:
             "carrier": "Royal Mail",
             "tracking_reference": "RM-123",
             "shipped_at": "2026-08-24T10:15:00Z"
+          }
+  'GET /v1/shipments/{order_id}':
+    shipped:
+      request:
+        parameters:
+          order_id: 11111111-1111-1111-1111-111111111111
+      response:
+        status: "200"
+        mediaType: application/json
+        body: |-
+          {
+            "shipment_id": "55555555-5555-4555-8555-555555555555",
+            "order_id": "11111111-1111-1111-1111-111111111111",
+            "carrier": "Royal Mail",
+            "tracking_reference": "RM-123",
+            "shipped_at": "2026-08-24T10:15:00Z"
+          }
+    not_shipped:
+      request:
+        parameters:
+          order_id: 99999999-9999-9999-9999-999999999999
+      response:
+        status: "404"
+        mediaType: application/problem+json
+        body: |-
+          {
+            "error_code": "shipment_not_found",
+            "message": "No shipment for order 99999999-9999-9999-9999-999999999999"
           }

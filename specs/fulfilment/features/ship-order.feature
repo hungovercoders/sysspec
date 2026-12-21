@@ -52,3 +52,29 @@ Feature: Shipping an order
       | an order_id that is not a UUID    |
       | no carrier                        |
       | an empty tracking_reference       |
+
+  @operation:get_shipment_v1
+  Scenario: A shipped order's shipment can be fetched by its order_id
+    Given order "o-1" has already shipped with carrier "Royal Mail" and tracking reference "RM-123"
+    When the shipment for order "o-1" is fetched via get_shipment_v1
+    Then the response status is 200
+    And the shipment carries the shipment_id, order_id, carrier, tracking_reference and shipped_at
+
+  @operation:get_shipment_v1 @operation:receive_order_placed_v2
+  Scenario: A placed order that has not shipped has no shipment
+    Given an "order_placed_v2" event arrived on "orders.placed.v2" for order "o-5"
+    When the shipment for order "o-5" is fetched via get_shipment_v1
+    Then the response status is 404
+    And the problem body carries an error_code and message
+
+  @operation:get_shipment_v1
+  Scenario: Fetching the shipment of an unknown order returns 404
+    When the shipment for an unknown order_id is fetched via get_shipment_v1
+    Then the response status is 404
+    And the problem body carries an error_code and message
+
+  @operation:get_shipment_v1
+  Scenario: Fetching a shipment with an order_id that is not a UUID is refused
+    When the shipment for order_id "not-a-uuid" is fetched via get_shipment_v1
+    Then the response status is 400
+    And the problem body carries an error_code and message

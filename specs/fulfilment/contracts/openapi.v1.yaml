@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Fulfilment API
-  version: 1.0.0
-  description: Recording that a placed order has shipped.
+  version: 1.1.0
+  description: Recording that a placed order has shipped, and looking the shipment up.
   contact:
     name: team-commerce
 
@@ -55,6 +55,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /v1/shipments/{order_id}:
+    get:
+      operationId: get_shipment_v1
+      summary: Fetch an order's shipment
+      description: >
+        Returns the shipment recorded for the order: who carries it, its
+        tracking reference and when it shipped. An order that has not
+        shipped has no shipment.
+      tags: [shipments]
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The order's shipment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          description: The order_id is not a UUID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The order has not shipped, or is not known to Fulfilment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
 components:
   schemas:
     ShipOrderRequest:
@@ -72,7 +106,7 @@ components:
       properties:
         error_code:
           type: string
-          description: Machine-readable reason, lower_snake_case (e.g. invalid_shipment, order_not_found, order_already_shipped).
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_shipment, invalid_order_id, order_not_found, order_already_shipped, shipment_not_found).
         message:
           type: string
           description: Human-readable explanation of the failure.
