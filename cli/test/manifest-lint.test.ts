@@ -596,3 +596,41 @@ test("a scoped run reports the clients of its service, and a directory is a serv
   expect(runLint(null, specs)).toBe(1);
   expect(errs.join("\n")).toContain("orders: holds both service.yaml and client.yaml");
 });
+
+// --- a service's HTTP calls ----------------------------------------------------
+
+const calling = (lines: string) => {
+  const f = path.join(specs, "payments", "service.yaml");
+  writeFileSync(f, readFileSync(f, "utf-8") + `\ncalls:\n${lines}`);
+};
+
+test("a service may say which operations of another service it calls", () => {
+  calling("  - service: orders\n    operation: get_order_v3\n");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+});
+
+test("a call is held to the callee's contract, and is not a call to itself", () => {
+  const errs = captureErr();
+  calling(
+    "  - service: orders\n    operation: cancel_order_v3\n" +
+      "  - service: ledger\n    operation: post_v1\n" +
+      "  - service: payments\n    operation: settle_v1\n" +
+      "  - service: orders\n    operation: cancel_order_v3\n",
+  );
+  expect(runLint("payments", specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain(
+    "payments: calls orders operation 'cancel_order_v3', which its OpenAPI contracts do not define (get_order_v3, place_order_v3)",
+  );
+  expect(out).toContain("payments: calls service 'ledger', which is not a service in");
+  expect(out).toContain("payments: calls its own operation 'settle_v1'");
+  expect(out).toContain("payments: call orders cancel_order_v3 is listed more than once");
+});
+
+test("calls that is not a list of service and operation is refused", () => {
+  const errs = captureErr();
+  calling("  - orders.get_order_v3\n");
+  expect(runLint("payments", specs)).toBe(1);
+  expect(errs.join("\n")).toContain("payments: calls must be a list of service and operation");
+});

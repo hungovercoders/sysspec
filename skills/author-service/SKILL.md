@@ -26,6 +26,10 @@ This skill works in the spec repo (the one `sysspec init` made), on
   A team's `members` are GitHub logins the user gives you - never guess or
   look them up; `sysspec check teams` holds them to the GitHub team
 
+A service that calls another service's HTTP operation lists it under
+`calls` in `service.yaml` (`service` and `operation`), as it lists the
+channels it reads under `consumes`.
+
 Something that only uses the system - a UI, a partner's integration, a
 report, a job - is not a service. It is a `specs/<name>/client.yaml`
 (`kind: Client`): type, owner, domain and what it `calls`, `consumes`

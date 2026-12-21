@@ -95,6 +95,50 @@ export function clientServices(manifest: Dict, producedBy: Map<string, Set<strin
   ]);
 }
 
+/** The HTTP operations something says it calls, held to the contracts
+ * of the services it names. Shared by clients and services. */
+export function callProblems(
+  name: string,
+  calls: { service: string; operation: string }[],
+  specsDir: string,
+  services: Set<string>,
+): string[] {
+  const p: string[] = [];
+  const known = pySorted(services).join(", ");
+  const ops = new Map<string, Set<string>>();
+  const seen = new Set<string>();
+  for (const c of calls) {
+    const key = `${c.service}/${c.operation}`;
+    if (seen.has(key)) p.push(`${name}: call ${c.service} ${c.operation} is listed more than once`);
+    seen.add(key);
+    if (c.service === name) {
+      p.push(`${name}: calls its own operation '${c.operation}' - calls lists what it uses of other services`);
+      continue;
+    }
+    if (!services.has(c.service)) {
+      p.push(`${name}: calls service '${c.service}', which is not a service in ${specsDir} (${known})`);
+      continue;
+    }
+    if (!ops.has(c.service)) ops.set(c.service, operationIds(path.join(specsDir, c.service)));
+    const ids = ops.get(c.service)!;
+    if (!ids.has(c.operation)) {
+      p.push(
+        `${name}: calls ${c.service} operation '${c.operation}', which its OpenAPI contracts do not define` +
+          (ids.size ? ` (${pySorted(ids).join(", ")})` : " (it has no HTTP operations)"),
+      );
+    }
+  }
+  return p;
+}
+
+/** A manifest's `calls`, when it is a well-formed list; null when it is not. */
+export function callList(value: unknown): { service: string; operation: string }[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  if (value.some((x) => !x || typeof x !== "object" || !text(x.service) || !text(x.operation))) return null;
+  return value.map((x) => ({ service: x.service, operation: x.operation }));
+}
+
 export function lintClient(
   dir: string,
   specsDir: string,
@@ -168,27 +212,12 @@ export function lintClient(
     p.push(`${name}: a client declares what it uses - at least one of calls, consumes or reads`);
   }
   const known = pySorted(services).join(", ");
-  const ops = new Map<string, Set<string>>();
   const seen = new Set<string>();
   const once = (what: string, key: string) => {
     if (seen.has(key)) p.push(`${name}: ${what} is listed more than once`);
     seen.add(key);
   };
-  for (const c of use.calls) {
-    once(`call ${c.service} ${c.operation}`, `c:${c.service}/${c.operation}`);
-    if (!services.has(c.service)) {
-      p.push(`${name}: calls service '${c.service}', which is not a service in ${specsDir} (${known})`);
-      continue;
-    }
-    if (!ops.has(c.service)) ops.set(c.service, operationIds(path.join(specsDir, c.service)));
-    const ids = ops.get(c.service)!;
-    if (!ids.has(c.operation)) {
-      p.push(
-        `${name}: calls ${c.service} operation '${c.operation}', which its OpenAPI contracts do not define` +
-          (ids.size ? ` (${pySorted(ids).join(", ")})` : " (it has no HTTP operations)"),
-      );
-    }
-  }
+  p.push(...callProblems(name, use.calls, specsDir, services));
   for (const address of use.consumes) {
     once(`channel '${address}'`, `e:${address}`);
     if (!producedBy.has(address)) p.push(`${name}: consumes channel '${address}', which no service produces`);

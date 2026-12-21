@@ -21,6 +21,8 @@ indexes:
 - every [client](/model/#clients) (`client.yaml`) says what it is and who
   owns it, and every operation it calls, channel it consumes and data
   contract it reads is one a service declares
+- every operation a service says it `calls` on another service is one
+  that service's OpenAPI contract defines
 - when the suite has a [`domains.yaml`](/model/#domains), every service's
   `domain` is a domain declared there, and every domain says what
   business problem it is and which team owns it

@@ -23594,6 +23594,39 @@ function clientServices(manifest, producedBy) {
     ...use.consumes.flatMap((a) => [...producedBy.get(a) ?? []])
   ]);
 }
+function callProblems(name, calls, specsDir, services) {
+  const p = [];
+  const known = pySorted(services).join(", ");
+  const ops = /* @__PURE__ */ new Map();
+  const seen = /* @__PURE__ */ new Set();
+  for (const c of calls) {
+    const key = `${c.service}/${c.operation}`;
+    if (seen.has(key)) p.push(`${name}: call ${c.service} ${c.operation} is listed more than once`);
+    seen.add(key);
+    if (c.service === name) {
+      p.push(`${name}: calls its own operation '${c.operation}' - calls lists what it uses of other services`);
+      continue;
+    }
+    if (!services.has(c.service)) {
+      p.push(`${name}: calls service '${c.service}', which is not a service in ${specsDir} (${known})`);
+      continue;
+    }
+    if (!ops.has(c.service)) ops.set(c.service, operationIds(path14.join(specsDir, c.service)));
+    const ids = ops.get(c.service);
+    if (!ids.has(c.operation)) {
+      p.push(
+        `${name}: calls ${c.service} operation '${c.operation}', which its OpenAPI contracts do not define` + (ids.size ? ` (${pySorted(ids).join(", ")})` : " (it has no HTTP operations)")
+      );
+    }
+  }
+  return p;
+}
+function callList(value) {
+  if (value === void 0) return [];
+  if (!Array.isArray(value)) return null;
+  if (value.some((x) => !x || typeof x !== "object" || !text3(x.service) || !text3(x.operation))) return null;
+  return value.map((x) => ({ service: x.service, operation: x.operation }));
+}
 function lintClient(dir, specsDir, services, producedBy, teams, domains) {
   const where = path14.join(dir, CLIENT_FILE);
   const base = path14.basename(dir);
@@ -23656,26 +23689,12 @@ function lintClient(dir, specsDir, services, producedBy, teams, domains) {
     p.push(`${name}: a client declares what it uses - at least one of calls, consumes or reads`);
   }
   const known = pySorted(services).join(", ");
-  const ops = /* @__PURE__ */ new Map();
   const seen = /* @__PURE__ */ new Set();
   const once = (what, key) => {
     if (seen.has(key)) p.push(`${name}: ${what} is listed more than once`);
     seen.add(key);
   };
-  for (const c of use.calls) {
-    once(`call ${c.service} ${c.operation}`, `c:${c.service}/${c.operation}`);
-    if (!services.has(c.service)) {
-      p.push(`${name}: calls service '${c.service}', which is not a service in ${specsDir} (${known})`);
-      continue;
-    }
-    if (!ops.has(c.service)) ops.set(c.service, operationIds(path14.join(specsDir, c.service)));
-    const ids = ops.get(c.service);
-    if (!ids.has(c.operation)) {
-      p.push(
-        `${name}: calls ${c.service} operation '${c.operation}', which its OpenAPI contracts do not define` + (ids.size ? ` (${pySorted(ids).join(", ")})` : " (it has no HTTP operations)")
-      );
-    }
-  }
+  p.push(...callProblems(name, use.calls, specsDir, services));
   for (const address of use.consumes) {
     once(`channel '${address}'`, `e:${address}`);
     if (!producedBy.has(address)) p.push(`${name}: consumes channel '${address}', which no service produces`);
@@ -23967,6 +23986,14 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   problems.push(...domainProblems(String(name ?? path15.basename(serviceDir)), manifest.domain, domains));
   const artifacts = manifest.artifacts ?? [];
   const dirName = path15.basename(serviceDir);
+  const calls = callList(manifest.calls);
+  if (calls === null) {
+    problems.push(`${dirName}: calls must be a list of service and operation`);
+  } else if (calls.length) {
+    const specsDir = path15.dirname(serviceDir);
+    const siblings = new Set(serviceDirs(specsDir).map((d) => path15.basename(d)));
+    problems.push(...callProblems(dirName, calls, specsDir, siblings));
+  }
   if (name !== dirName) {
     problems.push(
       `${dirName}: manifest name ${pyRepr(name ?? null)} must equal its directory name ${pyRepr(dirName)}`
