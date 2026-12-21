@@ -2,7 +2,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: payments-events-history-v1
 name: Payment events history
-version: 1.4.0
+version: 1.5.0
 status: active
 domain: Commerce
 tenant: hungovercoders
@@ -18,8 +18,8 @@ description:
   limitations: >
     Delivery upstream is at-least-once; rows are deduplicated on
     the CloudEvents envelope id, so exactly one row per settlement (settlement is
-    terminal). Not a source for real-time balances - use the payments
-    service API for that.
+    terminal). Not a source for real-time balances: Payments publishes no
+    contract that answers them.
 
 context:
   instructions: >
@@ -44,8 +44,8 @@ context:
   constraints:
     - constraint: >
         Never use this as a real-time balance or a payment status check -
-        it is an event record with minutes of lag; the payments service API
-        answers those.
+        it is an event record with minutes of lag, and Payments publishes
+        no contract that answers those.
 
 schema:
   # Referenced by the daily reconciliation contract, so it carries the
