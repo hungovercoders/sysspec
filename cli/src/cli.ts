@@ -128,7 +128,10 @@ flags:
   --dir <dir>       the built site (default site)
   --base <path>     the path the site is served under (default /)
   --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
-  --links-only      the link check alone: no browser is started`,
+  --links-only      the link check alone: no browser is started
+
+The browser passes (a theme and a width each) run three at a time;
+$SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
   init: `usage: sysspec init <dir> --org <reverse-dns> [flags]
 
 flags:

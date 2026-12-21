@@ -183,6 +183,14 @@ function loadTools(): Tools | null {
  * asked: its HTML, styles, scripts, fonts and pictures. */
 export const DEFAULT_BUDGET_KB = 1500;
 
+/** How many passes run at once: $SYSSPEC_SITE_CHECK_JOBS, else 3. A
+ * page is judged once it is idle, so more passes than the machine has
+ * cores to spare make a page look slow that is not. */
+export function siteCheckJobs(): number {
+  const n = Number(process.env.SYSSPEC_SITE_CHECK_JOBS);
+  return Number.isInteger(n) && n >= 1 ? n : 3;
+}
+
 async function browserProblems(
   tools: Tools,
   origin: string,
@@ -190,7 +198,6 @@ async function browserProblems(
   budgetKb: number,
   weights: Map<string, number>,
 ): Promise<string[]> {
-  const problems: string[] = [];
   let browser: any;
   try {
     browser = await tools.chromium.launch();
@@ -199,124 +206,134 @@ async function browserProblems(
       `site check: Chromium did not start - run 'npx -y ${PLAYWRIGHT} install chromium' and retry\n${String(e).split("\n")[0]}`,
     );
   }
-  try {
-    for (const theme of THEMES) {
-      for (const width of WIDTHS) {
-        const context = await browser.newContext({
-          viewport: { width, height: 900 },
-          colorScheme: theme,
-          reducedMotion: "reduce",
-        });
-        // One pass carries the checks that do not depend on width.
-        const full = width === WIDTHS[WIDTHS.length - 1];
-        for (const pagePath of pages) {
-          const where = `${pagePath} (${width}px, ${theme})`;
-          const page = await context.newPage();
-          const outside = new Set<string>();
-          const errors: string[] = [];
-          page.on("request", (r: any) => {
-            const u = new URL(r.url());
-            if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
-          });
-          let bytes = 0;
-          page.on("response", (r: any) => {
-            if (new URL(r.url()).origin === origin) bytes += Number(r.headers()["content-length"] ?? 0);
-          });
-          page.on("pageerror", (e: any) => errors.push(String(e).split("\n")[0]));
-          page.on("console", (m: any) => {
-            if (m.type() === "error") errors.push(m.text().split("\n")[0]);
-          });
-          // Outside requests are counted, never made: the gate gives the
-          // same answer with or without a network.
-          await context.route(
-            (u: URL) => /^https?:$/.test(u.protocol) && u.origin !== origin,
-            (route: any) => route.abort(),
+  // One pass a theme and width, every page in each. The passes are
+  // independent, so they run side by side; what they find is reported in
+  // the order they are listed, whichever finishes first.
+  const passes = THEMES.flatMap((theme) => WIDTHS.map((width) => ({ theme, width })));
+  const found: string[][] = passes.map(() => []);
+  const pass = async (index: number): Promise<void> => {
+    const { theme, width } = passes[index];
+    const problems = found[index];
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      colorScheme: theme,
+      reducedMotion: "reduce",
+    });
+    // One pass carries the checks that do not depend on width.
+    const full = width === WIDTHS[WIDTHS.length - 1];
+    for (const pagePath of pages) {
+      const where = `${pagePath} (${width}px, ${theme})`;
+      const page = await context.newPage();
+      const outside = new Set<string>();
+      const errors: string[] = [];
+      page.on("request", (r: any) => {
+        const u = new URL(r.url());
+        if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
+      });
+      let bytes = 0;
+      page.on("response", (r: any) => {
+        if (new URL(r.url()).origin === origin) bytes += Number(r.headers()["content-length"] ?? 0);
+      });
+      page.on("pageerror", (e: any) => errors.push(String(e).split("\n")[0]));
+      page.on("console", (m: any) => {
+        if (m.type() === "error") errors.push(m.text().split("\n")[0]);
+      });
+      // Outside requests are counted, never made: the gate gives the
+      // same answer with or without a network.
+      await context.route(
+        (u: URL) => /^https?:$/.test(u.protocol) && u.origin !== origin,
+        (route: any) => route.abort(),
+      );
+      await page.goto(origin + pagePath, { waitUntil: "load" });
+      await page.waitForLoadState("networkidle").catch(() => {});
+      // Pages finish their own work when the browser is idle - a code
+      // block gains keyboard access to its scrolling then - so the page
+      // is judged as a reader gets it, after that has run.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            // A page that animates is never idle: the wait is capped.
+            const idle = (fn: () => void) =>
+              (window as any).requestIdleCallback
+                ? (window as any).requestIdleCallback(fn, { timeout: 500 })
+                : setTimeout(fn, 1);
+            idle(() => idle(() => resolve()));
+            setTimeout(resolve, 1500);
+          }),
+      );
+      const overflow: number = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
+      if (full && theme === THEMES[0]) {
+        const kb = Math.round(bytes / 1024);
+        weights.set(pagePath, kb);
+        if (budgetKb > 0 && kb > budgetKb) {
+          problems.push(
+            `${pagePath}: weighs ${kb} KB as served, over the budget of ${budgetKb} KB - load less up front, or raise --budget-kb on purpose`,
           );
-          await page.goto(origin + pagePath, { waitUntil: "load" });
-          await page.waitForLoadState("networkidle").catch(() => {});
-          // Pages finish their own work when the browser is idle - a code
-          // block gains keyboard access to its scrolling then - so the page
-          // is judged as a reader gets it, after that has run.
-          await page.evaluate(
-            () =>
-              new Promise<void>((resolve) => {
-                // A page that animates is never idle: the wait is capped.
-                const idle = (fn: () => void) =>
-                  (window as any).requestIdleCallback
-                    ? (window as any).requestIdleCallback(fn, { timeout: 500 })
-                    : setTimeout(fn, 1);
-                idle(() => idle(() => resolve()));
-                setTimeout(resolve, 1500);
-              }),
-          );
-          const overflow: number = await page.evaluate(
-            () => document.documentElement.scrollWidth - window.innerWidth,
-          );
-          if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
-          if (full && theme === THEMES[0]) {
-            const kb = Math.round(bytes / 1024);
-            weights.set(pagePath, kb);
-            if (budgetKb > 0 && kb > budgetKb) {
-              problems.push(
-                `${pagePath}: weighs ${kb} KB as served, over the budget of ${budgetKb} KB - load less up front, or raise --budget-kb on purpose`,
-              );
-            }
-            for (const host of [...outside].sort()) {
-              problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
-            }
-            for (const e of [...new Set(errors)].filter((e) => !/net::ERR_FAILED/.test(e))) {
-              problems.push(`${pagePath}: console error - ${e}`);
-            }
-          }
-          if (full) {
-            // Work a page puts off is often put off twice: a code block
-            // hears of its size on a rendered frame, waits a quarter second,
-            // then waits for an idle moment before it takes keyboard focus.
-            // So the page is walked through the same steps before it is
-            // judged: frames, the pause, then an idle callback of our own,
-            // which is queued behind the page's and so runs after it.
-            await page.evaluate(
-              () =>
-                new Promise<void>((resolve) => {
-                  const frame = (fn: () => void) => requestAnimationFrame(() => fn());
-                  const idle = (fn: () => void) =>
-                    (window as any).requestIdleCallback
-                      ? (window as any).requestIdleCallback(fn, { timeout: 3000 })
-                      : setTimeout(fn, 1);
-                  frame(() => frame(() => setTimeout(() => idle(() => frame(resolve)), 350)));
-                  // A page that never settles is judged as it is.
-                  setTimeout(resolve, 5000);
-                }),
-            );
-            await page.addScriptTag({ content: tools.axeSource });
-            const violations: any[] = await page.evaluate(async () => {
-              const result = await (window as any).axe.run(document, {
-                runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
-              });
-              return result.violations
-                .filter((v: any) => v.impact === "serious" || v.impact === "critical")
-                .map((v: any) => ({
-                  id: v.id,
-                  help: v.help,
-                  count: v.nodes.length,
-                  first: v.nodes[0]?.target?.join(" ") ?? "",
-                }));
-            });
-            for (const v of violations) {
-              problems.push(
-                `${pagePath} (${theme}): accessibility - ${v.id}: ${v.help} (${v.count} element(s), first: ${v.first})`,
-              );
-            }
-          }
-          await page.close();
         }
-        await context.close();
+        for (const host of [...outside].sort()) {
+          problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
+        }
+        for (const e of [...new Set(errors)].filter((e) => !/net::ERR_FAILED/.test(e))) {
+          problems.push(`${pagePath}: console error - ${e}`);
+        }
       }
+      if (full) {
+        // Work a page puts off is often put off twice: a code block
+        // hears of its size on a rendered frame, waits a quarter second,
+        // then waits for an idle moment before it takes keyboard focus.
+        // So the page is walked through the same steps before it is
+        // judged: frames, the pause, then an idle callback of our own,
+        // which is queued behind the page's and so runs after it.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              const frame = (fn: () => void) => requestAnimationFrame(() => fn());
+              const idle = (fn: () => void) =>
+                (window as any).requestIdleCallback
+                  ? (window as any).requestIdleCallback(fn, { timeout: 3000 })
+                  : setTimeout(fn, 1);
+              frame(() => frame(() => setTimeout(() => idle(() => frame(resolve)), 350)));
+              // A page that never settles is judged as it is.
+              setTimeout(resolve, 5000);
+            }),
+        );
+        await page.addScriptTag({ content: tools.axeSource });
+        const violations: any[] = await page.evaluate(async () => {
+          const result = await (window as any).axe.run(document, {
+            runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
+          });
+          return result.violations
+            .filter((v: any) => v.impact === "serious" || v.impact === "critical")
+            .map((v: any) => ({
+              id: v.id,
+              help: v.help,
+              count: v.nodes.length,
+              first: v.nodes[0]?.target?.join(" ") ?? "",
+            }));
+        });
+        for (const v of violations) {
+          problems.push(
+            `${pagePath} (${theme}): accessibility - ${v.id}: ${v.help} (${v.count} element(s), first: ${v.first})`,
+          );
+        }
+      }
+      await page.close();
     }
+    await context.close();
+  };
+  try {
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < passes.length) await pass(next++);
+    };
+    await Promise.all(Array.from({ length: Math.min(siteCheckJobs(), passes.length) }, worker));
   } finally {
     await browser.close();
   }
-  return problems;
+  return found.flat();
 }
 
 export async function runSiteCheck(

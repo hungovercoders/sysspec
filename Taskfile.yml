@@ -337,6 +337,7 @@ tasks:
       - task: contract:test
       - task: mocks:test
       - task: check:verify
+      - task: check:init:mocks
 
   check:init:
     desc: The init scaffold must pass its own gates
@@ -354,6 +355,19 @@ tasks:
         $sysspec check version --allow-missing-base
         $sysspec docs data
         $sysspec docs diagrams
+        cd / && rm -rf "$tmp"
+
+  check:init:mocks:
+    desc: The init scaffold's mock examples load into Microcks and answer as its contracts say - HTTP and events (needs Docker)
+    cmds:
+      - |
+        tmp=$(mktemp -d)
+        sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
+        $sysspec init "$tmp" --org com.example
+        cd "$tmp"
+        $sysspec mocks load
+        $sysspec mocks test
+        $sysspec contract test
         cd / && rm -rf "$tmp"
 
   check:conventions:
