@@ -100,6 +100,53 @@ file. Both keys are optional, and so is the file: a suite without one is
 not held to it. Members are not shown in the catalog or returned by the
 MCP tools.
 
+## Clients
+
+A service serves; a client only uses. A UI, a mobile app, a partner's
+integration, a report over a data contract and a scheduled job all use
+the system's contracts and publish none of their own. Nothing depends on
+a client, so it has no contracts, no version and no compatibility to
+hold. What it has is a list of what it depends on, in
+`specs/<name>/client.yaml`:
+
+```yaml
+apiVersion: sysspec/v1
+kind: Client
+name: storefront
+title: Storefront
+type: ui                         # ui, partner, report or job
+domain: commerce
+owner: team-commerce
+summary: Where customers place and track orders.
+calls:                           # HTTP operations it uses
+  - service: orders
+    operation: place_order_v5
+consumes:                        # channels it reads
+  - orders.placed.v2
+reads:                           # data contracts it reads
+  - service: payments
+    path: contracts/datacontract.daily.v1.yaml
+```
+
+`lint:manifest` holds the list: every operation, channel and data
+contract it names is one a service declares, so a contract cannot be
+removed from under a client unnoticed. Its `owner` and `domain` are held
+as a service's are. `external: true` marks a client nobody here can
+change - a partner's system - and its `owner` is then the team that
+manages the relationship.
+
+Something that publishes a contract of its own is a service, however
+little it does: a backend-for-frontend, or an API that only translates
+the system for outside parties, has consumers and so has promises to
+keep.
+
+### What is not specified about a UI
+
+sysspec holds a thing only if something enforces it. For a UI that is
+what it calls and reads, and who owns it. Its layouts, components,
+design tokens and copy are not here: no gate could check them against
+anything, and design tools and component libraries already own them.
+
 ## A file per live major
 
 A contract file holds one major of one contract, and its name says which:

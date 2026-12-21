@@ -506,3 +506,93 @@ test("without a teams file a domain still names its owner, unchecked", () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   expect(runLint(null, specs)).toBe(0);
 });
+
+// --- clients -----------------------------------------------------------------
+
+const CLIENT = `apiVersion: sysspec/v1
+kind: Client
+name: storefront
+title: Storefront
+type: ui
+owner: team-commerce
+summary: Where customers place and track orders.
+calls:
+  - service: orders
+    operation: place_order_v3
+consumes:
+  - payments.settled.v2
+reads:
+  - service: payments
+    path: contracts/datacontract.daily.v1.yaml
+`;
+const client = (body: string, name = "storefront") => {
+  mkdirSync(path.join(specs, name), { recursive: true });
+  writeFileSync(path.join(specs, name, "client.yaml"), body);
+};
+
+test("a client that uses what the services declare is consistent, and is counted", () => {
+  client(CLIENT);
+  const out: string[] = [];
+  vi.spyOn(console, "log").mockImplementation((...a) => void out.push(a.join(" ")));
+  expect(runLint(null, specs)).toBe(0);
+  expect(out.join("\n")).toContain("2 manifest(s) and 1 client(s) consistent");
+});
+
+test("a client is held to the operations, channels and data contracts that exist", () => {
+  const errs = captureErr();
+  client(
+    CLIENT.replace("place_order_v3", "place_order_v9")
+      .replace("payments.settled.v2", "payments.refunded.v1")
+      .replace("datacontract.daily.v1.yaml", "datacontract.weekly.v1.yaml") +
+      "  - service: billing\n    path: contracts/datacontract.v1.yaml\n",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain(
+    "storefront: calls orders operation 'place_order_v9', which its OpenAPI contracts do not define (get_order_v3, place_order_v3)",
+  );
+  expect(out).toContain("storefront: consumes channel 'payments.refunded.v1', which no service produces");
+  expect(out).toContain("storefront: reads payments 'contracts/datacontract.weekly.v1.yaml', which is not a data contract it declares");
+  expect(out).toContain("storefront: reads from service 'billing', which is not a service in");
+});
+
+test("a client says what it is, who answers for it and what it uses - and publishes nothing", () => {
+  const errs = captureErr();
+  client(
+    "apiVersion: sysspec/v1\nkind: Client\nname: other\ntype: website\nexternal: maybe\nversion: 1.0.0\nproduces: [x.y.v1]\n",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("name 'other' must match its directory 'storefront'");
+  expect(out).toContain("other: client needs a title");
+  expect(out).toContain("other: client type must be one of ui, partner, report, job, got 'website'");
+  expect(out).toContain("other: external must be true or false");
+  expect(out).toContain("other: client needs an owner");
+  expect(out).toContain("other: a client has no 'version' - it publishes nothing; something that does is a service");
+  expect(out).toContain("other: a client has no 'produces'");
+  expect(out).toContain("other: a client declares what it uses - at least one of calls, consumes or reads");
+});
+
+test("a client's owner and domain are held to the declared teams and domains", () => {
+  const errs = captureErr();
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
+  writeFileSync(path.join(specs, "domains.yaml"), DOMAINS);
+  inDomain("orders", "commerce");
+  inDomain("payments", "commerce");
+  client(CLIENT.replace("team-commerce", "team-web") + "domain: retail\n");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("storefront: owner 'team-web' is not a team declared in teams.yaml (team-commerce, team-payments)");
+  expect(out).toContain("storefront: domain 'retail' is not a domain declared in domains.yaml (commerce)");
+});
+
+test("a scoped run reports the clients of its service, and a directory is a service or a client", () => {
+  const errs = captureErr();
+  client(CLIENT.replace("place_order_v3", "nope_v3").replace(/consumes:[\s\S]*$/, ""));
+  expect(runLint("payments", specs)).toBe(0);
+  expect(runLint("orders", specs)).toBe(1);
+  expect(errs.join("\n")).toContain("calls orders operation 'nope_v3'");
+  writeFileSync(path.join(specs, "orders", "client.yaml"), CLIENT.replace("name: storefront", "name: orders"));
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("orders: holds both service.yaml and client.yaml");
+});

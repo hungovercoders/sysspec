@@ -26,6 +26,11 @@ This skill works in the spec repo (the one `sysspec init` made), on
   A team's `members` are GitHub logins the user gives you - never guess or
   look them up; `sysspec check teams` holds them to the GitHub team
 
+Something that only uses the system - a UI, a partner's integration, a
+report, a job - is not a service. It is a `specs/<name>/client.yaml`
+(`kind: Client`): type, owner, domain and what it `calls`, `consumes`
+and `reads`. It has no contracts, features or version.
+
 ## Whose decision is what
 
 **The user owns the requirements. You do not invent them.** A rule, a

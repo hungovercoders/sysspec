@@ -11,6 +11,16 @@ so the consumer can be built and verified end-to-end before an
 implementation exists. Every path below is parameterized by the consumed
 service's name; a consumer may pin more than one.
 
+## Before you build: is the consumer declared?
+
+A consumer that publishes no contract of its own is a *client* of the
+system, declared in the spec repo as `specs/<name>/client.yaml`: what it
+is, who owns it, and the operations it calls, the channels it consumes
+and the data contracts it reads. That is what lets a contract change say
+it reaches this consumer. If it is not declared, or you are about to use
+an operation it does not list, say so and propose the change to the spec
+repo; do not use what it does not declare.
+
 ## Phase 0. Locate the contracts and mocks
 
 - **Interactive sessions** use the `sysspec` MCP tools. `get_service(<name>)`

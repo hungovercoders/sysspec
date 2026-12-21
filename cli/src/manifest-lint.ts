@@ -23,6 +23,10 @@
  *      every field the copy reads must be one the producer declares
  *      (consumer-drift.ts).
  *
+ * Clients: a `<specs>/<name>/client.yaml` declares something that only
+ * uses the system; every operation, channel and data contract it names is
+ * one a service declares (clients.ts).
+ *
  * Suite-wide: the optional `<specs>/domains.yaml` - when it exists, every
  * service's `domain` is a domain declared there, owned by a team
  * (domains.ts). The optional `<specs>/teams.yaml` - when it exists, every
@@ -36,6 +40,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
+import { CLIENT_FILE, clientDirs, clientServices, lintClient } from "./clients.js";
 import { domainProblems, readDomains } from "./domains.js";
 import { ownerProblems, readTeams } from "./teams.js";
 export { serviceDirs } from "./util.js";
@@ -670,6 +675,15 @@ export function runLint(only: string | null, specsDir: string): number {
     console.error(`no such service: ${only}`);
     return 1;
   }
+  // Clients - what uses the system and publishes nothing - are held to
+  // the services they name. A scoped run reports the clients of its service.
+  const serviceNames = new Set(dirs.map((d) => path.basename(d)));
+  let clients = 0;
+  for (const d of clientDirs(specsDir)) {
+    if (only && !clientServices(readYaml(path.join(d, CLIENT_FILE)), producedBy).has(only)) continue;
+    clients += 1;
+    problems.push(...lintClient(d, specsDir, serviceNames, producedBy, teams.names, domains.names));
+  }
   // A consumer's copy of a message is held to the producer's; a scoped
   // run reports its service's copies and the copies others hold of it.
   problems.push(...driftProblems(dirs, only));
@@ -678,6 +692,8 @@ export function runLint(only: string | null, specsDir: string): number {
     explain("lint-manifest");
     return 1;
   }
-  console.log(`${checked} manifest(s) consistent with contracts and specs graph.`);
+  console.log(
+    `${checked} manifest(s)${clients ? ` and ${clients} client(s)` : ""} consistent with contracts and specs graph.`,
+  );
   return 0;
 }
