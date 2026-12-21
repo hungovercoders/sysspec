@@ -67,6 +67,8 @@ service, a breaking change and a pinned release.
 
 ## Where to next
 
+- Decide [how to set up your repositories](/repositories/): one for the
+  specs, one for each thing built from them.
 - Understand [the model](/model/), which covers services, gated artifacts
   and versioned change.
 - Learn the [authoring conventions](/conventions/) the linters enforce.
