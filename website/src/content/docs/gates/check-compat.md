@@ -13,6 +13,16 @@ removed, a type narrowed, a field made required) needs a major bump on
 the artifact and on the service. A changed or removed scenario is
 existing behaviour changed, and takes at least a minor.
 
+A message a service only receives is read the other way round, because
+it is the service's input. There the service may ask for less: it may
+stop refusing unknown fields (drop `additionalProperties: false`) or
+stop requiring a field, and that is compatible. It may not ask for more:
+starting to refuse unknown fields or to require a field breaks whoever
+sends the message today, though nothing was removed. A message counts as
+received when a `receive` operation carries it and no `send` does, before
+and after the change. Everything else about it (a removed property, a
+changed type) is held as for any message.
+
 In [the dialect](/conventions/) a contract file holds one major, so a
 breaking change is not an edit at all: it is a new `contracts/<kind>.v<N+1>.yaml`
 beside the published one, which stays as it was for the consumers still
@@ -32,6 +42,12 @@ Contract changes without the bump they need:
 ```
 
 (The real output lists each place the change shows; it is shortened here.)
+
+A received message started to refuse fields it used to accept:
+
+```text
+    tighten /components/messages/payment_settled_v2/payload/additionalProperties: now refuses fields it accepted
+```
 
 ## How to fix it
 

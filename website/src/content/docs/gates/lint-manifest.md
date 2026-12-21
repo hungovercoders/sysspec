@@ -91,7 +91,8 @@ A drifted copy is fixed in the consumer: its copy says what it reads, and
 the producer's contract says what is sent. A copy may read less than is
 sent. Leave fields out and leave the object open (no
 `additionalProperties: false`), and a field the producer adds later does
-not touch it. A closed copy has to list every field the producer sends,
+not touch it. Opening a copy is a compatible change ([`check:compat`](/gates/check-compat/)
+reads a received message as an input). A closed copy has to list every field the producer sends,
 so it fails each time the producer adds one. The check compares type,
 format, const, enum, required, properties, additionalProperties and
 items; numeric and length bounds are not compared.

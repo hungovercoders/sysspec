@@ -8,7 +8,9 @@
  *
  * Classification: `oasdiff breaking` for OpenAPI; a structural diff via
  * `@asyncapi/cli diff` for AsyncAPI (removals and edits are breaking,
- * additions are fine; parser noise and prose fields are ignored);
+ * additions are fine; parser noise and prose fields are ignored), read
+ * the other way round for a message the service only receives: it may
+ * stop refusing unknown fields or stop requiring one, and may not start;
  * `datacontract breaking` for ODCS data contracts, which since ODCS 3.2
  * sees removed columns *and* removed enum values. Feature files have no
  * reliable differ and stay covered by the version gate alone.
@@ -65,18 +67,165 @@ export function openapiBreaking(baseFile: string, current: string): [boolean, st
   return [res.status === 1, output];
 }
 
+type Doc = Record<string, any>;
+
+const refName = (node: any): string | null =>
+  node && typeof node.$ref === "string" ? (node.$ref.split("/").pop() ?? null) : null;
+
+/** The messages a document only receives: carried by `receive`
+ * operations and by no `send`. What a service receives is its input, and
+ * an input's compatibility runs the other way from an output's. */
+export function receivedMessages(doc: Doc): Set<string> {
+  const received = new Set<string>();
+  const sent = new Set<string>();
+  for (const op of Object.values((doc?.operations ?? {}) as Doc)) {
+    const into = op?.action === "receive" ? received : sent;
+    for (const m of Array.isArray(op?.messages) ? op.messages : []) {
+      const name = refName(m);
+      if (name) into.add(name);
+    }
+  }
+  return new Set([...received].filter((m) => !sent.has(m)));
+}
+
+/** A local `$ref` followed to what it names; anything else as it is. */
+function deref(doc: Doc, node: any, depth = 0): any {
+  if (!node || typeof node.$ref !== "string" || !node.$ref.startsWith("#/") || depth > 20) return node;
+  let at: any = doc;
+  for (const part of node.$ref.slice(2).split("/")) at = at?.[part.replace(/~1/g, "/").replace(/~0/g, "~")];
+  return deref(doc, at, depth + 1);
+}
+
+const closed = (schema: any) => schema?.additionalProperties === false;
+const requiredOf = (schema: any): string[] => (Array.isArray(schema?.required) ? schema.required.map(String) : []);
+
+/** Where a received message's schema was loosened and where tightened,
+ * as pointers under its payload. Loosened: it stopped refusing unknown
+ * fields, or stopped requiring one. Tightened: it started to. Only
+ * schemas present on both sides are compared; a removed or retyped
+ * property is left to the structural diff. */
+function directionOf(
+  baseDoc: Doc,
+  headDoc: Doc,
+  before: any,
+  after: any,
+  at: string,
+  out: { loosened: Set<string>; tightened: string[] },
+  depth = 0,
+): void {
+  const [a, b] = [deref(baseDoc, before), deref(headDoc, after)];
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || depth > 30) return;
+  if (closed(a) && !closed(b)) out.loosened.add(`${at}/additionalProperties`);
+  if (!closed(a) && closed(b)) out.tightened.push(`${at}/additionalProperties: now refuses fields it accepted`);
+  const [ra, rb] = [requiredOf(a), requiredOf(b)];
+  const gained = rb.filter((r) => !ra.includes(r));
+  const lost = ra.filter((r) => !rb.includes(r));
+  if (gained.length) out.tightened.push(`${at}/required: now requires ${gained.join(", ")}`);
+  else if (lost.length) out.loosened.add(`${at}/required`);
+  for (const key of Object.keys(a.properties ?? {})) {
+    if (b.properties?.[key] !== undefined) {
+      directionOf(baseDoc, headDoc, a.properties[key], b.properties[key], `${at}/properties/${key}`, out, depth + 1);
+    }
+  }
+  if (a.items && b.items) directionOf(baseDoc, headDoc, a.items, b.items, `${at}/items`, out, depth + 1);
+  for (const word of ["allOf", "anyOf", "oneOf"]) {
+    const [xs, ys] = [a[word], b[word]];
+    if (!Array.isArray(xs) || !Array.isArray(ys)) continue;
+    xs.forEach((x: any, i: number) => {
+      if (ys[i] !== undefined) directionOf(baseDoc, headDoc, x, ys[i], `${at}/${word}/${i}`, out, depth + 1);
+    });
+  }
+}
+
+export interface Direction {
+  /** Per received message: the payload pointers that only loosened. */
+  loosened: Map<string, Set<string>>;
+  /** Changes that tighten a received message: breaking, though the
+   * structural diff reads them as additions. */
+  tightened: string[];
+}
+
+/** How the messages a service only receives changed between two
+ * documents. A message counts as received when it is in both and a
+ * `receive` operation, and no `send`, carries it in both. */
+export function receivedDirection(baseDoc: Doc, headDoc: Doc): Direction {
+  const was = receivedMessages(baseDoc);
+  const names = [...receivedMessages(headDoc)].filter((m) => was.has(m)).sort();
+  const direction: Direction = { loosened: new Map(), tightened: [] };
+  for (const name of names) {
+    const [a, b] = [baseDoc.components?.messages?.[name], headDoc.components?.messages?.[name]];
+    if (!a?.payload || !b?.payload) continue;
+    const out = { loosened: new Set<string>(), tightened: [] as string[] };
+    directionOf(baseDoc, headDoc, a.payload, b.payload, "", out);
+    if (out.loosened.size) direction.loosened.set(name, out.loosened);
+    direction.tightened.push(...out.tightened.map((t) => `tighten /components/messages/${name}/payload${t}`));
+  }
+  return direction;
+}
+
+/** The message a diff path is inside, and the pointer under its
+ * payload; null when the path is not in a message payload. The differ
+ * reports one change everywhere the message is reachable from. */
+function inMessage(pathText: string, docs: Doc[]): { message: string; pointer: string } | null {
+  const at = pathText.indexOf("/payload");
+  if (at === -1) return null;
+  const head = pathText.slice(0, at).split("/").slice(1);
+  const pointer = pathText.slice(at + "/payload".length);
+  const find = (pick: (doc: Doc) => any): string | null => {
+    for (const doc of docs) {
+      const node = pick(doc);
+      const name = refName(node);
+      if (name) return name;
+    }
+    return null;
+  };
+  let message: string | null = null;
+  if (head[0] === "components" && head[1] === "messages" && head.length === 3) message = head[2];
+  else if (head[0] === "channels" && head[2] === "messages" && head.length === 4) {
+    message = find((d) => d.channels?.[head[1]]?.messages?.[head[3]]) ?? head[3];
+  } else if (head[0] === "operations" && head[2] === "messages" && head.length === 4) {
+    message = find((d) => d.operations?.[head[1]]?.messages?.[Number(head[3])]);
+  } else if (head[0] === "operations" && head[2] === "channel" && head[3] === "messages" && head.length === 5) {
+    message =
+      find((d) => {
+        const channel = refName(d.operations?.[head[1]]?.channel);
+        return channel ? d.channels?.[channel]?.messages?.[head[4]] : undefined;
+      }) ?? head[4];
+  }
+  return message ? { message, pointer } : null;
+}
+
 /** The structural filter over @asyncapi/cli diff output — exported for
- * unit tests over captured diff JSON. */
-export function asyncapiBad(changes: { action: string; path: string }[]): string[] {
-  return changes
-    .filter(
-      (c) =>
-        (c.action === "remove" || c.action === "edit") &&
-        !c.path.includes("x-parser") &&
-        !c.path.startsWith("/info/") &&
-        !PROSE_PATH.test(c.path),
-    )
-    .map((c) => `${c.action} ${c.path}`);
+ * unit tests over captured diff JSON.
+ *
+ * Removals and edits are breaking, additions are not: right for what a
+ * service sends. For a message it only receives the direction is the
+ * other way, so with `direction` a loosening there is let through and a
+ * tightening is added, though the diff reads it as an addition. */
+export function asyncapiBad(
+  changes: { action: string; path: string }[],
+  direction?: Direction,
+  docs: Doc[] = [],
+): string[] {
+  const loosening = (p: string): boolean => {
+    if (!direction?.loosened.size) return false;
+    const where = inMessage(p, docs);
+    const pointers = where ? direction.loosened.get(where.message) : undefined;
+    return Boolean(pointers && [...pointers].some((ptr) => where!.pointer === ptr || where!.pointer.startsWith(`${ptr}/`)));
+  };
+  return [
+    ...changes
+      .filter(
+        (c) =>
+          (c.action === "remove" || c.action === "edit") &&
+          !c.path.includes("x-parser") &&
+          !c.path.startsWith("/info/") &&
+          !PROSE_PATH.test(c.path) &&
+          !loosening(c.path),
+      )
+      .map((c) => `${c.action} ${c.path}`),
+    ...(direction?.tightened ?? []),
+  ];
 }
 
 /** The JSON document in `@asyncapi/cli diff` stdout, skipping any prose
@@ -116,7 +265,12 @@ export function asyncapiChanges(baseFile: string, current: string): Record<strin
 }
 
 export function asyncapiBreaking(baseFile: string, current: string): [boolean, string] {
-  const bad = asyncapiBad(asyncapiChanges(baseFile, current) as { action: string; path: string }[]);
+  const docs = [baseFile, current].map((f) => (parse(readFileSync(f, "utf-8")) ?? {}) as Doc);
+  const bad = asyncapiBad(
+    asyncapiChanges(baseFile, current) as { action: string; path: string }[],
+    receivedDirection(docs[0], docs[1]),
+    docs,
+  );
   return [bad.length > 0, bad.join("\n")];
 }
 
