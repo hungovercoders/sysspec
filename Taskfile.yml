@@ -365,7 +365,8 @@ tasks:
         sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
         $sysspec init "$tmp" --org com.example
         cd "$tmp"
-        $sysspec mocks load
+        # The stack ci:mocks already started, not a second one beside it.
+        $sysspec mocks load --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml
         $sysspec mocks test
         $sysspec contract test
         cd / && rm -rf "$tmp"
