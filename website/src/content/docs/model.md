@@ -140,6 +140,21 @@ little it does: a backend-for-frontend, or an API that only translates
 the system for outside parties, has consumers and so has promises to
 keep.
 
+### A service that calls another
+
+A service says the same thing about its own synchronous dependencies:
+`calls` in `service.yaml`, beside `consumes`, lists the operations of
+other services it uses, and `lint:manifest` holds each to the callee's
+contract.
+
+```yaml
+consumes:
+  - orders.placed.v2
+calls:
+  - service: orders
+    operation: get_order_v5
+```
+
 ### What is not specified about a UI
 
 sysspec holds a thing only if something enforces it. For a UI that is

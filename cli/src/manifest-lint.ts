@@ -40,7 +40,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
-import { CLIENT_FILE, clientDirs, clientServices, lintClient } from "./clients.js";
+import { CLIENT_FILE, callList, callProblems, clientDirs, clientServices, lintClient } from "./clients.js";
 import { domainProblems, readDomains } from "./domains.js";
 import { ownerProblems, readTeams } from "./teams.js";
 export { serviceDirs } from "./util.js";
@@ -414,6 +414,16 @@ function lintService(
   const artifacts: any[] = manifest.artifacts ?? [];
 
   const dirName = path.basename(serviceDir);
+  // The HTTP operations it uses of other services: a synchronous
+  // dependency is one a contract change has to be able to find.
+  const calls = callList(manifest.calls);
+  if (calls === null) {
+    problems.push(`${dirName}: calls must be a list of service and operation`);
+  } else if (calls.length) {
+    const specsDir = path.dirname(serviceDir);
+    const siblings = new Set(serviceDirs(specsDir).map((d) => path.basename(d)));
+    problems.push(...callProblems(dirName, calls, specsDir, siblings));
+  }
   if (name !== dirName) {
     problems.push(
       `${dirName}: manifest name ${pyRepr(name ?? null)} must equal its directory name ` +
