@@ -1,0 +1,26 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: APIExamples
+metadata:
+  name: Fulfilment
+  version: 1.0.0
+operations:
+  'SEND publish_order_shipped_v1':
+    shipped:
+      eventMessage:
+        payload: |-
+          {
+            "specversion": "1.0",
+            "id": "dddddddd-4444-4444-8444-dddddddddddd",
+            "source": "/fulfilment",
+            "type": "com.hungovercoders.fulfilment.shipped.v1",
+            "subject": "55555555-5555-4555-8555-555555555555",
+            "time": "2026-08-24T10:15:00Z",
+            "datacontenttype": "application/json",
+            "data": {
+              "shipment_id": "55555555-5555-4555-8555-555555555555",
+              "order_id": "11111111-1111-1111-1111-111111111111",
+              "carrier": "Royal Mail",
+              "tracking_reference": "RM-123",
+              "shipped_at": "2026-08-24T10:15:00Z"
+            }
+          }

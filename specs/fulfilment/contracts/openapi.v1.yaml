@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Fulfilment API
+  version: 1.0.0
+  description: Recording that a placed order has shipped.
+  contact:
+    name: team-commerce
+
+tags:
+  - name: shipments
+    description: The shipment of an order.
+
+paths:
+  /v1/shipments:
+    post:
+      operationId: ship_order_v1
+      summary: Mark an order shipped
+      description: >
+        Records that a placed order has left the warehouse, with the
+        carrier and its tracking reference. On success the shipment is
+        persisted and an order_shipped_v1 event is guaranteed to be
+        published - never one without the other. An order ships once.
+      tags: [shipments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipOrderRequest'
+      responses:
+        '201':
+          description: Shipment recorded; an order_shipped_v1 event will be published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          description: >
+            Invalid shipment - an order_id that is not a UUID, or a missing
+            or empty carrier or tracking_reference.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No placed order with that order_id is known to Fulfilment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The order has already shipped.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+components:
+  schemas:
+    ShipOrderRequest:
+      type: object
+      required: [order_id, carrier, tracking_reference]
+      additionalProperties: false
+      properties:
+        order_id: { type: string, format: uuid }
+        carrier: { type: string, minLength: 1 }
+        tracking_reference: { type: string, minLength: 1 }
+    Problem:
+      type: object
+      required: [error_code, message]
+      additionalProperties: false
+      properties:
+        error_code:
+          type: string
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_shipment, order_not_found, order_already_shipped).
+        message:
+          type: string
+          description: Human-readable explanation of the failure.
+    Shipment:
+      type: object
+      required: [shipment_id, order_id, carrier, tracking_reference, shipped_at]
+      additionalProperties: false
+      properties:
+        shipment_id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        carrier: { type: string }
+        tracking_reference: { type: string }
+        shipped_at: { type: string, format: date-time }

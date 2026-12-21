@@ -1,0 +1,28 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: APIExamples
+metadata:
+  name: Fulfilment API
+  version: 1.0.0
+operations:
+  'POST /v1/shipments':
+    shipped:
+      request:
+        headers:
+          Content-Type: application/json
+        body: |-
+          {
+            "order_id": "11111111-1111-1111-1111-111111111111",
+            "carrier": "Royal Mail",
+            "tracking_reference": "RM-123"
+          }
+      response:
+        status: "201"
+        mediaType: application/json
+        body: |-
+          {
+            "shipment_id": "55555555-5555-4555-8555-555555555555",
+            "order_id": "11111111-1111-1111-1111-111111111111",
+            "carrier": "Royal Mail",
+            "tracking_reference": "RM-123",
+            "shipped_at": "2026-08-24T10:15:00Z"
+          }

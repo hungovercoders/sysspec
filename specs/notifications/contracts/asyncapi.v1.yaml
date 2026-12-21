@@ -1,0 +1,126 @@
+asyncapi: 3.0.0
+info:
+  title: Notifications
+  version: 1.0.0
+  description: >
+    The events Notifications reads to tell a customer about their order.
+    Each message is owned by the service that publishes it; these are the
+    shapes Notifications reads. It dedupes on the envelope id.
+  contact:
+    name: team-engagement
+    url: https://github.com/hungovercoders
+    email: team-engagement@hungovercoders.com
+  tags:
+    - name: notifications
+
+defaultContentType: application/cloudevents+json
+
+channels:
+  order_placed:
+    address: orders.placed.v2
+    bindings:
+      ws: {}
+    messages:
+      order_placed_v2:
+        $ref: '#/components/messages/order_placed_v2'
+  payment_settled:
+    address: payments.settled.v2
+    bindings:
+      ws: {}
+    messages:
+      payment_settled_v2:
+        $ref: '#/components/messages/payment_settled_v2'
+  order_shipped:
+    address: fulfilment.shipped.v1
+    bindings:
+      ws: {}
+    messages:
+      order_shipped_v1:
+        $ref: '#/components/messages/order_shipped_v1'
+
+operations:
+  receive_order_placed_v2:
+    action: receive
+    description: Consumed from Orders to learn which customer an order belongs to. The message is owned by Orders; this is the shape Notifications reads.
+    channel:
+      $ref: '#/channels/order_placed'
+    messages:
+      - $ref: '#/channels/order_placed/messages/order_placed_v2'
+  receive_payment_settled_v2:
+    action: receive
+    description: Consumed from Payments to tell the customer their payment went through. The message is owned by Payments; this is the shape Notifications reads.
+    channel:
+      $ref: '#/channels/payment_settled'
+    messages:
+      - $ref: '#/channels/payment_settled/messages/payment_settled_v2'
+  receive_order_shipped_v1:
+    action: receive
+    description: Consumed from Fulfilment to tell the customer their order is on its way. The message is owned by Fulfilment; this is the shape Notifications reads.
+    channel:
+      $ref: '#/channels/order_shipped'
+    messages:
+      - $ref: '#/channels/order_shipped/messages/order_shipped_v1'
+
+components:
+  messages:
+    order_placed_v2:
+      name: order_placed_v2
+      title: Order placed
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /orders }
+          type: { type: string, const: com.hungovercoders.orders.placed.v2 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [order_id, customer_id]
+            properties:
+              order_id: { type: string, format: uuid }
+              customer_id: { type: string, format: uuid }
+    payment_settled_v2:
+      name: payment_settled_v2
+      title: Payment settled
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /payments }
+          type: { type: string, const: com.hungovercoders.payments.settled.v2 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [order_id, amount_pence]
+            properties:
+              order_id: { type: string, format: uuid }
+              amount_pence: { type: integer, minimum: 0 }
+    order_shipped_v1:
+      name: order_shipped_v1
+      title: Order shipped
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /fulfilment }
+          type: { type: string, const: com.hungovercoders.fulfilment.shipped.v1 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [order_id, carrier, tracking_reference]
+            properties:
+              order_id: { type: string, format: uuid }
+              carrier: { type: string }
+              tracking_reference: { type: string }

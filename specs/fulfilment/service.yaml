@@ -1,0 +1,35 @@
+apiVersion: sysspec/v1
+kind: Service
+name: fulfilment
+title: Fulfilment
+version: 1.0.0
+domain: commerce
+owner: team-commerce
+summary: >
+  Sends placed orders on their way. Learns of an order when it is placed,
+  records its shipment over HTTP, and announces that it has shipped.
+
+artifacts:
+  - kind: asyncapi
+    path: contracts/asyncapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: The shipment event Fulfilment publishes and the order event it reads.
+
+  - kind: openapi
+    path: contracts/openapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: Recording that an order has shipped.
+
+  - kind: feature
+    path: features/ship-order.feature
+    version: 1.0.0
+    gated: true
+    summary: Acceptance criteria for shipping an order and announcing it.
+
+produces:
+  - fulfilment.shipped.v1
+
+consumes:
+  - orders.placed.v2

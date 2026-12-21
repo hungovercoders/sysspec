@@ -24,3 +24,13 @@ teams:
     links:
       - title: GitHub
         url: https://github.com/hungovercoders
+
+  - name: team-engagement
+    title: Engagement
+    summary: Keeps customers informed about their orders.
+    contacts:
+      - kind: email
+        address: team-engagement@hungovercoders.com
+    links:
+      - title: GitHub
+        url: https://github.com/hungovercoders

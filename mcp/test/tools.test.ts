@@ -265,7 +265,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.present).toBe(true);
     expect(out.name).toBe("sysspec-demo");
     expect(out.org).toBe("com.hungovercoders");
-    expect(out.service_count).toBe(2);
+    expect(out.service_count).toBe(4);
   });
 
   test("service_listings_carry_the_pinned_version", async () => {
@@ -350,9 +350,9 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("impact_of_a_message_reaches_consumers_features_and_records", async () => {
     const out: any = await impact(source, { service: "orders", message: "order_placed_v2" });
     expect(out.channels).toEqual([
-      { address: "orders.placed.v2", produced_by: ["orders"], consumed_by: ["payments"] },
+      { address: "orders.placed.v2", produced_by: ["orders"], consumed_by: ["fulfilment", "notifications", "payments"] },
     ]);
-    expect(out.consumers).toEqual(["payments"]);
+    expect(out.consumers).toEqual(["fulfilment", "notifications", "payments"]);
     expect(out.features.map((f: any) => f.service)).toEqual(expect.arrayContaining(["orders"]));
     expect(out.data_contracts.some((d: any) => d.service === "orders")).toBe(true);
     expect(out.note).toContain("payments");
@@ -377,7 +377,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       action: "send",
       channel: "orders.placed.v2",
       messages: ["order_placed_v2"],
-      consumed_by: ["payments"],
+      consumed_by: ["fulfilment", "notifications", "payments"],
     });
     expect(event.features[0].scenarios).toContain("Order events are CloudEvents envelopes");
     expect(event.features[0].scenarios).not.toContain("Fetching an unknown order returns 404");
@@ -542,7 +542,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     const out: any = await listDomains(source);
     expect(out.present).toBe(true);
     expect(out.domains.map((d: any) => [d.name, d.title, d.owner, d.services])).toEqual([
-      ["commerce", "Commerce", "team-commerce", ["orders"]],
+      ["commerce", "Commerce", "team-commerce", ["fulfilment", "notifications", "orders"]],
       ["payments", "Payments", "team-payments", ["payments"]],
     ]);
     expect(out.domains[0].summary).toMatch(/order/);
@@ -552,8 +552,12 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     const out: any = await getDomain(source, "commerce");
     expect(out.team.name).toBe("team-commerce");
     expect(out.team.contacts).toEqual([{ kind: "email", address: "team-commerce@hungovercoders.com" }]);
-    expect(out.services.map((s: any) => [s.name, s.owner])).toEqual([["orders", "team-commerce"]]);
-    expect(out.consumes).toEqual(["payments.settled.v2"]);
+    expect(out.services.map((s: any) => [s.name, s.owner])).toEqual([
+      ["fulfilment", "team-commerce"],
+      ["notifications", "team-engagement"],
+      ["orders", "team-commerce"],
+    ]);
+    expect(out.consumes).toEqual(["fulfilment.shipped.v1", "orders.placed.v2", "payments.settled.v2"]);
     expect(out.consumed_by_domains).toEqual(["payments"]);
     expect(out.depends_on_domains).toEqual(["payments"]);
   });
@@ -574,8 +578,9 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     const out: any = await listTeams(source);
     expect(out.present).toBe(true);
     expect(out.teams.map((t: any) => [t.name, t.services])).toEqual([
-      ["team-commerce", ["orders"]],
+      ["team-commerce", ["fulfilment", "orders"]],
       ["team-payments", ["payments"]],
+      ["team-engagement", ["notifications"]],
     ]);
     expect(out.teams[0].contacts).toEqual([{ kind: "email", address: "team-commerce@hungovercoders.com" }]);
   });
@@ -583,16 +588,16 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("get_team_says_who_is_on_the_far_end_of_its_channels", async () => {
     const out: any = await getTeam(source, "team-commerce");
     expect(out.title).toBe("Commerce");
-    expect(out.services.map((s: any) => s.name)).toEqual(["orders"]);
+    expect(out.services.map((s: any) => s.name)).toEqual(["fulfilment", "orders"]);
     expect(out.produces).toContain("orders.placed.v2");
-    expect(out.consumes).toEqual(["payments.settled.v2"]);
-    expect(out.consumed_by_teams).toEqual(["team-payments"]);
+    expect(out.consumes).toEqual(["orders.placed.v2", "payments.settled.v2"]);
+    expect(out.consumed_by_teams).toEqual(["team-engagement", "team-payments"]);
     expect(out.depends_on_teams).toEqual(["team-payments"]);
     expect(out.links).toEqual([{ title: "GitHub", url: "https://github.com/hungovercoders" }]);
   });
 
   test("get_team_unknown_lists_the_teams_there_are", async () => {
-    await expect(getTeam(source, "team-nope")).rejects.toThrow(/No team 'team-nope'. Teams: \['team-commerce', 'team-payments'\]/);
+    await expect(getTeam(source, "team-nope")).rejects.toThrow(/No team 'team-nope'. Teams: \['team-commerce', 'team-engagement', 'team-payments'\]/);
   });
 
   test("a_service_and_a_change_both_say_who_to_talk_to", async () => {
@@ -603,17 +608,22 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       contacts: [{ kind: "email", address: "team-commerce@hungovercoders.com" }],
     });
     const reach: any = await impact(source, { service: "orders", message: "order_placed_v2" });
-    expect(reach.consumers).toEqual(["payments"]);
-    expect(reach.talk_to).toEqual([
-      {
-        service: "payments",
-        team: "team-payments",
-        title: "Payments",
-        contacts: [{ kind: "email", address: "team-payments@hungovercoders.com" }],
-      },
+    expect(reach.consumers).toEqual(["fulfilment", "notifications", "payments"]);
+    expect(reach.talk_to.map((t: any) => [t.service, t.team])).toEqual([
+      ["fulfilment", "team-commerce"],
+      ["notifications", "team-engagement"],
+      ["payments", "team-payments"],
     ]);
+    expect(reach.talk_to[2]).toEqual({
+      service: "payments",
+      team: "team-payments",
+      title: "Payments",
+      contacts: [{ kind: "email", address: "team-payments@hungovercoders.com" }],
+    });
     const trace: any = await traceChannel(source, "orders.placed.v2");
     expect(trace.talk_to.map((t: any) => [t.service, t.team])).toEqual([
+      ["fulfilment", "team-commerce"],
+      ["notifications", "team-engagement"],
       ["orders", "team-commerce"],
       ["payments", "team-payments"],
     ]);
