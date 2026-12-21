@@ -19117,7 +19117,7 @@ var require__ = __commonJS({
 
 // src/release-diff.ts
 function properties(doc, schema, prefix = "", depth = 0) {
-  const s = deref(doc, schema);
+  const s = deref2(doc, schema);
   if (!s || typeof s !== "object" || depth > 6) return [];
   const out = [];
   for (const member of Array.isArray(s.allOf) ? s.allOf : []) out.push(...properties(doc, member, prefix, depth + 1));
@@ -19148,17 +19148,17 @@ function elements(kind, text4) {
         out.add(id);
         for (const status of Object.keys(op.responses ?? {})) {
           out.add(`${id} ${status}`);
-          const content = deref(doc, op.responses[status])?.content ?? {};
+          const content = deref2(doc, op.responses[status])?.content ?? {};
           for (const media of Object.values(content)) {
             for (const p of properties(doc, media?.schema)) out.add(`${id} ${status} ${p}`);
           }
         }
-        const body = deref(doc, op.requestBody)?.content ?? {};
+        const body = deref2(doc, op.requestBody)?.content ?? {};
         for (const media of Object.values(body)) {
           for (const p of properties(doc, media?.schema)) out.add(`${id} request ${p}`);
         }
         for (const param of [...item.parameters ?? [], ...op.parameters ?? []]) {
-          const p = deref(doc, param);
+          const p = deref2(doc, param);
           if (p?.name) out.add(`${id} ${p.in ?? "parameter"} ${p.name}`);
         }
       }
@@ -19203,7 +19203,7 @@ function channelFields(text4) {
     if (!channel?.address) continue;
     const fields = /* @__PURE__ */ new Set();
     for (const message of Object.values(channel.messages ?? {})) {
-      for (const p of properties(doc, deref(doc, message)?.payload)) fields.add(p);
+      for (const p of properties(doc, deref2(doc, message)?.payload)) fields.add(p);
     }
     out[String(channel.address)] = [...fields].sort((x, y) => x.localeCompare(y));
   }
@@ -19228,17 +19228,17 @@ function levelOfChange(before, now) {
   if (b[2] !== a[2]) return "clarifying";
   return "none";
 }
-var import_yaml8, HTTP_METHODS2, deref;
+var import_yaml8, HTTP_METHODS2, deref2;
 var init_release_diff = __esm({
   "src/release-diff.ts"() {
     "use strict";
     import_yaml8 = __toESM(require_dist(), 1);
     init_features();
     HTTP_METHODS2 = ["get", "put", "post", "delete", "patch", "head", "options"];
-    deref = (doc, node, depth = 0) => {
+    deref2 = (doc, node, depth = 0) => {
       if (node && typeof node === "object" && typeof node.$ref === "string" && node.$ref.startsWith("#/") && depth < 8) {
         const target = node.$ref.slice(2).split("/").reduce((n, k) => n?.[k], doc);
-        return deref(doc, target, depth + 1);
+        return deref2(doc, target, depth + 1);
       }
       return node;
     };
@@ -19787,7 +19787,7 @@ function unfence(lines) {
 function flattenSchema(properties2, required, prefix = "", doc = null, depth = 0) {
   const rows = [];
   for (const [prop, rawSchema] of Object.entries(properties2 ?? {})) {
-    const schema = doc ? deref2(doc, rawSchema ?? {}) : rawSchema ?? {};
+    const schema = doc ? deref3(doc, rawSchema ?? {}) : rawSchema ?? {};
     let type = schema.type ?? "\u2014";
     if (schema.format) type = `${type} (${schema.format})`;
     const constraints = [];
@@ -19809,7 +19809,7 @@ function flattenSchema(properties2, required, prefix = "", doc = null, depth = 0
         ...flattenSchema(schema.properties ?? {}, schema.required ?? [], `${prefix}${prop}.`, doc, depth + 1)
       );
     } else if (schema.type === "array" && depth < 2) {
-      const items = doc ? deref2(doc, schema.items ?? {}) : schema.items ?? {};
+      const items = doc ? deref3(doc, schema.items ?? {}) : schema.items ?? {};
       if (items.type === "object") {
         rows.push(
           ...flattenSchema(items.properties ?? {}, items.required ?? [], `${prefix}${prop}[].`, doc, depth + 1)
@@ -19860,7 +19860,7 @@ function httpOperations(m, specs2, restExamples) {
         const opId = op.operationId || `${method} ${path_}`;
         const parameters = [];
         for (const p of op.parameters ?? []) {
-          const schema = deref2(doc, p.schema ?? {});
+          const schema = deref3(doc, p.schema ?? {});
           let type = schema.type ?? "\u2014";
           if (schema.format) type = `${type} (${schema.format})`;
           parameters.push({
@@ -19873,7 +19873,7 @@ function httpOperations(m, specs2, restExamples) {
         }
         const request = jsonBodySchema(doc, op.requestBody ?? {});
         const responses = Object.entries(op.responses ?? {}).map(([status, raw]) => {
-          const r = deref2(doc, raw ?? {});
+          const r = deref3(doc, raw ?? {});
           const body = jsonBodySchema(doc, r);
           const content = r.content ?? {};
           return {
@@ -19882,8 +19882,8 @@ function httpOperations(m, specs2, restExamples) {
             content_type: Object.keys(content)[0] ?? null,
             rows: Object.keys(body).length ? flattenSchema(body.properties ?? {}, body.required ?? [], "", doc) : [],
             headers: Object.entries(r.headers ?? {}).map(([name, h]) => {
-              const header = deref2(doc, h ?? {});
-              const schema = deref2(doc, header.schema ?? {});
+              const header = deref3(doc, h ?? {});
+              const schema = deref3(doc, header.schema ?? {});
               return {
                 name,
                 type: schema.format ? `${schema.type ?? "\u2014"} (${schema.format})` : schema.type ?? "\u2014",
@@ -19941,10 +19941,10 @@ function channelEntry(address, info2, consumers, examples2) {
   const doc = info2.doc ?? null;
   const messages = [];
   for (const [msgName, rawMessage] of info2.messages) {
-    const message = doc ? deref2(doc, rawMessage ?? {}) : rawMessage ?? {};
-    const payload = doc ? deref2(doc, message.payload ?? {}) : message.payload ?? {};
+    const message = doc ? deref3(doc, rawMessage ?? {}) : rawMessage ?? {};
+    const payload = doc ? deref3(doc, message.payload ?? {}) : message.payload ?? {};
     const props = payload.properties ?? {};
-    const data = doc ? deref2(doc, props.data ?? {}) : props.data ?? {};
+    const data = doc ? deref3(doc, props.data ?? {}) : props.data ?? {};
     const envelope = Object.fromEntries(
       Object.entries(props).filter(([k]) => k !== "data")
     );
@@ -19953,7 +19953,7 @@ function channelEntry(address, info2, consumers, examples2) {
       title: message.title ?? "",
       description: clean(message.description ?? message.summary ?? ""),
       content_type: message.contentType ?? info2.content_type ?? null,
-      event_type: ((doc ? deref2(doc, props.type ?? {}) : props.type) ?? {}).const ?? null,
+      event_type: ((doc ? deref3(doc, props.type ?? {}) : props.type) ?? {}).const ?? null,
       data_rows: flattenSchema(data.properties ?? {}, data.required ?? [], "", doc),
       envelope_rows: flattenSchema(envelope, payload.required ?? [], "", doc)
     });
@@ -20571,7 +20571,7 @@ function loadRestExamples(mocksDir, service) {
   }
   return examples2;
 }
-function deref2(doc, schema) {
+function deref3(doc, schema) {
   for (let i = 0; i < 10; i++) {
     const ref = (schema ?? {}).$ref ?? "";
     if (!ref.startsWith("#/")) break;
@@ -20585,7 +20585,7 @@ function deref2(doc, schema) {
 }
 function jsonBodySchema(doc, holder) {
   const content = (holder ?? {}).content ?? {};
-  return deref2(doc, (content["application/json"] ?? {}).schema ?? {});
+  return deref3(doc, (content["application/json"] ?? {}).schema ?? {});
 }
 function mermaidLabel(text4) {
   return String(text4).replace(/[\r\n]+/g, " ").replace(/[;#]/g, " ").trim();
@@ -21613,10 +21613,105 @@ function openapiBreaking(baseFile, current) {
   }
   return [res.status === 1, output];
 }
-function asyncapiBad(changes) {
-  return changes.filter(
-    (c) => (c.action === "remove" || c.action === "edit") && !c.path.includes("x-parser") && !c.path.startsWith("/info/") && !PROSE_PATH.test(c.path)
-  ).map((c) => `${c.action} ${c.path}`);
+var refName = (node) => node && typeof node.$ref === "string" ? node.$ref.split("/").pop() ?? null : null;
+function receivedMessages(doc) {
+  const received = /* @__PURE__ */ new Set();
+  const sent = /* @__PURE__ */ new Set();
+  for (const op of Object.values(doc?.operations ?? {})) {
+    const into = op?.action === "receive" ? received : sent;
+    for (const m of Array.isArray(op?.messages) ? op.messages : []) {
+      const name = refName(m);
+      if (name) into.add(name);
+    }
+  }
+  return new Set([...received].filter((m) => !sent.has(m)));
+}
+function deref(doc, node, depth = 0) {
+  if (!node || typeof node.$ref !== "string" || !node.$ref.startsWith("#/") || depth > 20) return node;
+  let at = doc;
+  for (const part of node.$ref.slice(2).split("/")) at = at?.[part.replace(/~1/g, "/").replace(/~0/g, "~")];
+  return deref(doc, at, depth + 1);
+}
+var closed = (schema) => schema?.additionalProperties === false;
+var requiredOf = (schema) => Array.isArray(schema?.required) ? schema.required.map(String) : [];
+function directionOf(baseDoc, headDoc, before, after, at, out, depth = 0) {
+  const [a, b] = [deref(baseDoc, before), deref(headDoc, after)];
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || depth > 30) return;
+  if (closed(a) && !closed(b)) out.loosened.add(`${at}/additionalProperties`);
+  if (!closed(a) && closed(b)) out.tightened.push(`${at}/additionalProperties: now refuses fields it accepted`);
+  const [ra, rb] = [requiredOf(a), requiredOf(b)];
+  const gained = rb.filter((r) => !ra.includes(r));
+  const lost = ra.filter((r) => !rb.includes(r));
+  if (gained.length) out.tightened.push(`${at}/required: now requires ${gained.join(", ")}`);
+  else if (lost.length) out.loosened.add(`${at}/required`);
+  for (const key of Object.keys(a.properties ?? {})) {
+    if (b.properties?.[key] !== void 0) {
+      directionOf(baseDoc, headDoc, a.properties[key], b.properties[key], `${at}/properties/${key}`, out, depth + 1);
+    }
+  }
+  if (a.items && b.items) directionOf(baseDoc, headDoc, a.items, b.items, `${at}/items`, out, depth + 1);
+  for (const word of ["allOf", "anyOf", "oneOf"]) {
+    const [xs, ys] = [a[word], b[word]];
+    if (!Array.isArray(xs) || !Array.isArray(ys)) continue;
+    xs.forEach((x, i) => {
+      if (ys[i] !== void 0) directionOf(baseDoc, headDoc, x, ys[i], `${at}/${word}/${i}`, out, depth + 1);
+    });
+  }
+}
+function receivedDirection(baseDoc, headDoc) {
+  const was = receivedMessages(baseDoc);
+  const names = [...receivedMessages(headDoc)].filter((m) => was.has(m)).sort();
+  const direction = { loosened: /* @__PURE__ */ new Map(), tightened: [] };
+  for (const name of names) {
+    const [a, b] = [baseDoc.components?.messages?.[name], headDoc.components?.messages?.[name]];
+    if (!a?.payload || !b?.payload) continue;
+    const out = { loosened: /* @__PURE__ */ new Set(), tightened: [] };
+    directionOf(baseDoc, headDoc, a.payload, b.payload, "", out);
+    if (out.loosened.size) direction.loosened.set(name, out.loosened);
+    direction.tightened.push(...out.tightened.map((t) => `tighten /components/messages/${name}/payload${t}`));
+  }
+  return direction;
+}
+function inMessage(pathText, docs) {
+  const at = pathText.indexOf("/payload");
+  if (at === -1) return null;
+  const head = pathText.slice(0, at).split("/").slice(1);
+  const pointer = pathText.slice(at + "/payload".length);
+  const find = (pick) => {
+    for (const doc of docs) {
+      const node = pick(doc);
+      const name = refName(node);
+      if (name) return name;
+    }
+    return null;
+  };
+  let message = null;
+  if (head[0] === "components" && head[1] === "messages" && head.length === 3) message = head[2];
+  else if (head[0] === "channels" && head[2] === "messages" && head.length === 4) {
+    message = find((d) => d.channels?.[head[1]]?.messages?.[head[3]]) ?? head[3];
+  } else if (head[0] === "operations" && head[2] === "messages" && head.length === 4) {
+    message = find((d) => d.operations?.[head[1]]?.messages?.[Number(head[3])]);
+  } else if (head[0] === "operations" && head[2] === "channel" && head[3] === "messages" && head.length === 5) {
+    message = find((d) => {
+      const channel = refName(d.operations?.[head[1]]?.channel);
+      return channel ? d.channels?.[channel]?.messages?.[head[4]] : void 0;
+    }) ?? head[4];
+  }
+  return message ? { message, pointer } : null;
+}
+function asyncapiBad(changes, direction, docs = []) {
+  const loosening = (p) => {
+    if (!direction?.loosened.size) return false;
+    const where = inMessage(p, docs);
+    const pointers = where ? direction.loosened.get(where.message) : void 0;
+    return Boolean(pointers && [...pointers].some((ptr) => where.pointer === ptr || where.pointer.startsWith(`${ptr}/`)));
+  };
+  return [
+    ...changes.filter(
+      (c) => (c.action === "remove" || c.action === "edit") && !c.path.includes("x-parser") && !c.path.startsWith("/info/") && !PROSE_PATH.test(c.path) && !loosening(c.path)
+    ).map((c) => `${c.action} ${c.path}`),
+    ...direction?.tightened ?? []
+  ];
 }
 function parseAsyncapiDiff(stdout) {
   const lines = stdout.split(/\r?\n/);
@@ -21641,7 +21736,12 @@ function asyncapiChanges(baseFile, current) {
   return parseAsyncapiDiff(res.stdout);
 }
 function asyncapiBreaking(baseFile, current) {
-  const bad = asyncapiBad(asyncapiChanges(baseFile, current));
+  const docs = [baseFile, current].map((f) => (0, import_yaml3.parse)(readFileSync3(f, "utf-8")) ?? {});
+  const bad = asyncapiBad(
+    asyncapiChanges(baseFile, current),
+    receivedDirection(docs[0], docs[1]),
+    docs
+  );
   return [bad.length > 0, bad.join("\n")];
 }
 function odcsBreakingDetail(output) {
