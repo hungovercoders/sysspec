@@ -1,0 +1,98 @@
+asyncapi: 3.0.0
+info:
+  title: Fulfilment
+  version: 1.0.0
+  description: >
+    The shipment event as a CloudEvents 1.0 structured envelope, and the
+    order event Fulfilment reads to know what may ship. Consumers dedupe
+    on the envelope id.
+  contact:
+    name: team-commerce
+    url: https://github.com/hungovercoders
+    email: team-commerce@hungovercoders.com
+  tags:
+    - name: fulfilment
+
+defaultContentType: application/cloudevents+json
+
+channels:
+  order_shipped:
+    address: fulfilment.shipped.v1
+    bindings:
+      ws: {}
+    messages:
+      order_shipped_v1:
+        $ref: '#/components/messages/order_shipped_v1'
+  order_placed:
+    address: orders.placed.v2
+    bindings:
+      ws: {}
+    messages:
+      order_placed_v2:
+        $ref: '#/components/messages/order_placed_v2'
+
+operations:
+  publish_order_shipped_v1:
+    action: send
+    description: Emitted once an order's shipment is recorded.
+    channel:
+      $ref: '#/channels/order_shipped'
+    messages:
+      - $ref: '#/channels/order_shipped/messages/order_shipped_v1'
+  receive_order_placed_v2:
+    action: receive
+    description: Consumed from Orders to know which orders may ship. The message is owned by Orders; this is the shape Fulfilment reads.
+    channel:
+      $ref: '#/channels/order_placed'
+    messages:
+      - $ref: '#/channels/order_placed/messages/order_placed_v2'
+
+components:
+  messages:
+    order_shipped_v1:
+      name: order_shipped_v1
+      title: Order shipped
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        additionalProperties: false
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /fulfilment }
+          type: { type: string, const: com.hungovercoders.fulfilment.shipped.v1 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [shipment_id, order_id, carrier, tracking_reference, shipped_at]
+            additionalProperties: false
+            properties:
+              shipment_id: { type: string, format: uuid }
+              order_id: { type: string, format: uuid }
+              carrier: { type: string }
+              tracking_reference: { type: string }
+              shipped_at: { type: string, format: date-time }
+    order_placed_v2:
+      name: order_placed_v2
+      title: Order placed
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /orders }
+          type: { type: string, const: com.hungovercoders.orders.placed.v2 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [order_id, customer_id, placed_at, total_pence]
+            properties:
+              order_id: { type: string, format: uuid }
+              customer_id: { type: string, format: uuid }
+              placed_at: { type: string, format: date-time }
+              total_pence: { type: integer, minimum: 0 }

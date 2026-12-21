@@ -1,0 +1,29 @@
+apiVersion: sysspec/v1
+kind: Service
+name: notifications
+title: Notifications
+version: 1.0.0
+domain: commerce
+owner: team-engagement
+summary: >
+  Tells a customer what has happened to their order: that it was paid for
+  and that it has shipped. It reads other services' events and publishes
+  nothing of its own.
+
+artifacts:
+  - kind: asyncapi
+    path: contracts/asyncapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: The events Notifications reads, in the shape it reads them.
+
+  - kind: feature
+    path: features/notify-customer.feature
+    version: 1.0.0
+    gated: true
+    summary: Acceptance criteria for telling a customer about their order.
+
+consumes:
+  - orders.placed.v2
+  - payments.settled.v2
+  - fulfilment.shipped.v1
