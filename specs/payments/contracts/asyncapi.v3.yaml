@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Payments
-  version: 3.1.0
+  version: 3.2.0
   description: >
     Payment lifecycle events as CloudEvents 1.0 structured envelopes.
     payment_settled_v2 is the only event safe to treat as terminal;
@@ -80,7 +80,6 @@ components:
       payload:
         type: object
         required: [specversion, id, source, type, time, datacontenttype, data, subject]
-        additionalProperties: false
         properties:
           specversion: { type: string, const: '1.0' }
           id: { type: string, format: uuid }
@@ -92,7 +91,6 @@ components:
           data:
             type: object
             required: [order_id, customer_id, placed_at, total_pence]
-            additionalProperties: false
             properties:
               order_id: { type: string, format: uuid }
               customer_id: { type: string, format: uuid }
