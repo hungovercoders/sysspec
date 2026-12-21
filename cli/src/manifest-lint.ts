@@ -41,7 +41,7 @@ import { parse } from "yaml";
 import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 import { CLIENT_FILE, callList, callProblems, clientDirs, clientServices, lintClient } from "./clients.js";
-import { domainProblems, readDomains } from "./domains.js";
+import { Domains, domainProblems, exceptionProblems, ownershipProblems, readDomains } from "./domains.js";
 import { ownerProblems, readTeams } from "./teams.js";
 export { serviceDirs } from "./util.js";
 import {
@@ -404,13 +404,15 @@ function lintService(
   messagesByAddress: Map<string, Set<string>>,
   ownMessages: Map<string, Set<string>>,
   teams: Set<string> | null = null,
-  domains: Set<string> | null = null,
+  domains: Domains | null = null,
 ): string[] {
   const problems: string[] = [];
   const manifest = readYaml(path.join(serviceDir, "service.yaml"));
   const name = manifest.name;
-  problems.push(...ownerProblems(String(name ?? path.basename(serviceDir)), manifest.owner, teams));
-  problems.push(...domainProblems(String(name ?? path.basename(serviceDir)), manifest.domain, domains));
+  const label = String(name ?? path.basename(serviceDir));
+  problems.push(...ownerProblems(label, manifest.owner, teams));
+  problems.push(...domainProblems(label, manifest.domain, domains?.names ?? null));
+  if (domains) problems.push(...ownershipProblems(label, manifest.domain, manifest.owner, domains));
   const artifacts: any[] = manifest.artifacts ?? [];
 
   const dirName = path.basename(serviceDir);
@@ -661,7 +663,18 @@ export function runLint(only: string | null, specsDir: string): number {
   if (!only) problems.push(...teams.problems);
   // Likewise the domains file: a domain's owner is one of those teams.
   const domains = readDomains(specsDir, teams.names);
-  if (!only) problems.push(...domains.problems);
+  if (!only) {
+    problems.push(...domains.problems);
+    problems.push(
+      ...exceptionProblems(
+        dirs.map((d) => {
+          const m = readYaml(path.join(d, "service.yaml"));
+          return { name: String(m.name ?? path.basename(d)), domain: m.domain, owner: m.owner };
+        }),
+        domains,
+      ),
+    );
+  }
   // One channel, one owner: two producers make the channel's schema a
   // negotiation and trace_channel's answer a coin toss. Reported once per
   // channel, not once per producer; a scoped run reports the channels its
@@ -678,7 +691,7 @@ export function runLint(only: string | null, specsDir: string): number {
   for (const d of dirs) {
     if (only && path.basename(d) !== only) continue;
     checked += 1;
-    problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains.names));
+    problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains));
   }
 
   if (!checked) {

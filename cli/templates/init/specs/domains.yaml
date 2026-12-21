@@ -1,7 +1,9 @@
 # The business problem areas this system is divided into, and the team
 # that owns each. A service's `domain` names one of them; `lint manifest`
 # fails one that does not, and a domain whose owner is not a team in
-# teams.yaml.
+# teams.yaml. Add `strict_ownership: true` to also fail a service owned
+# by a team other than its domain's owner (a domain's `exceptions` lists
+# the services let through).
 apiVersion: sysspec/v1
 kind: Domains
 domains:

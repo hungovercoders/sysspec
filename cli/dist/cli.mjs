@@ -19486,22 +19486,34 @@ import { readFileSync as readFileSync10 } from "fs";
 import path8 from "path";
 function readDomains(specsDir, teams) {
   const where = path8.join(specsDir, DOMAINS_FILE);
-  if (!isFile(where)) return { names: null, problems: [] };
+  const owners = /* @__PURE__ */ new Map();
+  const exceptions = /* @__PURE__ */ new Map();
+  if (!isFile(where)) return { names: null, problems: [], strict: false, owners, exceptions };
   const names = /* @__PURE__ */ new Set();
   const problems = [];
   let doc;
   try {
     doc = (0, import_yaml10.parse)(readFileSync10(where, "utf-8")) ?? {};
   } catch (err) {
-    return { names, problems: [`${where}: not readable as YAML (${err.message.split("\n")[0]})`] };
+    return {
+      names,
+      problems: [`${where}: not readable as YAML (${err.message.split("\n")[0]})`],
+      strict: false,
+      owners,
+      exceptions
+    };
   }
   if (doc.kind !== "Domains") problems.push(`${where}: kind must be 'Domains', got ${pyRepr(doc.kind ?? null)}`);
   if (doc.apiVersion !== "sysspec/v1") {
     problems.push(`${where}: apiVersion must be 'sysspec/v1', got ${pyRepr(doc.apiVersion ?? null)}`);
   }
+  if (doc.strict_ownership !== void 0 && typeof doc.strict_ownership !== "boolean") {
+    problems.push(`${where}: strict_ownership must be true or false, got ${pyRepr(doc.strict_ownership)}`);
+  }
+  const strict = doc.strict_ownership === true;
   if (!Array.isArray(doc.domains) || doc.domains.length === 0) {
     problems.push(`${where}: domains must be a non-empty list`);
-    return { names, problems };
+    return { names, problems, strict, owners, exceptions };
   }
   doc.domains.forEach((domain, i) => {
     const name = domain?.name;
@@ -19523,8 +19535,17 @@ function readDomains(specsDir, teams) {
         `${where}: domain '${name}' owner '${domain.owner}' is not a team declared in ${TEAMS_FILE}` + (known ? ` (${known})` : "")
       );
     }
+    if (text2(domain.owner)) owners.set(name, domain.owner);
+    if (domain.exceptions !== void 0) {
+      const list = domain.exceptions;
+      if (!Array.isArray(list) || !list.every((s) => typeof s === "string" && NAME_RE3.test(s))) {
+        problems.push(`${where}: domain '${name}' exceptions must be a list of service names`);
+      } else {
+        exceptions.set(name, new Set(list));
+      }
+    }
   });
-  return { names, problems };
+  return { names, problems, strict, owners, exceptions };
 }
 function loadDomains(specsDir) {
   const where = path8.join(specsDir, DOMAINS_FILE);
@@ -19551,6 +19572,32 @@ function domainProblems(service, domain, names) {
   return [
     `${service}: domain '${domain}' is not a domain declared in ${DOMAINS_FILE}${known ? ` (${known})` : ""} - a service names its domain by name, not title`
   ];
+}
+function ownershipProblems(service, domain, owner, domains) {
+  if (!domains.strict || !text2(domain) || !text2(owner)) return [];
+  const domainOwner = domains.owners.get(domain);
+  if (domainOwner === void 0 || domainOwner === owner) return [];
+  if (domains.exceptions.get(domain)?.has(service)) return [];
+  return [
+    `${service}: owner '${owner}' is not the owner of its domain '${domain}' ('${domainOwner}') - ${DOMAINS_FILE} sets strict_ownership; change the owner, or list '${service}' under the domain's exceptions`
+  ];
+}
+function exceptionProblems(services, domains) {
+  if (!domains.strict) return [];
+  const problems = [];
+  for (const [domain, names] of domains.exceptions) {
+    for (const name of [...names].sort()) {
+      const service = services.find((s) => s.name === name);
+      if (!service || service.domain !== domain) {
+        problems.push(`${DOMAINS_FILE}: domain '${domain}' exception '${name}' is not a service in that domain`);
+      } else if (service.owner === domains.owners.get(domain)) {
+        problems.push(
+          `${DOMAINS_FILE}: domain '${domain}' exception '${name}' is not needed - the domain's owner owns it`
+        );
+      }
+    }
+  }
+  return problems;
 }
 var import_yaml10, DOMAINS_FILE, NAME_RE3, text2;
 var init_domains = __esm({
@@ -24124,8 +24171,10 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   const problems = [];
   const manifest = readYaml3(path15.join(serviceDir, "service.yaml"));
   const name = manifest.name;
-  problems.push(...ownerProblems(String(name ?? path15.basename(serviceDir)), manifest.owner, teams));
-  problems.push(...domainProblems(String(name ?? path15.basename(serviceDir)), manifest.domain, domains));
+  const label = String(name ?? path15.basename(serviceDir));
+  problems.push(...ownerProblems(label, manifest.owner, teams));
+  problems.push(...domainProblems(label, manifest.domain, domains?.names ?? null));
+  if (domains) problems.push(...ownershipProblems(label, manifest.domain, manifest.owner, domains));
   const artifacts = manifest.artifacts ?? [];
   const dirName = path15.basename(serviceDir);
   const calls = callList(manifest.calls);
@@ -24331,7 +24380,18 @@ function runLint(only, specsDir) {
   const teams = readTeams(specsDir);
   if (!only) problems.push(...teams.problems);
   const domains = readDomains(specsDir, teams.names);
-  if (!only) problems.push(...domains.problems);
+  if (!only) {
+    problems.push(...domains.problems);
+    problems.push(
+      ...exceptionProblems(
+        dirs.map((d) => {
+          const m = readYaml3(path15.join(d, "service.yaml"));
+          return { name: String(m.name ?? path15.basename(d)), domain: m.domain, owner: m.owner };
+        }),
+        domains
+      )
+    );
+  }
   for (const address of pySorted(producedBy.keys())) {
     const owners = pySorted(producedBy.get(address));
     if (owners.length > 1 && (!only || party.has(address))) {
@@ -24344,7 +24404,7 @@ function runLint(only, specsDir) {
   for (const d of dirs) {
     if (only && path15.basename(d) !== only) continue;
     checked += 1;
-    problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains.names));
+    problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains));
   }
   if (!checked) {
     console.error(`no such service: ${only}`);
