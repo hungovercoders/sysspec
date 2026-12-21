@@ -20,7 +20,9 @@ This skill works in the spec repo (the one `sysspec init` made), on
 - `service.yaml` - the index of all of it, with a version for each. Its `domain`
   is a domain declared in `specs/domains.yaml` when the suite has one (the
   business problem area, owned by a team): ask the user which, and never
-  make one up to hold a service. Its `owner`
+  make one up to hold a service. Where `domains.yaml` sets
+  `strict_ownership: true`, the owner is the domain's owner; an exception
+  (the domain's `exceptions`) is the user's to grant, never yours. Its `owner`
   is a team declared in `specs/teams.yaml` when the suite has one; ask the
   user which team, and add the team (with how it is reached) if it is new
   A team's `members` are GitHub logins the user gives you - never guess or

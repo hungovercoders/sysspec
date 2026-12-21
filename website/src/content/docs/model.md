@@ -46,6 +46,21 @@ domain can be worked on by more than one team, and the service's own
 `owner` is who to talk to about that service. The file is optional: a
 suite without one is not held to it, and `domain` is then a label.
 
+A suite that wants one team per domain says so, and names the services
+it lets through:
+
+```yaml
+kind: Domains
+strict_ownership: true           # off unless set
+domains:
+  - name: commerce
+    owner: team-commerce
+    exceptions: [notifications]  # services in it another team may own
+```
+
+`lint manifest` then fails a service whose owner is not its domain's,
+unless the domain lists it, and fails an exception that excuses nothing.
+
 The catalog gives each domain a page (the problem, its owner, the
 services inside and the channels that cross its edge), and the MCP tools
 answer with it: `list_domains`, `get_domain`, and an `in_domain` on

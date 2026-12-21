@@ -25,7 +25,9 @@ indexes:
   that service's OpenAPI contract defines
 - when the suite has a [`domains.yaml`](/model/#domains), every service's
   `domain` is a domain declared there, and every domain says what
-  business problem it is and which team owns it
+  business problem it is and which team owns it; where that file sets
+  `strict_ownership: true`, every service is owned by its domain's
+  owner or listed under the domain's `exceptions`
 - when the suite has a [`teams.yaml`](/model/#teams), every service's
   `owner` is a team declared there, and every team says how it is reached
   (and, where it lists `members`, lists GitHub logins, each once;
@@ -70,6 +72,13 @@ A service sits in a domain nobody declared:
 ```text
 Manifest drift:
   payments: domain 'Commerce' is not a domain declared in domains.yaml (commerce, payments) - a service names its domain by name, not title
+```
+
+Under `strict_ownership`, a service is owned by a team other than its domain's:
+
+```text
+Manifest drift:
+  notifications: owner 'team-engagement' is not the owner of its domain 'commerce' ('team-commerce') - domains.yaml sets strict_ownership; change the owner, or list 'notifications' under the domain's exceptions
 ```
 
 A consumer's copy of a message no longer describes what arrives:

@@ -477,6 +477,52 @@ test("a service's domain is a declared domain, by name, on a scoped run too", ()
   expect(runLint("orders", specs)).toBe(0);
 });
 
+test("strict_ownership is off unless asked for, and then holds a service to its domain's owner", () => {
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
+  inDomain("orders", "commerce");
+  inDomain("payments", "commerce");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  // payments is owned by team-payments, in a domain team-commerce owns.
+  writeFileSync(path.join(specs, "domains.yaml"), DOMAINS);
+  expect(runLint(null, specs)).toBe(0);
+  const errs = captureErr();
+  writeFileSync(path.join(specs, "domains.yaml"), DOMAINS.replace("kind: Domains", "kind: Domains\nstrict_ownership: true"));
+  expect(runLint(null, specs)).toBe(1);
+  expect(runLint("payments", specs)).toBe(1);
+  expect(runLint("orders", specs)).toBe(0);
+  expect(errs.join("\n")).toContain(
+    "payments: owner 'team-payments' is not the owner of its domain 'commerce' ('team-commerce') - " +
+      "domains.yaml sets strict_ownership; change the owner, or list 'payments' under the domain's exceptions",
+  );
+  expect(errs.join("\n")).not.toContain("orders: owner");
+});
+
+test("under strict_ownership a domain's exception lets one service through, and must be needed", () => {
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
+  inDomain("orders", "commerce");
+  inDomain("payments", "commerce");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const strict = (exceptions: string) =>
+    writeFileSync(
+      path.join(specs, "domains.yaml"),
+      DOMAINS.replace("kind: Domains", "kind: Domains\nstrict_ownership: true") + `    exceptions: ${exceptions}\n`,
+    );
+  strict("[payments]");
+  expect(runLint(null, specs)).toBe(0);
+  const errs = captureErr();
+  strict("[payments, orders, shipping]");
+  expect(runLint(null, specs)).toBe(1);
+  strict("payments");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("domain 'commerce' exception 'orders' is not needed - the domain's owner owns it");
+  expect(out).toContain("domain 'commerce' exception 'shipping' is not a service in that domain");
+  expect(out).toContain("domain 'commerce' exceptions must be a list of service names");
+  writeFileSync(path.join(specs, "domains.yaml"), DOMAINS.replace("kind: Domains", "kind: Domains\nstrict_ownership: yes please"));
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("strict_ownership must be true or false, got 'yes please'");
+});
+
 test("a domain says what problem it is and which declared team owns it", () => {
   const errs = captureErr();
   writeFileSync(path.join(specs, "teams.yaml"), TEAMS);
