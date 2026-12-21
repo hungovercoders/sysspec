@@ -766,7 +766,13 @@ test("the strict rules are the house rules and three about how an API answers, a
   // Nothing the strict set adds is in the default, and what any suite can
   // take at no cost is.
   for (const rule of Object.keys(strict.rules)) expect(house.rules[rule]).toBeUndefined();
-  for (const rule of ["contract-operation-id-required", "contract-operation-summary-required", "contract-schema-names-pascal-case"]) {
+  for (const rule of [
+    "contract-operation-id-required",
+    "contract-operation-summary-required",
+    "contract-schema-names-pascal-case",
+    "contract-id-fields-are-uuids",
+    "contract-pence-fields-are-integers",
+  ]) {
     expect(house.rules[rule].severity).toBe("error");
   }
   expect(resolveRuleset("extends: [sysspec:house-strict]\n")).toContain("strict.yaml");

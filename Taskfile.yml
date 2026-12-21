@@ -309,6 +309,7 @@ tasks:
       - task: test:cli
       - task: check:init
       - task: check:conventions
+      - task: check:rules
       - task: check:null
       - task: check:example
 
@@ -393,6 +394,31 @@ tasks:
         if $sysspec lint specs >/dev/null 2>&1; then
           echo "check:conventions: camelCase contracts passed the house rules"; exit 1
         fi
+        cd / && rm -rf "$tmp"
+
+  check:rules:
+    desc: The house rules about values each fail on a violation - an identifier that is not a uuid, money that is not an integer
+    cmds:
+      - |
+        tmp=$(mktemp -d)
+        sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
+        $sysspec init "$tmp" --org com.example >/dev/null
+        cd "$tmp"
+        api=specs/greeter/contracts/openapi.v1.yaml
+        $sysspec lint specs >/dev/null
+        cp $api "$tmp/api.yaml"
+        fails() {
+          if out=$($sysspec lint specs 2>&1); then
+            echo "check:rules: $1 passed a violation"; exit 1
+          fi
+          echo "$out" | grep -q "$1" || { echo "check:rules: the failure did not name $1"; echo "$out"; exit 1; }
+          cp "$tmp/api.yaml" $api
+        }
+        sed -i 's/greeting_id: { type: string, format: uuid }/greeting_id: { type: string }/' $api
+        fails contract-id-fields-are-uuids
+        sed -i 's/greeting_id: { type: string, format: uuid }/greeting_id: { type: string, format: uuid }\n        tip_pence: { type: number }/' $api
+        fails contract-pence-fields-are-integers
+        $sysspec lint specs >/dev/null
         cd / && rm -rf "$tmp"
 
   check:null:

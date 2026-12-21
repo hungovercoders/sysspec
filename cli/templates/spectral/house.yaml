@@ -144,3 +144,40 @@ rules:
       function: pattern
       functionOptions:
         match: '^[A-Z][A-Za-z0-9]*$'
+
+  # --- values: what a name ending in _id or _pence promises. A $ref'd
+  # property is left to the schema it points at.
+  contract-id-fields-are-uuids:
+    description: A property named *_id is a string with format uuid.
+    message: 'property "{{property}}" is an identifier and is not type string, format uuid'
+    severity: error
+    resolved: false
+    given:
+      - $..properties[?(@property && @property.match(/_id$/))]
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          anyOf:
+            - required: [$ref]
+            - required: [type, format]
+              properties:
+                type: { const: string }
+                format: { const: uuid }
+
+  contract-pence-fields-are-integers:
+    description: A property named *_pence is money in minor units, an integer and never a float.
+    message: 'property "{{property}}" is money in minor units and is not type integer'
+    severity: error
+    resolved: false
+    given:
+      - $..properties[?(@property && @property.match(/_pence$/))]
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          anyOf:
+            - required: [$ref]
+            - required: [type]
+              properties:
+                type: { const: integer }
