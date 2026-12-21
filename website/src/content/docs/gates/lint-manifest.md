@@ -18,6 +18,9 @@ indexes:
   messages and their operations end `_v<M>`, an ODCS `id` ends `-v<N>`
 - every operation has a scenario tagged `@operation:<id>`, and every such
   tag names a real operation
+- every [client](/model/#clients) (`client.yaml`) says what it is and who
+  owns it, and every operation it calls, channel it consumes and data
+  contract it reads is one a service declares
 - when the suite has a [`domains.yaml`](/model/#domains), every service's
   `domain` is a domain declared there, and every domain says what
   business problem it is and which team owns it
@@ -51,6 +54,13 @@ A service is owned by a team nobody declared:
 ```text
 Manifest drift:
   payments: owner 'team-payments' is not a team declared in teams.yaml (team-commerce, team-money)
+```
+
+A client calls an operation that is not in the contract:
+
+```text
+Manifest drift:
+  storefront: calls orders operation 'place_order_v4', which its OpenAPI contracts do not define (get_order_v5, place_order_v5)
 ```
 
 A service sits in a domain nobody declared:

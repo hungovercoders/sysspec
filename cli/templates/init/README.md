@@ -37,6 +37,10 @@ system intent as versioned, gated artifacts. Built on
   endpoint these specs answer questions on. It annotates every page of the generated catalog, so
   fill it in for real once the starter service is gone.
 
+- A UI, partner integration, report or job that uses these services is a
+  client: `specs/<name>/client.yaml` lists what it calls and reads, and
+  `lint:manifest` holds it to the contracts.
+
 - `specs/domains.yaml` declares the business domains the services sit in
   and the team that owns each. A service's `domain` must be one of them.
 

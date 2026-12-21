@@ -1,0 +1,213 @@
+/** `<specs>/<name>/client.yaml`: something that uses the system's
+ * contracts and publishes none of its own - a UI, a mobile app, a
+ * partner's integration, a report over a data contract, a scheduled job.
+ *
+ * A service serves; a client only uses. Nothing depends on a client, so
+ * it has no contracts, no versions and no compatibility to hold. What it
+ * does have is a list of what it depends on, and that is what makes a
+ * contract change able to say it reaches one. `lint manifest` holds the
+ * list: every operation it calls, channel it consumes and data contract
+ * it reads is one a service declares.
+ *
+ * Something that publishes a contract of its own - a backend-for-
+ * frontend, a distribution API - is a service, not a client.
+ */
+
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { parse } from "yaml";
+import { DOMAINS_FILE } from "./domains.js";
+import { TEAMS_FILE } from "./teams.js";
+import { artifactFiles, isDir, isFile, pyRepr, pySorted } from "./util.js";
+
+type Dict = Record<string, any>;
+
+export const CLIENT_FILE = "client.yaml";
+/** What a client is, for the catalog to tell them apart. */
+export const CLIENT_TYPES = ["ui", "partner", "report", "job"];
+
+const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+const HTTP_METHODS = ["get", "put", "post", "delete", "patch", "head", "options", "trace"];
+const text = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+/** Every <specsDir>/<client> directory holding a client.yaml, sorted. */
+export function clientDirs(specsDir: string): string[] {
+  if (!isDir(specsDir)) return [];
+  return readdirSync(specsDir)
+    .sort()
+    .map((d) => path.join(specsDir, d))
+    .filter((d) => isFile(path.join(d, CLIENT_FILE)));
+}
+
+function readYaml(file: string): Dict {
+  try {
+    return (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+  } catch {
+    return {};
+  }
+}
+
+/** The operationIds a service's declared OpenAPI contracts define. */
+export function operationIds(serviceDir: string): Set<string> {
+  const ids = new Set<string>();
+  for (const file of artifactFiles(serviceDir, "openapi")) {
+    const paths = readYaml(file).paths;
+    for (const item of Object.values((paths ?? {}) as Dict)) {
+      for (const method of HTTP_METHODS) {
+        const id = (item as Dict)?.[method]?.operationId;
+        if (typeof id === "string") ids.add(id);
+      }
+    }
+  }
+  return ids;
+}
+
+export interface ClientUse {
+  /** `service` + `operation`: the HTTP operations it calls. */
+  calls: { service: string; operation: string }[];
+  /** Channel addresses it reads. */
+  consumes: string[];
+  /** `service` + `path`: the data contracts it reads. */
+  reads: { service: string; path: string }[];
+}
+
+/** What a client manifest says it uses, tolerant of a half-written one. */
+export function clientUse(manifest: Dict): ClientUse {
+  const list = (v: unknown): Dict[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
+  return {
+    calls: list(manifest.calls)
+      .filter((c) => text(c.service) && text(c.operation))
+      .map((c) => ({ service: c.service, operation: c.operation })),
+    consumes: Array.isArray(manifest.consumes) ? manifest.consumes.filter(text) : [],
+    reads: list(manifest.reads)
+      .filter((r) => text(r.service) && text(r.path))
+      .map((r) => ({ service: r.service, path: r.path })),
+  };
+}
+
+/** The services a client depends on, by directory name. */
+export function clientServices(manifest: Dict, producedBy: Map<string, Set<string>>): Set<string> {
+  const use = clientUse(manifest);
+  return new Set([
+    ...use.calls.map((c) => c.service),
+    ...use.reads.map((r) => r.service),
+    ...use.consumes.flatMap((a) => [...(producedBy.get(a) ?? [])]),
+  ]);
+}
+
+export function lintClient(
+  dir: string,
+  specsDir: string,
+  services: Set<string>,
+  producedBy: Map<string, Set<string>>,
+  teams: Set<string> | null,
+  domains: Set<string> | null,
+): string[] {
+  const where = path.join(dir, CLIENT_FILE);
+  const base = path.basename(dir);
+  let m: Dict;
+  try {
+    m = (parse(readFileSync(where, "utf-8")) ?? {}) as Dict;
+  } catch (err) {
+    return [`${where}: not readable as YAML (${(err as Error).message.split("\n")[0]})`];
+  }
+  const p: string[] = [];
+  if (isFile(path.join(dir, "service.yaml"))) {
+    p.push(`${base}: holds both service.yaml and ${CLIENT_FILE} - it publishes contracts (a service) or it does not (a client)`);
+  }
+  if (m.kind !== "Client") p.push(`${where}: kind must be 'Client', got ${pyRepr(m.kind ?? null)}`);
+  if (m.apiVersion !== "sysspec/v1") p.push(`${where}: apiVersion must be 'sysspec/v1', got ${pyRepr(m.apiVersion ?? null)}`);
+  if (typeof m.name !== "string" || !NAME_RE.test(m.name)) {
+    p.push(`${where}: name must be lower-kebab-case, got ${pyRepr(m.name ?? null)}`);
+  } else if (m.name !== base) {
+    p.push(`${where}: name '${m.name}' must match its directory '${base}'`);
+  }
+  const name = typeof m.name === "string" ? m.name : base;
+  if (!text(m.title)) p.push(`${name}: client needs a title`);
+  if (!text(m.summary)) p.push(`${name}: client needs a summary - what it is for`);
+  if (!CLIENT_TYPES.includes(m.type)) {
+    p.push(`${name}: client type must be one of ${CLIENT_TYPES.join(", ")}, got ${pyRepr(m.type ?? null)}`);
+  }
+  if (m.external !== undefined && typeof m.external !== "boolean") {
+    p.push(`${name}: external must be true or false, got ${pyRepr(m.external)}`);
+  }
+  // Someone answers for it, even when it is not ours to change.
+  if (!text(m.owner)) {
+    p.push(`${name}: client needs an owner - the team that builds it, or for an external one, that manages the relationship`);
+  } else if (teams !== null && !teams.has(m.owner)) {
+    p.push(`${name}: owner '${m.owner}' is not a team declared in ${TEAMS_FILE} (${[...teams].sort().join(", ")})`);
+  }
+  if (domains !== null) {
+    if (!text(m.domain)) p.push(`${name}: domain is required - the suite declares its domains in ${DOMAINS_FILE}`);
+    else if (!domains.has(m.domain)) {
+      p.push(`${name}: domain '${m.domain}' is not a domain declared in ${DOMAINS_FILE} (${[...domains].sort().join(", ")})`);
+    }
+  }
+  // A client is not a service: it has nothing others build against.
+  for (const key of ["artifacts", "produces", "version"]) {
+    if (m[key] !== undefined) {
+      p.push(`${name}: a client has no '${key}' - it publishes nothing; something that does is a service`);
+    }
+  }
+
+  const shape = (key: string, fields: [string, string]) => {
+    const v = m[key];
+    if (v === undefined) return;
+    if (!Array.isArray(v) || v.some((x) => !x || typeof x !== "object" || !text(x[fields[0]]) || !text(x[fields[1]]))) {
+      p.push(`${name}: ${key} must be a list of ${fields[0]} and ${fields[1]}`);
+    }
+  };
+  shape("calls", ["service", "operation"]);
+  shape("reads", ["service", "path"]);
+  if (m.consumes !== undefined && (!Array.isArray(m.consumes) || m.consumes.some((a: unknown) => !text(a)))) {
+    p.push(`${name}: consumes must be a list of channel addresses`);
+  }
+
+  const use = clientUse(m);
+  if (!use.calls.length && !use.consumes.length && !use.reads.length) {
+    p.push(`${name}: a client declares what it uses - at least one of calls, consumes or reads`);
+  }
+  const known = pySorted(services).join(", ");
+  const ops = new Map<string, Set<string>>();
+  const seen = new Set<string>();
+  const once = (what: string, key: string) => {
+    if (seen.has(key)) p.push(`${name}: ${what} is listed more than once`);
+    seen.add(key);
+  };
+  for (const c of use.calls) {
+    once(`call ${c.service} ${c.operation}`, `c:${c.service}/${c.operation}`);
+    if (!services.has(c.service)) {
+      p.push(`${name}: calls service '${c.service}', which is not a service in ${specsDir} (${known})`);
+      continue;
+    }
+    if (!ops.has(c.service)) ops.set(c.service, operationIds(path.join(specsDir, c.service)));
+    const ids = ops.get(c.service)!;
+    if (!ids.has(c.operation)) {
+      p.push(
+        `${name}: calls ${c.service} operation '${c.operation}', which its OpenAPI contracts do not define` +
+          (ids.size ? ` (${pySorted(ids).join(", ")})` : " (it has no HTTP operations)"),
+      );
+    }
+  }
+  for (const address of use.consumes) {
+    once(`channel '${address}'`, `e:${address}`);
+    if (!producedBy.has(address)) p.push(`${name}: consumes channel '${address}', which no service produces`);
+  }
+  for (const r of use.reads) {
+    once(`read ${r.service} ${r.path}`, `r:${r.service}/${r.path}`);
+    if (!services.has(r.service)) {
+      p.push(`${name}: reads from service '${r.service}', which is not a service in ${specsDir} (${known})`);
+      continue;
+    }
+    const declared = artifactFiles(path.join(specsDir, r.service), "data-contract").map((f) =>
+      path.relative(path.join(specsDir, r.service), f).split(path.sep).join("/"),
+    );
+    if (!declared.includes(r.path)) {
+      p.push(
+        `${name}: reads ${r.service} '${r.path}', which is not a data contract it declares` +
+          (declared.length ? ` (${declared.join(", ")})` : " (it has none)"),
+      );
+    }
+  }
+  return p;
+}
