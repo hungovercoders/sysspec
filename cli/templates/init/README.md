@@ -51,5 +51,6 @@ system intent as versioned, gated artifacts. Built on
   on a schedule (it needs the secret `ORG_MEMBERS_READ_TOKEN` once a team
   declares members).
 
-The `greeter` service is scaffold output - replace it with your first real
-service.
+The `greeter` service is scaffold output - an HTTP contract, an event
+contract, a data contract and a feature file - replace it with your first
+real service.

@@ -28,5 +28,11 @@ artifacts:
     gated: true
     summary: Acceptance criteria for greeting.
 
+  - kind: data-contract
+    path: contracts/datacontract.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: Append-only record of the greetings given.
+
 produces:
   - greeter.greeted.v1

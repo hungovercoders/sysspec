@@ -65,11 +65,16 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   expect(asyncapi).toContain("com.example");
   expect(asyncapi).not.toContain("__ORG__");
 
-  // The starter shows both kinds of contract, and a mock for each.
+  // The starter shows every kind of contract, and a mock for each API.
   const manifest = readFileSync(path.join(target, "specs", "greeter", "service.yaml"), "utf-8");
   expect(manifest).toContain("contracts/openapi.v1.yaml");
+  expect(manifest).toContain("contracts/datacontract.v1.yaml");
+  expect(
+    readFileSync(path.join(target, "specs", "greeter", "contracts", "datacontract.v1.yaml"), "utf-8"),
+  ).not.toContain("__SYSTEM_DOMAIN__");
   for (const file of [
     path.join("specs", "greeter", "contracts", "openapi.v1.yaml"),
+    path.join("specs", "greeter", "contracts", "datacontract.v1.yaml"),
     path.join("mocks", "greeter.rest.examples.yaml"),
     path.join("mocks", "greeter.events.examples.yaml"),
     // The starter's owner is a declared team, so the reference is held from day one.

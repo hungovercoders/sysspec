@@ -1,0 +1,77 @@
+# The starter data contract (ODCS): the record kept of the events on
+# greeter.greeted.v1. Replace it with your first real one - what a table
+# holds, who may rely on it and what must always be true of it.
+apiVersion: v3.2.0
+kind: DataContract
+id: greeter-events-history-v1
+name: Greeter events history
+version: 1.0.0
+status: active
+domain: __SYSTEM_DOMAIN__
+description:
+  purpose: >
+    Append-only record of the greetings given. One row per event,
+    mirroring the AsyncAPI payload on greeter.greeted.v1 field for field -
+    the stream is ephemeral, this table is the record.
+  usage: >
+    Counting and auditing greetings after the fact. Not a source for a
+    single greeting's current state - use get_greeting_v1 for that.
+  limitations: >
+    Delivery upstream is at-least-once; rows are deduplicated on the
+    CloudEvents envelope id, so there is exactly one row per event.
+
+schema:
+  - id: greeter_greeted_events
+    name: greeter_greeted_events
+    logicalType: object
+    physicalName: greeter_greeted_events
+    physicalType: table
+    description: One row per greeter_greeted_v1 event on greeter.greeted.v1.
+    properties:
+      - name: event_id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        unique: true
+        primaryKey: true
+        description: CloudEvents envelope id - the dedupe key.
+      - name: event_time
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        description: CloudEvents envelope time.
+      - name: greeting_id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        unique: true
+        description: The greeting the event is about.
+      - name: name
+        logicalType: string
+        physicalType: text
+        required: true
+        description: The name that was greeted.
+        quality:
+          - type: sql
+            description: A greeting always names someone.
+            dimension: completeness
+            query: SELECT COUNT(*) FROM greeter_greeted_events WHERE name = ''
+            mustBe: 0
+      - name: greeted_at
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        partitioned: true
+        description: When the greeting was given.
+
+slaProperties:
+  - property: latency
+    value: 15
+    unit: m
+
+team:
+  name: Greeter
+  description: Owns the starter service and everything published from it.
+  members:
+    - username: team-greeter
+      role: owner

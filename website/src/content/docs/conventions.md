@@ -111,6 +111,13 @@ green through every gate (`task check:conventions`).
 - Money is an integer in minor units, suffixed `_pence`. Never a float.
 - Identifiers are `format: uuid`. Timestamps `format: date-time`, UTC.
 
+The house rules hold the two that a name can promise: a property ending
+`_pence` is `type: integer` (`contract-pence-fields-are-integers`) and
+one ending `_id` is `type: string, format: uuid`
+(`contract-id-fields-are-uuids`). An identifier that is not yours to
+shape (a carrier's reference, a SKU) takes another name, or the suite
+turns the rule off in its `.spectral.yaml`.
+
 ## Versions
 
 - Spec `info.version` always equals the manifest version. Mock URLs and
