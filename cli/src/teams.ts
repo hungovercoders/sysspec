@@ -73,6 +73,10 @@ export function readTeams(specsDir: string): Teams {
           );
         }
         if (!text(contact?.address)) problems.push(`${where}: team '${name}' contacts[${j}] needs an address`);
+        // Where the address opens: a Slack channel name is not a link on its own.
+        if (contact?.url !== undefined && !URL_RE.test(String(contact.url))) {
+          problems.push(`${where}: team '${name}' contacts[${j}] url must be an http(s) URL, got ${pyRepr(contact.url)}`);
+        }
       });
     }
     if (team.github !== undefined && (typeof team.github !== "string" || !GITHUB_TEAM_RE.test(team.github))) {
@@ -118,7 +122,7 @@ export interface Team {
   name: string;
   title: string;
   summary: string;
-  contacts: { kind: string; address: string }[];
+  contacts: { kind: string; address: string; url?: string }[];
   links: { title: string; url: string }[];
 }
 
@@ -143,7 +147,11 @@ export function loadTeams(specsDir: string): Team[] {
       summary: line(t.summary),
       contacts: (Array.isArray(t.contacts) ? t.contacts : [])
         .filter((c: Dict) => typeof c?.kind === "string" && c.address != null)
-        .map((c: Dict) => ({ kind: c.kind, address: String(c.address) })),
+        .map((c: Dict) => ({
+          kind: c.kind,
+          address: String(c.address),
+          ...(URL_RE.test(String(c.url ?? "")) ? { url: String(c.url) } : {}),
+        })),
       links: (Array.isArray(t.links) ? t.links : [])
         .filter((l: Dict) => text(l?.title) && URL_RE.test(String(l?.url ?? "")))
         .map((l: Dict) => ({ title: line(l.title), url: String(l.url) })),

@@ -53,6 +53,10 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
 
   const workflows = readFileSync(path.join(target, ".github", "workflows", "ci.yml"), "utf-8");
   expect(workflows).toContain(`@v${ownVersion.split(".")[0]}`);
+  // The scheduled members check runs the same pinned CLI, with its token from a secret.
+  const teams = readFileSync(path.join(target, ".github", "workflows", "teams.yml"), "utf-8");
+  expect(teams).toContain(`npx -y sysspec@${ownVersion} check teams`);
+  expect(teams).toContain("secrets.ORG_MEMBERS_READ_TOKEN");
 
   const asyncapi = readFileSync(
     path.join(target, "specs", "greeter", "contracts", "asyncapi.v1.yaml"),

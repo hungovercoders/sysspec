@@ -1,0 +1,27 @@
+name: teams
+
+# Holds the members specs/teams.yaml declares to the GitHub teams it
+# names. On a schedule, because membership changes on GitHub without a
+# commit here. It passes until a team declares both `members` and
+# `github`; from then on it needs the secret below.
+on:
+  schedule:
+    - cron: '17 6 * * 1-5'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  teams:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y sysspec@__KIT_VERSION__ check teams
+        env:
+          # A token that can read the organisation's teams (organisation
+          # permission Members: read). The default GITHUB_TOKEN cannot.
+          GH_TOKEN: ${{ secrets.ORG_MEMBERS_READ_TOKEN }}

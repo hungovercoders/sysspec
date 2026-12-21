@@ -68,6 +68,7 @@ teams:
     contacts:                    # at least one; any kind you use
       - kind: slack
         address: '#commerce-dev'
+        url: https://acme.slack.com/archives/C0123   # optional: where it opens
       - kind: email
         address: team-commerce@example.com
     links:                       # optional

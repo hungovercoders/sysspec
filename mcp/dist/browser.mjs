@@ -7660,7 +7660,11 @@ async function teamIndex(source) {
       name: raw.name,
       title: typeof raw.title === "string" ? raw.title : raw.name,
       summary: summaryOf(raw.summary),
-      contacts: (Array.isArray(raw.contacts) ? raw.contacts : []).filter((c) => c && typeof c.kind === "string" && c.address != null).map((c) => ({ kind: c.kind, address: String(c.address) })),
+      contacts: (Array.isArray(raw.contacts) ? raw.contacts : []).filter((c) => c && typeof c.kind === "string" && c.address != null).map((c) => ({
+        kind: c.kind,
+        address: String(c.address),
+        ...typeof c.url === "string" && /^https?:\/\//.test(c.url) ? { url: c.url } : {}
+      })),
       links: (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && typeof l.title === "string" && typeof l.url === "string").map((l) => ({ title: l.title, url: l.url }))
     });
   }
