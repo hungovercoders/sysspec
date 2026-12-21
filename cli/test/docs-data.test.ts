@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,4 +136,44 @@ test("a domains file reaches the catalog data: services show the title and link 
   expect(data.system.domains).toContain("Ordering");
   const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
   expect(bundle.domainsYaml).toContain("name: ordering");
+});
+
+test("a client and a service's calls reach the catalog data and the bundle", () => {
+  mkdirSync(path.join(tmp, "specs", "storefront"), { recursive: true });
+  writeFileSync(
+    path.join(tmp, "specs", "storefront", "client.yaml"),
+    [
+      "apiVersion: sysspec/v1",
+      "kind: Client",
+      "name: storefront",
+      "title: Storefront",
+      "type: ui",
+      "owner: team-commerce",
+      "summary: Where customers order.",
+      "calls:",
+      "  - service: orders",
+      "    operation: place_order_v3",
+      "",
+    ].join("\n"),
+  );
+  const manifest = path.join(tmp, "specs", "payments", "service.yaml");
+  writeFileSync(manifest, readFileSync(manifest, "utf-8") + "\ncalls:\n  - service: orders\n    operation: get_order_v3\n");
+  execFileSync(process.execPath, [cliEntry, "docs", "data", "--site-dir", "site"], { cwd: tmp });
+  const data = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs.json"), "utf-8"));
+  expect(data.clients).toHaveLength(1);
+  expect(data.clients[0]).toMatchObject({
+    name: "storefront",
+    title: "Storefront",
+    type: "ui",
+    external: false,
+    owner: "team-commerce",
+    calls: [{ service: "orders", operation: "place_order_v3" }],
+    consumes: [],
+    reads: [],
+  });
+  expect(data.services.find((s: { name: string }) => s.name === "payments").calls).toEqual([
+    { service: "orders", operation: "get_order_v3" },
+  ]);
+  const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
+  expect(bundle.clients).toEqual([{ dir: "storefront", manifestYaml: expect.stringContaining("kind: Client") }]);
 });

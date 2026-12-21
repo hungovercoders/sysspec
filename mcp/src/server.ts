@@ -11,6 +11,8 @@ import {
   getSystem,
   getTeam,
   listServices,
+  listClients,
+  getClient,
   listDomains,
   getDomain,
   listTeams,
@@ -98,6 +100,36 @@ export function createServer(source: SpecSource): McpServer {
       inputSchema: { name: z.string() },
     },
     async ({ name }) => run(() => getService(source, name)),
+  );
+
+  registerTool(
+    "list_clients",
+    {
+      description:
+        "List the clients of the system: what uses its contracts and publishes\n" +
+        "none of its own - a UI, a partner's integration, a report, a job. Each\n" +
+        "has its type, owner, domain and the services it uses; external marks\n" +
+        "one nobody here can change.\n\n" +
+        "Use for 'what is built on this' and 'who outside depends on us'.\n" +
+        "present is false when the suite declares no clients.",
+      inputSchema: {},
+    },
+    async () => run(() => listClients(source)),
+  );
+
+  registerTool(
+    "get_client",
+    {
+      description:
+        "Describe one client: what it is, the team that answers for it, and\n" +
+        "everything it uses - the HTTP operations it calls, the channels it\n" +
+        "consumes and the data contracts it reads - with the teams behind those\n" +
+        "services (talk_to).\n\n" +
+        "Use before building or changing a client: it may use only what it\n" +
+        "declares. name is as list_clients gives it.",
+      inputSchema: { name: z.string() },
+    },
+    async ({ name }) => run(() => getClient(source, name)),
   );
 
   registerTool(

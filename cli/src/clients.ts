@@ -85,6 +85,36 @@ export function clientUse(manifest: Dict): ClientUse {
   };
 }
 
+export interface ClientEntry extends ClientUse {
+  name: string;
+  title: string;
+  type: string;
+  external: boolean;
+  owner: string;
+  domain: string;
+  summary: string;
+}
+
+/** The declared clients as the catalog shows them. Lenient where the
+ * lint is strict: a half-filled manifest renders with what it has. */
+export function loadClients(specsDir: string): ClientEntry[] {
+  const line = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+  return clientDirs(specsDir).map((dir) => {
+    const m = readYaml(path.join(dir, CLIENT_FILE));
+    const name = path.basename(dir);
+    return {
+      name,
+      title: line(m.title) || name,
+      type: line(m.type),
+      external: m.external === true,
+      owner: line(m.owner),
+      domain: line(m.domain),
+      summary: line(m.summary),
+      ...clientUse(m),
+    };
+  });
+}
+
 /** The services a client depends on, by directory name. */
 export function clientServices(manifest: Dict, producedBy: Map<string, Set<string>>): Set<string> {
   const use = clientUse(manifest);

@@ -54,4 +54,7 @@ export interface SpecSource {
   loadTeams(): Promise<Record<string, unknown> | null>;
   /** The parsed suite-level `domains.yaml`, or null when there is none. */
   loadDomains(): Promise<Record<string, unknown> | null>;
+  /** The parsed `client.yaml` of every client directory, in sorted
+   * order, each with `name` falling back to its directory. */
+  loadClients(): Promise<Record<string, unknown>[]>;
 }

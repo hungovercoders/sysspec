@@ -1,6 +1,6 @@
 ---
 title: MCP server (sysspec-mcp)
-description: Sixteen read-only tools over any spec tree, stdio locally and streamable HTTP behind a URL.
+description: Eighteen read-only tools over any spec tree, stdio locally and streamable HTTP behind a URL.
 ---
 
 import { DEMO_MCP_URL } from '../../lib/links';
@@ -37,6 +37,8 @@ down are written from the server's own tool definitions.
 | `get_system()` | Describe the system these specs specify: its name, title, business domain, event namespace (org), summary and hosted MCP endpoint. |
 | `list_services()` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
 | `get_service(name)` | Describe one service: its artifact index, event dependencies, service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
+| `list_clients()` | List the clients of the system: what uses its contracts and publishes none of its own - a UI, a partner's integration, a report, a job. Each has its type, owner, domain and the services it uses; external marks one nobody here can change. |
+| `get_client(name)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to). |
 | `list_domains()` | List the business domains the system is divided into: each domain's title, the business problem it is (summary), the team that owns it and the services in it. |
 | `get_domain(name)` | Describe one business domain: the problem it is, the team that owns it and how that team is reached, the services in it (each with its own owner, which may be another team), the channels those produce and consume, and the other domains on the far end of them (consumed_by_domains read what this domain publishes; depends_on_domains publish what it reads). |
 | `list_teams()` | List the teams that own the system's services: each team's title, how it is reached (contacts: slack, email, ...) and the services it owns. |
@@ -105,6 +107,30 @@ Returns an index only, not file contents. Then fetch narrowly:
 get_message_schema for one payload, get_acceptance_criteria with
 names_only/scenario/path filters, or get_artifact with section=,
 before pulling any whole file.
+```
+
+### list_clients
+
+```text
+List the clients of the system: what uses its contracts and publishes
+none of its own - a UI, a partner's integration, a report, a job. Each
+has its type, owner, domain and the services it uses; external marks
+one nobody here can change.
+
+Use for 'what is built on this' and 'who outside depends on us'.
+present is false when the suite declares no clients.
+```
+
+### get_client
+
+```text
+Describe one client: what it is, the team that answers for it, and
+everything it uses - the HTTP operations it calls, the channels it
+consumes and the data contracts it reads - with the teams behind those
+services (talk_to).
+
+Use before building or changing a client: it may use only what it
+declares. name is as list_clients gives it.
 ```
 
 ### list_domains

@@ -169,6 +169,8 @@ export interface Service {
   domain_name?: string;
   owner: string;
   summary: string;
+  /** The HTTP operations it uses of other services. */
+  calls?: { service: string; operation: string }[];
   implementation_repo: string | null;
   artifacts: Artifact[];
   produces: string[];
@@ -206,6 +208,31 @@ export const system = (data as { system?: System }).system ?? {
 };
 
 export const services = data.services as Service[];
+
+/** Something that uses the system and publishes nothing: a UI, a
+ * partner's integration, a report, a job (specs/<name>/client.yaml). */
+export interface Client {
+  name: string;
+  title: string;
+  type: string;
+  external: boolean;
+  owner: string;
+  domain: string;
+  domain_name?: string;
+  summary: string;
+  calls: { service: string; operation: string }[];
+  consumes: string[];
+  reads: { service: string; path: string }[];
+}
+
+export const clients = ((data as { clients?: Client[] }).clients ?? []) as Client[];
+export const clientHref = (name: string) => withBase(`/clients/${name}/`);
+export const CLIENT_TYPES: Record<string, string> = {
+  ui: 'User interface',
+  partner: 'Partner integration',
+  report: 'Report',
+  job: 'Job',
+};
 
 /** A domain the suite declares in specs/domains.yaml: a business problem
  * area, the team that owns it and the services in it. */
@@ -568,11 +595,48 @@ export const graphChannels = allChannels.map((c) => ({
   messages: c.messages.map((m) => m.name),
 }));
 
+/** The declared clients, as the graph draws them: one node each, an
+ * arrow to every service it uses. */
+export const graphClients = clients.map((c) => ({
+  name: c.name,
+  title: c.title,
+  type: CLIENT_TYPES[c.type] ?? c.type,
+  external: c.external,
+  owner: c.owner,
+  summary: c.summary,
+  uses: [...new Set([...c.calls.map((x) => x.service), ...c.reads.map((x) => x.service)])].map((service) => ({
+    service,
+    operations: c.calls.filter((x) => x.service === service).map((x) => x.operation),
+    reads: c.reads.filter((x) => x.service === service).map((x) => x.path),
+  })),
+  consumes: c.consumes,
+}));
+
+/** One service calling another's HTTP operations: caller, callee, which. */
+export const graphCalls = services.flatMap((s) =>
+  [...new Set((s.calls ?? []).map((c) => c.service))].map((to) => ({
+    from: s.name,
+    to,
+    operations: (s.calls ?? []).filter((c) => c.service === to).map((c) => c.operation),
+  })),
+);
+
 /** The graph as rows: every arrow it draws, for a reader who cannot use
  * the drawing. */
 export const graphRows: { from: string; carries: string; to: string; kind: string }[] = [
-  ...services.flatMap((s) =>
-    s.operations.map((o) => ({ from: 'Clients', carries: `${o.method} ${o.path} (${o.op_id})`, to: s.title, kind: 'HTTP' })),
+  // With declared clients the rows name them; without, "Clients" stands
+  // for whoever calls.
+  ...(clients.length
+    ? clients.flatMap((c) => [
+        ...c.calls.map((x) => ({ from: c.title, carries: x.operation, to: serviceByName[x.service]?.title ?? x.service, kind: 'HTTP' })),
+        ...c.reads.map((x) => ({ from: serviceByName[x.service]?.title ?? x.service, carries: x.path, to: c.title, kind: 'Data product' })),
+        ...c.consumes.map((a) => ({ from: channelProducers[a]?.title ?? 'nobody', carries: a, to: c.title, kind: 'Event' })),
+      ])
+    : services.flatMap((s) =>
+        s.operations.map((o) => ({ from: 'Clients', carries: `${o.method} ${o.path} (${o.op_id})`, to: s.title, kind: 'HTTP' })),
+      )),
+  ...graphCalls.flatMap((c) =>
+    c.operations.map((op) => ({ from: serviceByName[c.from]?.title ?? c.from, carries: op, to: serviceByName[c.to]?.title ?? c.to, kind: 'HTTP' })),
   ),
   ...edges.map((e) => ({
     from: services.find((s) => s.name === e.from)?.title ?? e.from,

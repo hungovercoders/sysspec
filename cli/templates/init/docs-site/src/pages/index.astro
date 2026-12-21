@@ -3,7 +3,9 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import SystemGraph from '../components/SystemGraph';
 import GraphLegend from '../components/GraphLegend.astro';
 import GraphTable from '../components/GraphTable.astro';
-import { allReleases, services, edges, graphChannels, graphRows, graphServices, system, unconsumed, withBase } from '../lib/specs';
+import { allReleases, services, edges, graphChannels, graphRows, graphCalls,
+  graphClients,
+  graphServices, system, unconsumed, withBase } from '../lib/specs';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -151,6 +153,8 @@ const headings = [
   <div class="sc-graph"><SystemGraph
     client:only="react"
     services={graphServices}
+        clients={graphClients}
+        calls={graphCalls}
     channels={graphChannels}
     edges={edges}
     unconsumed={unconsumed}

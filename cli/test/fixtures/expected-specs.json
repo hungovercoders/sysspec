@@ -12,6 +12,7 @@
   },
   "domains": [],
   "teams": [],
+  "clients": [],
   "services": [
     {
       "name": "orders",
@@ -722,6 +723,7 @@
       "consumes": [
         "payments.settled.v2"
       ],
+      "calls": [],
       "operations": [
         {
           "op_id": "place_order_v3",
@@ -1813,6 +1815,7 @@
       "consumes": [
         "orders.placed.v2"
       ],
+      "calls": [],
       "operations": [],
       "data_products": [
         {

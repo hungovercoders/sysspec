@@ -19,6 +19,8 @@ import {
   getSystem,
   getTeam,
   listServices,
+  listClients,
+  getClient,
   listDomains,
   getDomain,
   listTeams,
@@ -481,6 +483,59 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     ).rejects.toThrow(/not valid JSON/);
   });
 
+  // -- clients --------------------------------------------------------------
+
+  test("list_clients_names_what_uses_the_system", async () => {
+    const out: any = await listClients(source);
+    expect(out.present).toBe(true);
+    expect(out.clients).toEqual([
+      {
+        name: "storefront",
+        title: "Storefront",
+        type: "ui",
+        owner: "team-commerce",
+        domain: "commerce",
+        summary: "The web shop where customers place an order and look it up afterwards.",
+        uses: ["orders"],
+      },
+    ]);
+  });
+
+  test("get_client_lists_everything_it_uses_and_who_is_behind_it", async () => {
+    const out: any = await getClient(source, "storefront");
+    expect(out.calls).toEqual([
+      { service: "orders", operation: "place_order_v5" },
+      { service: "orders", operation: "get_order_v5" },
+    ]);
+    expect(out.depends_on).toEqual(["orders"]);
+    expect(out.team.name).toBe("team-commerce");
+    expect(out.talk_to.map((t: any) => [t.service, t.team])).toEqual([["orders", "team-commerce"]]);
+    await expect(getClient(source, "nope")).rejects.toThrow(/No client 'nope'. Clients: \['storefront'\]/);
+  });
+
+  test("a_change_to_an_operation_reaches_the_clients_that_call_it", async () => {
+    const out: any = await impact(source, { service: "orders", operation: "place_order_v5" });
+    expect(out.called_by).toEqual([]);
+    expect(out.called_by_clients).toEqual(["storefront"]);
+    expect(out.talk_to).toEqual([
+      {
+        client: "storefront",
+        team: "team-commerce",
+        title: "Commerce",
+        contacts: [{ kind: "email", address: "team-commerce@hungovercoders.com" }],
+      },
+    ]);
+    const op: any = await getOperation(source, { service: "orders", operation_id: "get_order_v5" });
+    expect(op.called_by_clients).toEqual(["storefront"]);
+  });
+
+  test("a_service_team_and_domain_each_name_their_clients", async () => {
+    expect(((await getService(source, "orders")) as any).clients).toEqual(["storefront"]);
+    expect(((await getService(source, "payments")) as any).clients).toBeUndefined();
+    expect(((await getTeam(source, "team-commerce")) as any).clients).toEqual(["storefront"]);
+    expect(((await getDomain(source, "commerce")) as any).clients).toEqual(["storefront"]);
+  });
+
   // -- domains --------------------------------------------------------------
 
   test("list_domains_names_each_domain_its_owner_and_its_services", async () => {
@@ -670,5 +725,68 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     const names = out.map((s: any) => s.name);
     expect(names).toContain("orders");
     expect(names).toContain("payments");
+  });
+});
+
+// A suite built in memory: a service that calls another, and clients on
+// every kind of edge - what the demo does not show.
+describe("calls and clients across every edge", () => {
+  const manifest = (name: string, extra: string) =>
+    `apiVersion: sysspec/v1\nkind: Service\nname: ${name}\ntitle: ${name}\nversion: 1.0.0\nowner: team-${name}\n${extra}`;
+  const openapi =
+    "openapi: 3.1.0\ninfo: {title: a, version: 1.0.0}\npaths:\n  /v1/things:\n    get:\n      operationId: list_things_v1\n      responses: {'200': {description: ok}}\n";
+  const source = new BundledSpecSource({
+    services: [
+      {
+        dir: "a",
+        manifestYaml: manifest(
+          "a",
+          "artifacts:\n  - {kind: openapi, path: contracts/openapi.v1.yaml, version: 1.0.0}\nproduces: [a.changed.v1]\n",
+        ),
+        files: { "contracts/openapi.v1.yaml": openapi },
+      },
+      { dir: "b", manifestYaml: manifest("b", "calls:\n  - {service: a, operation: list_things_v1}\n"), files: {} },
+    ],
+    teamsYaml:
+      "kind: Teams\nteams:\n  - {name: team-a, title: A, contacts: [{kind: email, address: a@example.com}]}\n" +
+      "  - {name: team-b, title: B, contacts: [{kind: email, address: b@example.com}]}\n" +
+      "  - {name: team-partners, title: Partners, contacts: [{kind: slack, address: '#partners'}]}\n",
+    clients: [
+      {
+        dir: "acme",
+        manifestYaml:
+          "kind: Client\ntitle: Acme\ntype: partner\nexternal: true\nowner: team-partners\n" +
+          "calls:\n  - {service: a, operation: list_things_v1}\nconsumes: [a.changed.v1]\n",
+      },
+    ],
+  } as SpecsBundle);
+
+  test("an operation names the services and clients that call it, and who to talk to", async () => {
+    const out: any = await impact(source, { service: "a", operation: "list_things_v1" });
+    expect(out.called_by).toEqual(["b"]);
+    expect(out.called_by_clients).toEqual(["acme"]);
+    expect(out.talk_to.map((t: any) => [t.service ?? t.client, t.team, t.external])).toEqual([
+      ["b", "team-b", undefined],
+      ["acme", "team-partners", true],
+    ]);
+  });
+
+  test("a service says what it calls and who calls it; a channel names its clients", async () => {
+    expect(((await getService(source, "b")) as any).calls).toEqual([{ service: "a", operation: "list_things_v1" }]);
+    const a: any = await getService(source, "a");
+    expect(a.called_by).toEqual(["b"]);
+    expect(a.clients).toEqual(["acme"]);
+    const trace: any = await traceChannel(source, "a.changed.v1");
+    expect(trace.consumed_by_clients).toEqual(["acme"]);
+    expect(trace.talk_to.map((t: any) => t.client ?? t.service)).toEqual(["a", "acme"]);
+    const client: any = await getClient(source, "acme");
+    expect(client.external).toBe(true);
+    expect(client.consumes).toEqual([{ address: "a.changed.v1", produced_by: "a" }]);
+  });
+
+  test("a suite with no clients says so", async () => {
+    const out: any = await listClients(new BundledSpecSource({ services: [] } as SpecsBundle));
+    expect(out.present).toBe(false);
+    expect(out.note).toMatch(/declares no clients/);
   });
 });

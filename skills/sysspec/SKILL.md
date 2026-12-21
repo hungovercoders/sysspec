@@ -40,7 +40,13 @@ Every `get_artifact` response tells you which class it is. Believe it.
    report a change that reaches someone else. When it declares its
    domains it gives `in_domain` too; `list_domains()` and
    `get_domain(name)` answer "what business areas are there, who owns
-   each and what is inside".
+   each and what is inside". `called_by` and `clients` name what uses
+   the service beyond its channels: `list_clients()` and
+   `get_client(name)` describe the UIs, partner integrations, reports and
+   jobs built on the system, and `impact` on an operation returns
+   `called_by` and `called_by_clients`. A client marked `external` is one
+   nobody here can change: a breaking change to what it uses needs a new
+   major beside the old.
 3. Then fetch narrowly:
    - `get_message_schema(service)`, with no message argument, to list
      message and schema names; `get_message_schema(service, message)` for

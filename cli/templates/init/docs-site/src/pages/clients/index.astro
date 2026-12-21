@@ -1,0 +1,55 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { CLIENT_TYPES, clientHref, clients, serviceByName, system, teamByName, teamHref, withBase } from '../../lib/specs';
+
+const sorted = [...clients].sort((a, b) => a.title.localeCompare(b.title));
+const used = (c: (typeof clients)[number]) => [...new Set([...c.calls.map((x) => x.service), ...c.reads.map((x) => x.service)])];
+---
+<StarlightPage
+  frontmatter={{
+    title: 'Clients',
+    description: `What is built on ${system.title}: the UIs, partner integrations, reports and jobs that use its contracts.`,
+  }}
+>
+  <p>
+    A client uses the system's contracts and publishes none of its own.
+    Nothing depends on it, so it has no version; what it depends on is
+    listed here, so a contract change can say who it reaches.
+  </p>
+  {sorted.length === 0 && (
+    <p>
+      This suite declares no clients. Add a <code>specs/&lt;name&gt;/client.yaml</code> for
+      each UI, partner integration, report or job that uses these services.
+    </p>
+  )}
+  {sorted.length > 0 && (
+    <div class="sc-table-wrap"><table class="sc-table">
+      <thead>
+        <tr><th>Client</th><th>What it is</th><th>Owned by</th><th>Uses</th></tr>
+      </thead>
+      <tbody>
+        {sorted.map((c) => (
+          <tr>
+            <td>
+              <a href={clientHref(c.name)}>{c.title}</a>
+              {c.summary && <div class="sc-opt">{c.summary}</div>}
+            </td>
+            <td>
+              {CLIENT_TYPES[c.type] ?? c.type}
+              {c.external && <> <span class="sc-chip" title="Nobody here can change it">external</span></>}
+            </td>
+            <td>{teamByName[c.owner] ? <a href={teamHref(c.owner)}>{teamByName[c.owner].title}</a> : <code>{c.owner}</code>}</td>
+            <td>
+              {used(c).map((n, i) => (
+                <>
+                  {i > 0 && ', '}
+                  <a href={withBase(`/services/${n}/`)}>{serviceByName[n]?.title ?? n}</a>
+                </>
+              ))}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )}
+</StarlightPage>
