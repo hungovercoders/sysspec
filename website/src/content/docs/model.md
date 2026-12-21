@@ -185,6 +185,9 @@ move with it.
 
 A journey says what the client does with the operations; what each
 operation promises stays in its service's feature files. The client's
+catalog lists a client's journeys on its page; `get_client` gives them
+by scenario (and one in full with `journey=`), and `impact` on an HTTP
+operation names the journeys that take it. The client's
 own repository runs its journeys against the pinned mocks: name the
 client when pinning (`sysspec pin <service> --client <name>`) and
 `sysspec fetch` brings `specs/<name>/` with the service's contracts.

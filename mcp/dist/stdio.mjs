@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.10.1",
+  version: "1.11.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -30331,6 +30331,19 @@ async function talkTo(source, names, clientNames = []) {
   }
   return out;
 }
+function journeysOf(raw) {
+  const files = raw.journey_files ?? {};
+  return (Array.isArray(raw.journeys) ? raw.journeys : []).filter((j) => j && str(j.path)).map((j) => {
+    const text = typeof files[j.path] === "string" ? files[j.path] : null;
+    return {
+      path: j.path,
+      version: j.version != null ? String(j.version) : null,
+      summary: summaryOf(j.summary),
+      text,
+      scenarios: text === null ? [] : splitGherkin(text).scenarios.map((s) => ({ name: s.name, operations: s.operations }))
+    };
+  });
+}
 var str = (v) => typeof v === "string" && v.trim() !== "";
 function callsOf(manifest) {
   return (Array.isArray(manifest.calls) ? manifest.calls : []).filter((c) => c && str(c.service) && str(c.operation)).map((c) => ({ service: c.service, operation: c.operation }));
@@ -30349,8 +30362,20 @@ async function clientIndex(source) {
       summary: summaryOf(raw.summary),
       calls: callsOf(raw),
       consumes: (Array.isArray(raw.consumes) ? raw.consumes : []).filter(str),
-      reads: (Array.isArray(raw.reads) ? raw.reads : []).filter((r) => r && str(r.service) && str(r.path)).map((r) => ({ service: r.service, path: r.path }))
+      reads: (Array.isArray(raw.reads) ? raw.reads : []).filter((r) => r && str(r.service) && str(r.path)).map((r) => ({ service: r.service, path: r.path })),
+      journeys: journeysOf(raw)
     });
+  }
+  return out;
+}
+async function journeysTaking(source, service2, operation) {
+  const out = [];
+  for (const client of (await clientIndex(source)).values()) {
+    if (!client.calls.some((c) => c.service === service2 && c.operation === operation)) continue;
+    for (const j of client.journeys) {
+      const scenarios = j.scenarios.filter((s) => s.operations.includes(operation)).map((s) => s.name);
+      if (scenarios.length) out.push({ client: client.name, path: j.path, scenarios });
+    }
   }
   return out;
 }
@@ -30397,11 +30422,30 @@ async function listClients(source) {
     }
   };
 }
-async function getClient(source, name) {
+async function getClient(source, name, journey = null) {
   const clients = await clientIndex(source);
   const client = clients.get(name);
   if (!client) {
     throw new Error(`No client ${pyRepr(name)}. Clients: ${pyList(pySorted([...clients.keys()]))}`);
+  }
+  if (journey !== null) {
+    const found = client.journeys.find((j) => j.path === journey);
+    if (!found || found.text === null) {
+      throw new Error(
+        `No journey ${pyRepr(journey)} on ${pyRepr(name)}. Journeys: ${pyList(client.journeys.map((j) => j.path))}`
+      );
+    }
+    return {
+      client: client.name,
+      path: found.path,
+      version: found.version,
+      gated: true,
+      authority: "requirement of record",
+      summary: found.summary,
+      scenarios: found.scenarios,
+      gherkin: found.text,
+      note: "A journey is what this client's users do, across the services it calls. It is gated: changing it is a versioned change in the spec repo. What each operation promises is in its service's feature files (get_acceptance_criteria)."
+    };
   }
   const team = reach(await teamIndex(source), client.owner);
   const services = [...(await source.loadServices()).values()];
@@ -30428,6 +30472,15 @@ async function getClient(source, name) {
     calls: client.calls,
     consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
     reads: client.reads,
+    // Its journeys, by scenario; get_client(name, journey=path) gives one in full.
+    ...client.journeys.length ? {
+      journeys: client.journeys.map((j) => ({
+        path: j.path,
+        version: j.version,
+        summary: j.summary,
+        scenarios: j.scenarios
+      }))
+    } : {},
     depends_on: dependsOn,
     // The teams behind what it uses: who it hears from when a contract changes.
     ...talk.length ? { talk_to: talk } : {},
@@ -31183,6 +31236,8 @@ async function operationImpact(source, svc, operation) {
               // Who says it calls this: services (calls in service.yaml) and clients.
               called_by: callers.services,
               called_by_clients: callers.clients,
+              // The client journeys that take it: behaviour beyond this service that a change reaches.
+              journeys: await journeysTaking(source, svc.name, operation),
               ...talk.length ? { talk_to: talk } : {}
             };
           }
@@ -31541,10 +31596,10 @@ function createServer(source) {
   registerTool(
     "get_client",
     {
-      description: "Describe one client: what it is, the team that answers for it, and\neverything it uses - the HTTP operations it calls, the channels it\nconsumes and the data contracts it reads - with the teams behind those\nservices (talk_to).\n\nUse before building or changing a client: it may use only what it\ndeclares. name is as list_clients gives it.",
-      inputSchema: { name: external_exports.string() }
+      description: "Describe one client: what it is, the team that answers for it, and\neverything it uses - the HTTP operations it calls, the channels it\nconsumes and the data contracts it reads - with the teams behind those\nservices (talk_to) - and its journeys: the gated feature files that say\nwhat its users do across those services, by scenario.\n\nUse before building or changing a client: it may use only what it\ndeclares. name is as list_clients gives it. Pass journey (a path from\njourneys) for that journey's Gherkin in full.",
+      inputSchema: { name: external_exports.string(), journey: external_exports.string().optional() }
     },
-    async ({ name }) => run(() => getClient(source, name))
+    async ({ name, journey }) => run(() => getClient(source, name, journey ?? null))
   );
   registerTool(
     "list_domains",
@@ -31684,7 +31739,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "impact",
     {
-      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the stream;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, and exactly the scenarios tagged @operation:<it>;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it.\n\nUse before changing a contract: what is listed is what you break.",
+      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the stream;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, exactly the scenarios tagged @operation:<it>, and for an\n  HTTP operation the client journeys that take it (journeys);\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it.\n\nUse before changing a contract: what is listed is what you break.",
       inputSchema: {
         service: external_exports.string(),
         message: external_exports.string().nullable().optional(),
@@ -33879,7 +33934,18 @@ var FsSpecSource = class {
       } catch {
         continue;
       }
-      if (doc && typeof doc === "object") out.push({ name: dir, ...doc });
+      if (!doc || typeof doc !== "object") continue;
+      const files = {};
+      const journeys = doc.journeys;
+      for (const j of Array.isArray(journeys) ? journeys : []) {
+        const rel = j && typeof j === "object" ? j.path : null;
+        if (typeof rel !== "string" || !/^features\/[^/]+\.feature$/.test(rel)) continue;
+        try {
+          files[rel] = await fs.readFile(path.join(root, dir, rel), "utf-8");
+        } catch {
+        }
+      }
+      out.push({ name: dir, ...doc, journey_files: files });
     }
     return out;
   }

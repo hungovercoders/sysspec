@@ -17,8 +17,9 @@ export interface SpecsBundle {
   teamsYaml?: string | null;
   /** Raw text of the suite's domains.yaml; absent in older bundles. */
   domainsYaml?: string | null;
-  /** Each client directory's client.yaml; absent in older bundles. */
-  clients?: { dir: string; manifestYaml: string }[];
+  /** Each client directory's client.yaml, and its journeys' feature
+   * files by path; absent in older bundles. */
+  clients?: { dir: string; manifestYaml: string; files?: Record<string, string> }[];
 }
 
 export class BundledSpecSource implements SpecSource {
@@ -44,7 +45,9 @@ export class BundledSpecSource implements SpecSource {
       : null;
     this.clients = (bundle.clients ?? []).flatMap((c) => {
       const doc = parse(c.manifestYaml);
-      return doc && typeof doc === "object" ? [{ name: c.dir, ...(doc as Record<string, unknown>) }] : [];
+      return doc && typeof doc === "object"
+        ? [{ name: c.dir, ...(doc as Record<string, unknown>), journey_files: c.files ?? {} }]
+        : [];
     });
     this.domains = bundle.domainsYaml
       ? ((parse(bundle.domainsYaml) ?? null) as Record<string, unknown> | null)

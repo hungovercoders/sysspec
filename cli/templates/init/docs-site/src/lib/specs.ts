@@ -223,6 +223,13 @@ export interface Client {
   calls: { service: string; operation: string }[];
   consumes: string[];
   reads: { service: string; path: string }[];
+  /** What its users do across the services it calls: gated feature files. */
+  journeys?: {
+    path: string;
+    version: string | null;
+    summary: string;
+    scenarios: { name: string; operations: string[] }[];
+  }[];
 }
 
 export const clients = ((data as { clients?: Client[] }).clients ?? []) as Client[];

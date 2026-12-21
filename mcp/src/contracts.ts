@@ -13,6 +13,7 @@ import {
   artifactMeta,
   artifacts,
   callersOf,
+  journeysTaking,
   clientsConsuming,
   DEFAULT_MAX_BYTES,
   lifecycle,
@@ -312,6 +313,8 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
               // Who says it calls this: services (calls in service.yaml) and clients.
               called_by: callers.services,
               called_by_clients: callers.clients,
+              // The client journeys that take it: behaviour beyond this service that a change reaches.
+              journeys: await journeysTaking(source, svc.name, operation),
               ...(talk.length ? { talk_to: talk } : {}),
             };
           }

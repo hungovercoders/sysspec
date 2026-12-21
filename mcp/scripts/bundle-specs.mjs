@@ -66,7 +66,17 @@ try {
 const clients = [];
 for (const entry of (await fs.readdir(specsDir, { withFileTypes: true })).filter((e) => e.isDirectory()).sort((a, b) => (a.name < b.name ? -1 : 1))) {
   try {
-    clients.push({ dir: entry.name, manifestYaml: await fs.readFile(path.join(specsDir, entry.name, "client.yaml"), "utf-8") });
+    const manifestYaml = await fs.readFile(path.join(specsDir, entry.name, "client.yaml"), "utf-8");
+    // Its journeys: the feature files under its features/.
+    const files = {};
+    try {
+      for (const f of (await fs.readdir(path.join(specsDir, entry.name, "features"))).filter((f) => f.endsWith(".feature")).sort()) {
+        files[`features/${f}`] = await fs.readFile(path.join(specsDir, entry.name, "features", f), "utf-8");
+      }
+    } catch {
+      // No journeys.
+    }
+    clients.push({ dir: entry.name, manifestYaml, files });
   } catch {
     // Not a client.
   }

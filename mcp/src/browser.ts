@@ -74,7 +74,7 @@ export function createTools(bundle: SpecsBundle): {
     list_services: () => listServices(source),
     get_service: (a) => getService(source, a.name),
     list_clients: () => listClients(source),
-    get_client: (a) => getClient(source, a.name),
+    get_client: (a) => getClient(source, a.name, a.journey ?? null),
     list_domains: () => listDomains(source),
     get_domain: (a) => getDomain(source, a.name),
     list_teams: () => listTeams(source),

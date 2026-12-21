@@ -295,6 +295,34 @@ export interface Client {
   calls: Call[];
   consumes: string[];
   reads: { service: string; path: string }[];
+  journeys: Journey[];
+}
+
+/** A client's journey: a feature file of its own, crossing the services
+ * it calls. */
+export interface Journey {
+  path: string;
+  version: string | null;
+  summary: string;
+  /** The feature file; null when the manifest lists one that is not there. */
+  text: string | null;
+  scenarios: { name: string; operations: string[] }[];
+}
+
+function journeysOf(raw: Record<string, any>): Journey[] {
+  const files = (raw.journey_files ?? {}) as Record<string, string>;
+  return (Array.isArray(raw.journeys) ? raw.journeys : [])
+    .filter((j: any) => j && str(j.path))
+    .map((j: any) => {
+      const text = typeof files[j.path] === "string" ? files[j.path] : null;
+      return {
+        path: j.path,
+        version: j.version != null ? String(j.version) : null,
+        summary: summaryOf(j.summary),
+        text,
+        scenarios: text === null ? [] : splitGherkin(text).scenarios.map((s) => ({ name: s.name, operations: s.operations })),
+      };
+    });
 }
 
 const str = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
@@ -324,7 +352,26 @@ export async function clientIndex(source: SpecSource): Promise<Map<string, Clien
       reads: (Array.isArray(raw.reads) ? raw.reads : [])
         .filter((r: any) => r && str(r.service) && str(r.path))
         .map((r: any) => ({ service: r.service, path: r.path })),
+      journeys: journeysOf(raw),
     });
+  }
+  return out;
+}
+
+/** The journeys that take an operation: scenarios tagged with it, in
+ * clients that say they call it on that service. */
+export async function journeysTaking(
+  source: SpecSource,
+  service: string,
+  operation: string,
+): Promise<{ client: string; path: string; scenarios: string[] }[]> {
+  const out: { client: string; path: string; scenarios: string[] }[] = [];
+  for (const client of (await clientIndex(source)).values()) {
+    if (!client.calls.some((c) => c.service === service && c.operation === operation)) continue;
+    for (const j of client.journeys) {
+      const scenarios = j.scenarios.filter((s) => s.operations.includes(operation)).map((s) => s.name);
+      if (scenarios.length) out.push({ client: client.name, path: j.path, scenarios });
+    }
   }
   return out;
 }
@@ -398,11 +445,33 @@ export async function listClients(source: SpecSource): Promise<object> {
   };
 }
 
-export async function getClient(source: SpecSource, name: string): Promise<object> {
+export async function getClient(source: SpecSource, name: string, journey: string | null = null): Promise<object> {
   const clients = await clientIndex(source);
   const client = clients.get(name);
   if (!client) {
     throw new Error(`No client ${pyRepr(name)}. Clients: ${pyList(pySorted([...clients.keys()]))}`);
+  }
+  if (journey !== null) {
+    const found = client.journeys.find((j) => j.path === journey);
+    if (!found || found.text === null) {
+      throw new Error(
+        `No journey ${pyRepr(journey)} on ${pyRepr(name)}. Journeys: ${pyList(client.journeys.map((j) => j.path))}`,
+      );
+    }
+    return {
+      client: client.name,
+      path: found.path,
+      version: found.version,
+      gated: true,
+      authority: "requirement of record",
+      summary: found.summary,
+      scenarios: found.scenarios,
+      gherkin: found.text,
+      note:
+        "A journey is what this client's users do, across the services it calls. It is gated: " +
+        "changing it is a versioned change in the spec repo. What each operation promises is in " +
+        "its service's feature files (get_acceptance_criteria).",
+    };
   }
   const team = reach(await teamIndex(source), client.owner);
   const services = [...(await source.loadServices()).values()];
@@ -429,6 +498,17 @@ export async function getClient(source: SpecSource, name: string): Promise<objec
     calls: client.calls,
     consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
     reads: client.reads,
+    // Its journeys, by scenario; get_client(name, journey=path) gives one in full.
+    ...(client.journeys.length
+      ? {
+          journeys: client.journeys.map((j) => ({
+            path: j.path,
+            version: j.version,
+            summary: j.summary,
+            scenarios: j.scenarios,
+          })),
+        }
+      : {}),
     depends_on: dependsOn,
     // The teams behind what it uses: who it hears from when a contract changes.
     ...(talk.length ? { talk_to: talk } : {}),

@@ -94,6 +94,8 @@ export function clientUse(manifest: Dict): ClientUse {
 }
 
 export interface ClientEntry extends ClientUse {
+  /** Its journeys, by scenario, as the catalog lists them. */
+  journeys: { path: string; version: string | null; summary: string; scenarios: { name: string; operations: string[] }[] }[];
   name: string;
   title: string;
   type: string;
@@ -119,6 +121,17 @@ export function loadClients(specsDir: string): ClientEntry[] {
       domain: line(m.domain),
       summary: line(m.summary),
       ...clientUse(m),
+      journeys: (journeyList(m.journeys) ?? []).map((j) => {
+        const file = path.join(dir, j.path);
+        return {
+          ...j,
+          scenarios: isFile(file)
+            ? [...scenarios(readFileSync(file, "utf-8"))]
+                .filter(([scenario]) => scenario !== "Background")
+                .map(([scenario, body]) => ({ name: scenario, operations: body.operations }))
+            : [],
+        };
+      }),
     };
   });
 }

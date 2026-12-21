@@ -8032,7 +8032,14 @@ function loadClients(specsDir) {
       owner: line(m.owner),
       domain: line(m.domain),
       summary: line(m.summary),
-      ...clientUse(m)
+      ...clientUse(m),
+      journeys: (journeyList(m.journeys) ?? []).map((j) => {
+        const file = path4.join(dir, j.path);
+        return {
+          ...j,
+          scenarios: isFile(file) ? [...scenarios(readFileSync4(file, "utf-8"))].filter(([scenario]) => scenario !== "Background").map(([scenario, body]) => ({ name: scenario, operations: body.operations })) : []
+        };
+      })
     };
   });
 }
@@ -20497,7 +20504,10 @@ function specsBundle(manifests, specsDir) {
     domainsYaml: text4(path10.join(specsDir, "domains.yaml")),
     clients: clientDirs(specsDir).map((d) => ({
       dir: path10.basename(d),
-      manifestYaml: text4(path10.join(d, CLIENT_FILE)) ?? ""
+      manifestYaml: text4(path10.join(d, CLIENT_FILE)) ?? "",
+      files: Object.fromEntries(
+        (journeyList(readYaml2(path10.join(d, CLIENT_FILE)).journeys) ?? []).map((j) => [j.path, text4(path10.join(d, j.path))]).filter((e) => e[1] != null)
+      )
     }))
   };
 }

@@ -38,7 +38,7 @@ down are written from the server's own tool definitions.
 | `list_services()` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
 | `get_service(name)` | Describe one service: its artifact index, event dependencies, service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
 | `list_clients()` | List the clients of the system: what uses its contracts and publishes none of its own - a UI, a partner's integration, a report, a job. Each has its type, owner, domain and the services it uses; external marks one nobody here can change. |
-| `get_client(name)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to). |
+| `get_client(name, journey?)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to) - and its journeys: the gated feature files that say what its users do across those services, by scenario. |
 | `list_domains()` | List the business domains the system is divided into: each domain's title, the business problem it is (summary), the team that owns it and the services in it. |
 | `get_domain(name)` | Describe one business domain: the problem it is, the team that owns it and how that team is reached, the services in it (each with its own owner, which may be another team), the channels those produce and consume, and the other domains on the far end of them (consumed_by_domains read what this domain publishes; depends_on_domains publish what it reads). |
 | `list_teams()` | List the teams that own the system's services: each team's title, how it is reached (contacts: slack, email, ...) and the services it owns. |
@@ -50,7 +50,7 @@ down are written from the server's own tool definitions.
 | `search_specs(query, kind?, service?, limit?)` | Search artifact contents (and service manifests) across services. |
 | `get_operation(service, operation_id?, method?, path?, max_bytes?)` | Return one OpenAPI operation with its $refs resolved: parameters (path-level included), request body and every response, inline. |
 | `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
-| `impact(service, message?, column?, operation?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, and exactly the scenarios tagged @operation:&lt;it>; - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it. |
+| `impact(service, message?, column?, operation?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, exactly the scenarios tagged @operation:&lt;it>, and for an HTTP operation the client journeys that take it (journeys); - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it. |
 | `validate_payload(service, message, payload?)` | Validate a JSON payload against a message schema — an AsyncAPI message's payload or, failing that, an OpenAPI component schema — with $refs resolved. |
 
 {/* generated:mcp-tools:end - task site:reference */}
@@ -127,10 +127,12 @@ present is false when the suite declares no clients.
 Describe one client: what it is, the team that answers for it, and
 everything it uses - the HTTP operations it calls, the channels it
 consumes and the data contracts it reads - with the teams behind those
-services (talk_to).
+services (talk_to) - and its journeys: the gated feature files that say
+what its users do across those services, by scenario.
 
 Use before building or changing a client: it may use only what it
-declares. name is as list_clients gives it.
+declares. name is as list_clients gives it. Pass journey (a path from
+journeys) for that journey's Gherkin in full.
 ```
 
 ### list_domains
@@ -295,7 +297,8 @@ Who and what a change would reach. Pass exactly one of:
   with them (scenarios), every scenario in any service naming it or
   its channel (features), and the data contracts that record the stream;
 - operation= an operationId or AsyncAPI operation: where it is
-  declared, and exactly the scenarios tagged @operation:<it>;
+  declared, exactly the scenarios tagged @operation:<it>, and for an
+  HTTP operation the client journeys that take it (journeys);
 - column= '<table>.<column>' in one of the service's data contracts:
   every ODCS relationship pointing at it, and the scenarios naming it.
 
