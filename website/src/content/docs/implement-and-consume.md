@@ -4,7 +4,7 @@ description: Building against a spec suite is its own journey, in its own reposi
 ---
 
 Building against a spec suite happens in its own repository; the spec repo
-stays contracts-only. Install the [plugin](/plugin-and-skills/) so the
+stays contracts-only ([Setting up repositories](/repositories/) says why). Install the [plugin](/plugin-and-skills/) so the
 skills and MCP tools are in your session, then ask for what you want
 ("implement orders", "build a UI against payments") and the matching skill
 drives the loop.
