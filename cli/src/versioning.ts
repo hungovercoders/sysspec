@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
+import { CLIENT_FILE, journeyVersions } from "./clients.js";
 import {
   blob,
   Exit,
@@ -246,10 +247,37 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
     }
   }
 
+  // A client's journeys are gated too. Nothing pins a client, so there
+  // is no surface version to move with them and one may be withdrawn.
+  for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
+    const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
+    const now = journeyVersions(readFileSync(manifestPath, "utf-8"));
+    const before = journeyVersions(blob(mb, manifestPath));
+    for (const [rel, versionNow] of now) {
+      const full = `${clientDir}/${rel}`;
+      const was = (moved.get(full) ?? full).slice(clientDir.length + 1);
+      const versionBefore = before.get(was) ?? null;
+      const fileChanged = changed.has(full);
+      const wrong = notABump(versionNow, versionBefore);
+      if (wrong?.kind === "unordered") {
+        if (fileChanged) console.log(`note: ${full} ${wrong.message}`);
+      } else if (wrong && (wrong.kind !== "same" || fileChanged)) {
+        failures.push(`${full} (journey) ${wrong.message}`);
+        continue;
+      }
+      if (!fileChanged) continue;
+      checked += 1;
+      if (versionBefore === null) console.log(`new journey: ${full} @ ${versionNow}`);
+      else if (versionBefore === versionNow) {
+        failures.push(`${full} (journey) changed but version stayed at ${versionBefore}`);
+      } else console.log(`ok: ${full} ${versionBefore} -> ${versionNow}`);
+    }
+  }
+
   if (failures.length) {
     console.error("\nGated artifact drift:\n  " + failures.join("\n  "));
     console.error(
-      "\nBump the version in service.yaml, or revert. Contracts and " +
+      "\nBump the version in service.yaml (client.yaml for a journey), or revert. Contracts and " +
         "feature files are not edited to match implementations.",
     );
     explain("check-version");

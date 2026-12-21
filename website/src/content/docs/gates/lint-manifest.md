@@ -20,7 +20,10 @@ indexes:
   tag names a real operation
 - every [client](/model/#clients) (`client.yaml`) says what it is and who
   owns it, and every operation it calls, channel it consumes and data
-  contract it reads is one a service declares
+  contract it reads is one a service declares; every
+  [journey](/model/#journeys) under its `features/` is listed with a
+  version, and every scenario in one is tagged with operations the
+  client calls
 - every operation a service says it `calls` on another service is one
   that service's OpenAPI contract defines
 - when the suite has a [`domains.yaml`](/model/#domains), every service's
@@ -65,6 +68,13 @@ A client calls an operation that is not in the contract:
 ```text
 Manifest drift:
   storefront: calls orders operation 'place_order_v4', which its OpenAPI contracts do not define (get_order_v5, place_order_v5)
+```
+
+A client's journey takes an operation the client does not say it calls:
+
+```text
+Manifest drift:
+  storefront: features/buy-and-follow-an-order.feature is tagged @operation:ship_order_v1, which storefront does not list under calls (get_order_v5, place_order_v5)
 ```
 
 A service sits in a domain nobody declared:

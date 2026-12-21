@@ -173,12 +173,16 @@ flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
                         repo the lock already names)
   --lock <file>         default contracts.lock
+  --client <name>       a client of the spec repo: fetch brings its
+                        journeys (specs/<name>/) with the pin, and a
+                        later pin keeps it
   --check               change nothing: fail unless the lock's sha is the
                         commit its tag names`,
   fetch: `usage: sysspec fetch [flags]
 
   Checks out specs/<service> and mocks/ at the pinned commit into
   .contracts/, replacing what is there, with the specs write-protected.
+  A lock that names a client brings specs/<client>/ too: its journeys.
 
 flags:
   --repo <owner/repo>   default: the repo the lock names
@@ -469,7 +473,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       if (sub) throw new Exit("sysspec pin --check: takes no service - it checks the lock as written");
       return contracts.checkPin(args.get("repo"), lock);
     }
-    return contracts.pin(sub, args.get("repo"), lock);
+    return contracts.pin(sub, args.get("repo"), lock, args.get("client"));
   }
   if (command === "fetch") {
     args.only("repo", "lock", "dir");

@@ -480,6 +480,9 @@ flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
                         repo the lock already names)
   --lock <file>         default contracts.lock
+  --client <name>       a client of the spec repo: fetch brings its
+                        journeys (specs/<name>/) with the pin, and a
+                        later pin keeps it
   --check               change nothing: fail unless the lock's sha is the
                         commit its tag names
 ```
@@ -491,6 +494,7 @@ usage: sysspec fetch [flags]
 
   Checks out specs/<service> and mocks/ at the pinned commit into
   .contracts/, replacing what is there, with the specs write-protected.
+  A lock that names a client brings specs/<client>/ too: its journeys.
 
 flags:
   --repo <owner/repo>   default: the repo the lock names

@@ -219,3 +219,22 @@ test("pinning and fetching a deprecated service warn with what its consumers sho
   pin("orders@1.2.0", null, lock);
   expect(logs.join("\n")).not.toMatch(/deprecated/);
 });
+
+test("a lock that names a client fetches its journeys with the pin, and a later pin keeps it", () => {
+  mkdirSync(path.join(repo, "specs/storefront/features"), { recursive: true });
+  writeFileSync(path.join(repo, "specs/storefront/client.yaml"), "kind: Client\nname: storefront\n");
+  writeFileSync(path.join(repo, "specs/storefront/features/buy.feature"), "Feature: buy\n");
+  release("orders/v1.3.0", "with a client");
+  expect(pin("orders", repo, lock, "storefront")).toBe(0);
+  expect(readLock(lock).client).toBe("storefront");
+  const dir = path.join(work, ".contracts");
+  expect(fetch(null, lock, dir)).toBe(0);
+  expect(existsSync(path.join(dir, "specs/storefront/features/buy.feature"))).toBe(true);
+  expect(existsSync(path.join(dir, "specs/payments"))).toBe(false);
+  expect(pin("orders@1.3.0", null, lock)).toBe(0);
+  expect(readFileSync(lock, "utf-8")).toContain("client: storefront\n");
+  expect(() => pin("orders", repo, lock, "Not A Name")).toThrow(/not a client name/);
+  // The release before the client existed has nothing of it to fetch.
+  pin("orders@1.2.0", null, lock);
+  expect(() => fetch(null, lock, dir)).toThrow(/has no specs\/storefront\/client.yaml/);
+});

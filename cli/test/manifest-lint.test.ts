@@ -692,3 +692,66 @@ test("a contact's url, when given, is an http(s) URL", () => {
   );
   expect(runLint(null, specs)).toBe(0);
 });
+
+// --- client journeys ---------------------------------------------------------
+
+const JOURNEYS = `journeys:
+  - path: features/buy.feature
+    version: 1.0.0
+    summary: A customer places an order.
+`;
+const journey = (text: string, name = "buy.feature") => {
+  mkdirSync(path.join(specs, "storefront", "features"), { recursive: true });
+  writeFileSync(path.join(specs, "storefront", "features", name), text);
+};
+const BUY = `Feature: Buying
+  @operation:place_order_v3
+  Scenario: A customer places an order
+    When they place an order
+    Then it is accepted
+`;
+
+test("a client's journey is listed, versioned and tagged with operations it calls", () => {
+  client(CLIENT + JOURNEYS);
+  journey(BUY);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+});
+
+test("a journey takes only operations the client calls, and every scenario names one", () => {
+  const errs = captureErr();
+  client(CLIENT + JOURNEYS);
+  journey(BUY.replace("place_order_v3", "get_order_v3") + "\n  Scenario: Untagged\n    Then nothing\n");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain(
+    "storefront: features/buy.feature is tagged @operation:get_order_v3, which storefront does not list under calls (place_order_v3)",
+  );
+  expect(out).toContain(
+    "storefront: features/buy.feature scenario 'Untagged' has no @operation tag - a journey names the operations it takes",
+  );
+});
+
+test("a journey file and the journeys list are held to each other", () => {
+  const errs = captureErr();
+  client(
+    CLIENT +
+      JOURNEYS.replace("version: 1.0.0", "version: one") +
+      "  - path: features/gone.feature\n    version: 1.0.0\n    summary: Gone.\n" +
+      "  - path: journeys/elsewhere.feature\n    version: 1.0.0\n    summary: Elsewhere.\n" +
+      "  - path: features/buy.feature\n    version: 1.0.0\n",
+  );
+  journey(BUY);
+  journey(BUY, "unlisted.feature");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("storefront: journey features/buy.feature needs a version (x.y.z), got 'one' - a journey is gated");
+  expect(out).toContain("storefront: journey features/gone.feature is listed but there is no such file");
+  expect(out).toContain("storefront: journey path 'journeys/elsewhere.feature' must be a feature file under features/");
+  expect(out).toContain("storefront: journey features/buy.feature is listed more than once");
+  expect(out).toContain("storefront: journey features/buy.feature needs a summary");
+  expect(out).toContain("storefront: features/unlisted.feature is not listed under journeys in client.yaml");
+  client(CLIENT + "journeys: features/buy.feature\n");
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("storefront: journeys must be a list of path, version and summary");
+});

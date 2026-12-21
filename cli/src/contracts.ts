@@ -42,6 +42,8 @@ export interface Lock {
   service: string;
   version: string;
   sha: string;
+  /** A client of the spec repo whose journeys `fetch` brings with the pin. */
+  client?: string | null;
 }
 
 /** `owner/repo` is GitHub shorthand; a URL or a path is used as given. */
@@ -68,7 +70,9 @@ export function readLock(file: string): Lock {
   }
   const sha = String(doc.sha ?? "");
   if (!SHA_RE.test(sha)) throw new Exit(`${file}: sha must be a full 40-character commit sha`);
-  return { repo: doc.repo ? String(doc.repo) : null, service: m[1], version: m[2], sha };
+  const client = doc.client != null ? String(doc.client) : null;
+  if (client !== null && !SERVICE_RE.test(client)) throw new Exit(`${file}: client must be a client's name`);
+  return { repo: doc.repo ? String(doc.repo) : null, service: m[1], version: m[2], sha, ...(client ? { client } : {}) };
 }
 
 /** version and sha stay on adjacent lines, in that order: the Renovate
@@ -77,6 +81,7 @@ export function lockText(lock: Lock): string {
   return (
     "# contract pin - version is the spec repo's release tag, sha its commit\n" +
     (lock.repo ? `repo: ${lock.repo}\n` : "") +
+    (lock.client ? `client: ${lock.client}\n` : "") +
     `version: ${lock.service}/v${lock.version}\n` +
     `sha: ${lock.sha}\n`
   );
@@ -122,7 +127,24 @@ function ignore(dir: string): void {
 }
 
 /** `sysspec pin <service>[@version]`: the newest release, or the one named. */
-export function pin(target: string | undefined, repoFlag: string | null, lockFile: string): number {
+export function pin(
+  target: string | undefined,
+  repoFlag: string | null,
+  lockFile: string,
+  clientFlag: string | null = null,
+): number {
+  if (clientFlag !== null && !SERVICE_RE.test(clientFlag)) {
+    throw new Exit(`sysspec pin: '${clientFlag}' is not a client name`);
+  }
+  // A pin moved keeps the client it was fetching journeys for.
+  let client = clientFlag;
+  if (client === null && isFile(lockFile)) {
+    try {
+      client = readLock(lockFile).client ?? null;
+    } catch {
+      client = null;
+    }
+  }
   if (!target) throw new Exit("sysspec pin: a service is required - sysspec pin <service>[@version]");
   const [service, wanted] = target.split("@");
   if (!SERVICE_RE.test(service)) throw new Exit(`sysspec pin: '${service}' is not a service name`);
@@ -149,7 +171,7 @@ export function pin(target: string | undefined, repoFlag: string | null, lockFil
     const pool = stable.length ? stable : [...tags.keys()];
     version = pool.sort((a, b) => compareVersions(b, a) ?? 0)[0];
   }
-  const lock: Lock = { repo, service, version, sha: tags.get(version)! };
+  const lock: Lock = { repo, service, version, sha: tags.get(version)!, ...(client ? { client } : {}) };
   writeFileSync(lockFile, lockText(lock));
   ignore(path.dirname(lockFile));
   console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
@@ -244,12 +266,23 @@ export function fetch(repoFlag: string | null, lockFile: string, dir = CONTRACTS
   const init = run(["git", "init", "-q", dir]);
   if (init.status !== 0) throw new Exit(`git init ${dir} failed: ${init.stderr.trim()}`);
   gitIn(dir, "remote", "add", "origin", repoUrl(repo));
-  gitIn(dir, "sparse-checkout", "set", "--no-cone", `/specs/${lock.service}/`, "/mocks/");
+  gitIn(
+    dir,
+    "sparse-checkout",
+    "set",
+    "--no-cone",
+    `/specs/${lock.service}/`,
+    "/mocks/",
+    ...(lock.client ? [`/specs/${lock.client}/`] : []),
+  );
   gitIn(dir, "fetch", "-q", "--depth", "1", "origin", lock.sha);
   gitIn(dir, "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
   const specs = path.join(dir, "specs", lock.service);
   if (!isFile(path.join(specs, "service.yaml"))) {
     throw new Exit(`${lock.service}/v${lock.version} has no specs/${lock.service}/service.yaml`);
+  }
+  if (lock.client && !isFile(path.join(dir, "specs", lock.client, "client.yaml"))) {
+    throw new Exit(`${lock.service}/v${lock.version} has no specs/${lock.client}/client.yaml - the lock names it as its client`);
   }
   chmodTree(path.join(dir, "specs"), false);
   const note = deprecationOf(readFileSync(path.join(specs, "service.yaml"), "utf-8"));
