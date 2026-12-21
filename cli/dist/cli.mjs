@@ -24726,8 +24726,11 @@ function loadTools() {
   return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync20(axe, "utf-8") };
 }
 var DEFAULT_BUDGET_KB = 1500;
+function siteCheckJobs() {
+  const n = Number(process.env.SYSSPEC_SITE_CHECK_JOBS);
+  return Number.isInteger(n) && n >= 1 ? n : 3;
+}
 async function browserProblems(tools, origin, pages, budgetKb, weights) {
-  const problems = [];
   let browser;
   try {
     browser = await tools.chromium.launch();
@@ -24737,101 +24740,108 @@ async function browserProblems(tools, origin, pages, budgetKb, weights) {
 ${String(e).split("\n")[0]}`
     );
   }
-  try {
-    for (const theme of THEMES) {
-      for (const width of WIDTHS) {
-        const context = await browser.newContext({
-          viewport: { width, height: 900 },
-          colorScheme: theme,
-          reducedMotion: "reduce"
-        });
-        const full = width === WIDTHS[WIDTHS.length - 1];
-        for (const pagePath of pages) {
-          const where = `${pagePath} (${width}px, ${theme})`;
-          const page = await context.newPage();
-          const outside = /* @__PURE__ */ new Set();
-          const errors = [];
-          page.on("request", (r) => {
-            const u = new URL(r.url());
-            if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
-          });
-          let bytes = 0;
-          page.on("response", (r) => {
-            if (new URL(r.url()).origin === origin) bytes += Number(r.headers()["content-length"] ?? 0);
-          });
-          page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
-          page.on("console", (m) => {
-            if (m.type() === "error") errors.push(m.text().split("\n")[0]);
-          });
-          await context.route(
-            (u) => /^https?:$/.test(u.protocol) && u.origin !== origin,
-            (route) => route.abort()
+  const passes = THEMES.flatMap((theme) => WIDTHS.map((width) => ({ theme, width })));
+  const found = passes.map(() => []);
+  const pass = async (index) => {
+    const { theme, width } = passes[index];
+    const problems = found[index];
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      colorScheme: theme,
+      reducedMotion: "reduce"
+    });
+    const full = width === WIDTHS[WIDTHS.length - 1];
+    for (const pagePath of pages) {
+      const where = `${pagePath} (${width}px, ${theme})`;
+      const page = await context.newPage();
+      const outside = /* @__PURE__ */ new Set();
+      const errors = [];
+      page.on("request", (r) => {
+        const u = new URL(r.url());
+        if (/^https?:$/.test(u.protocol) && u.origin !== origin) outside.add(u.host);
+      });
+      let bytes = 0;
+      page.on("response", (r) => {
+        if (new URL(r.url()).origin === origin) bytes += Number(r.headers()["content-length"] ?? 0);
+      });
+      page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
+      page.on("console", (m) => {
+        if (m.type() === "error") errors.push(m.text().split("\n")[0]);
+      });
+      await context.route(
+        (u) => /^https?:$/.test(u.protocol) && u.origin !== origin,
+        (route) => route.abort()
+      );
+      await page.goto(origin + pagePath, { waitUntil: "load" });
+      await page.waitForLoadState("networkidle").catch(() => {
+      });
+      await page.evaluate(
+        () => new Promise((resolve) => {
+          const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 1);
+          idle(() => idle(() => resolve()));
+          setTimeout(resolve, 1500);
+        })
+      );
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
+      if (full && theme === THEMES[0]) {
+        const kb = Math.round(bytes / 1024);
+        weights.set(pagePath, kb);
+        if (budgetKb > 0 && kb > budgetKb) {
+          problems.push(
+            `${pagePath}: weighs ${kb} KB as served, over the budget of ${budgetKb} KB - load less up front, or raise --budget-kb on purpose`
           );
-          await page.goto(origin + pagePath, { waitUntil: "load" });
-          await page.waitForLoadState("networkidle").catch(() => {
-          });
-          await page.evaluate(
-            () => new Promise((resolve) => {
-              const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 1);
-              idle(() => idle(() => resolve()));
-              setTimeout(resolve, 1500);
-            })
-          );
-          const overflow = await page.evaluate(
-            () => document.documentElement.scrollWidth - window.innerWidth
-          );
-          if (overflow > 1) problems.push(`${where}: scrolls sideways by ${overflow}px`);
-          if (full && theme === THEMES[0]) {
-            const kb = Math.round(bytes / 1024);
-            weights.set(pagePath, kb);
-            if (budgetKb > 0 && kb > budgetKb) {
-              problems.push(
-                `${pagePath}: weighs ${kb} KB as served, over the budget of ${budgetKb} KB - load less up front, or raise --budget-kb on purpose`
-              );
-            }
-            for (const host of [...outside].sort()) {
-              problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
-            }
-            for (const e of [...new Set(errors)].filter((e2) => !/net::ERR_FAILED/.test(e2))) {
-              problems.push(`${pagePath}: console error - ${e}`);
-            }
-          }
-          if (full) {
-            await page.evaluate(
-              () => new Promise((resolve) => {
-                const frame = (fn) => requestAnimationFrame(() => fn());
-                const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 3e3 }) : setTimeout(fn, 1);
-                frame(() => frame(() => setTimeout(() => idle(() => frame(resolve)), 350)));
-                setTimeout(resolve, 5e3);
-              })
-            );
-            await page.addScriptTag({ content: tools.axeSource });
-            const violations = await page.evaluate(async () => {
-              const result = await window.axe.run(document, {
-                runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] }
-              });
-              return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => ({
-                id: v.id,
-                help: v.help,
-                count: v.nodes.length,
-                first: v.nodes[0]?.target?.join(" ") ?? ""
-              }));
-            });
-            for (const v of violations) {
-              problems.push(
-                `${pagePath} (${theme}): accessibility - ${v.id}: ${v.help} (${v.count} element(s), first: ${v.first})`
-              );
-            }
-          }
-          await page.close();
         }
-        await context.close();
+        for (const host of [...outside].sort()) {
+          problems.push(`${pagePath}: requests ${host} - a site calls no host but its own`);
+        }
+        for (const e of [...new Set(errors)].filter((e2) => !/net::ERR_FAILED/.test(e2))) {
+          problems.push(`${pagePath}: console error - ${e}`);
+        }
       }
+      if (full) {
+        await page.evaluate(
+          () => new Promise((resolve) => {
+            const frame = (fn) => requestAnimationFrame(() => fn());
+            const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 3e3 }) : setTimeout(fn, 1);
+            frame(() => frame(() => setTimeout(() => idle(() => frame(resolve)), 350)));
+            setTimeout(resolve, 5e3);
+          })
+        );
+        await page.addScriptTag({ content: tools.axeSource });
+        const violations = await page.evaluate(async () => {
+          const result = await window.axe.run(document, {
+            runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] }
+          });
+          return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => ({
+            id: v.id,
+            help: v.help,
+            count: v.nodes.length,
+            first: v.nodes[0]?.target?.join(" ") ?? ""
+          }));
+        });
+        for (const v of violations) {
+          problems.push(
+            `${pagePath} (${theme}): accessibility - ${v.id}: ${v.help} (${v.count} element(s), first: ${v.first})`
+          );
+        }
+      }
+      await page.close();
     }
+    await context.close();
+  };
+  try {
+    let next = 0;
+    const worker = async () => {
+      while (next < passes.length) await pass(next++);
+    };
+    await Promise.all(Array.from({ length: Math.min(siteCheckJobs(), passes.length) }, worker));
   } finally {
     await browser.close();
   }
-  return problems;
+  return found.flat();
 }
 async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB) {
   const weights = /* @__PURE__ */ new Map();
@@ -25895,7 +25905,10 @@ flags:
   --dir <dir>       the built site (default site)
   --base <path>     the path the site is served under (default /)
   --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
-  --links-only      the link check alone: no browser is started`,
+  --links-only      the link check alone: no browser is started
+
+The browser passes (a theme and a width each) run three at a time;
+$SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
   init: `usage: sysspec init <dir> --org <reverse-dns> [flags]
 
 flags:
