@@ -56,6 +56,8 @@ export const TOOLS: ToolSpec[] = [
   { name: 'get_system', asks: 'What is this system, and what domain is it in?', args: [] },
   { name: 'list_services', asks: 'What is in this system?', args: [] },
   { name: 'get_service', asks: 'What does one service own, publish and depend on?', args: [{ name: 'name', from: 'service' }] },
+  { name: 'list_clients', asks: 'What is built on this system - which UIs, partners, reports and jobs use it?', args: [] },
+  { name: 'get_client', asks: 'What does one client use, and who is behind it?', args: [{ name: 'name', input: 'text', hint: 'a client name, as list_clients gives it' }] },
   { name: 'list_domains', asks: 'What business domains is this system divided into, and who owns each?', args: [] },
   { name: 'get_domain', asks: 'What is in one domain, and which domains does it depend on?', args: [{ name: 'name', input: 'text', hint: 'a domain name, as list_domains gives it' }] },
   { name: 'list_teams', asks: 'Who owns what, and how do I reach them?', args: [] },

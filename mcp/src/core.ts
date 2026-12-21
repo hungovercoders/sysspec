@@ -163,6 +163,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
   const slos = await serviceSlos(source, svc);
   const team = reach(await teamIndex(source), m.owner);
   const declared = typeof m.domain === "string" ? (await domainIndex(source))?.get(m.domain) : undefined;
+  const used = await usedBy(source, svc);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -175,6 +176,10 @@ export async function getService(source: SpecSource, name: string): Promise<obje
     ...(declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {}),
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
+    // The HTTP operations it uses of other services, and who uses it.
+    ...(callsOf(m).length ? { calls: callsOf(m) } : {}),
+    ...(used.called_by.length ? { called_by: used.called_by } : {}),
+    ...(used.clients.length ? { clients: used.clients } : {}),
     artifacts: artifacts(svc).map((a) => ({
       kind: a.kind,
       path: a.path,
@@ -235,16 +240,198 @@ export function reach(
 export async function talkTo(
   source: SpecSource,
   names: string[],
-): Promise<{ service: string; team: string; title: string; contacts: Team["contacts"] }[]> {
+  clientNames: string[] = [],
+): Promise<Record<string, unknown>[]> {
   const teams = await teamIndex(source);
   if (teams === null) return [];
   const services = await source.loadServices();
-  const out = [];
+  const out: Record<string, unknown>[] = [];
   for (const name of names) {
     const team = reach(teams, services.get(name)?.manifest.owner);
     if (team) out.push({ service: name, team: team.name, title: team.title, contacts: team.contacts });
   }
+  if (clientNames.length) {
+    const clients = await clientIndex(source);
+    for (const name of clientNames) {
+      const client = clients.get(name);
+      const team = reach(teams, client?.owner);
+      if (client && team) {
+        out.push({
+          client: name,
+          ...(client.external ? { external: true } : {}),
+          team: team.name,
+          title: team.title,
+          contacts: team.contacts,
+        });
+      }
+    }
+  }
   return out;
+}
+
+// --------------------------------------------------------------------------
+// Clients, and who calls what
+// --------------------------------------------------------------------------
+
+export interface Call {
+  service: string;
+  operation: string;
+}
+
+/** Something that uses the system and publishes nothing: a UI, a
+ * partner's integration, a report, a job. */
+export interface Client {
+  name: string;
+  title: string;
+  type: string;
+  external: boolean;
+  owner: string;
+  domain: string;
+  summary: string;
+  calls: Call[];
+  consumes: string[];
+  reads: { service: string; path: string }[];
+}
+
+const str = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+/** A manifest's `calls`, tolerant of a half-written list. */
+export function callsOf(manifest: Record<string, unknown>): Call[] {
+  return (Array.isArray(manifest.calls) ? manifest.calls : [])
+    .filter((c: any) => c && str(c.service) && str(c.operation))
+    .map((c: any) => ({ service: c.service, operation: c.operation }));
+}
+
+/** The clients the suite declares, by name. */
+export async function clientIndex(source: SpecSource): Promise<Map<string, Client>> {
+  const out = new Map<string, Client>();
+  for (const raw of (await source.loadClients()) as Record<string, any>[]) {
+    if (!str(raw.name)) continue;
+    out.set(raw.name, {
+      name: raw.name,
+      title: str(raw.title) ? raw.title : raw.name,
+      type: str(raw.type) ? raw.type : "",
+      external: raw.external === true,
+      owner: str(raw.owner) ? raw.owner : "",
+      domain: str(raw.domain) ? raw.domain : "",
+      summary: summaryOf(raw.summary),
+      calls: callsOf(raw),
+      consumes: (Array.isArray(raw.consumes) ? raw.consumes : []).filter(str),
+      reads: (Array.isArray(raw.reads) ? raw.reads : [])
+        .filter((r: any) => r && str(r.service) && str(r.path))
+        .map((r: any) => ({ service: r.service, path: r.path })),
+    });
+  }
+  return out;
+}
+
+/** Who calls one HTTP operation: the services and the clients that say so. */
+export async function callersOf(
+  source: SpecSource,
+  service: string,
+  operation: string,
+): Promise<{ services: string[]; clients: string[] }> {
+  const hit = (calls: Call[]) => calls.some((c) => c.service === service && c.operation === operation);
+  return {
+    services: pySorted(
+      [...(await source.loadServices()).values()].filter((s) => hit(callsOf(s.manifest))).map((s) => s.name),
+    ),
+    clients: pySorted([...(await clientIndex(source)).values()].filter((c) => hit(c.calls)).map((c) => c.name)),
+  };
+}
+
+/** The clients that read a channel. */
+export async function clientsConsuming(source: SpecSource, address: string): Promise<string[]> {
+  return pySorted([...(await clientIndex(source)).values()].filter((c) => c.consumes.includes(address)).map((c) => c.name));
+}
+
+/** What a service is used by, beyond its channels: who calls its
+ * operations and which clients read its channels and data. */
+export async function usedBy(
+  source: SpecSource,
+  svc: ServiceEntry,
+): Promise<{ called_by: string[]; clients: string[] }> {
+  const produces = (svc.manifest.produces ?? []) as string[];
+  const called_by = pySorted(
+    [...(await source.loadServices()).values()]
+      .filter((s) => callsOf(s.manifest).some((c) => c.service === svc.name))
+      .map((s) => s.name),
+  );
+  const clients = pySorted(
+    [...(await clientIndex(source)).values()]
+      .filter(
+        (c) =>
+          c.calls.some((x) => x.service === svc.name) ||
+          c.reads.some((x) => x.service === svc.name) ||
+          c.consumes.some((a) => produces.includes(a)),
+      )
+      .map((c) => c.name),
+  );
+  return { called_by, clients };
+}
+
+export async function listClients(source: SpecSource): Promise<object> {
+  const clients = [...(await clientIndex(source)).values()];
+  return {
+    present: clients.length > 0,
+    clients: clients.map((c) => ({
+      name: c.name,
+      title: c.title,
+      type: c.type,
+      ...(c.external ? { external: true } : {}),
+      owner: c.owner,
+      domain: c.domain,
+      summary: c.summary,
+      uses: pySorted(new Set([...c.calls.map((x) => x.service), ...c.reads.map((x) => x.service)])),
+    })),
+    ...(clients.length
+      ? {}
+      : {
+          note:
+            "This suite declares no clients (specs/<name>/client.yaml), so only services " +
+            "are known to use its contracts. A UI or partner may still depend on them.",
+        }),
+  };
+}
+
+export async function getClient(source: SpecSource, name: string): Promise<object> {
+  const clients = await clientIndex(source);
+  const client = clients.get(name);
+  if (!client) {
+    throw new Error(`No client ${pyRepr(name)}. Clients: ${pyList(pySorted([...clients.keys()]))}`);
+  }
+  const team = reach(await teamIndex(source), client.owner);
+  const services = [...(await source.loadServices()).values()];
+  const from = (address: string) => services.find((s) => ((s.manifest.produces ?? []) as string[]).includes(address))?.name ?? null;
+  const dependsOn = pySorted(
+    new Set(
+      [
+        ...client.calls.map((c) => c.service),
+        ...client.reads.map((r) => r.service),
+        ...client.consumes.map(from),
+      ].filter((s): s is string => s !== null),
+    ),
+  );
+  const talk = await talkTo(source, dependsOn);
+  return {
+    name: client.name,
+    title: client.title,
+    type: client.type,
+    external: client.external,
+    owner: client.owner,
+    domain: client.domain,
+    summary: client.summary,
+    ...(team ? { team } : {}),
+    calls: client.calls,
+    consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
+    reads: client.reads,
+    depends_on: dependsOn,
+    // The teams behind what it uses: who it hears from when a contract changes.
+    ...(talk.length ? { talk_to: talk } : {}),
+    note:
+      "A client publishes no contract. Everything it uses is listed here; a change to any of " +
+      "it reaches this client.",
+  };
 }
 
 const NO_TEAMS =
@@ -293,6 +480,7 @@ export async function getTeam(source: SpecSource, name: string): Promise<object>
           .filter(Boolean),
       ),
     );
+  const ownedClients = pySorted([...(await clientIndex(source)).values()].filter((c) => c.owner === team.name).map((c) => c.name));
   return {
     ...team,
     services: mine.map((s) => ({
@@ -301,6 +489,7 @@ export async function getTeam(source: SpecSource, name: string): Promise<object>
       version: s.manifest.version != null ? String(s.manifest.version) : null,
       ...lifecycle(s.manifest),
     })),
+    ...(ownedClients.length ? { clients: ownedClients } : {}),
     produces,
     consumes,
     // Who reads what this team publishes, and whose events it reads.
@@ -377,6 +566,7 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
       ),
     );
   const team = reach(await teamIndex(source), domain.owner);
+  const domainClients = pySorted([...(await clientIndex(source)).values()].filter((c) => c.domain === domain.name).map((c) => c.name));
   return {
     ...domain,
     ...(team ? { team } : {}),
@@ -387,6 +577,7 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
       version: s.manifest.version != null ? String(s.manifest.version) : null,
       ...lifecycle(s.manifest),
     })),
+    ...(domainClients.length ? { clients: domainClients } : {}),
     produces,
     consumes,
     // Who reads what this domain publishes, and whose events it reads.
@@ -726,11 +917,14 @@ export async function traceChannel(source: SpecSource, address: string): Promise
       "against get_service(...)['produces'/'consumes'] — addresses are " +
       "dotted lowercase like 'orders.placed.v2'.";
   }
-  const talk = await talkTo(source, pySorted(new Set([...producers, ...consumers])));
+  const clients = await clientsConsuming(source, address);
+  if (clients.length && producers.length) note = "Changing this payload breaks the consumers and clients listed above.";
+  const talk = await talkTo(source, pySorted(new Set([...producers, ...consumers])), clients);
   return {
     address,
     produced_by: pySorted(producers),
     consumed_by: pySorted(consumers),
+    ...(clients.length ? { consumed_by_clients: clients } : {}),
     // Who owns each end, and how they are reached.
     ...(talk.length ? { talk_to: talk } : {}),
     note,

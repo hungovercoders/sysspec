@@ -135,6 +135,10 @@ as a service's are. `external: true` marks a client nobody here can
 change - a partner's system - and its `owner` is then the team that
 manages the relationship.
 
+The MCP tools answer with clients: `list_clients`, `get_client`, and on
+`impact`, `get_operation`, `get_service` and `trace_channel` the clients
+and services that use what you asked about.
+
 Something that publishes a contract of its own is a service, however
 little it does: a backend-for-frontend, or an API that only translates
 the system for outside parties, has consumers and so has promises to

@@ -42,6 +42,7 @@ import {
 import { scenarios as scenarioTags } from "./features.js";
 import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
+import { CLIENT_FILE, callList, clientDirs, loadClients } from "./clients.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
@@ -657,6 +658,8 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
       artifacts,
       produces: m.produces ?? [],
       consumes: m.consumes ?? [],
+      // The HTTP operations it uses of other services.
+      calls: callList(m.calls) ?? [],
       operations: ops,
       data_products: (surface.data as [string, string][]).map(([s, title]) => ({
         stem: s,
@@ -696,6 +699,12 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
     teams: loadTeams(specs).map((team) => ({
       ...team,
       services: pySorted(manifests.filter((m) => m.owner === team.name).map((m) => String(m.name))),
+    })),
+    // What uses the system and publishes nothing: UIs, partners, reports, jobs.
+    clients: loadClients(specs).map((client) => ({
+      ...client,
+      domain: domainTitles.get(client.domain) ?? client.domain,
+      ...(domainTitles.has(client.domain) ? { domain_name: client.domain } : {}),
     })),
     services,
     edges,
@@ -751,6 +760,10 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
     systemYaml: text(path.join(specsDir, "system.yaml")),
     teamsYaml: text(path.join(specsDir, "teams.yaml")),
     domainsYaml: text(path.join(specsDir, "domains.yaml")),
+    clients: clientDirs(specsDir).map((d) => ({
+      dir: path.basename(d),
+      manifestYaml: text(path.join(d, CLIENT_FILE)) ?? "",
+    })),
   };
 }
 

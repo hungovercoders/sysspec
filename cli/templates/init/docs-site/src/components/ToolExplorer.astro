@@ -136,6 +136,27 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
         );
       }
       if (r.note) box.append(el('p', {}, r.note));
+    } else if (tool === 'list_clients' && Array.isArray(r.clients)) {
+      if (r.clients.length) {
+        box.append(
+          rows(
+            r.clients.map((c: any) => [
+              c.title,
+              `${c.external ? 'external ' : ''}${c.type}, owned by ${c.owner}; uses ${list(c.uses ?? [])}`,
+            ]),
+          ),
+        );
+      }
+      if (r.note) box.append(el('p', {}, r.note));
+    } else if (tool === 'get_client' && r.name) {
+      box.append(
+        rows([
+          ['Owned by', r.team ? `${r.team.title} (${r.owner})` : String(r.owner ?? '')],
+          ['Calls', list((r.calls ?? []).map((c: any) => `${c.service} ${c.operation}`))],
+          ['Consumes', list((r.consumes ?? []).map((c: any) => c.address))],
+          ['Reads', list((r.reads ?? []).map((c: any) => `${c.service} ${c.path}`))],
+        ]),
+      );
     } else if (tool === 'list_domains' && Array.isArray(r.domains)) {
       if (r.domains.length) {
         box.append(

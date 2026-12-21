@@ -62,13 +62,23 @@ try {
   // No domains file: a service's domain is then a label, and the tools say so.
 }
 
+// Clients: directories holding a client.yaml and no contracts of their own.
+const clients = [];
+for (const entry of (await fs.readdir(specsDir, { withFileTypes: true })).filter((e) => e.isDirectory()).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+  try {
+    clients.push({ dir: entry.name, manifestYaml: await fs.readFile(path.join(specsDir, entry.name, "client.yaml"), "utf-8") });
+  } catch {
+    // Not a client.
+  }
+}
+
 // Write-then-rename: a rename within one directory is atomic, so a reader
 // running alongside (parallel test files, a build) sees the old bundle or
 // the new one, never a half-written file.
 await fs.mkdir(path.dirname(outFile), { recursive: true });
 const tmpFile = `${outFile}.${process.pid}.tmp`;
 try {
-  await fs.writeFile(tmpFile, JSON.stringify({ services, systemYaml, teamsYaml, domainsYaml }));
+  await fs.writeFile(tmpFile, JSON.stringify({ services, systemYaml, teamsYaml, domainsYaml, clients }));
   // Windows refuses to replace a file another process has open (EPERM /
   // EBUSY) - a parallel reader, briefly. Retry before giving up.
   for (let attempt = 1; ; attempt++) {

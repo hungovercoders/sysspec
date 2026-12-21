@@ -26,8 +26,24 @@ interface GraphService {
   data_products: { stem: string; title: string }[];
 }
 
+interface GraphClient {
+  name: string;
+  title: string;
+  type: string;
+  external: boolean;
+  owner?: string;
+  summary?: string;
+  uses: { service: string; operations: string[]; reads: string[] }[];
+  consumes: string[];
+}
+
 interface Props {
   services: GraphService[];
+  /** The clients the suite declares; without any, one "Clients" node
+   * stands for whoever calls the HTTP APIs. */
+  clients?: GraphClient[];
+  /** One service calling another's HTTP operations. */
+  calls?: { from: string; to: string; operations: string[] }[];
   channels?: { address: string; messages: string[] }[];
   edges: { from: string; channel: string; to: string }[];
   unconsumed: { channel: string; producer: string }[];
@@ -131,6 +147,15 @@ const nodeStyle = (kind: string, accent: string, focused = false): React.CSSProp
       padding: '7px 12px',
       textAlign: 'center',
     };
+  if (kind === 'client')
+    return {
+      ...common,
+      borderRadius: 24,
+      textAlign: 'center',
+      background: 'var(--ss-surface-2, #f1f3f7)',
+      // One nobody here can change is drawn as outside the system.
+      borderStyle: accent === 'external' ? 'dashed' : 'solid',
+    };
   if (kind === 'clients')
     return { ...common, borderRadius: 24, textAlign: 'center', background: 'var(--ss-surface-2, #f1f3f7)' };
   return { ...common, borderStyle: 'dashed', opacity: 0.75, textAlign: 'center' };
@@ -213,6 +238,9 @@ function buildGraph(props: Props, view: View) {
       (e) =>
         (e.from === name && e.to === props.focus) ||
         (e.to === name && e.from === props.focus),
+    ) ||
+    (props.calls ?? []).some(
+      (c) => (c.from === name && c.to === props.focus) || (c.to === name && c.from === props.focus),
     );
   const services = props.services.filter((s) => inFocus(s.name));
   const channelEdges = props.edges.filter(
@@ -235,7 +263,7 @@ function buildGraph(props: Props, view: View) {
     const width = widthFor(text);
     // The layout is told each node's real size, so an arrow ends on the
     // node's edge and not on the edge of a box that is not there.
-    const height = kind === 'service' || kind === 'domain' ? NODE.height : 34;
+    const height = kind === 'service' || kind === 'domain' || kind === 'client' ? NODE.height : 34;
     nodes.push({
       id,
       type: 'default',
@@ -316,7 +344,73 @@ function buildGraph(props: Props, view: View) {
   // One synchronous edge per service, not one per operation: a dozen
   // parallel arrows from Clients said nothing a count does not. Which
   // operations they are is in the panel.
-  if (shows('clients')) {
+  const declared = (props.clients ?? []).filter(
+    (c) => !props.focus || c.uses.some((u) => u.service === props.focus),
+  );
+  const grey = 'var(--ss-text-3, #5c677b)';
+  if (shows('clients') && declared.length) {
+    for (const c of declared) {
+      const id = `client-${c.name}`;
+      const uses = c.uses.filter((u) => byName.has(u.service) && owns(u.service));
+      add(
+        id,
+        'client',
+        <div>
+          <strong>{c.title}</strong>
+          <div style={{ fontSize: 11, opacity: 0.75 }}>{c.external ? `external ${c.type.toLowerCase()}` : c.type}</div>
+        </div>,
+        c.title,
+        c.external ? 'external' : '',
+        {
+          kind: c.external ? 'External client' : 'Client',
+          title: c.title,
+          facts: [
+            ['Type', c.type],
+            ['Owner', c.owner || 'not named'],
+          ],
+          text: c.summary,
+          href: `${props.base}/clients/${c.name}/`,
+          hrefText: `Open ${c.title}`,
+          lists: [
+            ...c.uses.map((u) => ({
+              title: `Uses ${titleOf(u.service)}`,
+              items: [...u.operations, ...u.reads].map((text) => ({ text })),
+            })),
+            { title: 'Listens to', items: c.consumes.map(channelLink) },
+          ],
+        },
+      );
+      // One arrow per service used, labelled with how much.
+      const byTarget = new Map<string, string[]>();
+      for (const u of uses) byTarget.set(rep(u.service), [...(byTarget.get(rep(u.service)) ?? []), ...u.operations, ...u.reads]);
+      for (const [target, what] of byTarget) {
+        edges.push({
+          id: `use-${c.name}-${target}`,
+          source: id,
+          target,
+          style: { strokeDasharray: '2 3', stroke: grey },
+          markerEnd: arrow(grey),
+          label: what.length === 1 ? what[0] : `${what.length} uses`,
+        });
+      }
+    }
+  }
+  // A service that calls another: synchronous, so drawn like a client's call.
+  for (const call of props.calls ?? []) {
+    if (!byName.has(call.from) || !byName.has(call.to)) continue;
+    if (props.focus && call.from !== props.focus && call.to !== props.focus) continue;
+    const [from, to] = [rep(call.from), rep(call.to)];
+    if (from === to || !nodes.some((n) => n.id === from) || !nodes.some((n) => n.id === to)) continue;
+    edges.push({
+      id: `call-${call.from}-${call.to}`,
+      source: from,
+      target: to,
+      style: { strokeDasharray: '2 3', stroke: grey },
+      markerEnd: arrow(grey),
+      label: call.operations.length === 1 ? call.operations[0] : `calls ${call.operations.length} operations`,
+    });
+  }
+  if (shows('clients') && !(props.clients ?? []).length) {
     const calls = new Map<string, GraphService['operations']>();
     for (const s of services) {
       if (!owns(s.name) || !s.operations.length) continue;
@@ -448,6 +542,22 @@ function buildGraph(props: Props, view: View) {
         style: { strokeDasharray: '5 4', stroke: 'var(--ss-text-3, #5c677b)' },
         markerEnd: arrow('var(--ss-text-3, #5c677b)'),
       });
+    }
+  }
+  // A client that listens: from the channel when it is drawn.
+  if (shows('clients') && shows('channel')) {
+    for (const c of declared) {
+      for (const address of c.consumes) {
+        if (!nodes.some((n) => n.id === `chan-${address}`)) continue;
+        edges.push({
+          id: `sub-${address}-client-${c.name}`,
+          source: `chan-${address}`,
+          target: `client-${c.name}`,
+          animated: animate,
+          style: { stroke: grey, strokeWidth: 1.5 },
+          markerEnd: arrow(grey),
+        });
+      }
     }
   }
   for (const [pair, addresses] of direct) {

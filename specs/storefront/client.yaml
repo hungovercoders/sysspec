@@ -1,0 +1,17 @@
+# A client: it uses the system's contracts and publishes none of its own.
+# `lint manifest` holds everything it names to the services' contracts.
+apiVersion: sysspec/v1
+kind: Client
+name: storefront
+title: Storefront
+type: ui
+domain: commerce
+owner: team-commerce
+summary: >
+  The web shop where customers place an order and look it up afterwards.
+
+calls:
+  - service: orders
+    operation: place_order_v5
+  - service: orders
+    operation: get_order_v5

@@ -12,6 +12,8 @@ import { parse } from "yaml";
 import {
   artifactMeta,
   artifacts,
+  callersOf,
+  clientsConsuming,
   DEFAULT_MAX_BYTES,
   lifecycle,
   read,
@@ -117,6 +119,11 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
           refs_resolved: true,
           truncated: false,
         };
+        if (typeof op.operationId === "string") {
+          const callers = await callersOf(source, svc.name, op.operationId);
+          if (callers.services.length) out.called_by = callers.services;
+          if (callers.clients.length) out.called_by_clients = callers.clients;
+        }
         if (utf8Len(JSON.stringify(out)) > max_bytes) {
           out.operation = raw;
           out.refs_resolved = false;
@@ -293,6 +300,8 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
           if (typeof op.operationId !== "string") continue;
           known.push(op.operationId);
           if (op.operationId === operation && !found) {
+            const callers = await callersOf(source, svc.name, operation);
+            const talk = await talkTo(source, callers.services, callers.clients);
             found = {
               kind: "http",
               declared_in: a.path,
@@ -300,6 +309,10 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
               path: route,
               responses: Object.keys((op.responses ?? {}) as Dict),
               ...(op.deprecated === true ? { deprecated: true } : {}),
+              // Who says it calls this: services (calls in service.yaml) and clients.
+              called_by: callers.services,
+              called_by_clients: callers.clients,
+              ...(talk.length ? { talk_to: talk } : {}),
             };
           }
         }
@@ -329,6 +342,7 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
                   .map((s) => s.name),
               )
             : [],
+          consumed_by_clients: address ? await clientsConsuming(source, String(address)) : [],
         };
       }
     }
@@ -405,8 +419,11 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
     );
   }
   const services = await source.loadServices();
+  const clientReaders = new Map<string, string[]>();
+  for (const address of addresses) clientReaders.set(address, await clientsConsuming(source, address));
   const channels = pySorted(addresses).map((address) => ({
     address,
+    ...(clientReaders.get(address)!.length ? { consumed_by_clients: clientReaders.get(address)! } : {}),
     produced_by: pySorted(
       [...services.values()].filter((s) => (s.manifest.produces ?? []).includes(address)).map((s) => s.name),
     ),
@@ -432,12 +449,14 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
   }
 
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
-  const talk = await talkTo(source, consumers);
+  const clients = pySorted(new Set([...clientReaders.values()].flat()));
+  const talk = await talkTo(source, consumers, clients);
   return {
     service: svc.name,
     message,
     channels,
     consumers,
+    ...(clients.length ? { clients } : {}),
     // The teams behind those consumers: who to agree a change with.
     ...(talk.length ? { talk_to: talk } : {}),
     operations,
@@ -445,9 +464,9 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
     data_contracts: records,
     note:
-      consumers.length === 0
-        ? "No service consumes this message's channels; a change still takes the version gates."
-        : `A breaking change to ${message} breaks ${consumers.join(", ")}: it needs a new major ` +
+      consumers.length + clients.length === 0
+        ? "No service or declared client consumes this message's channels; a change still takes the version gates."
+        : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major ` +
           "channel (.vN) or their agreement, and a major service bump.",
   };
 }

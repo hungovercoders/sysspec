@@ -69,6 +69,31 @@ export class FsSpecSource implements SpecSource {
     return this.suiteFile("domains.yaml");
   }
 
+  async loadClients(): Promise<Record<string, unknown>[]> {
+    const root = await this.specsDir();
+    const out: Record<string, unknown>[] = [];
+    const dirs = (await fs.readdir(root, { withFileTypes: true }))
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+    for (const dir of dirs) {
+      let text: string;
+      try {
+        text = await fs.readFile(path.join(root, dir, "client.yaml"), "utf-8");
+      } catch {
+        continue;
+      }
+      let doc: unknown;
+      try {
+        doc = parse(text);
+      } catch {
+        continue;
+      }
+      if (doc && typeof doc === "object") out.push({ name: dir, ...(doc as Record<string, unknown>) });
+    }
+    return out;
+  }
+
   /** A suite-level YAML file beside the services, or null without one. */
   private async suiteFile(name: string): Promise<Record<string, unknown> | null> {
     const root = await this.specsDir();

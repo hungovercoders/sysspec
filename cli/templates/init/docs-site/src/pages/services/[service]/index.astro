@@ -13,9 +13,15 @@ import {
   channelProducers,
   edges,
   graphChannels,
+  graphCalls,
+  graphClients,
   graphServices,
+  serviceByName,
   services,
   sortedArtifacts,
+  CLIENT_TYPES,
+  clientHref,
+  clients,
   domainHref,
   teamByName,
   teamHref,
@@ -65,6 +71,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const pin = service.latest_release;
 
+// Who uses it beyond its channels, and what it calls.
+const usingClients = clients.filter(
+  (c) =>
+    c.calls.some((x) => x.service === service.name) ||
+    c.reads.some((x) => x.service === service.name) ||
+    c.consumes.some((a) => service.produces.includes(a)),
+);
+const callers = services.filter((s) => (s.calls ?? []).some((c) => c.service === service.name));
+const calls = service.calls ?? [];
+const usedBy = usingClients.length > 0 || callers.length > 0;
+
 // "On this page" entries, mirroring the conditional sections below.
 const headings = [
   ...(hasSurface ? [{ depth: 2, slug: 'at-a-glance', text: 'At a glance' }] : []),
@@ -74,6 +91,8 @@ const headings = [
   ...(queries.length ? [{ depth: 2, slug: 'queries', text: 'Queries' }] : []),
   ...(service.produces.length ? [{ depth: 2, slug: 'produces', text: 'Produces' }] : []),
   ...(service.consumes.length ? [{ depth: 2, slug: 'consumes', text: 'Consumes' }] : []),
+  ...(calls.length ? [{ depth: 2, slug: 'calls', text: 'Calls' }] : []),
+  ...(usedBy ? [{ depth: 2, slug: 'used-by', text: 'Used by' }] : []),
   ...(service.data_products.length
     ? [{ depth: 2, slug: 'data-products', text: 'Data products' }]
     : []),
@@ -142,6 +161,8 @@ const headings = [
       <div class="sc-graph"><SystemGraph
         client:only="react"
         services={graphServices}
+        clients={graphClients}
+        calls={graphCalls}
         channels={graphChannels}
     channels={graphChannels}
         edges={edges}
@@ -309,6 +330,44 @@ sha: ${pin.sha}`}</code></pre>
             </li>
           );
         })}
+      </ul>
+    </>
+  )}
+
+  {calls.length > 0 && (
+    <>
+      <h2 id="calls">Calls</h2>
+      <p>The HTTP operations of other services it uses.</p>
+      <ul class="sc-rows">
+        {calls.map((c) => (
+          <li>
+            <a href={withBase(`/services/${c.service}/`)}>{serviceByName[c.service]?.title ?? c.service}</a>{' '}
+            <code>{c.operation}</code>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {usedBy && (
+    <>
+      <h2 id="used-by">Used by</h2>
+      <p>What says it uses this service, beyond the consumers of its channels: a change here reaches them.</p>
+      <ul class="sc-rows">
+        {usingClients.map((c) => (
+          <li>
+            <a href={clientHref(c.name)}>{c.title}</a>{' '}
+            <span class="sc-opt">{c.external ? 'external ' : ''}{(CLIENT_TYPES[c.type] ?? c.type).toLowerCase()}</span>
+            {c.calls.filter((x) => x.service === service.name).map((x) => <> <code>{x.operation}</code></>)}
+          </li>
+        ))}
+        {callers.map((s) => (
+          <li>
+            <a href={withBase(`/services/${s.name}/`)}>{s.title}</a>{' '}
+            <span class="sc-opt">service</span>
+            {(s.calls ?? []).filter((x) => x.service === service.name).map((x) => <> <code>{x.operation}</code></>)}
+          </li>
+        ))}
       </ul>
     </>
   )}

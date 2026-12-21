@@ -4,6 +4,8 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import {
   channelHref,
   channelProducers,
+  clientHref,
+  clients,
   contactHref,
   domainHref,
   domains,
@@ -25,6 +27,7 @@ interface Props {
 }
 const { team } = Astro.props;
 const owning = domains.filter((d) => d.owner === team.name);
+const ownedClients = clients.filter((c) => c.owner === team.name);
 const owned = team.services.map((n) => serviceByName[n]).filter(Boolean);
 const { produces, consumes, readers, sources } = teamNeighbours(team);
 // One row a team, however many ways it is on the far end.
@@ -104,6 +107,19 @@ const teamLink = (name: string) => teamByName[name]?.title ?? name;
         ))}
       </tbody>
     </table></div>
+  )}
+
+  {ownedClients.length > 0 && (
+    <p>
+      And {ownedClients.length === 1 ? 'the client' : 'the clients'}{' '}
+      {ownedClients.map((c, i) => (
+        <>
+          {i > 0 && ', '}
+          <a href={clientHref(c.name)}>{c.title}</a>
+        </>
+      ))}
+      .
+    </p>
   )}
 
   {works && (

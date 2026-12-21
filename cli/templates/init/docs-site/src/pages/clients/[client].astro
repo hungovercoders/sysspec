@@ -1,0 +1,154 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import {
+  CLIENT_TYPES,
+  channelHref,
+  channelProducers,
+  clients,
+  contactHref,
+  domainHref,
+  serviceByName,
+  teamByName,
+  teamHref,
+  withBase,
+} from '../../lib/specs';
+import type { Client } from '../../lib/specs';
+
+export function getStaticPaths() {
+  return clients.map((client) => ({ params: { client: client.name }, props: { client } }));
+}
+
+interface Props {
+  client: Client;
+}
+const { client } = Astro.props;
+const owner = teamByName[client.owner];
+const kind = CLIENT_TYPES[client.type] ?? client.type;
+const serviceLink = (n: string) => withBase(`/services/${n}/`);
+// The operation as its service's page describes it, when it is there.
+const op = (service: string, id: string) => serviceByName[service]?.operations.find((o) => o.op_id === id);
+// The teams behind what it uses: who it hears from when a contract changes.
+const behind = [
+  ...new Set(
+    [
+      ...client.calls.map((c) => c.service),
+      ...client.reads.map((r) => r.service),
+      ...client.consumes.map((a) => channelProducers[a]?.name ?? ''),
+    ]
+      .map((n) => serviceByName[n]?.owner ?? '')
+      .filter((t) => t && t !== client.owner),
+  ),
+].sort();
+
+const headings = [
+  { depth: 2, slug: 'owned-by', text: 'Owned by' },
+  ...(client.calls.length ? [{ depth: 2, slug: 'calls', text: 'Calls' }] : []),
+  ...(client.consumes.length ? [{ depth: 2, slug: 'listens-to', text: 'Listens to' }] : []),
+  ...(client.reads.length ? [{ depth: 2, slug: 'reads', text: 'Reads' }] : []),
+  ...(behind.length ? [{ depth: 2, slug: 'depends-on', text: 'Depends on' }] : []),
+];
+---
+<StarlightPage
+  frontmatter={{ title: client.title, description: client.summary || `${client.title}: what it uses of the system.` }}
+  headings={headings}
+>
+  <Breadcrumbs trail={[{ label: 'Clients', href: '/clients/' }, { label: client.title }]} kind="Client" name={client.title} />
+  <p class="sc-page-meta">
+    <span>{kind}</span>
+    {client.external && <span class="sc-chip" title="Nobody here can change it">external</span>}
+    {client.domain && (
+      <>
+        <span class="sc-sep">·</span>
+        {client.domain_name
+          ? <span>in <a href={domainHref(client.domain_name)}>{client.domain}</a></span>
+          : <span>{client.domain}</span>}
+      </>
+    )}
+  </p>
+  {client.summary && <p>{client.summary}</p>}
+  <p>
+    A client publishes no contract, so nothing depends on it. Everything
+    it uses is on this page: a change to any of it reaches {client.title}.
+    {client.external && <> It is external: nobody here can change it, so a breaking change to what it uses needs a new major beside the old.</>}
+  </p>
+
+  <h2 id="owned-by">Owned by</h2>
+  {owner ? (
+    <>
+      <p>
+        <a href={teamHref(owner.name)}>{owner.title}</a>
+        {client.external && <>, which manages the relationship</>}
+      </p>
+      {owner.contacts.length > 0 && (
+        <ul>
+          {owner.contacts.map((c) => (
+            <li>
+              <span class="sc-opt">{c.kind}</span>{' '}
+              {contactHref(c) ? <a href={contactHref(c)}>{c.address}</a> : <code>{c.address}</code>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  ) : (
+    <p><code>{client.owner}</code></p>
+  )}
+
+  {client.calls.length > 0 && (
+    <>
+      <h2 id="calls">Calls</h2>
+      <div class="sc-table-wrap"><table class="sc-table">
+        <thead><tr><th>Service</th><th>Operation</th><th>Request</th></tr></thead>
+        <tbody>
+          {client.calls.map((c) => (
+            <tr>
+              <td><a href={serviceLink(c.service)}>{serviceByName[c.service]?.title ?? c.service}</a></td>
+              <td><code>{c.operation}</code></td>
+              <td>{op(c.service, c.operation) ? <code>{op(c.service, c.operation)!.method} {op(c.service, c.operation)!.path}</code> : <span class="sc-opt">not in the contract</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </>
+  )}
+
+  {client.consumes.length > 0 && (
+    <>
+      <h2 id="listens-to">Listens to</h2>
+      <ul>
+        {client.consumes.map((a) => (
+          <li>
+            <a href={channelHref(a)}><code>{a}</code></a>
+            {channelProducers[a] && <>, from <a href={serviceLink(channelProducers[a].name)}>{channelProducers[a].title}</a></>}
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {client.reads.length > 0 && (
+    <>
+      <h2 id="reads">Reads</h2>
+      <ul>
+        {client.reads.map((r) => (
+          <li>
+            <code>{r.path}</code>, kept by <a href={serviceLink(r.service)}>{serviceByName[r.service]?.title ?? r.service}</a>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {behind.length > 0 && (
+    <>
+      <h2 id="depends-on">Depends on</h2>
+      <p>The other teams behind what it uses: who to hear from before a contract changes.</p>
+      <ul>
+        {behind.map((t) => (
+          <li>{teamByName[t] ? <a href={teamHref(t)}>{teamByName[t].title}</a> : <code>{t}</code>}</li>
+        ))}
+      </ul>
+    </>
+  )}
+</StarlightPage>

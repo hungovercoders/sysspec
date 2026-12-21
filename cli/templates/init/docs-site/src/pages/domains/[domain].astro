@@ -4,6 +4,8 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import {
   channelHref,
   channelProducers,
+  clientHref,
+  clients,
   contactHref,
   domainByName,
   domainHref,
@@ -26,6 +28,7 @@ interface Props {
 const { domain } = Astro.props;
 const inside = domain.services.map((n) => serviceByName[n]).filter(Boolean);
 const owner = teamByName[domain.owner];
+const domainClients = clients.filter((c) => c.domain_name === domain.name);
 const uniq = (xs: string[]) => [...new Set(xs)].sort();
 const produces = uniq(inside.flatMap((s) => s.produces));
 const consumes = uniq(inside.flatMap((s) => s.consumes));
@@ -98,6 +101,18 @@ const headings = [
         ))}
       </tbody>
     </table></div>
+  )}
+
+  {domainClients.length > 0 && (
+    <p>
+      Built on it: {domainClients.map((c, i) => (
+        <>
+          {i > 0 && ', '}
+          <a href={clientHref(c.name)}>{c.title}</a>
+        </>
+      ))}
+      .
+    </p>
   )}
 
   {crosses && (
