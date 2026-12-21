@@ -176,5 +176,5 @@ test("a client and a service's calls reach the catalog data and the bundle", () 
     { service: "orders", operation: "get_order_v3" },
   ]);
   const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
-  expect(bundle.clients).toEqual([{ dir: "storefront", manifestYaml: expect.stringContaining("kind: Client") }]);
+  expect(bundle.clients).toEqual([{ dir: "storefront", manifestYaml: expect.stringContaining("kind: Client"), files: {} }]);
 });

@@ -89,7 +89,20 @@ export class FsSpecSource implements SpecSource {
       } catch {
         continue;
       }
-      if (doc && typeof doc === "object") out.push({ name: dir, ...(doc as Record<string, unknown>) });
+      if (!doc || typeof doc !== "object") continue;
+      // Its journeys' feature files, by the path the manifest lists them at.
+      const files: Record<string, string> = {};
+      const journeys = (doc as Record<string, unknown>).journeys;
+      for (const j of Array.isArray(journeys) ? journeys : []) {
+        const rel = j && typeof j === "object" ? (j as Record<string, unknown>).path : null;
+        if (typeof rel !== "string" || !/^features\/[^/]+\.feature$/.test(rel)) continue;
+        try {
+          files[rel] = await fs.readFile(path.join(root, dir, rel), "utf-8");
+        } catch {
+          // Listed but missing: lint manifest says so.
+        }
+      }
+      out.push({ name: dir, ...(doc as Record<string, unknown>), journey_files: files });
     }
     return out;
   }

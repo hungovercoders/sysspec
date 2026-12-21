@@ -7701,6 +7701,19 @@ async function talkTo(source, names, clientNames = []) {
   }
   return out;
 }
+function journeysOf(raw) {
+  const files = raw.journey_files ?? {};
+  return (Array.isArray(raw.journeys) ? raw.journeys : []).filter((j) => j && str(j.path)).map((j) => {
+    const text = typeof files[j.path] === "string" ? files[j.path] : null;
+    return {
+      path: j.path,
+      version: j.version != null ? String(j.version) : null,
+      summary: summaryOf(j.summary),
+      text,
+      scenarios: text === null ? [] : splitGherkin(text).scenarios.map((s) => ({ name: s.name, operations: s.operations }))
+    };
+  });
+}
 var str = (v) => typeof v === "string" && v.trim() !== "";
 function callsOf(manifest) {
   return (Array.isArray(manifest.calls) ? manifest.calls : []).filter((c) => c && str(c.service) && str(c.operation)).map((c) => ({ service: c.service, operation: c.operation }));
@@ -7719,8 +7732,20 @@ async function clientIndex(source) {
       summary: summaryOf(raw.summary),
       calls: callsOf(raw),
       consumes: (Array.isArray(raw.consumes) ? raw.consumes : []).filter(str),
-      reads: (Array.isArray(raw.reads) ? raw.reads : []).filter((r) => r && str(r.service) && str(r.path)).map((r) => ({ service: r.service, path: r.path }))
+      reads: (Array.isArray(raw.reads) ? raw.reads : []).filter((r) => r && str(r.service) && str(r.path)).map((r) => ({ service: r.service, path: r.path })),
+      journeys: journeysOf(raw)
     });
+  }
+  return out;
+}
+async function journeysTaking(source, service2, operation) {
+  const out = [];
+  for (const client of (await clientIndex(source)).values()) {
+    if (!client.calls.some((c) => c.service === service2 && c.operation === operation)) continue;
+    for (const j of client.journeys) {
+      const scenarios = j.scenarios.filter((s) => s.operations.includes(operation)).map((s) => s.name);
+      if (scenarios.length) out.push({ client: client.name, path: j.path, scenarios });
+    }
   }
   return out;
 }
@@ -7767,11 +7792,30 @@ async function listClients(source) {
     }
   };
 }
-async function getClient(source, name) {
+async function getClient(source, name, journey = null) {
   const clients = await clientIndex(source);
   const client = clients.get(name);
   if (!client) {
     throw new Error(`No client ${pyRepr(name)}. Clients: ${pyList(pySorted([...clients.keys()]))}`);
+  }
+  if (journey !== null) {
+    const found = client.journeys.find((j) => j.path === journey);
+    if (!found || found.text === null) {
+      throw new Error(
+        `No journey ${pyRepr(journey)} on ${pyRepr(name)}. Journeys: ${pyList(client.journeys.map((j) => j.path))}`
+      );
+    }
+    return {
+      client: client.name,
+      path: found.path,
+      version: found.version,
+      gated: true,
+      authority: "requirement of record",
+      summary: found.summary,
+      scenarios: found.scenarios,
+      gherkin: found.text,
+      note: "A journey is what this client's users do, across the services it calls. It is gated: changing it is a versioned change in the spec repo. What each operation promises is in its service's feature files (get_acceptance_criteria)."
+    };
   }
   const team = reach(await teamIndex(source), client.owner);
   const services = [...(await source.loadServices()).values()];
@@ -7798,6 +7842,15 @@ async function getClient(source, name) {
     calls: client.calls,
     consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
     reads: client.reads,
+    // Its journeys, by scenario; get_client(name, journey=path) gives one in full.
+    ...client.journeys.length ? {
+      journeys: client.journeys.map((j) => ({
+        path: j.path,
+        version: j.version,
+        summary: j.summary,
+        scenarios: j.scenarios
+      }))
+    } : {},
     depends_on: dependsOn,
     // The teams behind what it uses: who it hears from when a contract changes.
     ...talk.length ? { talk_to: talk } : {},
@@ -8553,6 +8606,8 @@ async function operationImpact(source, svc, operation) {
               // Who says it calls this: services (calls in service.yaml) and clients.
               called_by: callers.services,
               called_by_clients: callers.clients,
+              // The client journeys that take it: behaviour beyond this service that a change reaches.
+              journeys: await journeysTaking(source, svc.name, operation),
               ...talk.length ? { talk_to: talk } : {}
             };
           }
@@ -8875,7 +8930,7 @@ var BundledSpecSource = class {
     this.teams = bundle.teamsYaml ? parse(bundle.teamsYaml) ?? null : null;
     this.clients = (bundle.clients ?? []).flatMap((c) => {
       const doc = parse(c.manifestYaml);
-      return doc && typeof doc === "object" ? [{ name: c.dir, ...doc }] : [];
+      return doc && typeof doc === "object" ? [{ name: c.dir, ...doc, journey_files: c.files ?? {} }] : [];
     });
     this.domains = bundle.domainsYaml ? parse(bundle.domainsYaml) ?? null : null;
   }
@@ -8938,7 +8993,7 @@ function createTools(bundle) {
     list_services: () => listServices(source),
     get_service: (a) => getService(source, a.name),
     list_clients: () => listClients(source),
-    get_client: (a) => getClient(source, a.name),
+    get_client: (a) => getClient(source, a.name, a.journey ?? null),
     list_domains: () => listDomains(source),
     get_domain: (a) => getDomain(source, a.name),
     list_teams: () => listTeams(source),

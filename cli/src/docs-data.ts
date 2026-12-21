@@ -42,7 +42,7 @@ import {
 import { scenarios as scenarioTags } from "./features.js";
 import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
-import { CLIENT_FILE, callList, clientDirs, loadClients } from "./clients.js";
+import { CLIENT_FILE, callList, clientDirs, journeyList, loadClients } from "./clients.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
@@ -763,6 +763,11 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
     clients: clientDirs(specsDir).map((d) => ({
       dir: path.basename(d),
       manifestYaml: text(path.join(d, CLIENT_FILE)) ?? "",
+      files: Object.fromEntries(
+        (journeyList(readYaml(path.join(d, CLIENT_FILE)).journeys) ?? [])
+          .map((j) => [j.path, text(path.join(d, j.path))] as const)
+          .filter((e): e is [string, string] => e[1] != null),
+      ),
     })),
   };
 }

@@ -46,6 +46,7 @@ const headings = [
   ...(client.calls.length ? [{ depth: 2, slug: 'calls', text: 'Calls' }] : []),
   ...(client.consumes.length ? [{ depth: 2, slug: 'listens-to', text: 'Listens to' }] : []),
   ...(client.reads.length ? [{ depth: 2, slug: 'reads', text: 'Reads' }] : []),
+  ...((client.journeys ?? []).length ? [{ depth: 2, slug: 'journeys', text: 'Journeys' }] : []),
   ...(behind.length ? [{ depth: 2, slug: 'depends-on', text: 'Depends on' }] : []),
 ];
 ---
@@ -137,6 +138,33 @@ const headings = [
           </li>
         ))}
       </ul>
+    </>
+  )}
+
+  {(client.journeys ?? []).length > 0 && (
+    <>
+      <h2 id="journeys">Journeys</h2>
+      <p>
+        What its users do, across the services it calls. A journey is gated:
+        changing one is a versioned change, like a service's acceptance criteria.
+      </p>
+      {(client.journeys ?? []).map((j) => (
+        <>
+          <h3>{j.summary || j.path}</h3>
+          <p><code>{j.path}</code> <span class="sc-opt">v{j.version}</span></p>
+          <div class="sc-table-wrap"><table class="sc-table">
+            <thead><tr><th>Scenario</th><th>Takes</th></tr></thead>
+            <tbody>
+              {j.scenarios.map((s) => (
+                <tr>
+                  <td>{s.name}</td>
+                  <td>{s.operations.map((id, i) => <>{i > 0 && ', '}<code>{id}</code></>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </>
+      ))}
     </>
   )}
 

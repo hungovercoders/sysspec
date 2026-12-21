@@ -513,6 +513,45 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     await expect(getClient(source, "nope")).rejects.toThrow(/No client 'nope'. Clients: \['storefront'\]/);
   });
 
+  test("get_client_lists_its_journeys_by_scenario_and_gives_one_in_full", async () => {
+    const out: any = await getClient(source, "storefront");
+    expect(out.journeys).toEqual([
+      {
+        path: "features/buy-and-follow-an-order.feature",
+        version: "1.0.0",
+        summary: "A customer places an order and follows it until it is paid.",
+        scenarios: [
+          { name: "A customer places an order and sees it was taken", operations: ["place_order_v5", "get_order_v5"] },
+          { name: "The customer sees the order paid once the payment settles", operations: ["place_order_v5", "get_order_v5"] },
+          { name: "An order that does not exist is not shown", operations: ["get_order_v5"] },
+        ],
+      },
+    ]);
+    const one: any = await getClient(source, "storefront", "features/buy-and-follow-an-order.feature");
+    expect(one).toMatchObject({ client: "storefront", version: "1.0.0", gated: true });
+    expect(one.gherkin).toContain("Feature: Buying something and following the order");
+    expect(one.scenarios).toHaveLength(3);
+    await expect(getClient(source, "storefront", "features/nope.feature")).rejects.toThrow(
+      /No journey 'features\/nope.feature' on 'storefront'. Journeys: \['features\/buy-and-follow-an-order.feature'\]/,
+    );
+  });
+
+  test("a_change_to_an_operation_reaches_the_journeys_that_take_it", async () => {
+    const out: any = await impact(source, { service: "orders", operation: "place_order_v5" });
+    expect(out.journeys).toEqual([
+      {
+        client: "storefront",
+        path: "features/buy-and-follow-an-order.feature",
+        scenarios: [
+          "A customer places an order and sees it was taken",
+          "The customer sees the order paid once the payment settles",
+        ],
+      },
+    ]);
+    const none: any = await impact(source, { service: "fulfilment", operation: "ship_order_v1" });
+    expect(none.journeys).toEqual([]);
+  });
+
   test("a_change_to_an_operation_reaches_the_clients_that_call_it", async () => {
     const out: any = await impact(source, { service: "orders", operation: "place_order_v5" });
     expect(out.called_by).toEqual([]);

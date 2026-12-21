@@ -124,12 +124,14 @@ export function createServer(source: SpecSource): McpServer {
         "Describe one client: what it is, the team that answers for it, and\n" +
         "everything it uses - the HTTP operations it calls, the channels it\n" +
         "consumes and the data contracts it reads - with the teams behind those\n" +
-        "services (talk_to).\n\n" +
+        "services (talk_to) - and its journeys: the gated feature files that say\n" +
+        "what its users do across those services, by scenario.\n\n" +
         "Use before building or changing a client: it may use only what it\n" +
-        "declares. name is as list_clients gives it.",
-      inputSchema: { name: z.string() },
+        "declares. name is as list_clients gives it. Pass journey (a path from\n" +
+        "journeys) for that journey's Gherkin in full.",
+      inputSchema: { name: z.string(), journey: z.string().optional() },
     },
-    async ({ name }) => run(() => getClient(source, name)),
+    async ({ name, journey }) => run(() => getClient(source, name, journey ?? null)),
   );
 
   registerTool(
@@ -351,7 +353,8 @@ export function createServer(source: SpecSource): McpServer {
         "  with them (scenarios), every scenario in any service naming it or\n" +
         "  its channel (features), and the data contracts that record the stream;\n" +
         "- operation= an operationId or AsyncAPI operation: where it is\n" +
-        "  declared, and exactly the scenarios tagged @operation:<it>;\n" +
+        "  declared, exactly the scenarios tagged @operation:<it>, and for an\n" +
+        "  HTTP operation the client journeys that take it (journeys);\n" +
         "- column= '<table>.<column>' in one of the service's data contracts:\n" +
         "  every ODCS relationship pointing at it, and the scenarios naming it.\n\n" +
         "Use before changing a contract: what is listed is what you break.",
