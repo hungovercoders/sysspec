@@ -47,7 +47,9 @@ system intent as versioned, gated artifacts. Built on
 - `specs/teams.yaml` declares the teams that own the services and how
   each is reached. A service's `owner` must be one of them. A team may
   list its `members` by GitHub login; `task check:teams` holds the list
-  to the GitHub team it names.
+  to the GitHub team it names, and `.github/workflows/teams.yml` runs it
+  on a schedule (it needs the secret `ORG_MEMBERS_READ_TOKEN` once a team
+  declares members).
 
 The `greeter` service is scaffold output - replace it with your first real
 service.

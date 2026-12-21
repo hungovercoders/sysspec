@@ -19397,6 +19397,9 @@ function readTeams(specsDir) {
           );
         }
         if (!text(contact?.address)) problems.push(`${where}: team '${name}' contacts[${j}] needs an address`);
+        if (contact?.url !== void 0 && !URL_RE.test(String(contact.url))) {
+          problems.push(`${where}: team '${name}' contacts[${j}] url must be an http(s) URL, got ${pyRepr(contact.url)}`);
+        }
       });
     }
     if (team.github !== void 0 && (typeof team.github !== "string" || !GITHUB_TEAM_RE.test(team.github))) {
@@ -19448,7 +19451,11 @@ function loadTeams(specsDir) {
     name: t.name,
     title: line(t.title) || t.name,
     summary: line(t.summary),
-    contacts: (Array.isArray(t.contacts) ? t.contacts : []).filter((c) => typeof c?.kind === "string" && c.address != null).map((c) => ({ kind: c.kind, address: String(c.address) })),
+    contacts: (Array.isArray(t.contacts) ? t.contacts : []).filter((c) => typeof c?.kind === "string" && c.address != null).map((c) => ({
+      kind: c.kind,
+      address: String(c.address),
+      ...URL_RE.test(String(c.url ?? "")) ? { url: String(c.url) } : {}
+    })),
     links: (Array.isArray(t.links) ? t.links : []).filter((l) => text(l?.title) && URL_RE.test(String(l?.url ?? ""))).map((l) => ({ title: line(l.title), url: String(l.url) }))
   }));
 }

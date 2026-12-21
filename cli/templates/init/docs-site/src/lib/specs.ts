@@ -319,10 +319,17 @@ export const domainHref = (name: string) => withBase(`/domains/${name}/`);
 export const teamHref = (name: string) => withBase(`/teams/${name}/`);
 
 /** A contact as a link where its kind has one: mail for an email
- * address, the address itself when it is a URL. Slack and the like are
- * shown as text - a channel name is not a link without a workspace. */
-export const contactHref = (c: { kind: string; address: string }): string | null =>
-  /^https?:\/\//.test(c.address) ? c.address : c.kind === 'email' && c.address.includes('@') ? `mailto:${c.address}` : null;
+ * address, the address itself when it is a URL, and the contact's own
+ * `url` when it gives one. Slack and the like are otherwise shown as
+ * text - a channel name is not a link without a workspace. */
+export const contactHref = (c: { kind: string; address: string; url?: string }): string | null =>
+  c.url
+    ? c.url
+    : /^https?:\/\//.test(c.address)
+      ? c.address
+      : c.kind === 'email' && c.address.includes('@')
+        ? `mailto:${c.address}`
+        : null;
 
 /** The teams on the far end of a team's channels: who reads what it
  * publishes, and whose events it reads. */

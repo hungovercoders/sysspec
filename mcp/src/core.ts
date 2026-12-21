@@ -199,7 +199,7 @@ export interface Team {
   name: string;
   title: string;
   summary: string;
-  contacts: { kind: string; address: string }[];
+  contacts: { kind: string; address: string; url?: string }[];
   links: { title: string; url: string }[];
 }
 
@@ -216,7 +216,11 @@ export async function teamIndex(source: SpecSource): Promise<Map<string, Team> |
       summary: summaryOf(raw.summary),
       contacts: (Array.isArray(raw.contacts) ? raw.contacts : [])
         .filter((c: any) => c && typeof c.kind === "string" && c.address != null)
-        .map((c: any) => ({ kind: c.kind, address: String(c.address) })),
+        .map((c: any) => ({
+          kind: c.kind,
+          address: String(c.address),
+          ...(typeof c.url === "string" && /^https?:\/\//.test(c.url) ? { url: c.url } : {}),
+        })),
       links: (Array.isArray(raw.links) ? raw.links : [])
         .filter((l: any) => l && typeof l.title === "string" && typeof l.url === "string")
         .map((l: any) => ({ title: l.title, url: l.url })),

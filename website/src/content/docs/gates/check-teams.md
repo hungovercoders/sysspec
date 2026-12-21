@@ -31,22 +31,11 @@ installation token with the same permission. The `GITHUB_TOKEN` a
 workflow is given by default cannot. With teams to check and no token it
 fails; it never passes by not asking.
 
-```yaml
-# .github/workflows/teams.yml
-on:
-  schedule:
-    - cron: '17 6 * * 1-5'
-  workflow_dispatch:
-jobs:
-  teams:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: arduino/setup-task@v2
-      - run: task check:teams
-        env:
-          GH_TOKEN: ${{ secrets.ORG_MEMBERS_READ_TOKEN }}
-```
+The scaffold ships the schedule as `.github/workflows/teams.yml`. It
+runs on weekday mornings and on demand, and reads the token from the
+repository secret `ORG_MEMBERS_READ_TOKEN`. Until a team declares both
+`members` and `github` there is nothing to ask GitHub, so it passes
+without the secret.
 
 `--team <name>` checks one team; `--api-url` points it at GitHub
 Enterprise Server (it defaults to `$GITHUB_API_URL`).

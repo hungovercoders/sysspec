@@ -634,3 +634,15 @@ test("calls that is not a list of service and operation is refused", () => {
   expect(runLint("payments", specs)).toBe(1);
   expect(errs.join("\n")).toContain("payments: calls must be a list of service and operation");
 });
+
+test("a contact's url, when given, is an http(s) URL", () => {
+  const errs = captureErr();
+  writeFileSync(path.join(specs, "teams.yaml"), TEAMS.replace("address: '#commerce'", "address: '#commerce'\n        url: slack://commerce"));
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("team 'team-commerce' contacts[0] url must be an http(s) URL, got 'slack://commerce'");
+  writeFileSync(
+    path.join(specs, "teams.yaml"),
+    TEAMS.replace("address: '#commerce'", "address: '#commerce'\n        url: https://acme.slack.com/archives/C1"),
+  );
+  expect(runLint(null, specs)).toBe(0);
+});
