@@ -52,6 +52,10 @@ or to take the file out of the protocol's list. Run it in each template's
 CI against a checkout of the other, and a practice changed on one stack
 cannot be left behind on the next.
 
+sysspec's own repository runs both checks weekly against the published
+templates (the `templates` workflow), so a change to the protocol here
+and a change to a template there are each held to the other.
+
 ## What it does not fix
 
 How a template deploys, what it deploys to, how it runs locally and what

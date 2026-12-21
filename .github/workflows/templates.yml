@@ -1,0 +1,62 @@
+name: templates
+
+# Holds the stack templates to the template protocol this repository
+# ships, so the two cannot drift apart unnoticed. On a schedule, because
+# a template changes without a commit here; the log names the template
+# and the rule it broke. Each template is checked on its own, then the
+# files the protocol calls stack-neutral are compared between them.
+#
+# template-cloudflare-api is private: reading it needs the secret
+# TEMPLATES_READ_TOKEN, a token with Contents: read on that repository.
+# Without it, only the public template's job can pass.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  protocol:
+    name: ${{ matrix.template }} meets the protocol
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        template: [template-aws-api, template-cloudflare-api]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: sysspec
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hungovercoders/${{ matrix.template }}
+          path: template
+          token: ${{ secrets.TEMPLATES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - run: node sysspec/cli/dist/cli.mjs template check --dir template
+
+  same:
+    name: the stack-neutral files are the same in both
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: sysspec
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hungovercoders/template-aws-api
+          path: aws
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hungovercoders/template-cloudflare-api
+          path: cloudflare
+          token: ${{ secrets.TEMPLATES_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - run: node sysspec/cli/dist/cli.mjs template check --dir aws --peer cloudflare
