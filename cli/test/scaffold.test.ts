@@ -1,11 +1,12 @@
 /** The init scaffold: renames land, substitutions apply, refusals hold. */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SYSSPEC_MCP } from "../src/pins.js";
+import { runLint } from "../src/manifest-lint.js";
 import { runInit } from "../src/scaffold.js";
 import { compareVersions } from "../src/util.js";
 
@@ -128,4 +129,27 @@ test("the scaffolded sysspec-mcp pin never runs ahead of the server package", ()
   const mcpPkg = JSON.parse(readFileSync(path.join(here, "..", "..", "mcp", "package.json"), "utf-8"));
   const pinned = SYSSPEC_MCP.split("@")[1];
   expect(compareVersions(pinned, mcpPkg.version), `${SYSSPEC_MCP} vs ${mcpPkg.version}`).toBeLessThanOrEqual(0);
+});
+
+test("a new suite has no concepts, and the README's starter file is one the lint accepts", () => {
+  const target = path.join(tmp, "concepts");
+  runInit(target, "com.acme", "o/r", "Acme Commerce", "Commerce");
+  const specs = path.join(target, "specs");
+  expect(existsSync(path.join(specs, "concepts"))).toBe(false);
+  expect(runLint(null, specs)).toBe(0);
+  // The README names the file after the suite's own domain and gives its content.
+  const readme = readFileSync(path.join(target, "README.md"), "utf-8");
+  expect(readme).toContain("`specs/concepts/commerce.yaml`");
+  const starter = /```yaml\n(  apiVersion: sysspec\/v1\n  kind: Concepts\n[\s\S]*?)  ```/.exec(readme);
+  expect(starter).not.toBeNull();
+  mkdirSync(path.join(specs, "concepts"));
+  const file = path.join(specs, "concepts", "commerce.yaml");
+  writeFileSync(file, starter![1].replace(/^  /gm, ""));
+  expect(runLint(null, specs)).toBe(0);
+  // And it is held once it exists.
+  const errs: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
+  writeFileSync(file, readFileSync(file, "utf-8").replace("schemas/Greeting", "schemas/Greetng"));
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("pointer '/components/schemas/Greetng' does not resolve");
 });
