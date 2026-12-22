@@ -25,10 +25,12 @@ A new repo that:
 ## consume-service builds against mocks
 
 A consumer (a UI, client, or downstream system) built against the pinned
-Microcks mocks, before or without the real service existing. The mocks are
+mocks, before or without the real service existing. The mocks are
 generated from the same gated contracts, so when the real service ships,
 the consumer already speaks its language. Its one command is
-`sysspec verify --against-mocks`.
+`sysspec verify --against-mocks`, which serves those mocks itself: no
+Docker, nothing to start first. `--microcks` runs it against the Microcks
+stack instead.
 
 ## Staying in sync
 
@@ -47,5 +49,5 @@ written to be read as documentation and executed as agent process.
 To see one finished, [`examples/greeter-service`](https://github.com/hungovercoders/sysspec/tree/main/examples/greeter-service)
 is a hundred-line implementation of the service the scaffold writes,
 which `sysspec verify` accepts, and [lesson 6 of the course](/course/make-it-pass/)
-builds on it by hand. [Lesson 7](/course/consume-it/) starts a consumer
+builds on it by hand. [Lesson 7](/course/consume-it/) verifies a consumer
 against the same release's mocks.

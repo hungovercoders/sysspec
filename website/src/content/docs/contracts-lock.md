@@ -116,7 +116,12 @@ through `verify`.
 
 Consumers run `sysspec verify --against-mocks -- <suite command>`: the
 suite against the pinned mocks (`SYSSPEC_REST_URL`, `SYSSPEC_EVENTS_URL`),
-then against the null service.
+then against the null service. The command serves the mocks itself from
+the fetched examples, on a free port, so it needs no Docker and the suite
+must read its addresses from those two variables. Where the served mocks
+refuse an example (a templated payload, two cases a URL cannot tell
+apart) it says so, and `--microcks` runs the suite against the Microcks
+stack instead.
 
 ## Staying current
 

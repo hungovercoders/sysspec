@@ -6,7 +6,7 @@ import { Exit } from "./util.js";
 
 /** Flags that never take a value: they must not swallow the word after
  * them (`--allow-missing-base version` is a flag and a subcommand). */
-export const PRESENCE_FLAGS = new Set(["allow-missing-base", "links-only", "check", "against-mocks"]);
+export const PRESENCE_FLAGS = new Set(["allow-missing-base", "links-only", "check", "against-mocks", "microcks"]);
 
 export class Args {
   private flags = new Map<string, string | true>();
@@ -76,6 +76,11 @@ export class Args {
     if (v === undefined) return false;
     if (v !== true) throw new Exit(`${this.usage}: --${name} takes no value`);
     return true;
+  }
+
+  /** Whether the flag was given at all, with a value or without. */
+  given(name: string): boolean {
+    return this.flags.has(name);
   }
 
   /** A typo'd flag must not silently fall back to a default. */

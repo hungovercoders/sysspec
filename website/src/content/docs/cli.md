@@ -253,7 +253,7 @@ has the whole loop.
 | `template check [--dir <dir>] [--peer <dir>]` | Holds a stack template, or a repository made from one, to [the template protocol](/template-protocol/): the tasks every template offers, where the specs live, `components.json` and the run record. With `--peer`, the stack-neutral files must be the same in both templates. `--protocol` prints the manifest. |
 | `outline operations` | What the specs decide on their own, as JSON (`--format md` for a table): every operation of the contracts, HTTP, `send` and `receive`, with the scenarios tagged `@operation:<id>` and their sentences. A template turns it into its stack's stubs, a handler per operation and a pending step per sentence; `untagged` lists scenarios that answer for no operation. |
 | `outline http` | One ready-to-send request per HTTP operation in the `.http` format editors and httpYac read: path parameters as file variables, required query and headers, a body sampled from the schema (its example first), `Authorization` where every way in asks for a credential. `--out <file>` writes it; `--out <file> --check` fails when the committed file is not what the contract produces. |
-| `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, then against the null service. |
+| `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, which the command serves itself (no Docker; `--microcks` for the Microcks stack), then against the null service. |
 
 The suite command reads `BASE_URL` and writes cucumber JSON to
 `$SYSSPEC_RESULTS` (`--results`, default `.null-results.json`); against
@@ -541,7 +541,9 @@ usage: sysspec verify --base-url <url> [flags] -- <suite command>
   schemathesis fuzzes its OpenAPI. With --rest-endpoint or
   --async-endpoint the mock examples are replayed against it too.
   A consumer (--against-mocks): the suite passes against the pinned
-  mocks, and fails against the service that answers 200 {}.
+  mocks, and fails against the service that answers 200 {}. The mocks
+  are served by this command from the pin, with no Docker; --microcks
+  runs it against the Microcks stack instead.
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
@@ -560,6 +562,8 @@ flags:
                            stack's containers reach the implementation
   --async-endpoint <url>   and where they hear its events (ws://, kafka://, ...)
   --against-mocks          verify a consumer
+  --microcks               with --against-mocks: the Microcks stack
+                           (Docker), for examples the served mocks refuse
   --results <file>         cucumber JSON the suite writes (default .null-results.json)
   --null-port <n>          default 9099
   --timeout <s>            per suite run (default 300)

@@ -19,7 +19,7 @@ when the course was written.
 | 4 | [Ask the specs](/course/ask-the-specs/) | get answers about the system from the tools, without opening a file | 10 min |
 | 5 | [Build against a pin](/course/build-against-a-pin/) | start the repository that will implement `greeter`: pin a release and fetch it read-only | 10 min |
 | 6 | [Make it pass](/course/make-it-pass/) | run a real implementation against the pin until `verify` accepts it, and fix what the spec forgot | 25 min |
-| 7 | [The consumer's side](/course/consume-it/) | pin the same release from the code that will become `badges`, and run its mocks with no Docker | 10 min |
+| 7 | [The consumer's side](/course/consume-it/) | pin the same release from the code that will become `badges`, and verify a handler against its mocks, with no Docker | 15 min |
 
 ## Before you start
 

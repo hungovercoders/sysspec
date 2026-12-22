@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import {
   accessSync,
   constants,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -184,6 +185,88 @@ test("verify refuses a .contracts/ that is not the pin, and a run with nothing t
   await expect(verify({ ...opts(), suite: [] })).rejects.toThrow(/suite command is required/);
   await expect(verify({ ...opts(), baseUrl: null })).rejects.toThrow(/--base-url is required/);
   await expect(verify({ ...opts(), againstMocks: true })).rejects.toThrow(/takes no --base-url/);
+});
+
+/** A spec repo with real contracts and examples, released and pinned. */
+function pinnedFixture(): { suiteRepo: string; consumer: string; lockFile: string; dir: string } {
+  const suiteRepo = path.join(tmp, "suite");
+  const consumer = path.join(tmp, "consumer");
+  mkdirSync(consumer);
+  cpSync(path.join(__dirname, "fixtures/tree-specs"), path.join(suiteRepo, "specs"), { recursive: true });
+  cpSync(path.join(__dirname, "fixtures/tree-mocks"), path.join(suiteRepo, "mocks"), { recursive: true });
+  git(suiteRepo, "init", "-q", "-b", "main");
+  git(suiteRepo, "add", "-A");
+  git(suiteRepo, "commit", "-q", "-m", "orders/v3.3.0");
+  git(suiteRepo, "tag", "orders/v3.3.0");
+  const lockFile = path.join(consumer, "contracts.lock");
+  const dir = path.join(consumer, ".contracts");
+  pin("orders", suiteRepo, lockFile);
+  fetch(null, lockFile, dir);
+  return { suiteRepo, consumer, lockFile, dir };
+}
+
+// What a consumer's suite does: read the addresses it was handed, call
+// the service, and check what came back.
+const consumerSuite = (check: string) => [
+  process.execPath,
+  "-e",
+  `fetch(process.env.BASE_URL + "/v3/orders/11111111-1111-1111-1111-111111111111")
+     .then((r) => r.json())
+     .then((order) => process.exit(${check} ? 0 : 1), () => process.exit(1))`,
+];
+
+test("verify --against-mocks serves the pinned mocks itself, with no stack to start", { timeout: 60_000 }, async () => {
+  const { lockFile, dir, consumer } = pinnedFixture();
+  const base = {
+    ...opts(),
+    lockFile,
+    dir,
+    againstMocks: true,
+    baseUrl: null,
+    results: path.join(consumer, ".null-results.json"),
+    nullPort: 9196,
+    // A stack address nothing listens on: the served path must not touch it.
+    microcksUrl: "http://127.0.0.1:1",
+    minionUrl: "http://127.0.0.1:1",
+  };
+  expect(await verify({ ...base, suite: consumerSuite('order.status === "placed"') })).toBe(0);
+  expect(logs.some((l) => /mocks: served from the pin at http:\/\/127\.0\.0\.1:\d+ \(no Docker/.test(l))).toBe(true);
+  expect(logs.at(-1)).toBe("verify ok: this repository satisfies orders/v3.3.0");
+
+  // A suite that checks nothing passes against the mocks and against the
+  // null service alike, and that is what the negative control is for.
+  logs.length = 0;
+  expect(await verify({ ...base, suite: [process.execPath, "-e", "0"] })).toBe(1);
+  expect(logs.some((l) => /it checks nothing/.test(l))).toBe(true);
+});
+
+test("verify --against-mocks says so when the served mocks cannot be built, and names --microcks", { timeout: 60_000 }, async () => {
+  const { suiteRepo, consumer } = pinnedFixture();
+  const file = path.join(suiteRepo, "mocks/orders.rest.examples.yaml");
+  writeFileSync(file, readFileSync(file, "utf-8").replace('"order_id": "11111111-1111-1111-1111-111111111111",', '"order_id": "{{uuid()}}",'));
+  git(suiteRepo, "commit", "-qam", "orders/v3.3.1");
+  git(suiteRepo, "tag", "orders/v3.3.1");
+  const lockFile = path.join(consumer, "contracts.lock");
+  const dir = path.join(consumer, ".contracts");
+  pin("orders@3.3.1", null, lockFile);
+  fetch(null, lockFile, dir);
+  logs.length = 0;
+  const rc = await verify({
+    ...opts(), lockFile, dir, againstMocks: true, baseUrl: null,
+    results: path.join(consumer, ".null-results.json"), nullPort: 9195,
+    suite: consumerSuite("true"),
+  });
+  expect(rc).toBe(1);
+  expect(logs.join("\n")).toMatch(/templating is not supported[\s\S]*--microcks runs the suite against the Microcks stack/);
+});
+
+test("verify keeps the stack's flags for the stack", async () => {
+  await expect(
+    main(["verify", "--against-mocks", "--compose-file", "x.yml", "--lock", lock, "--", "true"]),
+  ).rejects.toThrow(/--compose-file is for the Microcks stack - add --microcks/);
+  pin("orders@1.0.0", repo, lock);
+  fetch(null, lock, opts().dir);
+  await expect(verify({ ...opts(), microcks: true })).rejects.toThrow(/--microcks goes with --against-mocks/);
 });
 
 test("the commands take their flags and reject stray words", async () => {
