@@ -1,6 +1,6 @@
 # Proposal: business concepts in sysspec
 
-Status: for review. Nothing here is built.
+Status: accepted by the owner, answers included. Nothing here is built yet.
 
 ## Recommendation
 
@@ -146,9 +146,8 @@ per file), and its concepts are that domain's language: two domains may
 each define `order` and mean different things.
 
 Worked example from the demo. Definitions and rules are taken from text
-the specs already contain, or from the suggested answers in
-[Decisions](#decisions), which are **not yet confirmed**. Those lines are
-marked `# suggested`.
+the specs already contain, or from the answers in [Decisions](#decisions), which the owner has
+confirmed. Lines that come from those answers are marked `# decided`.
 
 `specs/concepts/commerce.yaml`:
 
@@ -158,17 +157,17 @@ kind: Concepts
 concepts:
   - name: customer
     title: Customer
-    external: true                   # suggested: no service in this suite owns it
+    external: true                   # decided: no service in this suite owns it
     definition: >
       A person or organisation with an account at the shop, who places
-      orders and is told what becomes of them.             # suggested
+      orders and is told what becomes of them.             # decided
     identified_by: customer_id       # in this domain's contracts
 
   - name: order
     title: Order
     owner: orders                    # the service that is the source of truth
     definition: >
-      A customer's request for goods at a price, accepted by Orders.   # suggested
+      A customer's request for goods at a price, accepted by Orders.   # decided
     identified_by: order_id
     represented_by:                  # pointers, never copies
       - { service: orders, path: contracts/openapi.v5.yaml, pointer: /components/schemas/Order }
@@ -193,7 +192,7 @@ concepts:
       - id: at-least-one-line
         statement: An order has at least one valid line.
 
-  - name: shipment                   # suggested: shipped is a fact about a Shipment, not an Order state
+  - name: shipment                   # decided: shipped is a fact about a Shipment, not an Order state
     title: Shipment
     owner: fulfilment
     definition: >
@@ -220,7 +219,7 @@ concepts:
     title: Payment
     owner: payments
     definition: >
-      The money taken for one order: authorised, then settled or reversed.   # suggested
+      The money taken for one order: authorised, then settled or reversed.   # decided
     identified_by: payment_id
     represented_by:
       - { service: payments, path: contracts/asyncapi.v3.yaml, pointer: /components/messages/payment_settled_v2 }
@@ -234,7 +233,7 @@ concepts:
       - id: settlement-is-terminal
         statement: Settlement is terminal; authorisation is not and may be reversed.
       - id: one-per-order
-        statement: An order has one payment.                # suggested
+        statement: An order has one payment.                # decided
 ```
 
 "Closed" is not a term of Order: the suggested answer is that it is loose
@@ -367,11 +366,11 @@ Only for the files that exist:
   decision): domains have their own language, and a domain's team can
   own its file.
 
-### Suggested answers, awaiting the owner's confirmation
+### Answers, confirmed by the owner
 
-The specs do not answer these. Each answer below is the reviewer's
-suggestion, chosen to fit what the demo's specs already do with the
-least change. None is settled until confirmed.
+The specs do not answer these. Each answer was suggested to fit what the
+demo's specs already do with the least change, and the owner accepted
+all seven.
 
 1. **What is a Customer?** A person or organisation with an account at
    the shop, who places orders and is told what becomes of them. No
