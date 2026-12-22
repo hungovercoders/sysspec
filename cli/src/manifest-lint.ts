@@ -29,7 +29,8 @@
  *
  * Suite-wide: the optional `<specs>/domains.yaml` - when it exists, every
  * service's `domain` is a domain declared there, owned by a team
- * (domains.ts). The optional `<specs>/teams.yaml` - when it exists, every
+ * (domains.ts); a domain's optional `<specs>/concepts/<domain>.yaml` points
+ * at contracts that hold what it says (concepts.ts). The optional `<specs>/teams.yaml` - when it exists, every
  * team in it says how it is reached and every service's `owner` is one of
  * them (teams.ts). And the optional `<specs>/system.yaml` - the annotation every
  * generated catalog page carries - must be complete when it exists.
@@ -41,6 +42,7 @@ import { parse } from "yaml";
 import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 import { CLIENT_FILE, callList, callProblems, clientDirs, clientServices, lintClient } from "./clients.js";
+import { readConcepts } from "./concepts.js";
 import { Domains, domainProblems, exceptionProblems, ownershipProblems, readDomains } from "./domains.js";
 import { ownerProblems, readTeams } from "./teams.js";
 export { serviceDirs } from "./util.js";
@@ -672,6 +674,26 @@ export function runLint(only: string | null, specsDir: string): number {
           return { name: String(m.name ?? path.basename(d)), domain: m.domain, owner: m.owner };
         }),
         domains,
+      ),
+    );
+  }
+  // The concept files point into the contracts; suite-wide.
+  if (!only) {
+    problems.push(
+      ...readConcepts(
+        specsDir,
+        domains.names,
+        dirs.map((d) => {
+          const m = readYaml(path.join(d, "service.yaml"));
+          return {
+            name: path.basename(d),
+            dir: d,
+            domain: m.domain,
+            artifacts: (Array.isArray(m.artifacts) ? m.artifacts : [])
+              .map((a: any) => a?.path)
+              .filter((p: unknown) => typeof p === "string"),
+          };
+        }),
       ),
     );
   }

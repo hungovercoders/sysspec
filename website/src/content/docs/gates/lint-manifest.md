@@ -31,6 +31,12 @@ indexes:
   business problem it is and which team owns it; where that file sets
   `strict_ownership: true`, every service is owned by its domain's
   owner or listed under the domain's `exceptions`
+- where a domain has a [concepts file](/model/#concepts), it is named
+  after a declared domain; every concept says what it is and names a
+  service in the domain as its owner, or is external; its identifier
+  names one concept and is a property of a contract in the domain;
+  every `represented_by` resolves to a place in an artifact a service
+  declares; and every relationship reaches a declared concept
 - when the suite has a [`teams.yaml`](/model/#teams), every service's
   `owner` is a team declared there, and every team says how it is reached
   (and, where it lists `members`, lists GitHub logins, each once;
@@ -89,6 +95,13 @@ Under `strict_ownership`, a service is owned by a team other than its domain's:
 ```text
 Manifest drift:
   notifications: owner 'team-engagement' is not the owner of its domain 'commerce' ('team-commerce') - domains.yaml sets strict_ownership; change the owner, or list 'notifications' under the domain's exceptions
+```
+
+A concept points at a field the contract does not have:
+
+```text
+Manifest drift:
+  concepts/commerce.yaml: concept 'order' represented_by 'orders/contracts/openapi.v5.yaml' pointer '/components/schemas/Ordr' does not resolve
 ```
 
 A consumer's copy of a message no longer describes what arrives:
