@@ -66,6 +66,42 @@ services inside and the channels that cross its edge), and the MCP tools
 answer with it: `list_domains`, `get_domain`, and an `in_domain` on
 `get_service`.
 
+### Concepts
+
+A contract says what an `order_id` looks like. It does not say what an
+Order is, which service is its source of truth, or that the `order_id`
+in two services is the same one. A domain may say so in
+`specs/concepts/<domain>.yaml`: one file per domain, because a domain
+has its own language and its own team to own the file.
+
+```yaml
+# specs/concepts/commerce.yaml
+apiVersion: sysspec/v1
+kind: Concepts
+concepts:
+  - name: order
+    title: Order
+    owner: orders                 # the service that is its source of truth
+    definition: A customer's request for goods at a price.
+    identified_by: order_id       # in this domain's contracts
+    represented_by:               # pointers into contracts, never copies
+      - { service: orders, path: contracts/openapi.v5.yaml, pointer: /components/schemas/Order }
+      - { service: orders, path: contracts/datacontract.v1.yaml, table: order_placed_events }
+    relationships:
+      - { to: customer, as: placed by }
+    terms:
+      - name: paid
+        definition: The payment for the order has settled.
+```
+
+A concept has an `owner`, a service in the domain, or is
+`external: true` when nothing in the suite owns it. A relationship
+reaches a concept in the same file by name, and another domain's as
+`<domain>/<name>`. `lint manifest` holds every file that exists: a
+pointer to a field a contract does not have fails. The files are
+optional, need a `domains.yaml`, and a domain without one is not held
+to it.
+
 ## Teams
 
 A service's `owner` names a team. `specs/teams.yaml` declares the teams,

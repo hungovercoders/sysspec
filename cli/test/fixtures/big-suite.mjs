@@ -142,8 +142,11 @@ ${s.consumes.map((c, i) => `    ${i ? "And" : "Given"} a "${c.message}" event ar
     And the data carries the ${s.name}_id and ${s.verb}_at
 `;
 
-export function writeBigSuite(dir, count = 24, org = "com.example") {
+export function writeBigSuite(dir, count = 24, org = "com.example", { concepts = false } = {}) {
   const services = bigSuite(count);
+  // With concepts: domains are declared by name, and each has a concepts
+  // file with one concept per service, pointing at its message.
+  if (concepts) for (const s of services) s.domain = s.domain.toLowerCase();
   const put = (rel, text) => {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     writeFileSync(path.join(dir, rel), text);
@@ -152,6 +155,29 @@ export function writeBigSuite(dir, count = 24, org = "com.example") {
     "specs/system.yaml",
     `apiVersion: sysspec/v1\nkind: System\nname: many-services\ntitle: Many services\ndomain: ${DOMAINS[0]}\norg: ${org}\nsummary: >\n  ${count} services across ${DOMAINS.length} domains: the fixture the catalog and its graph are tested against.\n`,
   );
+  if (concepts) {
+    const domains = [...new Set(services.map((s) => s.domain))];
+    put(
+      "specs/domains.yaml",
+      `apiVersion: sysspec/v1\nkind: Domains\ndomains:\n${domains
+        .map((d) => `  - name: ${d}\n    title: ${d}\n    summary: The ${d} problem.\n    owner: team-${d}\n`)
+        .join("")}`,
+    );
+    for (const d of domains) {
+      put(
+        `specs/concepts/${d}.yaml`,
+        `apiVersion: sysspec/v1\nkind: Concepts\nconcepts:\n${services
+          .filter((s) => s.domain === d)
+          .map(
+            (s) =>
+              `  - name: ${s.name}\n    title: ${s.title}\n    owner: ${s.name}\n    definition: ${s.title}, for the fixture.\n` +
+              `    identified_by: ${s.name}_id\n    represented_by:\n` +
+              `      - { service: ${s.name}, path: contracts/asyncapi.v1.yaml, pointer: /components/messages/${s.message} }\n`,
+          )
+          .join("")}`,
+      );
+    }
+  }
   for (const s of services) {
     put(`specs/${s.name}/service.yaml`, manifest(s));
     put(`specs/${s.name}/contracts/asyncapi.v1.yaml`, asyncapi(s, org));

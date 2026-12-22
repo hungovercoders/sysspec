@@ -755,3 +755,192 @@ test("a journey file and the journeys list are held to each other", () => {
   expect(runLint(null, specs)).toBe(1);
   expect(errs.join("\n")).toContain("storefront: journeys must be a list of path, version and summary");
 });
+
+// --- concepts ------------------------------------------------------------------
+
+const CONCEPTS = `apiVersion: sysspec/v1
+kind: Concepts
+concepts:
+  - name: customer
+    title: Customer
+    external: true
+    definition: Whoever places an order.
+    identified_by: customer_id
+  - name: order
+    title: Order
+    owner: orders
+    definition: A request for goods at a price.
+    identified_by: order_id
+    represented_by:
+      - { service: orders, path: contracts/openapi.v3.yaml, pointer: /components/schemas/PlaceOrderRequest }
+      - { service: orders, path: contracts/datacontract.v1.yaml, table: order_placed_events }
+      - { service: orders, path: contracts/datacontract.v1.yaml, table: order_placed_events.order_id }
+    relationships:
+      - { to: customer, as: placed by }
+    terms:
+      - name: placed
+        definition: Accepted by Orders.
+        represented_by: { service: orders, path: contracts/openapi.v3.yaml, pointer: /components/schemas/PlaceOrderRequest }
+`;
+const TWO_DOMAINS =
+  DOMAINS + "  - name: payments\n    title: Payments\n    summary: Taking the money.\n    owner: team-payments\n";
+const PAYMENT = `apiVersion: sysspec/v1
+kind: Concepts
+concepts:
+  - name: payment
+    title: Payment
+    owner: payments
+    definition: The money taken for one order.
+    identified_by: payment_id
+    relationships:
+      - { to: commerce/order, as: settles }
+`;
+const concepts = (domain: string, body: string) => {
+  mkdirSync(path.join(specs, "concepts"), { recursive: true });
+  writeFileSync(path.join(specs, "concepts", `${domain}.yaml`), body);
+};
+const twoDomains = () => {
+  writeFileSync(path.join(specs, "domains.yaml"), TWO_DOMAINS);
+  inDomain("orders", "commerce");
+  inDomain("payments", "payments");
+};
+
+test("a suite with no concepts is not held to any, with or without domains", () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+  twoDomains();
+  expect(runLint(null, specs)).toBe(0);
+  // An empty concepts directory is no concepts either.
+  mkdirSync(path.join(specs, "concepts"));
+  expect(runLint(null, specs)).toBe(0);
+});
+
+test("concept files that point at what the contracts hold are consistent, across domains", () => {
+  twoDomains();
+  concepts("commerce", CONCEPTS);
+  concepts("payments", PAYMENT);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+  // One domain may have a file and another none.
+  unlinkSync(path.join(specs, "concepts", "payments.yaml"));
+  expect(runLint(null, specs)).toBe(0);
+});
+
+test("a concepts file is named after a declared domain", () => {
+  const errs = captureErr();
+  concepts("commerce", CONCEPTS);
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("a concepts file is named after a domain, and the suite declares none - add domains.yaml");
+  twoDomains();
+  concepts("shipping", CONCEPTS);
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain(
+    "concepts/shipping.yaml: 'shipping' is not a domain declared in domains.yaml (commerce, payments)",
+  );
+  // Suite-wide: a scoped run does not report it.
+  expect(runLint("orders", specs)).toBe(0);
+});
+
+test("a concept says what it is and who owns it, or that nothing here does", () => {
+  const errs = captureErr();
+  twoDomains();
+  concepts(
+    "commerce",
+    CONCEPTS.replace("kind: Concepts", "kind: Glossary")
+      .replace("    definition: Whoever places an order.\n", "")
+      .replace("    title: Order\n", "")
+      .replace("    external: true\n", "")
+      .replace("owner: orders", "owner: payments") +
+      "  - name: Basket\n  - name: order\n    title: Again\n    definition: x\n    owner: orders\n    external: true\n" +
+      "  - name: refund\n    title: Refund\n    definition: x\n    owner: nobody\n",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("concepts/commerce.yaml: kind must be 'Concepts', got 'Glossary'");
+  expect(out).toContain("concept 'customer' needs a definition - what it is");
+  expect(out).toContain("concept 'order' needs a title");
+  expect(out).toContain("concept 'customer' needs an owner - the service that is its source of truth - or 'external: true'");
+  expect(out).toContain("concept 'order' owner 'payments' is not a service in the domain 'commerce'");
+  expect(out).toContain("concepts[2] needs a lower-kebab-case name, got 'Basket'");
+  expect(out).toContain("concept 'order' is declared more than once");
+  expect(out).toContain("concept 'order' has an owner and is external - it is one or the other");
+  expect(out).toContain("concept 'refund' owner 'nobody' is not a service in the suite");
+});
+
+test("an identifier names one concept and is carried by the domain's contracts", () => {
+  const errs = captureErr();
+  twoDomains();
+  concepts(
+    "commerce",
+    CONCEPTS.replace("identified_by: customer_id", "identified_by: order_id") +
+      "  - name: basket\n    title: Basket\n    definition: x\n    external: true\n    identified_by: basket_id\n",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("'order_id' identifies both 'customer' and 'order' - one concept per identifier");
+  expect(out).toContain("concept 'basket' identified_by 'basket_id' is a property of no contract in the domain 'commerce'");
+});
+
+test("a pointer to a missing field fails, as does one into what the manifest does not declare", () => {
+  const errs = captureErr();
+  twoDomains();
+  concepts(
+    "commerce",
+    CONCEPTS.replace("/components/schemas/PlaceOrderRequest }\n      - {", "/components/schemas/Nope }\n      - {")
+      .replace("table: order_placed_events }", "table: order_events }")
+      .replace("table: order_placed_events.order_id", "table: order_placed_events.nope")
+      .replace(
+        "    relationships:",
+        "      - { service: orders, path: contracts/openapi.v9.yaml, pointer: /info }\n" +
+          "      - { service: shipping, path: contracts/openapi.v1.yaml, pointer: /info }\n" +
+          "      - { service: orders, path: contracts/openapi.v3.yaml }\n" +
+          "      - { service: orders, path: contracts/openapi.v3.yaml, pointer: info }\n" +
+          "    relationships:",
+      )
+      .replace("pointer: /components/schemas/PlaceOrderRequest }\n", "pointer: /components/schemas/Gone }\n"),
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain(
+    "concept 'order' represented_by 'orders/contracts/openapi.v3.yaml' pointer '/components/schemas/Nope' does not resolve",
+  );
+  expect(out).toContain("represented_by 'orders/contracts/datacontract.v1.yaml' table 'order_events' does not exist");
+  expect(out).toContain("column 'order_placed_events.nope' does not exist");
+  expect(out).toContain("'orders/contracts/openapi.v9.yaml' is not an artifact orders's manifest declares");
+  expect(out).toContain("represented_by service 'shipping' is not a service in the suite");
+  expect(out).toContain("needs a pointer or a table, one of the two");
+  expect(out).toContain("pointer must be a JSON pointer starting with '/'");
+  expect(out).toContain("concept 'order' term 'placed' represented_by 'orders/contracts/openapi.v3.yaml' pointer '/components/schemas/Gone' does not resolve");
+});
+
+test("a relationship reaches a concept in the file, or another domain's by <domain>/<name>", () => {
+  const errs = captureErr();
+  twoDomains();
+  concepts("commerce", CONCEPTS.replace("to: customer, as: placed by", "to: buyer, as: placed by"));
+  concepts(
+    "payments",
+    PAYMENT.replace("to: commerce/order", "to: commerce/basket") +
+      "      - { to: payments/payment, as: follows }\n      - { to: order }\n",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain(
+    "concept 'order' relationship to 'buyer' is not a concept in this file - another domain's concept is named <domain>/<name>",
+  );
+  expect(out).toContain("concept 'payment' relationship to 'commerce/basket' is not a concept concepts/commerce.yaml declares");
+  expect(out).toContain("relationship to 'payments/payment' is in this domain - name it 'payment'");
+  expect(out).toContain("a relationship needs 'to' (a concept) and 'as' (what it is to it)");
+});
+
+test("a term has a name once and a definition", () => {
+  const errs = captureErr();
+  twoDomains();
+  concepts(
+    "commerce",
+    CONCEPTS.replace("        definition: Accepted by Orders.\n", "") + "      - name: placed\n        definition: Again.\n",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("concept 'order' term 'placed' needs a definition");
+  expect(out).toContain("concept 'order' term 'placed' is declared more than once");
+});

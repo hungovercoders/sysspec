@@ -42,3 +42,14 @@ test("docs data is emitted for every service, each with its channel", () => {
   expect(data.services).toHaveLength(24);
   expect(new Set(data.services.flatMap((s: { produces: string[] }) => s.produces)).size).toBe(24);
 });
+
+test("the linter holds a concepts file per domain across all 24 services", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "sysspec-big-concepts-"));
+  try {
+    writeBigSuite(dir, 24, "com.example", { concepts: true });
+    const out = execFileSync(process.execPath, [cli, "lint", "manifest"], { cwd: dir, encoding: "utf-8" });
+    expect(out).toContain("24 manifest(s) consistent");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
