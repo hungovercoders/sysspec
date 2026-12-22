@@ -339,6 +339,7 @@ tasks:
       - task: check:null
       - task: check:example
       - task: mocks:parity
+      - task: check:verify
 
   ci:mcp:
     desc: CI group - MCP bundle freshness and tests
@@ -364,7 +365,7 @@ tasks:
       - task: mocks:load
       - task: contract:test
       - task: mocks:test
-      - task: check:verify
+      - task: check:verify:microcks
       - task: check:init:mocks
 
   check:init:
@@ -477,7 +478,7 @@ tasks:
       - bash {{.ROOT_DIR}}/examples/check.sh {{.ROOT_DIR}}
 
   check:verify:
-    desc: Self-test fetch and verify as a consumer repo runs them - this commit pinned, its mocks loaded, a suite that must pass against them and fail against the null service (needs Docker)
+    desc: Self-test fetch and verify as a consumer repo runs them - this commit pinned, a suite that must pass against the mocks verify serves and fail against the null service
     cmds:
       - |
         sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
@@ -487,9 +488,26 @@ tasks:
         printf 'repo: %s\nversion: orders/v%s\nsha: %s\n' "{{.ROOT_DIR}}" "$version" "$(git -C {{.ROOT_DIR}} rev-parse HEAD)" > contracts.lock
         $sysspec fetch
         suite='curl -fsS "$BASE_URL/v5/orders/11111111-1111-1111-1111-111111111111" | grep -q "\"status\""'
-        $sysspec verify --against-mocks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- sh -c "$suite"
-        if $sysspec verify --against-mocks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- true; then
+        $sysspec verify --against-mocks --null-port 9911 -- sh -c "$suite"
+        if $sysspec verify --against-mocks --null-port 9911 -- true; then
           echo "check:verify: a suite that checks nothing was NOT flagged"; exit 1
+        fi
+        cd / && chmod -R u+w "$tmp" && rm -rf "$tmp"
+
+  check:verify:microcks:
+    desc: The same self-test against the Microcks stack - verify --against-mocks --microcks (needs Docker)
+    cmds:
+      - |
+        sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
+        tmp=$(mktemp -d)
+        cd "$tmp"
+        version=$(awk '/^version:/{print $2}' {{.ROOT_DIR}}/specs/orders/service.yaml | tr -d '"')
+        printf 'repo: %s\nversion: orders/v%s\nsha: %s\n' "{{.ROOT_DIR}}" "$version" "$(git -C {{.ROOT_DIR}} rev-parse HEAD)" > contracts.lock
+        $sysspec fetch
+        suite='curl -fsS "$BASE_URL/v5/orders/11111111-1111-1111-1111-111111111111" | grep -q "\"status\""'
+        $sysspec verify --against-mocks --microcks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- sh -c "$suite"
+        if $sysspec verify --against-mocks --microcks --null-port 9910 --compose-file {{.ROOT_DIR}}/mocks/docker-compose.yml -- true; then
+          echo "check:verify:microcks: a suite that checks nothing was NOT flagged"; exit 1
         fi
         cd / && chmod -R u+w "$tmp" && rm -rf "$tmp"
 

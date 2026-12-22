@@ -26,6 +26,10 @@ Docker, and hosting the mocks somewhere - `sysspec mocks bundle` bakes the
 same data into a JSON file a Worker or any other runtime serves. This
 repository does not host one.
 
+A consumer's `sysspec verify --against-mocks` runs on this engine too: it
+serves the pinned mocks itself for as long as the suite runs. `--microcks`
+puts it on the stack instead.
+
 Because the URL shapes are Microcks', the smoke suite is the gate:
 
 ```sh

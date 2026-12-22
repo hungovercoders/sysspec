@@ -49,10 +49,16 @@ to edit here. Pin with `--client <name>` and `fetch` brings them to
   ```sh
   npx -y sysspec@<version> pin <service> --repo <owner/specs-repo>   # writes contracts.lock
   npx -y sysspec@<version> fetch                                      # read-only .contracts/
-  npx -y sysspec@<version> mocks load --service <service> \
-    --specs-dir .contracts/specs --mocks-dir .contracts/mocks        # the pinned mocks, up
-  npx -y sysspec@<version> mocks down
+  npx -y sysspec@<version> mocks serve \
+    --specs-dir .contracts/specs --mocks-dir .contracts/mocks        # the pinned mocks, no Docker
   ```
+
+  `mocks serve` answers from the pinned examples on Microcks' URL shapes
+  and needs nothing else running. It refuses an example it cannot answer
+  exactly as Microcks would (a templated payload, two cases a URL cannot
+  tell apart) and says which; for those, `mocks load` with the same two
+  flags brings the Microcks stack up instead, which needs Docker, and
+  `mocks down` stops it.
 
   Wrap `fetch` and `verify` (phase 3) as the tasks `contracts:fetch` and
   `contracts:verify`; never write the lock or the checkout by hand.
@@ -93,15 +99,17 @@ codes, payload shapes, event semantics.
 
 ## Phase 2. Build against the mocks
 
-- Load the pinned mocks (`sysspec mocks load`, above), then point the client at
+- Serve the pinned mocks (`sysspec mocks serve`, above), then point the client at
   them (title and version come from the spec's `info` block):
-  - REST mocks answer at `http://localhost:8585/rest/<Title>/<version>/...`
+  - REST mocks answer at `http://localhost:8686/rest/<Title>/<version>/...`
     with fixture data included, so list and detail screens render
     real-looking aggregates.
-  - Events arrive on `ws://localhost:8081/api/ws/<Title>/<version>/<operation>`,
-    where the async-minion emits the example CloudEvents on a schedule. Run
-    `sysspec mocks watch --channel <Title>/<version>/<operation>`
+  - Events arrive on `ws://localhost:8686/api/ws/<Title>/<version>/<operation>`,
+    where the example CloudEvents are emitted on a schedule. Run
+    `sysspec mocks watch --channel <Title>/<version>/<operation> --async-minion-url http://localhost:8686`
     to eyeball them.
+  - On the Microcks stack the same paths are on `http://localhost:8585`
+    and `ws://localhost:8081`.
 - Generate types from `.contracts/specs/<service>/contracts/openapi.v<N>.yaml` and the
   message payload schemas in the AsyncAPI file; wire the client through
   them.
@@ -118,10 +126,13 @@ calls):
 npx -y sysspec@<version> verify --against-mocks -- <suite command>
 ```
 
-It starts the stack, loads the pinned specs and examples, and runs the
-suite with `SYSSPEC_REST_URL` (also `BASE_URL`) and `SYSSPEC_EVENTS_URL`
-pointing at the mocks; then runs it again against the null service. What
-the suite must cover:
+It serves the pinned specs and examples itself, on a free port and with
+no Docker, and runs the suite with `SYSSPEC_REST_URL` (also `BASE_URL`)
+and `SYSSPEC_EVENTS_URL` pointing at the mocks; then runs it again
+against the null service. So the suite takes its addresses from those
+variables, never from a fixed port. Add `--microcks` to run it against
+the Microcks stack instead (Docker), which is only needed where the
+served mocks refuse an example. What the suite must cover:
 
 0. **The client's journeys, where it declares any.** Every scenario in
    `.contracts/specs/<client>/features/` has step definitions and passes
@@ -129,7 +140,7 @@ the suite must cover:
    order becoming `paid`) is driven through the client's own seam for
    that state, and says so.
 1. **Client flows against the REST mocks.** Every call the consumer makes
-   is exercised against Microcks, with responses parsed through the
+   is exercised against the mocks, with responses parsed through the
    generated types.
 2. **Event handling against real envelopes.** Feed the handler from the WS
    mock or directly from `.contracts/mocks/<service>.events.examples.yaml`, and
@@ -151,9 +162,11 @@ prove the real service behaves; that is the *service's* verification loop.
 
 ## Phase 4. Wire the consumer's CI
 
-mise-action → `task contracts:fetch` → `task contracts:verify` →
-`sysspec mocks down`. Everything resolves against `.contracts/`, so CI
-verifies exactly the surface the lock names.
+mise-action → `task contracts:fetch` → `task contracts:verify`. Nothing
+to start and nothing to stop: `verify` serves the mocks for as long as
+the suite runs. (With `--microcks`, end with `sysspec mocks down`.)
+Everything resolves against `.contracts/`, so CI verifies exactly the
+surface the lock names.
 
 ## Phase 5. Stay current
 
@@ -178,6 +191,6 @@ scope.
 - [ ] replaying an envelope `id` does not double-apply
 - [ ] `task contracts:verify` is green: the suite passes against the pinned
       mocks and fails against the null service
-- [ ] CI runs fetch → verify → mocks down on every push
+- [ ] CI runs fetch → verify on every push
 - [ ] `renovate.json` + `contract-converge.yml` installed with the
       placeholders substituted

@@ -1,6 +1,6 @@
 ---
 title: "Lesson 7: the consumer's side"
-description: Pin the same release from the code that will become badges, and run greeter's mocks from the pin, with no Docker and without the real greeter.
+description: Pin the same release from the code that will become badges, build its handler against greeter's mocks, and verify it, with no Docker and without the real greeter.
 ---
 
 `badges` awards a badge when someone is greeted, so its code reads
@@ -44,8 +44,8 @@ Ctrl-C to stop
 ```
 
 No Docker and nothing to load: it read the pinned contracts and the
-example files beside them, and answers on the same addresses the full
-mock stack uses.
+example files beside them, and answers on the same paths as Microcks, the
+mock server a spec repo can also run them on.
 
 Read the `note`. Lesson 3 added a second version of the event and no
 example of it, so there is nothing to serve on `greeter.greeted.v2`. It
@@ -100,20 +100,121 @@ curl -s -X POST http://127.0.0.1:8686/rest/Greeter+API/1.1.0/v1/greetings \
 It is the example, whatever you send: the mocks are stateless, so they
 show a consumer the shapes and never pretend to be the service.
 
-## 4. Where it goes from here
+Stop the server with Ctrl-C. The next step starts its own.
 
-The code of `badges` is yours to write, in any stack: a handler that
-takes that envelope, awards a badge once, and publishes
-`badge_awarded_v1`. Its definition of done is one command, the consumer's
-counterpart of lesson 6:
+## 4. A handler, and a test of it
 
-```bash
-sysspec verify --against-mocks -- <your test command>
+The part of `badges` that reads greeter is one function. Any stack would
+do; this is Node, like lesson 6:
+
+```js title="badges.mjs"
+// One badge per greeting, however many times its event is delivered.
+import { randomUUID } from "node:crypto";
+
+const awarded = new Map();
+
+export function onGreeted(event) {
+  if (awarded.has(event.id)) return;
+  awarded.set(event.id, {
+    badge_id: randomUUID(),
+    name: event.data.name,
+    awarded_at: new Date().toISOString(),
+  });
+}
+
+export const badges = () => [...awarded.values()];
 ```
 
-It runs your tests against the pinned mocks, and then against a service
-that answers `200 {}` to everything, where they must fail. That command starts
-the full mock stack, which needs Docker, so the course stops short of it.
+And a test that listens where the handler will, gives it two deliveries
+and counts:
+
+```js title="check.mjs"
+import WebSocket from "ws";
+import { badges, onGreeted } from "./badges.mjs";
+
+const stop = (why) => {
+  console.error(`check: ${why}`);
+  process.exit(1);
+};
+const socket = new WebSocket(`${process.env.SYSSPEC_EVENTS_URL}/publish_greeter_greeted_v1`);
+socket.on("error", () => stop("nothing to listen to"));
+setTimeout(() => stop("fewer than two deliveries in ten seconds"), 10_000);
+
+let deliveries = 0;
+socket.on("message", (data) => {
+  onGreeted(JSON.parse(data));
+  if (++deliveries < 2) return;
+  const all = badges();
+  if (all.length !== 1) stop(`${all.length} badges for one greeting delivered twice`);
+  if (all[0].name !== "Ada") stop("the badge does not name who was greeted");
+  console.log("check: one greeting, delivered twice, one badge");
+  process.exit(0);
+});
+```
+
+```bash title="in the badges-service repo"
+npm init -y
+npm install ws
+```
+
+The test does not know where the mocks are. It reads
+`SYSSPEC_EVENTS_URL`, which the next command sets.
+
+## 5. Verify
+
+The consumer's definition of done is one command, the counterpart of
+lesson 6's:
+
+```bash title="in the badges-service repo"
+sysspec verify --against-mocks -- node check.mjs
+```
+
+```text
+verify: the suite against the pinned mocks
+mocks: served from the pin at http://127.0.0.1:46857 (no Docker; --microcks for the Microcks stack)
+  note: .contracts/specs/greeter/contracts/asyncapi.v2.yaml: no event examples for Greeter 2.0.0
+check: one greeting, delivered twice, one badge
+
+verify: negative control - the suite against a service that answers 200 {}
+null service answering 200 {} on http://127.0.0.1:9099 - every scenario must fail
+check: nothing to listen to
+null run: suite exited 1 (non-zero expected here)
+null run: no cucumber JSON at .null-results.json, but the suite failed against the null service
+
+verify: greeter/v1.3.0
+  pass    the suite against the pinned mocks
+  pass    negative control - the suite against a service that answers 200 {}
+verify ok: this repository satisfies greeter/v1.3.0
+```
+
+Two checks, and both have to hold:
+
+- **The suite against the pinned mocks.** `verify` served them itself, on
+  a port of its choosing, for as long as the test ran.
+- **Negative control.** The same test against a service that answers
+  `200 {}` to everything and publishes nothing. It failed there, which is
+  the proof that it checks something.
+
+Now break the handler: take out the `if (awarded.has(event.id)) return;`
+line, key the map on `randomUUID()` instead of `event.id`, and run the
+command again.
+
+```text
+check: 2 badges for one greeting delivered twice
+...
+  FAIL    the suite against the pinned mocks
+  pass    negative control - the suite against a service that answers 200 {}
+verify: 1 of 2 checks failed
+```
+
+That is lesson 2's scenario catching the bug it was written for, in a
+repository that has never seen the real greeter. Put the two lines back.
+
+## 6. Where it goes from here
+
+The rest of `badges` is yours to write: publishing `badge_awarded_v1`,
+storage, the transport it really listens on. `sysspec verify
+--against-mocks` goes in its CI, with nothing to start beforehand.
 
 When greeter releases again, `sysspec pin greeter` moves the lock and
 your tests say whether you still read it correctly. When greeter wants
@@ -153,7 +254,8 @@ consumer can build against the new version yet. The fix is an example in
 You scaffolded a suite, made a gated change, added a service the linter
 held to its neighbour, shipped a breaking change without breaking anyone,
 asked the system about itself, pinned a release from outside, built a
-service the release accepts, and started a consumer against its mocks.
+service the release accepts, and verified a consumer of it against its
+mocks.
 
 - To write specs for something real, with an agent that asks before it
   assumes: the [`author-service` skill](/plugin-and-skills/).

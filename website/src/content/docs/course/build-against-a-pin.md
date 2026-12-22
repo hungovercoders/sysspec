@@ -98,7 +98,7 @@ From this point the work is code, and one command says when it is done:
   and event was actually reached. [Lesson 6](/course/make-it-pass/) runs it.
 - A **consumer** runs its tests against mocks built from the pinned
   examples: `sysspec verify --against-mocks -- <your test command>`.
-  [Lesson 7](/course/consume-it/) starts one.
+  [Lesson 7](/course/consume-it/) runs it.
 - Either way the suite is also run against a service that proves
   nothing, and must fail there. A test that passes against nothing is
   not a test.

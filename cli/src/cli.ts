@@ -213,7 +213,9 @@ flags:
   schemathesis fuzzes its OpenAPI. With --rest-endpoint or
   --async-endpoint the mock examples are replayed against it too.
   A consumer (--against-mocks): the suite passes against the pinned
-  mocks, and fails against the service that answers 200 {}.
+  mocks, and fails against the service that answers 200 {}. The mocks
+  are served by this command from the pin, with no Docker; --microcks
+  runs it against the Microcks stack instead.
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
@@ -232,6 +234,8 @@ flags:
                            stack's containers reach the implementation
   --async-endpoint <url>   and where they hear its events (ws://, kafka://, ...)
   --against-mocks          verify a consumer
+  --microcks               with --against-mocks: the Microcks stack
+                           (Docker), for examples the served mocks refuse
   --results <file>         cucumber JSON the suite writes (default .null-results.json)
   --null-port <n>          default 9099
   --timeout <s>            per suite run (default 300)
@@ -532,14 +536,22 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
   if (command === "verify") {
     args.only(
-      "base-url", "rest-endpoint", "async-endpoint", "against-mocks", "results", "null-port",
+      "base-url", "rest-endpoint", "async-endpoint", "against-mocks", "microcks", "results", "null-port",
       "events-url", "proxy-port", "record",
       "timeout", "lock", "dir", "compose-file", "microcks-url", "async-minion-url",
     );
+    // The stack's own flags mean nothing to the mocks this command
+    // serves; silently ignoring one would run a different check from the
+    // one asked for.
+    const stackFlag = ["compose-file", "microcks-url", "async-minion-url"].find((f) => args.given(f));
+    if (args.bool("against-mocks") && !args.bool("microcks") && stackFlag) {
+      throw new Exit(`sysspec verify: --${stackFlag} is for the Microcks stack - add --microcks, or drop it to use the mocks served from the pin`);
+    }
     return contracts.verify({
       lockFile: args.get("lock", "contracts.lock")!,
       dir: args.get("dir", contracts.CONTRACTS_DIR)!,
       againstMocks: args.bool("against-mocks"),
+      microcks: args.bool("microcks"),
       baseUrl: args.get("base-url"),
       restEndpoint: args.get("rest-endpoint"),
       asyncEndpoint: args.get("async-endpoint"),

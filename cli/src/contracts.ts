@@ -23,10 +23,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import * as mocks from "./mocks.js";
+import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS } from "./pins.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
@@ -325,6 +327,9 @@ export interface VerifyOptions {
   lockFile: string;
   dir?: string;
   againstMocks: boolean;
+  /** With againstMocks: the Microcks stack (Docker), not the mocks this
+   * command serves itself from the pin. */
+  microcks?: boolean;
   baseUrl: string | null;
   restEndpoint: string | null;
   asyncEndpoint: string | null;
@@ -348,7 +353,7 @@ interface Surface {
   events: string | null;
 }
 
-function surface(specs: string, opts: VerifyOptions): Surface {
+function surface(specs: string, opts: Pick<VerifyOptions, "microcksUrl" | "minionUrl">): Surface {
   const openapi = artifactFiles(specs, "openapi");
   const docs = (files: string[]) =>
     files.map((f) => (parse(readFileSync(f, "utf-8")) ?? {}) as Record<string, any>);
@@ -366,6 +371,19 @@ function surface(specs: string, opts: VerifyOptions): Surface {
       ? `${opts.minionUrl.replace(/^http/, "ws")}/api/ws/${mockPath(asyncDocs[0])}`
       : null,
   };
+}
+
+/** The pinned examples as mocks this process serves. The served engine
+ * refuses what it cannot answer exactly as Microcks would (a templated
+ * payload, cases a URI cannot tell apart); the stack is still there for
+ * a suite that needs those. */
+function pinnedBundle(service: string, specsDir: string, mocksDir: string) {
+  try {
+    return buildBundle(service, specsDir, mocksDir);
+  } catch (err) {
+    if (!(err instanceof Exit)) throw err;
+    throw new Exit(`${err.message}\n(the mocks this command serves could not be built from the pin; --microcks runs the suite against the Microcks stack instead, which needs Docker)`);
+  }
 }
 
 type Verdict = "pass" | "FAIL" | "not run";
@@ -391,6 +409,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     }
   } else {
     if (!opts.baseUrl) throw new Exit(`${usage}: --base-url is required (or --against-mocks for a consumer)`);
+    if (opts.microcks) throw new Exit(`${usage}: --microcks goes with --against-mocks`);
   }
 
   const verdicts: [string, Verdict, string][] = [];
@@ -419,9 +438,29 @@ export async function verify(opts: VerifyOptions): Promise<number> {
       SYSSPEC_EVENTS_URL: sfc.events ?? "",
       SYSSPEC_RESULTS: opts.results,
     };
+    // The mocks are served by this command from the pin unless the
+    // Microcks stack is asked for: the same examples on the same URL
+    // shapes, with nothing to start. The null run below still needs the
+    // addresses, so the server outlives the suite.
     await step("the suite against the pinned mocks", async () => {
-      await load();
-      return runSuite(opts.suite, env, opts.timeout);
+      if (opts.microcks) {
+        await load();
+        return runSuite(opts.suite, env, opts.timeout);
+      }
+      const { bundle, gaps } = pinnedBundle(lock.service, specsDir, mocksDir);
+      const served = await serveMocks(bundle, 0, "127.0.0.1");
+      const origin = `http://127.0.0.1:${(served.address() as AddressInfo).port}`;
+      const at = surface(path.join(specsDir, lock.service), { microcksUrl: origin, minionUrl: origin });
+      env.BASE_URL = env.SYSSPEC_REST_URL = at.rest ?? "";
+      env.SYSSPEC_EVENTS_URL = at.events ?? "";
+      console.log(`mocks: served from the pin at ${origin} (no Docker; --microcks for the Microcks stack)`);
+      for (const gap of gaps) console.log(`  note: ${gap}`);
+      try {
+        return await runSuite(opts.suite, env, opts.timeout);
+      } finally {
+        served.closeAllConnections();
+        await new Promise<void>((resolve) => served.close(() => resolve()));
+      }
     });
     await step("negative control - the suite against a service that answers 200 {}", async () => {
       const nullEnv = {
