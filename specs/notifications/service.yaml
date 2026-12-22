@@ -2,7 +2,7 @@ apiVersion: sysspec/v1
 kind: Service
 name: notifications
 title: Notifications
-version: 1.0.0
+version: 1.1.0
 domain: commerce
 owner: team-engagement
 summary: >
@@ -19,7 +19,7 @@ artifacts:
 
   - kind: feature
     path: features/notify-customer.feature
-    version: 1.0.0
+    version: 1.1.0
     gated: true
     summary: Acceptance criteria for telling a customer about their order.
 
