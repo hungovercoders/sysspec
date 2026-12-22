@@ -7626,6 +7626,9 @@ function artifactFiles(serviceDir, kind) {
 function operationTags(feature) {
   return feature.split("\n").filter((line) => line.trim().startsWith("@")).flatMap((line) => [...line.matchAll(/@operation:([\w.-]+)/g)].map((m) => m[1]));
 }
+function ruleTags(feature) {
+  return feature.split("\n").filter((line) => line.trim().startsWith("@")).flatMap((line) => [...line.matchAll(/@rule:([\w.-]+)/g)].map((m) => m[1]));
+}
 function renamedSince(ref) {
   const moved = /* @__PURE__ */ new Map();
   for (const line of gitLines("diff", "-M", "--name-status", "--diff-filter=R", ref)) {
@@ -24137,9 +24140,20 @@ function tableProblem(doc, ref) {
   const columns = Array.isArray(found.properties) ? found.properties : [];
   return columns.some((c) => c?.name === column) ? null : `column '${table}.${column}' does not exist`;
 }
-function readConcepts(specsDir, domains, services) {
+function readConcepts(specsDir, domains, services, features2 = []) {
   const files = conceptFiles(specsDir);
+  const tagged = /* @__PURE__ */ new Map();
+  for (const file of features2) {
+    let body = "";
+    try {
+      body = readFileSync17(file, "utf-8");
+    } catch {
+      continue;
+    }
+    for (const id of new Set(ruleTags(body))) tagged.set(id, [...tagged.get(id) ?? [], file]);
+  }
   if (files.size === 0) return [];
+  const rules = /* @__PURE__ */ new Set();
   const rel = (file) => path15.relative(specsDir, file).split(path15.sep).join("/");
   if (domains === null) {
     return [
@@ -24303,6 +24317,33 @@ function readConcepts(specsDir, domains, services) {
           }
         }
       }
+      if (concept.rules !== void 0) {
+        if (!Array.isArray(concept.rules)) {
+          problems.push(`${where}: ${label} rules must be a list`);
+        } else {
+          const ids = /* @__PURE__ */ new Set();
+          concept.rules.forEach((rule, i) => {
+            if (!isObject3(rule) || typeof rule.id !== "string" || !NAME_RE5.test(rule.id)) {
+              problems.push(
+                `${where}: ${label} rules[${i}] needs a lower-kebab-case id, got ${pyRepr(rule?.id ?? null)}`
+              );
+              return;
+            }
+            const full = `${domain}.${name}.${rule.id}`;
+            if (ids.has(rule.id)) problems.push(`${where}: rule '${full}' is declared more than once`);
+            ids.add(rule.id);
+            rules.add(full);
+            if (!text4(rule.statement)) {
+              problems.push(`${where}: rule '${full}' needs a statement - what must always be true`);
+            }
+            if (!tagged.has(full)) {
+              problems.push(
+                `${where}: rule '${full}' has no scenario tagged @rule:${full} - a rule is held by a scenario, and what cannot be one belongs in the definition`
+              );
+            }
+          });
+        }
+      }
       if (concept.terms !== void 0) {
         if (!Array.isArray(concept.terms)) {
           problems.push(`${where}: ${label} terms must be a list`);
@@ -24324,6 +24365,14 @@ function readConcepts(specsDir, domains, services) {
           });
         }
       }
+    }
+  }
+  for (const id of [...tagged.keys()].sort()) {
+    if (rules.has(id)) continue;
+    for (const file of tagged.get(id)) {
+      problems.push(
+        `${rel(file)} is tagged @rule:${id}, which no concepts file declares - a rule is named <domain>.<concept>.<rule>`
+      );
     }
   }
   return problems;
@@ -24828,6 +24877,10 @@ function runLint(only, specsDir) {
             domain: m.domain,
             artifacts: (Array.isArray(m.artifacts) ? m.artifacts : []).map((a) => a?.path).filter((p) => typeof p === "string")
           };
+        }),
+        [...dirs, ...clientDirs(specsDir)].flatMap((d) => {
+          const features2 = path16.join(d, FEATURES_SUBDIR);
+          return isDir(features2) ? readdirSync9(features2).filter((f) => f.endsWith(".feature")).sort().map((f) => path16.join(features2, f)) : [];
         })
       )
     );

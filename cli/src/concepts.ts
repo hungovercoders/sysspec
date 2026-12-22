@@ -9,13 +9,19 @@
  * mean different things in two of them, and so a domain's team can own
  * its file. Each file is optional: a domain without one is not held to
  * it, and `lint manifest` holds the ones that exist.
+ *
+ * A concept may state rules: what must always be true of it. A rule has
+ * a stable id, `<domain>.<concept>.<rule>`, and is held by the scenarios
+ * tagged `@rule:<id>` - so a rule nothing holds fails, and so does a tag
+ * that names no rule. A statement that cannot be a scenario belongs in
+ * the concept's definition.
  */
 
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { DOMAINS_FILE } from "./domains.js";
-import { isDir, isFile, pyRepr } from "./util.js";
+import { isDir, isFile, pyRepr, ruleTags } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -100,9 +106,25 @@ export function readConcepts(
   specsDir: string,
   domains: Set<string> | null,
   services: ConceptService[],
+  /** Every feature file of the suite: services' and clients' journeys. */
+  features: string[] = [],
 ): string[] {
   const files = conceptFiles(specsDir);
+  // rule id -> the feature files tagged with it.
+  const tagged = new Map<string, string[]>();
+  for (const file of features) {
+    let body = "";
+    try {
+      body = readFileSync(file, "utf-8");
+    } catch {
+      continue;
+    }
+    for (const id of new Set(ruleTags(body))) tagged.set(id, [...(tagged.get(id) ?? []), file]);
+  }
+  // A suite with no concepts is held to nothing here: a `@rule:` tag in
+  // it is the suite's own.
   if (files.size === 0) return [];
+  const rules = new Set<string>();
   const rel = (file: string) => path.relative(specsDir, file).split(path.sep).join("/");
   if (domains === null) {
     return [
@@ -287,6 +309,36 @@ export function readConcepts(
         }
       }
 
+      if (concept.rules !== undefined) {
+        if (!Array.isArray(concept.rules)) {
+          problems.push(`${where}: ${label} rules must be a list`);
+        } else {
+          const ids = new Set<string>();
+          concept.rules.forEach((rule: Dict, i: number) => {
+            if (!isObject(rule) || typeof rule.id !== "string" || !NAME_RE.test(rule.id)) {
+              problems.push(
+                `${where}: ${label} rules[${i}] needs a lower-kebab-case id, got ${pyRepr(rule?.id ?? null)}`,
+              );
+              return;
+            }
+            const full = `${domain}.${name}.${rule.id}`;
+            if (ids.has(rule.id)) problems.push(`${where}: rule '${full}' is declared more than once`);
+            ids.add(rule.id);
+            rules.add(full);
+            if (!text(rule.statement)) {
+              problems.push(`${where}: rule '${full}' needs a statement - what must always be true`);
+            }
+            // A rule nothing holds is prose.
+            if (!tagged.has(full)) {
+              problems.push(
+                `${where}: rule '${full}' has no scenario tagged @rule:${full} - ` +
+                  `a rule is held by a scenario, and what cannot be one belongs in the definition`,
+              );
+            }
+          });
+        }
+      }
+
       if (concept.terms !== undefined) {
         if (!Array.isArray(concept.terms)) {
           problems.push(`${where}: ${label} terms must be a list`);
@@ -308,6 +360,15 @@ export function readConcepts(
           });
         }
       }
+    }
+  }
+  for (const id of [...tagged.keys()].sort()) {
+    if (rules.has(id)) continue;
+    for (const file of tagged.get(id)!) {
+      problems.push(
+        `${rel(file)} is tagged @rule:${id}, which no concepts file declares - ` +
+          `a rule is named <domain>.<concept>.<rule>`,
+      );
     }
   }
   return problems;

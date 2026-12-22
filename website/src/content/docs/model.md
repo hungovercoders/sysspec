@@ -98,7 +98,30 @@ A concept has an `owner`, a service in the domain, or is
 `external: true` when nothing in the suite owns it. A relationship
 reaches a concept in the same file by name, and another domain's as
 `<domain>/<name>`. `lint manifest` holds every file that exists: a
-pointer to a field a contract does not have fails. The files are
+pointer to a field a contract does not have fails.
+
+A concept may state rules, what must always be true of it, each with a
+stable id:
+
+```yaml
+    rules:
+      - id: at-least-one-line
+        statement: An order has at least one valid line.
+```
+
+The rule's full id is `<domain>.<concept>.<rule>`, and it is held by
+the scenarios tagged with it, in any service's features or a client's
+journeys:
+
+```gherkin
+@operation:place_order_v5 @rule:commerce.order.at-least-one-line
+Scenario: An order with no lines is refused
+```
+
+A rule no scenario is tagged with fails the lint, and so does a tag
+that names no rule: a statement that cannot be a scenario belongs in the
+concept's `definition`. Adding the tag to a scenario is not a behaviour
+change. The files are
 optional, need a `domains.yaml`, and a domain without one is not held
 to it.
 

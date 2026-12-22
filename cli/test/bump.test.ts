@@ -190,7 +190,7 @@ test("an added scenario, a new tag and reflowed text are not changed behaviour",
   writeFileSync(
     file(f),
     rules("10", "\n  Scenario: A new rule\n    Then something new holds\n")
-      .replace("  Scenario: An order is fetched", "  # a note\n  @operation:get_order_v1\n  Scenario: An order is fetched")
+      .replace("  Scenario: An order is fetched", "  # a note\n  @operation:get_order_v1 @rule:commerce.order.is-fetched\n  Scenario: An order is fetched")
       .replace("    Then it is returned", "      Then  it is returned"),
   );
   expect(bump("patch")).toBe(0);
