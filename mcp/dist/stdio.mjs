@@ -3840,7 +3840,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri2, options);
       } else if (typeof uri2 === "object") {
         uri2 = /** @type {T} */
-        parse6(serialize(uri2, options), options);
+        parse7(serialize(uri2, options), options);
       }
       return uri2;
     }
@@ -3880,8 +3880,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse6(serialize(base, options), options);
-        relative = parse6(serialize(relative, options), options);
+        base = parse7(serialize(base, options), options);
+        relative = parse7(serialize(relative, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative.scheme) {
@@ -4179,7 +4179,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse6(uri2, opts) {
+    function parse7(uri2, opts) {
       return parseWithStatus(uri2, opts).parsed;
     }
     function normalizeString(uri2, opts) {
@@ -4216,7 +4216,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse6
+      parse: parse7
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -14428,7 +14428,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse6(src, reviver, options) {
+    function parse7(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -14469,7 +14469,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse6;
+    exports.parse = parse7;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify2;
@@ -14539,7 +14539,7 @@ var require_content_type = __commonJS({
     var QUOTE_REGEXP = /([\\"])/g;
     var TYPE_REGEXP = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+\/[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
     exports.format = format2;
-    exports.parse = parse6;
+    exports.parse = parse7;
     function format2(obj) {
       if (!obj || typeof obj !== "object") {
         throw new TypeError("argument obj is required");
@@ -14563,7 +14563,7 @@ var require_content_type = __commonJS({
       }
       return string3;
     }
-    function parse6(string3) {
+    function parse7(string3) {
       if (!string3) {
         throw new TypeError("argument string is required");
       }
@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.12.0",
+  version: "1.13.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29983,7 +29983,7 @@ var Validator = class {
 };
 
 // src/contracts.ts
-var import_yaml2 = __toESM(require_dist2(), 1);
+var import_yaml3 = __toESM(require_dist2(), 1);
 
 // src/core.ts
 var import_yaml = __toESM(require_dist2(), 1);
@@ -31078,17 +31078,280 @@ async function searchSpecs(source, args) {
   };
 }
 
+// src/concepts.ts
+var import_yaml2 = __toESM(require_dist2(), 1);
+var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var CONTRACT_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract"]);
+function ruleTags(block) {
+  const ids = [];
+  for (const line of block.split("\n")) {
+    const stripped = line.trim();
+    if (!stripped.startsWith("@")) {
+      if (stripped && !stripped.startsWith("#")) break;
+      continue;
+    }
+    for (const m of stripped.matchAll(/@rule:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids;
+}
+async function meanings(source) {
+  const concepts = await conceptList(source);
+  const byRef = new Map(concepts.map((c) => [`${c.domain}/${c.name}`, c]));
+  const services = [...(await source.loadServices()).values()];
+  const producerOf = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address));
+  const inDomain = (domain, property) => {
+    const own = concepts.find((c) => c.domain === domain && c.identified_by === property);
+    if (own) return { concept: own, via: "domain" };
+    for (const c of concepts.filter((x) => x.domain === domain)) {
+      for (const r of c.relationships) {
+        const target = byRef.get(r.to);
+        if (target && target.domain !== domain && target.identified_by === property) {
+          return { concept: target, via: "reference" };
+        }
+      }
+    }
+    return null;
+  };
+  const speaker = (svc, doc, pointer) => {
+    const own = { domain: String(svc.manifest.domain ?? ""), copyOf: null };
+    const m = /^\/components\/messages\/([^/]+)/.exec(pointer);
+    if (!m || !isRecord2(doc.operations)) return own;
+    const message = m[1].replace(/~1/g, "/").replace(/~0/g, "~");
+    let received = null;
+    for (const op of Object.values(doc.operations)) {
+      if (!isRecord2(op)) continue;
+      const carries = (Array.isArray(op.messages) ? op.messages : []).some(
+        (x) => String(x?.$ref ?? "").split("/").pop() === message
+      );
+      if (!carries) continue;
+      if (op.action !== "receive") return own;
+      const key = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
+      const address = doc.channels?.[key]?.address;
+      const producer2 = typeof address === "string" ? producerOf(address) : void 0;
+      if (producer2 && producer2.name !== svc.name) received = producer2.name;
+    }
+    if (received === null) return own;
+    const producer = services.find((s) => s.name === received);
+    return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
+  };
+  const meaningOf = (svc, doc, pointer, property) => {
+    const who = speaker(svc, doc, pointer);
+    const found = inDomain(who.domain, property);
+    if (!found) return null;
+    return who.copyOf ? { concept: found.concept, via: "copy", from: who.copyOf } : found;
+  };
+  return { concepts, inDomain, speaker, meaningOf };
+}
+function propertyPlaces(doc) {
+  const out = [];
+  const esc2 = (k) => k.replaceAll("~", "~0").replaceAll("/", "~1");
+  const walk = (node, at) => {
+    if (Array.isArray(node)) {
+      node.forEach((n, i) => walk(n, `${at}/${i}`));
+      return;
+    }
+    if (!isRecord2(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = `${at}/${esc2(key)}`;
+      if (key === "properties" && isRecord2(value)) {
+        for (const name of Object.keys(value)) out.push({ name, pointer: `${here}/${esc2(name)}` });
+      } else if ((key === "properties" || key === "parameters") && Array.isArray(value)) {
+        value.forEach((p, i) => {
+          if (isRecord2(p) && typeof p.name === "string") out.push({ name: p.name, pointer: `${here}/${i}` });
+        });
+      }
+      walk(value, here);
+    }
+  };
+  walk(doc, "");
+  return out;
+}
+async function contractDocs(source) {
+  const out = [];
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
+      try {
+        const doc = (0, import_yaml2.parse)(await read(source, svc, a.path));
+        if (isRecord2(doc)) out.push({ svc, path: a.path, doc });
+      } catch (err) {
+        if (err instanceof ArtifactMissingError) continue;
+        throw err;
+      }
+    }
+  }
+  return out;
+}
+async function ruleHolders(source) {
+  const out = /* @__PURE__ */ new Map();
+  const take = (text, where) => {
+    const { header, scenarios } = splitGherkin(text);
+    const featureRules = ruleTags(header);
+    for (const s of scenarios) {
+      for (const id of /* @__PURE__ */ new Set([...featureRules, ...ruleTags(s.gherkin)])) {
+        out.set(id, [...out.get(id) ?? [], { ...where, scenario: s.name, operations: s.operations }]);
+      }
+    }
+  };
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
+      try {
+        take(await read(source, svc, a.path), { service: svc.name, path: a.path });
+      } catch (err) {
+        if (err instanceof ArtifactMissingError) continue;
+        throw err;
+      }
+    }
+  }
+  for (const client of (await clientIndex(source)).values()) {
+    for (const j of client.journeys) if (j.text !== null) take(j.text, { client: client.name, path: j.path });
+  }
+  return out;
+}
+var NO_CONCEPTS = "This suite declares no business concepts (specs/concepts/<domain>.yaml), so nothing says what a field means beyond its contract.";
+function find(concepts, ref) {
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const known = pySorted(concepts.map((c) => `${c.domain}/${c.name}`));
+  const matches = ref.includes("/") ? concepts.filter((c) => `${c.domain}/${c.name}` === ref) : concepts.filter((c) => c.name === ref);
+  if (matches.length === 1) return matches[0];
+  if (matches.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is a concept in more than one domain: name it <domain>/<name> (${matches.map((c) => `${c.domain}/${c.name}`).join(", ")})`
+    );
+  }
+  throw new Error(`No concept ${pyRepr(ref)}. Concepts: ${pyList(known)}`);
+}
+async function conceptImpact(source, ref) {
+  const index = await meanings(source);
+  const concept = find(index.concepts, ref);
+  const full = `${concept.domain}/${concept.name}`;
+  const groups = /* @__PURE__ */ new Map();
+  if (concept.identified_by) {
+    for (const { svc, path: path2, doc } of await contractDocs(source)) {
+      for (const place of propertyPlaces(doc)) {
+        if (place.name !== concept.identified_by) continue;
+        const meaning = index.meaningOf(svc, doc, place.pointer, place.name);
+        if (!meaning || meaning.concept !== concept) continue;
+        const key = `${svc.name}
+${path2}
+${meaning.via}
+${meaning.from ?? ""}`;
+        const group = groups.get(key) ?? {
+          service: svc.name,
+          path: path2,
+          // domain: a contract of its own domain; copy: a consumer's copy
+          // of a message that domain produces; reference: another domain
+          // that declares a relationship to it.
+          via: meaning.via,
+          ...meaning.from ? { copy_of: meaning.from } : {},
+          pointers: []
+        };
+        group.pointers.push(place.pointer);
+        const col = /^\/schema\/(\d+)\/properties\/\d+$/.exec(place.pointer);
+        const table = col ? doc.schema?.[Number(col[1])]?.name : void 0;
+        if (typeof table === "string") group.columns = [...group.columns ?? [], `${table}.${place.name}`];
+        groups.set(key, group);
+      }
+    }
+  }
+  const carriedBy = [...groups.values()];
+  const holders = await ruleHolders(source);
+  const rules = concept.rules.map((r) => ({
+    ...r,
+    scenarios: (holders.get(r.id) ?? []).map(({ operations: _ops, ...h }) => h)
+  }));
+  const relatedFrom = index.concepts.filter((c) => c !== concept).flatMap((c) => c.relationships.filter((r) => r.to === full).map((r) => ({ concept: `${c.domain}/${c.name}`, as: r.as })));
+  const carriers = pySorted(new Set(carriedBy.map((g) => g.service)));
+  const services = pySorted(/* @__PURE__ */ new Set([...concept.owner ? [concept.owner] : [], ...carriers]));
+  const talk = await talkTo(source, services);
+  return {
+    concept: full,
+    title: concept.title,
+    definition: concept.definition,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    ...concept.identified_by ? { identified_by: concept.identified_by } : {},
+    represented_by: concept.represented_by,
+    carried_by: carriedBy,
+    ...concept.relationships.length ? { relationships: concept.relationships } : {},
+    ...relatedFrom.length ? { related_from: relatedFrom } : {},
+    ...concept.terms.length ? { terms: concept.terms } : {},
+    rules,
+    services,
+    ...talk.length ? { talk_to: talk } : {},
+    note: (concept.identified_by ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, or to its identifier, reaches each of them.` : `${concept.title} has no identifier, so only what represents it is listed.`) + (rules.length ? " Each rule is held by the scenarios listed with it; impact(rule=<id>) says what a change to one reaches." : "")
+  };
+}
+async function ruleImpact(source, id, operationImpact2) {
+  const concepts = await conceptList(source);
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const concept = concepts.find((c) => c.rules.some((r) => r.id === id));
+  if (!concept) {
+    throw new Error(
+      `No rule ${pyRepr(id)}. A rule is <domain>.<concept>.<rule>. Rules: ` + pyList(pySorted(concepts.flatMap((c) => c.rules.map((r) => r.id))))
+    );
+  }
+  const rule = concept.rules.find((r) => r.id === id);
+  const scenarios = (await ruleHolders(source)).get(id) ?? [];
+  const services = await source.loadServices();
+  const clients = await clientIndex(source);
+  const wanted = /* @__PURE__ */ new Map();
+  for (const s of scenarios) {
+    for (const operation of s.operations) {
+      const owners = s.service ? [s.service] : (clients.get(s.client)?.calls ?? []).filter((c) => c.operation === operation).map((c) => c.service);
+      for (const service2 of owners) wanted.set(`${service2}
+${operation}`, { service: service2, operation });
+    }
+  }
+  const operations = [];
+  const reached = /* @__PURE__ */ new Set();
+  const reachedClients = /* @__PURE__ */ new Set();
+  for (const { service: service2, operation } of wanted.values()) {
+    const svc = services.get(service2);
+    if (!svc) continue;
+    let found;
+    try {
+      found = await operationImpact2(svc, operation);
+    } catch {
+      continue;
+    }
+    const { features: _f, slos: _s, note: _n, talk_to: _t, ...rest } = found;
+    operations.push(rest);
+    for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
+    for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
+    for (const j of found.journeys ?? []) if (typeof j?.client === "string") reachedClients.add(j.client);
+  }
+  const holders = pySorted(new Set(scenarios.flatMap((s) => s.service ? [s.service] : [])));
+  for (const s of scenarios) if (s.client) reachedClients.add(s.client);
+  const consumers = pySorted([...reached].filter((n) => !holders.includes(n)));
+  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...holders, ...consumers])), pySorted(reachedClients));
+  const team = concept.owner ? reach(await teamIndex(source), services.get(concept.owner)?.manifest.owner) : void 0;
+  return {
+    rule: id,
+    statement: rule.statement,
+    concept: `${concept.domain}/${concept.name}`,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    ...team ? { team } : {},
+    // The scenarios that hold it: change the rule and these change.
+    scenarios,
+    // The operations those scenarios are about, and who is on the far end.
+    operations,
+    consumers,
+    ...reachedClients.size ? { clients: pySorted(reachedClients) } : {},
+    ...talk.length ? { talk_to: talk } : {},
+    note: `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a minor on each feature file - and reaches whoever is listed against their operations.`
+  };
+}
+
 // src/contracts.ts
 var HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
-function isRecord2(v) {
+function isRecord3(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 async function yamlDoc(source, svc, a) {
-  return (0, import_yaml2.parse)(await read(source, svc, a.path)) ?? {};
+  return (0, import_yaml3.parse)(await read(source, svc, a.path)) ?? {};
 }
 function resolveRefs(node, doc, stack = []) {
   if (Array.isArray(node)) return node.map((n) => resolveRefs(n, doc, stack));
-  if (!isRecord2(node)) return node;
+  if (!isRecord3(node)) return node;
   const ref = node.$ref;
   if (typeof ref === "string" && ref.startsWith("#/")) {
     if (stack.includes(ref)) return { $ref: ref, circular: true };
@@ -31112,10 +31375,10 @@ async function getOperation(source, args) {
   for (const a of specs) {
     const doc = await yamlDoc(source, svc, a);
     for (const [p, item] of Object.entries(doc.paths ?? {})) {
-      if (!isRecord2(item)) continue;
+      if (!isRecord3(item)) continue;
       for (const m of HTTP_METHODS) {
         const op = item[m];
-        if (!isRecord2(op)) continue;
+        if (!isRecord3(op)) continue;
         const hit = operation_id !== null && op.operationId === operation_id || method !== null && m === method.toLowerCase() && p === route;
         if (!hit) {
           index.push({
@@ -31280,7 +31543,7 @@ async function operationImpact(source, svc, operation) {
     if (a.kind === "openapi") {
       const doc = await yamlDoc(source, svc, a);
       for (const [route, item] of Object.entries(doc.paths ?? {})) {
-        for (const method of HTTP_METHODS.filter((m) => isRecord2(item) && isRecord2(item[m]))) {
+        for (const method of HTTP_METHODS.filter((m) => isRecord3(item) && isRecord3(item[m]))) {
           const op = item[method];
           if (typeof op.operationId !== "string") continue;
           known.push(op.operationId);
@@ -31309,7 +31572,7 @@ async function operationImpact(source, svc, operation) {
       const doc = await yamlDoc(source, svc, a);
       for (const [id, op] of Object.entries(doc.operations ?? {})) {
         known.push(id);
-        if (id !== operation || found || !isRecord2(op)) continue;
+        if (id !== operation || found || !isRecord3(op)) continue;
         const channelKey = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
         const address = doc.channels?.[channelKey]?.address;
         const messages = (Array.isArray(op.messages) ? op.messages : []).map((m) => String(m?.$ref ?? "").split("/").pop()).filter(Boolean);
@@ -31372,15 +31635,15 @@ async function messageImpact(source, svc, message) {
     const doc = await yamlDoc(source, svc, a);
     known.push(...Object.keys(doc.components?.messages ?? {}));
     for (const [id, op] of Object.entries(doc.operations ?? {})) {
-      const carried = (isRecord2(op) && Array.isArray(op.messages) ? op.messages : []).map(
+      const carried = (isRecord3(op) && Array.isArray(op.messages) ? op.messages : []).map(
         (m) => String(m?.$ref ?? "").split("/").pop()
       );
       if (carried.includes(message) && !operations.includes(id)) operations.push(id);
     }
     for (const channel of Object.values(doc.channels ?? {})) {
-      if (!isRecord2(channel) || !channel.address) continue;
+      if (!isRecord3(channel) || !channel.address) continue;
       for (const [key, m] of Object.entries(channel.messages ?? {})) {
-        const ref = isRecord2(m) && typeof m.$ref === "string" ? m.$ref.split("/").pop() : null;
+        const ref = isRecord3(m) && typeof m.$ref === "string" ? m.$ref.split("/").pop() : null;
         if (key === message || ref === message) addresses.add(String(channel.address));
       }
     }
@@ -31504,11 +31767,16 @@ async function impact(source, args) {
   const message = args.message ?? null;
   const col = args.column ?? null;
   const operation = args.operation ?? null;
-  if ([message, col, operation].filter((x) => x !== null).length !== 1) {
+  const concept = args.concept ?? null;
+  const rule = args.rule ?? null;
+  if ([message, col, operation, concept, rule].filter((x) => x !== null).length !== 1) {
     throw new Error(
-      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>) or operation= (an operationId or AsyncAPI operation)"
+      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>), operation= (an operationId or AsyncAPI operation), concept= (<domain>/<name>) or rule= (<domain>.<concept>.<rule>)"
     );
   }
+  if (concept !== null) return conceptImpact(source, concept);
+  if (rule !== null) return ruleImpact(source, rule, (s, op) => operationImpact(source, s, op));
+  if (!args.service) throw new Error("service= is required with message=, column= or operation=");
   const svc = await service(source, args.service);
   const out = operation !== null ? await operationImpact(source, svc, operation) : message !== null ? await messageImpact(source, svc, message) : await columnImpact(source, svc, col);
   const life = lifecycle(svc.manifest);
@@ -31522,7 +31790,7 @@ async function impact(source, args) {
 }
 function nullableToUnion(node) {
   if (Array.isArray(node)) return node.map(nullableToUnion);
-  if (!isRecord2(node)) return node;
+  if (!isRecord3(node)) return node;
   const out = {};
   for (const [k, v] of Object.entries(node)) out[k] = nullableToUnion(v);
   if (out.nullable === true && typeof out.type === "string") out.type = [out.type, "null"];
@@ -31548,7 +31816,7 @@ async function validatePayload(source, args) {
       const doc = await yamlDoc(source, svc, a);
       const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
       known.push(...Object.keys(pool));
-      if (schema === null && isRecord2(pool[args.message])) {
+      if (schema === null && isRecord3(pool[args.message])) {
         const body = pool[args.message];
         schema = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
         if (kind === "openapi") schema = nullableToUnion(schema);
@@ -31590,7 +31858,7 @@ function leafErrors(errors, schema) {
       } catch {
         parent = null;
       }
-      if (isRecord2(parent) && isRecord2(parent.properties) && name in parent.properties) continue;
+      if (isRecord3(parent) && isRecord3(parent.properties) && name in parent.properties) continue;
       path2 = `${path2 === "/" ? "" : path2}/${name}`;
       message = `unexpected property "${name}" - the schema does not allow additional properties`;
     }
@@ -31800,12 +32068,14 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "impact",
     {
-      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the stream;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, exactly the scenarios tagged @operation:<it>, and for an\n  HTTP operation the client journeys that take it (journeys);\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it.\n\nUse before changing a contract: what is listed is what you break.",
+      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the stream;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, exactly the scenarios tagged @operation:<it>, and for an\n  HTTP operation the client journeys that take it (journeys);\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, and the scenarios naming it;\n- concept= '<domain>/<name>', a business concept a domain declares:\n  what represents it, every contract property that means it\n  (carried_by: in its own domain, in consumers' copies of its\n  messages, and in domains that refer to it), its rules with the\n  scenarios holding each, and the teams to talk to;\n- rule= '<domain>.<concept>.<rule>', one of a concept's rules: the\n  scenarios tagged @rule:<it>, the operations they are about, and who\n  consumes or calls those.\n\nservice= is required with message, operation and column, and not used\nwith concept and rule (search_specs finds a concept by name).\n\nUse before changing a contract: what is listed is what you break.",
       inputSchema: {
-        service: external_exports.string(),
+        service: external_exports.string().nullable().optional(),
         message: external_exports.string().nullable().optional(),
         column: external_exports.string().nullable().optional(),
-        operation: external_exports.string().nullable().optional()
+        operation: external_exports.string().nullable().optional(),
+        concept: external_exports.string().nullable().optional(),
+        rule: external_exports.string().nullable().optional()
       }
     },
     async (args) => run(() => impact(source, args))
@@ -33917,7 +34187,7 @@ function makeHttpServer(opts) {
 }
 
 // src/source/fs.ts
-var import_yaml3 = __toESM(require_dist2(), 1);
+var import_yaml4 = __toESM(require_dist2(), 1);
 import { promises as fs } from "fs";
 import path from "path";
 var FsSpecSource = class {
@@ -33961,7 +34231,7 @@ var FsSpecSource = class {
         } catch {
           continue;
         }
-        manifest = (0, import_yaml3.parse)(text) ?? {};
+        manifest = (0, import_yaml4.parse)(text) ?? {};
         this.manifestCache.set(manifestPath, { mtimeMs: stat.mtimeMs, size: stat.size, manifest });
       }
       const name = manifest.name || dir;
@@ -33989,7 +34259,7 @@ var FsSpecSource = class {
     }
     for (const name of names) {
       try {
-        const doc = (0, import_yaml3.parse)(await fs.readFile(path.join(dir, name), "utf-8"));
+        const doc = (0, import_yaml4.parse)(await fs.readFile(path.join(dir, name), "utf-8"));
         if (doc && typeof doc === "object") out.set(name.replace(/\.ya?ml$/, ""), doc);
       } catch {
       }
@@ -34009,7 +34279,7 @@ var FsSpecSource = class {
       }
       let doc;
       try {
-        doc = (0, import_yaml3.parse)(text);
+        doc = (0, import_yaml4.parse)(text);
       } catch {
         continue;
       }
@@ -34037,7 +34307,7 @@ var FsSpecSource = class {
     } catch {
       return null;
     }
-    return (0, import_yaml3.parse)(text) ?? null;
+    return (0, import_yaml4.parse)(text) ?? null;
   }
   async readFile(service2, relPath) {
     const root = await this.specsDir();

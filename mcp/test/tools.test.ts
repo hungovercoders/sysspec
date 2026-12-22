@@ -812,6 +812,71 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(payments.concepts).toEqual([{ name: "payment", title: "Payment" }]);
   });
 
+  test("impact_of_a_concept_lists_every_property_that_means_it_and_how", async () => {
+    const out: any = await impact(source, { concept: "commerce/order" });
+    expect(out).toMatchObject({ concept: "commerce/order", owner: "orders", identified_by: "order_id" });
+    expect(out.services).toEqual(["fulfilment", "notifications", "orders", "payments"]);
+    const how = (service: string, path: string) =>
+      out.carried_by.filter((g: any) => g.service === service && g.path === path).map((g: any) => [g.via, g.copy_of ?? null]);
+    // Its own domain's contracts; a consumer's copy of the producer's message;
+    // and another domain's own contract, which refers to it.
+    expect(how("orders", "contracts/openapi.v5.yaml")).toEqual([["domain", null]]);
+    expect(how("orders", "contracts/asyncapi.v4.yaml")).toEqual([["domain", null], ["copy", "payments"]]);
+    expect(how("payments", "contracts/asyncapi.v3.yaml")).toEqual([["reference", null], ["copy", "orders"]]);
+    expect(how("payments", "contracts/datacontract.events.v1.yaml")).toEqual([["reference", null]]);
+    const events = out.carried_by.find((g: any) => g.path === "contracts/datacontract.events.v1.yaml");
+    expect(events.columns).toEqual(["payment_settled_events.order_id"]);
+    expect(out.related_from).toEqual([
+      { concept: "commerce/shipment", as: "ships" },
+      { concept: "payments/payment", as: "settles" },
+    ]);
+    expect(out.rules.map((r: any) => [r.id, r.scenarios.map((x: any) => x.scenario)])).toEqual([
+      ["commerce.order.event-with-order", ["The order and its event succeed or fail together"]],
+      ["commerce.order.at-least-one-line", ["Orders must have at least one valid line"]],
+    ]);
+    expect(out.talk_to.map((t: any) => t.service)).toEqual(["fulfilment", "notifications", "orders", "payments"]);
+  });
+
+  test("impact_of_an_external_concept_and_one_named_without_its_domain", async () => {
+    const out: any = await impact(source, { concept: "customer" });
+    expect(out).toMatchObject({ concept: "commerce/customer", external: true, represented_by: [], rules: [] });
+    expect(out).not.toHaveProperty("owner");
+    // payments carries it only in its copy of Orders' message.
+    expect(out.carried_by.filter((g: any) => g.service === "payments").map((g: any) => g.via)).toEqual(["copy"]);
+    await expect(impact(source, { concept: "commerce/basket" })).rejects.toThrow(
+      /No concept 'commerce\/basket'. Concepts: \['commerce\/customer', 'commerce\/order', 'commerce\/shipment', 'payments\/payment'\]/,
+    );
+  });
+
+  test("impact_of_a_rule_gives_its_scenarios_their_operations_and_who_is_reached", async () => {
+    const out: any = await impact(source, { rule: "payments.payment.settles-once" });
+    expect(out).toMatchObject({ concept: "payments/payment", owner: "payments", consumers: ["notifications", "orders"] });
+    expect(out.scenarios.map((s: any) => s.scenario)).toEqual([
+      "Settlement emits exactly one event",
+      "Duplicate settlement callbacks are idempotent",
+    ]);
+    expect(out.operations).toHaveLength(1);
+    expect(out.operations[0]).toMatchObject({ service: "payments", operation: "publish_payment_settled_v2", channel: "payments.settled.v2" });
+    expect(out.talk_to.map((t: any) => t.service)).toEqual(["notifications", "orders", "payments"]);
+    // An HTTP operation reaches the clients whose journeys take it.
+    const line: any = await impact(source, { rule: "commerce.order.at-least-one-line" });
+    expect(line.clients).toEqual(["storefront"]);
+    expect(line.operations[0].journeys[0].client).toBe("storefront");
+    await expect(impact(source, { rule: "payments.payment.never" })).rejects.toThrow(
+      /No rule 'payments.payment.never'. A rule is <domain>.<concept>.<rule>. Rules: \[/,
+    );
+  });
+
+  test("impact_takes_one_selector_and_a_service_only_where_it_always_did", async () => {
+    await expect(impact(source, { concept: "commerce/order", rule: "x" })).rejects.toThrow(/Pass exactly one of/);
+    await expect(impact(source, { message: "order_placed_v2" })).rejects.toThrow(
+      /service= is required with message=, column= or operation=/,
+    );
+    // A service given with a concept is not needed, and not an error.
+    const out: any = await impact(source, { service: "orders", concept: "commerce/order" });
+    expect(out.concept).toBe("commerce/order");
+  });
+
   // -- discovery sanity ------------------------------------------------------
 
   test("lifecycle_status_shows_in_listings_and_in_impact", async () => {
@@ -937,5 +1002,20 @@ describe("a suite with no concepts answers as it did", () => {
     expect(await getDomain(without, "commerce")).not.toHaveProperty("concepts");
     const none: any = await searchSpecs(without, { query: "customer", kind: "concept" });
     expect(none).toMatchObject({ concepts: [], hits: [] });
+  });
+
+  test("impact for a message, an operation and a column is the same with and without concepts", async () => {
+    const { conceptsYaml: _dropped, ...rest } = bundle;
+    const without = new BundledSpecSource(rest);
+    const withConcepts = new BundledSpecSource(bundle);
+    for (const args of [
+      { service: "orders", message: "order_placed_v2" },
+      { service: "orders", operation: "place_order_v5" },
+      { service: "payments", column: "payment_settled_events.payment_id" },
+    ]) {
+      expect(await impact(withConcepts, args)).toEqual(await impact(without, args));
+    }
+    await expect(impact(without, { concept: "commerce/order" })).rejects.toThrow(/declares no business concepts/);
+    await expect(impact(without, { rule: "commerce.order.at-least-one-line" })).rejects.toThrow(/declares no business concepts/);
   });
 });

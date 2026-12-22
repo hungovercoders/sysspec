@@ -30,10 +30,12 @@ export const TOOLS: ToolSpec[] = [
     name: 'impact',
     asks: 'Who do I break if I change this?',
     args: [
-      { name: 'service', from: 'service' },
-      { name: 'message', from: 'message', optional: true, hint: 'exactly one of message, operation or column' },
+      { name: 'service', from: 'service', optional: true, hint: 'needed with message, operation or column' },
+      { name: 'message', from: 'message', optional: true, hint: 'exactly one of message, operation, column, concept or rule' },
       { name: 'operation', from: 'operation', optional: true },
       { name: 'column', input: 'text', optional: true, hint: '<table>.<column>' },
+      { name: 'concept', input: 'text', optional: true, hint: '<domain>/<name>, where the suite declares concepts' },
+      { name: 'rule', input: 'text', optional: true, hint: '<domain>.<concept>.<rule>' },
     ],
   },
   {
@@ -175,6 +177,8 @@ export async function choices() {
   }
   const channels = [...new Set(services.flatMap((s) => [...s.channels.map((c) => c.address), ...s.consumes]))].sort();
   const kinds = [...new Set(services.flatMap((s) => s.artifacts.map((a) => a.kind)))].sort();
+  // Concepts are searched by kind too, where the suite declares any.
+  if (Object.keys((bundle as { conceptsYaml?: Record<string, string> }).conceptsYaml ?? {}).length) kinds.push('concept');
   return { services: perService, channels, kinds };
 }
 
@@ -270,6 +274,30 @@ export async function workedAnswers(): Promise<Worked[]> {
         return names.length ? [`${names.length} scenario(s) are tagged with it:`, ...names.map((n) => `- ${n}`)] : [];
       },
     );
+  }
+  // Where a domain declares its concepts: what one of them is.
+  const domains = await tools.call('list_domains', {});
+  for (const d of domains.ok ? ((domains.result as any).domains ?? []) : []) {
+    const domain = await tools.call('get_domain', { name: d.name });
+    const concept = domain.ok ? (domain.result as any).concepts?.[0] : undefined;
+    if (!concept) continue;
+    await add(
+      `What is ${/^[aeiou]/i.test(concept.title) ? 'an' : 'a'} ${concept.title}, and who owns it?`,
+      [['search_specs', { query: concept.name, kind: 'concept' }]],
+      ([r]) => {
+        const c = (r.concepts ?? []).find((x: any) => x.domain === d.name && x.name === concept.name);
+        if (!c) return [];
+        return [
+          c.definition,
+          c.external
+            ? 'No service in this system owns it: it comes from outside.'
+            : `${c.owner} is its source of truth${c.team ? `, owned by ${c.team.title}` : ''}.`,
+          c.identified_by ? `In the ${d.title ?? d.name} domain's contracts it is identified by ${c.identified_by}.` : '',
+          ...(c.rules ?? []).map((rule: any) => `- ${rule.statement}`),
+        ];
+      },
+    );
+    break;
   }
   return out;
 }
