@@ -11,8 +11,9 @@ system intent as versioned, gated artifacts. Built on
   `task setup` installs the pinned toolchain (mise) and the hooks; the mock
   cycle (`contract:test`, `mocks:test`) additionally needs a running
   Docker daemon.
-- Gated artifacts are never edited to make an implementation pass. Bump the
-  artifact and service versions in `service.yaml` with every change; merges
+- Gated artifacts are never edited to make an implementation pass. Run
+  `task bump` after every change: it writes the artifact and service
+  versions the change owes to `service.yaml`; merges
   to main publish each changed service as a `<service>/v<version>` git tag
   that implementation and consumer repos pin.
 - `task mocks:load` stands up Microcks mocks of every service so UIs and
@@ -24,13 +25,15 @@ system intent as versioned, gated artifacts. Built on
   these specs** page has the connect line and starter questions drawn from
   this suite. It is the same server agents build from, so a product
   question and an implementation get the same answer.
-- Agents get the same specs over MCP (`.mcp.json`) and the deeper
-  processes via the sysspec plugin's skills. Install with
-  `/plugin marketplace add __SYSSPEC_REPO_SLUG__` then `/plugin install`,
-  and ask to implement or consume a service. The `implement-service` and
-  `consume-service` skills carry the whole loop, from contract pin to
-  verified definition of done, and read as walkthroughs in their own
-  right.
+- Agents get the same specs over MCP (`.mcp.json`), the rules of this
+  repository from `AGENTS.md`, and the deeper processes via the sysspec
+  plugin's skills. Install with
+  `/plugin marketplace add __SYSSPEC_REPO_SLUG__` then
+  `/plugin install sysspec@hungovercoders`. Here, ask for a service, an
+  operation or a field and `author-service` writes the spec with you. In
+  the repository of what is built, `implement-service` and
+  `consume-service` carry the whole loop, from contract pin to verified
+  definition of done. Each reads as a walkthrough in its own right.
 
 - `specs/system.yaml` describes the system as a whole, naming its title,
   its domain, its event namespace and, once you host one, the `mcp:`

@@ -136,6 +136,17 @@ undersell the tool. These run beside the work above, not after it.
 Sections 0, 1, 2 and 5 are built, and the stack-neutral half of section 3:
 the outlines (`sysspec outline`), the template protocol and its check
 (`sysspec template check`), and the spec-writing skill (`author-service`).
+Of section 4, the `slo` kind (#92), the lifecycle status (#93), live
+majors side by side (#86) and replaceable conventions (#94) are built;
+the mock tier without Docker is an open pull request (#76), as are the
+licence notices of section 0 (#68).
+
+The model has also grown beyond this plan, each part optional and held
+by `lint:manifest` once declared: teams and their members, business
+domains, clients and their journeys, and a domain's business concepts
+and rules ([docs/proposals/business-concepts.md](docs/proposals/business-concepts.md);
+what it left for later is #195).
+
 What remains needs something outside this repository:
 
 - **Publishing.** The npm packages are far behind the repository. Until

@@ -35,9 +35,9 @@ tag, which is the release hook the
 
 ## What you get
 
-- A `specs/` tree with a starter service (manifest, AsyncAPI contract and
-  feature file) that already passes every gate. Swap it for your first real
-  service.
+- A `specs/` tree with a starter service (manifest, an OpenAPI contract,
+  an AsyncAPI contract, a data contract and a feature file) that already
+  passes every gate. Swap it for your first real service.
 - A `specs/system.yaml` naming the system those services add up to, with
   its title, business domain, event namespace and, optionally, the `mcp:`
   endpoint your specs are served on. It annotates every page of your
@@ -59,6 +59,9 @@ tag, which is the release hook the
   against mocks before any implementation exists.
 - Renovate wiring, so toolkit updates arrive as pin-bump PRs and green minors
   auto-merge.
+- An `AGENTS.md` (and a `CLAUDE.md` that imports it), so a coding agent
+  opening the repository knows the specs are gated, that requirements are
+  yours to state, and which skill to follow to write one.
 
 New to this? The [tutorial](/tutorial/) takes one change through the
 gates, red then green, in about ten minutes. It is the first lesson of

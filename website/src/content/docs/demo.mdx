@@ -1,12 +1,13 @@
 ---
 title: The live demo
-description: The orders/payments example suite, spec catalog and MCP endpoint, deployed from every merge.
+description: The example commerce suite, its spec catalog and its MCP endpoint, deployed from every merge.
 ---
 
 import { DEMO_SITE_URL, DEMO_MCP_URL } from '../../lib/links';
 
-The sysspec repo carries a living example: **sysspec demo**, the
-`orders`/`payments` spec suite in the Commerce domain, which doubles as the
+The sysspec repo carries a living example: **sysspec demo**, a
+commerce suite of four services (`orders`, `payments`, `fulfilment`,
+`notifications`) and a `storefront` client, across two domains, which doubles as the
 toolkit's regression suite, so every toolkit change has to keep it green.
 It deploys as one Cloudflare Worker on every merge to main:
 

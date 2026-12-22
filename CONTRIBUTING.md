@@ -7,7 +7,7 @@ version gates, dist freshness) and `task check` before each push (plus
 both test suites and the site builds).
 
 This repo is both the `sysspec` toolkit and its living example
-(orders/payments). Contributions here change the product. Adopters running
+(the commerce suite under `specs/`). Contributions here change the product. Adopters running
 their own spec suites never edit this repo; they pin the CLI, the reusable
 workflows and the plugin, per the README's "Start your own spec suite".
 
@@ -39,7 +39,7 @@ in order:
 | `lint:specs` | Spectral over the OpenAPI/AsyncAPI contracts, house naming rules included |
 | `lint:features` | gherkin-lint over the acceptance criteria |
 | `lint:datacontracts` | the ODCS 3.2 JSON Schema (vendored, strict) over the data contracts, then datacontract-cli, then Spectral for naming |
-| `lint:manifest` | manifests ⇄ contracts ⇄ spec graph consistency, and the dialect - a contract is `contracts/<kind>.v<N>.yaml` of major N, its paths start `/v<N>`, its `operationId`s end `_v<N>`, a message and its operations end `_v<M>` of the event's type, an ODCS `id` ends `-v<N>`, every operation has a scenario tagged `@operation:<id>` and every tag names an operation; also `name` matching its directory, a `summary`, one producer per channel, semver versions, feature references resolve to real messages and channels, ODCS relationships resolve to columns that exist, `status` is `draft`, `published` or `deprecated` and a deprecated service carries a `deprecation` note, an `slo` is valid OpenSLO v1 at `slos/<name>.yaml`, about its own service and operations that exist, and `specs/system.yaml` is complete when present |
+| `lint:manifest` | manifests ⇄ contracts ⇄ spec graph consistency, and the dialect - a contract is `contracts/<kind>.v<N>.yaml` of major N, its paths start `/v<N>`, its `operationId`s end `_v<N>`, a message and its operations end `_v<M>` of the event's type, an ODCS `id` ends `-v<N>`, every operation has a scenario tagged `@operation:<id>` and every tag names an operation; also `name` matching its directory, a `summary`, one producer per channel, semver versions, feature references resolve to real messages and channels, ODCS relationships resolve to columns that exist, `status` is `draft`, `published` or `deprecated` and a deprecated service carries a `deprecation` note, an `slo` is valid OpenSLO v1 at `slos/<name>.yaml`, about its own service and operations that exist, and `specs/system.yaml` is complete when present. The optional files are held once they exist: `domains.yaml` (every service's `domain` is declared and owned by a team), `teams.yaml` (every `owner` is a declared team that says how it is reached), a `client.yaml` (what it calls, consumes and reads exists; its journeys are listed, versioned and tagged), a consumer's copy of a message (it has not drifted from its producer's) and `concepts/<domain>.yaml` (pointers resolve, and every rule has a scenario tagged `@rule:<id>`) |
 | `check:version` | any gated artifact change bumps its manifest version *and* the service's top-level version (upwards only); artifact major ⇒ service major; a moved file carries on from the version it was published at; removing a published artifact ⇒ service major; a `status: draft` service is left alone, and a published one cannot return to draft |
 | `check:plugin` | plugin surface changes (cli, mcp, skills, plugin manifests) bump the plugin version |
 | `check:cli` / `check:mcp` | changes under `cli/` / `mcp/` bump that package's version |
@@ -55,6 +55,10 @@ in order:
 | `check:compat` | breaking contract changes carry major bumps on both artifact and service, checked with oasdiff for OpenAPI, structurally for AsyncAPI (a message a service only receives is read as an input: it may loosen, it may not tighten), and `datacontract breaking` for ODCS; a feature file whose existing scenario changed or went takes at least a minor, and the gate names the scenario and its operations |
 | `check:intent` | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |
 | `check:init` | the init scaffold passes its own lint, version, and docs gates |
+| `check:conventions` | the gates hold the dialect, not the house's preferences: a suite with other conventions passes them all, and fails the house rules it does not take |
+| `check:rules` | the house rules about values each fail on a violation: an identifier that is not a uuid, money that is not an integer |
+| `check:example` | the reference implementation (`examples/greeter-service`) satisfies a fresh scaffold: pinned, fetched and held by `verify`, as an implementation repo runs it |
+| `check:reference` | the website's generated reference (CLI, MCP tools, scaffold tasks) is what the tool prints today; `task site:reference` writes it again |
 | `check:null` | the falsifiability gate self-test: a hollow suite goes red, an honest all-failing one green |
 | `check:verify` | `fetch` and `verify` self-test, as a consumer repo runs them: this commit pinned and fetched, a suite that passes against its mocks and fails against the null service, and a suite that checks nothing flagged (in the mocks group: needs Docker) |
 | `mocks:load` / `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green |
@@ -80,7 +84,7 @@ you do change one deliberately:
    hatch. That includes an ODCS column and an ODCS `enum` value, because a
    new allowed value is a new case a consumer has to handle, so it gets a
    sentence like everything else.
-4. Conventions (channel naming, payload rules, money, idempotency) live in
+3. Conventions (channel naming, payload rules, money, idempotency) live in
    `skills/sysspec/SKILL.md`. Attribute names and enumerated values are
    `lower_snake_case` everywhere. These are house rules, and they ship
    as the default rulesets (`cli/templates/spectral/house.yaml` for the
@@ -93,13 +97,17 @@ you do change one deliberately:
    does the same with `sysspec:house-datacontracts`. What the tool needs,
    the dialect, is in `lint:manifest` and is not configurable.
    `check:conventions` keeps a suite with other conventions green.
-5. Data contracts are ODCS **3.2** (`apiVersion: v3.2.0`). Declare a
+4. Data contracts are ODCS **3.2** (`apiVersion: v3.2.0`). Declare a
    controlled vocabulary as `enum`, never as a `validValues` quality rule;
    declare foreign keys as `relationships`, which `lint:manifest` resolves
    and the catalog draws; put reader guidance in `context`, which is part
    of the gated artifact rather than a comment. Removing a column or an
    allowed value is breaking and takes a major; adding an allowed value is
    a minor that needs a scenario.
+
+`sysspec check teams` (declared team members against GitHub's) is not
+part of `task ci`: it needs a token that can read the organisation, so it
+runs on a schedule.
 
 `specs/system.yaml` sits alongside the services and describes the suite
 itself, naming its title, its business domain, its event namespace, and
