@@ -1,6 +1,6 @@
 # Proposal: the plugin stops serving the demo's specs
 
-Status: for review. Nothing here is built.
+Status: accepted by the owner, with the recommended answer to each question. The plugin half is being built first; the `pin` half follows once the packages publish from `main` (#165).
 
 ## Recommendation
 
@@ -174,7 +174,9 @@ predates most of the tools. Until the packages publish from `main`
 half (parts 1 and 2) can ship before that; the `pin` half is better
 after it.
 
-## Questions for you
+## Decisions
+
+The owner took the recommendation on each.
 
 1. **Skills only, or keep a zero-setup server (option B)?** I recommend
    skills only.
