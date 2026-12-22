@@ -1,0 +1,22 @@
+apiVersion: sysspec/v1
+kind: Concepts
+# The language of the payments domain.
+concepts:
+  - name: payment
+    title: Payment
+    owner: payments
+    definition: >
+      The money taken for one order: authorised, then settled or reversed.
+    identified_by: payment_id
+    represented_by:
+      - { service: payments, path: contracts/asyncapi.v3.yaml, pointer: /components/messages/payment_settled_v2 }
+      - { service: payments, path: contracts/datacontract.events.v1.yaml, table: payment_settled_events }
+      - { service: payments, path: contracts/datacontract.daily.v1.yaml, table: settled_payments }
+    relationships:
+      # Another domain's concept, by <domain>/<name>.
+      - { to: commerce/order, as: settles }
+    rules:
+      - id: settles-once
+        statement: A payment settles once or not at all.
+      - id: settlement-is-terminal
+        statement: Settlement is terminal; authorisation is not and may be reversed.

@@ -21,7 +21,7 @@ Feature: Shipping an order
     And the envelope subject is the shipment_id, with datacontenttype "application/json"
     And the data carries the shipment_id, order_id, carrier, tracking_reference and shipped_at
 
-  @operation:ship_order_v1
+  @operation:ship_order_v1 @rule:commerce.shipment.one-per-order
   Scenario: An order ships once
     Given order "o-1" has already shipped
     When order "o-1" is marked shipped again

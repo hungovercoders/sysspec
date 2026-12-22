@@ -1,0 +1,60 @@
+apiVersion: sysspec/v1
+kind: Concepts
+# The language of the commerce domain: what its words mean, which service
+# is the source of truth for each, and where the contracts hold them.
+concepts:
+  - name: customer
+    title: Customer
+    # No service in this suite owns customers: Orders is handed a customer_id.
+    external: true
+    definition: >
+      A person or organisation with an account at the shop, who places
+      orders and is told what becomes of them.
+    identified_by: customer_id
+
+  - name: order
+    title: Order
+    owner: orders
+    definition: >
+      A customer's request for goods at a price, accepted by Orders.
+    identified_by: order_id
+    represented_by:
+      - { service: orders, path: contracts/openapi.v5.yaml, pointer: /components/schemas/Order }
+      - { service: orders, path: contracts/asyncapi.v4.yaml, pointer: /components/messages/order_placed_v2 }
+      - { service: orders, path: contracts/asyncapi.v4.yaml, pointer: /components/messages/order_cancelled_v2 }
+      - { service: orders, path: contracts/datacontract.v1.yaml, table: order_placed_events }
+      - { service: orders, path: contracts/datacontract.v1.yaml, table: order_cancelled_events }
+    relationships:
+      - { to: customer, as: placed by }
+    terms:
+      - name: placed
+        definition: Accepted and persisted by Orders.
+        represented_by: { service: orders, path: contracts/openapi.v5.yaml, pointer: /components/schemas/Order/properties/status }
+      - name: paid
+        definition: The payment for the order has settled.
+        represented_by: { service: orders, path: contracts/openapi.v5.yaml, pointer: /components/schemas/Order/properties/status }
+      - name: cancelled
+        definition: Withdrawn for one of the declared reasons.
+        represented_by: { service: orders, path: contracts/openapi.v5.yaml, pointer: /components/schemas/Order/properties/status }
+    rules:
+      - id: event-with-order
+        statement: An order and its order_placed_v2 event exist together or not at all.
+      - id: at-least-one-line
+        statement: An order has at least one valid line.
+
+  - name: shipment
+    title: Shipment
+    owner: fulfilment
+    # "Shipped" is not a state of an Order: it is that a Shipment exists.
+    definition: >
+      The record that an order has left the warehouse: who carries it and
+      how to track it.
+    identified_by: shipment_id
+    represented_by:
+      - { service: fulfilment, path: contracts/openapi.v1.yaml, pointer: /components/schemas/Shipment }
+      - { service: fulfilment, path: contracts/asyncapi.v1.yaml, pointer: /components/messages/order_shipped_v1 }
+    relationships:
+      - { to: order, as: ships }
+    rules:
+      - id: one-per-order
+        statement: An order ships once.
