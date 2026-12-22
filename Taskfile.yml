@@ -14,6 +14,7 @@ tasks:
       - task: lint
       - task: check:version
       - task: check:plugin
+      - task: check:notices
       # dist checks run before the tests: the test suites execute the
       # committed bundles, so a stale dist must fail fast, not pass tests.
       - task: check:cli
@@ -33,6 +34,7 @@ tasks:
       - task: lint
       - task: check:version
       - task: check:plugin
+      - task: check:notices
       - task: check:cli
       - task: check:cli:dist
       - task: check:mcp
@@ -46,6 +48,13 @@ tasks:
         git fetch -q origin "${base#origin/}" 2>/dev/null || true
         node {{.ROOT_DIR}}/cli/dist/cli.mjs check surface --base "$base" \
           --version-file plugin/.claude-plugin/plugin.json --paths plugin/,.claude-plugin/
+
+  check:notices:
+    desc: The scaffold's copy of the third-party notices generator must match the canonical one
+    cmds:
+      - |
+        diff -q scripts/third-party-notices.mjs cli/templates/init/docs-site/scripts/third-party-notices.mjs \
+          || { echo "check:notices: cli/templates/init/docs-site/scripts/third-party-notices.mjs differs from scripts/third-party-notices.mjs - copy the canonical one over"; exit 1; }
 
   check:cli:
     desc: Changes under cli/ must bump the sysspec package version
@@ -70,7 +79,13 @@ tasks:
     deps: [deps:cli]
     cmds:
       - npm run build --silent
-      - git diff --exit-code -- dist || { echo "cli/dist is stale - run 'npm run build' in cli/ and commit"; exit 1; }
+      # `git status`, not `git diff`: an untracked file the build recreates
+      # (a notices file left out of the commit) must fail too.
+      - |
+        git ls-files --error-unmatch dist/cli.mjs dist/THIRD_PARTY_NOTICES.txt >/dev/null \
+          || { echo "cli/dist - cli.mjs and THIRD_PARTY_NOTICES.txt must be committed"; exit 1; }
+        test -z "$(git status --porcelain -- dist)" \
+          || { git status --short -- dist; echo "cli/dist is stale - run 'npm run build' in cli/ and commit"; exit 1; }
 
   deps:cli:
     desc: Install the CLI package's dependencies (once per task run)
@@ -109,9 +124,19 @@ tasks:
     deps: [deps:mcp]
     cmds:
       - npm run build --silent
-      - git diff --exit-code -- dist || { echo "mcp/dist is stale - run 'npm run build' in mcp/ and commit"; exit 1; }
-      # The catalog template runs the tools in the page from a copy of the browser build.
+      # `git status`, not `git diff`: an untracked file the build recreates
+      # (a notices file left out of the commit) must fail too.
+      - |
+        git ls-files --error-unmatch dist/stdio.mjs dist/index.mjs dist/browser.mjs dist/THIRD_PARTY_NOTICES.txt >/dev/null \
+          || { echo "mcp/dist - the bundles and THIRD_PARTY_NOTICES.txt must be committed"; exit 1; }
+        test -z "$(git status --porcelain -- dist)" \
+          || { git status --short -- dist; echo "mcp/dist is stale - run 'npm run build' in mcp/ and commit"; exit 1; }
+      # The catalog template runs the tools in the page from a copy of the
+      # browser build, and carries the notices for what that copy inlines.
       - cmp -s dist/browser.mjs ../cli/templates/init/docs-site/src/lib/spec-tools.mjs || { echo "the catalog's spec-tools.mjs differs from mcp/dist/browser.mjs - run 'npm run build' in mcp/ and commit"; exit 1; }
+      - |
+        test -z "$(git status --porcelain -- ../cli/templates/init/docs-site/src/lib/spec-tools.NOTICES.txt)" \
+          || { echo "the catalog's spec-tools.NOTICES.txt is stale - run 'npm run build' in mcp/ and commit"; exit 1; }
 
   check:branch:
     desc: Branch name must be main, match the Linear convention (user/gri-123-slug), or be an agent branch (claude/slug)
@@ -296,6 +321,7 @@ tasks:
       - task: lint
       - task: check:version
       - task: check:plugin
+      - task: check:notices
       - task: check:cli
       - task: check:mcp
       - task: check:commits
@@ -356,6 +382,11 @@ tasks:
         $sysspec check version --allow-missing-base
         $sysspec docs data
         $sysspec docs diagrams
+        # The scaffolded catalog must build and carry its third-party notices
+        # where the footer links them (the site's compliance boundary).
+        (cd docs-site && npm ci --no-audit --no-fund && npm run build)
+        test -s site/third-party-notices.txt || { echo "check:init: the scaffolded catalog wrote no third-party-notices.txt"; exit 1; }
+        grep -q 'third-party-notices.txt' site/index.html || { echo "check:init: the scaffolded catalog's footer does not link the notices"; exit 1; }
         cd / && rm -rf "$tmp"
 
   check:init:mocks:
