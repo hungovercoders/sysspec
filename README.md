@@ -30,7 +30,7 @@ The repo holds three things.
    and to datacontract-cli, fetched on demand by uvx.
 2. **The distribution.** Reusable GitHub workflows
    (`.github/workflows/sysspec-*.yml`) and a Claude Code plugin carrying
-   the MCP tools and the four skills.
+   the four skills.
 3. **The living example.** **sysspec demo** is the commerce spec suite
    that `specs/system.yaml` names (four services, `orders`, `payments`,
    `fulfilment` and `notifications`, and a `storefront` client), and it
@@ -115,7 +115,7 @@ scenarios. The full story: <https://sysspec.dev/ask-the-specs/>.
 
 Building against a spec suite happens in its own repository; the spec repo
 stays contracts-only. Install the plugin (see
-[below](#use-it-from-another-project)) so the skills and MCP tools are in
+[below](#use-it-from-another-project)) so the skills are in
 your session, then ask for what you want ("implement orders", "build a UI
 against payments") and the matching skill drives the loop:
 
@@ -136,8 +136,8 @@ untouched, and an agent only gets involved when the gates show code
 changes are needed.
 
 The full walkthroughs live in the skills themselves,
-[`skills/implement-service/SKILL.md`](skills/implement-service/SKILL.md)
-and [`skills/consume-service/SKILL.md`](skills/consume-service/SKILL.md).
+[`plugin/skills/implement-service/SKILL.md`](plugin/skills/implement-service/SKILL.md)
+and [`plugin/skills/consume-service/SKILL.md`](plugin/skills/consume-service/SKILL.md).
 They are written to be read as documentation and executed as agent
 process: same steps, same commands, whether a human or an agent is
 driving.
@@ -189,10 +189,11 @@ sysspec/
 ├── mcp/                      sysspec-mcp: the MCP server (stdio + HTTP,
 │                             Dockerfile, optional Cloudflare adapter), npm
 ├── .github/workflows/        sysspec-*.yml reusable; thin local callers
-├── skills/                   sysspec, author-service, implement-service,
-│                             consume-service
-├── .claude-plugin/           plugin + marketplace manifests
-├── .mcp.json                 plugin root, wires server + specs
+├── plugin/                   the Claude Code plugin: its manifest and
+│                             skills/ (sysspec, author-service,
+│                             implement-service, consume-service)
+├── .claude-plugin/           the marketplace manifest, naming plugin/
+├── .mcp.json                 this repository's own: the server over specs/
 ├── mocks/                    Microcks stack + per-service example files
 ├── deploy/                   the demo Worker (docs site + MCP), Cloudflare
 ├── website/                  the sysspec website (tool docs), Cloudflare
@@ -253,11 +254,12 @@ does not silently expose it.
 
 ## Try it
 
-From inside this repo (the dev loop):
+From inside this repo (the dev loop), the repository's own `.mcp.json`
+starts the server over the example suite:
 
 ```bash
-claude --plugin-dir $(pwd)
-/mcp                      # confirm the sysspec server started
+claude --plugin-dir plugin   # the skills, from the working tree
+/mcp                         # confirm the sysspec server started
 ```
 
 Then ask things like:
@@ -269,62 +271,63 @@ Then ask things like:
 - Ask it to drop `customer_id` from order_placed_v2, and it should refuse and
   cite the consumers
 
-Requires `node` on PATH (the plugin runs the committed server bundle
+Requires `node` on PATH (`.mcp.json` runs the committed server bundle
 directly, so there is no install step).
 
 ## Use it from another project
 
-Four ways in, in order of preference.
+The skills and the tools arrive separately, because the skills are the
+same for everyone and the specs are not.
 
-**1. Install as a plugin from the marketplace (no clone needed).**
-Inside any Claude Code session:
+**The skills: install the plugin (no clone needed).** Inside any Claude
+Code session:
 
 ```
 /plugin marketplace add hungovercoders/sysspec
 /plugin install sysspec@hungovercoders
 ```
 
-You get the MCP tools *and* the skills, available in every project.
-To pick up a new version later: `/plugin marketplace update hungovercoders`
-then reinstall (or `/reload-plugins` after an auto-update).
+You get the four skills in every project, and no MCP server: since
+plugin 3.0.0 the plugin brings none, where it used to bring one that
+answered about this repository's example suite whatever project it was
+in. To pick up a new version later: `/plugin marketplace update
+hungovercoders` then reinstall (or `/reload-plugins` after an
+auto-update). From a clone, `claude --plugin-dir /path/to/sysspec/plugin`
+loads the same skills for one session.
 
-**2. Load a local clone as a plugin.** From any project directory:
+**The tools: the project's own `.mcp.json`.** A server named `sysspec`
+then serves that project's specs, or does not exist.
 
-```bash
-claude --plugin-dir /path/to/sysspec
-```
+- A spec repo scaffolded by `sysspec init` already has it, pinned.
+- Any other spec tree, by its path:
 
-Same result as the marketplace install, scoped to that session. Useful
-when you are iterating on the specs themselves.
+  ```bash
+  claude mcp add sysspec --scope project \
+    --env SPECS_DIR=/path/to/your-specs/specs \
+    -- npx -y sysspec-mcp
+  ```
 
-**3. Register just the MCP server.** In the consuming project:
+  `SPECS_DIR` is the only path the server reads.
+- A hosted endpoint, with no local process at all. `sysspec-mcp` also
+  serves streamable HTTP, so a suite can be deployed once and shared:
 
-```bash
-claude mcp add sysspec --scope project \
-  --env SPECS_DIR=/path/to/your-specs/specs \
-  -- npx -y sysspec-mcp
-```
+  ```bash
+  claude mcp add sysspec --scope project --transport http https://<your-deploy>/mcp
+  ```
 
-This writes the consuming project's `.mcp.json` (use `--scope user` to
-make it global instead). `SPECS_DIR` is the only path the server reads,
-so this is also how you point the server at any spec tree. Tools only;
-the skills come with the plugin routes above. (Repos scaffolded by
-`sysspec init` already carry this wiring, pinned.)
+  It works from clients that cannot spawn a local process (remote
+  sessions, CI). [mcp/](mcp/README.md) has the Dockerfile, the GHCR image
+  CI keeps current with this repo's specs, and notes for individual
+  hosts (any Docker host, Coolify, AWS, Cloudflare); the deployment is
+  host-agnostic.
 
-**4. Connect to a hosted URL (no local process at all).** `sysspec-mcp`
-also serves streamable HTTP, so the server can be deployed once and shared:
+In an implementation or consumer repository, use the suite's hosted
+endpoint where it has one (`mcp:` in its `system.yaml`): it answers for
+the whole suite. What the build is held to is still the pinned copy
+under `.contracts/`.
 
-```bash
-claude mcp add sysspec --scope project --transport http https://<your-deploy>/mcp
-```
-
-Works from clients that can't spawn a local process (remote sessions, CI).
-Tools only, like route 3. [mcp/](mcp/README.md) has the Dockerfile, the
-GHCR image CI keeps current with this repo's specs, and notes for
-individual hosts (any Docker host, Coolify, AWS, Cloudflare); the
-deployment is host-agnostic.
-
-Whichever route, verify with `/mcp` and then `list_services()`.
+Verify with `/mcp` and then `get_system()`, which names the suite the
+tools are answering about.
 
 ## Contributing and releasing
 

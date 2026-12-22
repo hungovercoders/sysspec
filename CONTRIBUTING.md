@@ -41,7 +41,7 @@ in order:
 | `lint:datacontracts` | the ODCS 3.2 JSON Schema (vendored, strict) over the data contracts, then datacontract-cli, then Spectral for naming |
 | `lint:manifest` | manifests ⇄ contracts ⇄ spec graph consistency, and the dialect - a contract is `contracts/<kind>.v<N>.yaml` of major N, its paths start `/v<N>`, its `operationId`s end `_v<N>`, a message and its operations end `_v<M>` of the event's type, an ODCS `id` ends `-v<N>`, every operation has a scenario tagged `@operation:<id>` and every tag names an operation; also `name` matching its directory, a `summary`, one producer per channel, semver versions, feature references resolve to real messages and channels, ODCS relationships resolve to columns that exist, `status` is `draft`, `published` or `deprecated` and a deprecated service carries a `deprecation` note, an `slo` is valid OpenSLO v1 at `slos/<name>.yaml`, about its own service and operations that exist, and `specs/system.yaml` is complete when present. The optional files are held once they exist: `domains.yaml` (every service's `domain` is declared and owned by a team), `teams.yaml` (every `owner` is a declared team that says how it is reached), a `client.yaml` (what it calls, consumes and reads exists; its journeys are listed, versioned and tagged), a consumer's copy of a message (it has not drifted from its producer's) and `concepts/<domain>.yaml` (pointers resolve, and every rule has a scenario tagged `@rule:<id>`) |
 | `check:version` | any gated artifact change bumps its manifest version *and* the service's top-level version (upwards only); artifact major ⇒ service major; a moved file carries on from the version it was published at; removing a published artifact ⇒ service major; a `status: draft` service is left alone, and a published one cannot return to draft |
-| `check:plugin` | plugin surface changes (cli, mcp, skills, plugin manifests) bump the plugin version |
+| `check:plugin` | a change to the plugin (`plugin/`: the skills and their manifest, and the marketplace manifest) bumps the plugin version |
 | `check:cli` / `check:mcp` | changes under `cli/` / `mcp/` bump that package's version |
 | `check:cli:dist` / `check:mcp:dist` | the committed bundles match the source (checked before the tests, which execute them) |
 | `test:cli` / `test:mcp` | each package typechecks and its vitest suite passes |
@@ -85,7 +85,7 @@ you do change one deliberately:
    new allowed value is a new case a consumer has to handle, so it gets a
    sentence like everything else.
 3. Conventions (channel naming, payload rules, money, idempotency) live in
-   `skills/sysspec/SKILL.md`. Attribute names and enumerated values are
+   `plugin/skills/sysspec/SKILL.md`. Attribute names and enumerated values are
    `lower_snake_case` everywhere. These are house rules, and they ship
    as the default rulesets (`cli/templates/spectral/house.yaml` for the
    specs, `datacontracts.yaml` for ODCS; neither the JSON Schema nor
@@ -119,7 +119,8 @@ annotations and its *Ask these specs* page, so keep it honest.
 On merge to main, each changed service is published as a lightweight git tag
 `<service>/v<version>`. Implementation and consumer repos pin those tags
 via a `contracts.lock` and pull updates through Renovate; see
-`skills/implement-service/SKILL.md` and `skills/consume-service/SKILL.md`.
+`plugin/skills/implement-service/SKILL.md` and
+`plugin/skills/consume-service/SKILL.md`.
 The specs never push work at them.
 
 ## Pull requests
@@ -135,16 +136,21 @@ still to create the Linear ticket first and push to its generated
 
 ## The Claude Code plugin
 
-This repo doubles as a Claude Code plugin (`.claude-plugin/plugin.json`):
-the MCP server (`mcp/`) plus the skills are the installed surface. If a
-change alters that surface (server behaviour, any skill, the bundled
-templates), bump the plugin `version` in the same PR (semver:
-breaking/feature/fix). `task check:plugin` enforces this. The plugin runs
-the committed server bundle (`mcp/dist/stdio.mjs`) directly, so a server
-change also means rebuilding it (`npm run build` in `mcp/`);
-`task check:mcp:dist` fails when the bundle is stale. The CLI bundle
-(`cli/dist/cli.mjs`, which the Taskfile itself runs) has the same rule via
-`task check:cli:dist`.
+The plugin is the `plugin/` directory: its manifest
+(`plugin/.claude-plugin/plugin.json`) and the four skills. It carries no
+MCP server, so an installed plugin never answers about this repository's
+example suite; `.claude-plugin/marketplace.json` at the root names
+`./plugin` as its source. If a change alters a skill or its bundled
+templates, bump the plugin `version` in the same PR (semver:
+breaking/feature/fix). `task check:plugin` enforces this, and a test
+(`cli/test/plugin.test.ts`) holds the plugin to skills only.
+
+The root `.mcp.json` is this repository's own project configuration, not
+part of the plugin: it runs the committed server bundle
+(`mcp/dist/stdio.mjs`) over `specs/`, so a server change also means
+rebuilding it (`npm run build` in `mcp/`); `task check:mcp:dist` fails
+when the bundle is stale. The CLI bundle (`cli/dist/cli.mjs`, which the
+Taskfile itself runs) has the same rule via `task check:cli:dist`.
 
 ## Releasing sysspec
 

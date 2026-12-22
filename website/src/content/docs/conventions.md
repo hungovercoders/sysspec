@@ -4,7 +4,7 @@ description: What the tool needs of every suite, and the house rules that ship a
 ---
 
 These conventions come from the `sysspec` skill
-([`skills/sysspec/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/skills/sysspec/SKILL.md)),
+([`skills/sysspec/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/sysspec/SKILL.md)),
 which agents load when working against specs. They are enforced by the
 linters (`lint:specs`, `lint:datacontracts`, `lint:manifest`), not advisory.
 

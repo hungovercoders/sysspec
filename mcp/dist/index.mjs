@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.14.0",
+  version: "1.14.1",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -34176,7 +34176,7 @@ var FsSpecSource = class {
   async specsDir() {
     if (!this.rawSpecsDir) {
       throw new Error(
-        "SPECS_DIR is not set. In a plugin this is wired up in .mcp.json as ${CLAUDE_PLUGIN_ROOT}/specs."
+        "SPECS_DIR is not set. Set it to the spec tree to serve: a repository's .mcp.json does, as `specs` in a spec repo."
       );
     }
     const root = path.resolve(this.rawSpecsDir);

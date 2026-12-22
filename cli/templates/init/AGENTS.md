@@ -18,7 +18,7 @@ It holds specs only; what is built from them lives in other repositories.
   specs here, `sysspec` for the conventions, and `implement-service` and
   `consume-service` for building against a release, in the repository of
   what is built. If your tool does not load plugins, read the skill at
-  `https://github.com/__SYSSPEC_REPO_SLUG__/blob/main/skills/<name>/SKILL.md`
+  `https://github.com/__SYSSPEC_REPO_SLUG__/blob/main/plugin/skills/<name>/SKILL.md`
   and follow it.
 - **Read the specs through the MCP tools** where your tool offers them:
   the `sysspec` server in `.mcp.json` serves this repository's `specs/`.

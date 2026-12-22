@@ -154,7 +154,9 @@ The contracts land under `.contracts/specs/orders/`:
 A service may keep more than one major of a contract live at once; an
 implementation serves every file that is there.
 
-In interactive sessions, also use the `sysspec` MCP tools to explore.
+In interactive sessions, where this repository's `.mcp.json` has a
+`sysspec` server, also use its tools to explore (the plugin brings
+skills, not a server; `get_system` names the suite a server answers for).
 `list_services()`, `get_service(orders)`,
 `get_acceptance_criteria(orders, names_only=true)` for the scenario index
 (then one scenario at a time), `get_operation(orders, operation_id=...)`

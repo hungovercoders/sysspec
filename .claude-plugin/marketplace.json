@@ -1,11 +1,13 @@
 {
   "name": "hungovercoders",
-  "owner": { "name": "Hungovercoders" },
+  "owner": {
+    "name": "Hungovercoders"
+  },
   "plugins": [
     {
       "name": "sysspec",
-      "source": "./",
-      "description": "System specs served read-only over MCP, with authoring conventions, deterministic gates, and four skills: working against the specs, writing them with their owner, and the implement-service and consume-service journeys."
+      "source": "./plugin",
+      "description": "The four skills for working with a sysspec spec suite: working against the specs, writing them with their owner, and the implement-service and consume-service journeys. The MCP tools come from each repository's own .mcp.json."
     }
   ]
 }

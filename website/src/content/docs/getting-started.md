@@ -77,5 +77,5 @@ service, a breaking change and a pinned release.
 - Learn the [authoring conventions](/conventions/) the linters enforce.
 - [Ask your specs questions](/ask-the-specs/), which is the fastest payback
   and not only for agents.
-- Point an agent at your specs with the [MCP server](/mcp/) or the
-  [Claude Code plugin](/plugin-and-skills/).
+- Point an agent at your specs with the [MCP server](/mcp/), and give it
+  the processes with the [Claude Code plugin](/plugin-and-skills/).

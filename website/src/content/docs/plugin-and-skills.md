@@ -1,38 +1,47 @@
 ---
 title: Claude Code plugin & skills
-description: The MCP tools plus four skills, installable in any Claude Code session.
+description: Four skills, installable in any Claude Code session. The tools come from each repository's own .mcp.json.
 ---
 
-The sysspec repo doubles as a Claude Code plugin: the MCP server plus four
-skills are the installed surface. Four ways in, in order of preference.
+The plugin is the four skills, the same for everyone. It brings no MCP
+server: the tools answer about a repository's own specs, so each
+repository says where those are.
 
-**1. Install from the marketplace (no clone needed).** Inside any Claude
-Code session:
+## Install the skills
+
+Inside any Claude Code session:
 
 ```text
 /plugin marketplace add hungovercoders/sysspec
 /plugin install sysspec@hungovercoders
 ```
 
-You get the MCP tools *and* the skills, available in every project. To pick
-up a new version later: `/plugin marketplace update hungovercoders` then
-reinstall (or `/reload-plugins` after an auto-update).
+The skills are then available in every project. To pick up a new version
+later: `/plugin marketplace update hungovercoders` then reinstall (or
+`/reload-plugins` after an auto-update). From a clone,
+`claude --plugin-dir /path/to/sysspec/plugin` loads the same skills for
+one session.
 
-**2. Load a local clone as a plugin.** From any project directory:
+## Where the tools come from
 
-```bash
-claude --plugin-dir /path/to/sysspec
-```
+A server named `sysspec` in a project's `.mcp.json` serves that project's
+specs, or does not exist.
 
-Same result, scoped to that session, which helps when iterating on specs.
+| Repository | Its tools |
+| --- | --- |
+| A spec repo from `sysspec init` | Already wired, pinned: `.mcp.json` runs `sysspec-mcp` over `specs/` |
+| Any other spec tree | [Register the server](/mcp/) with `SPECS_DIR` set to it |
+| An implementation or a client | The suite's hosted endpoint, where it has one (`mcp:` in its `system.yaml`); what the build is held to is still the pinned copy under `.contracts/` |
 
-**3. Register just the MCP server.** That gives you the tools and no
-skills. See [the MCP server page](/mcp/).
+Verify with `/mcp` and then `get_system()`, which names the suite the
+tools are answering about.
 
-**4. Connect to a hosted URL.** Tools again, with no local process at all.
-Also on [the MCP server page](/mcp/).
-
-Whichever route, verify with `/mcp` and then `list_services()`.
+:::caution[Before plugin 3.0.0]
+The plugin used to bring a server of its own, and that server read the
+example suite in the sysspec repository, whatever project it was
+installed in. If an agent answers about orders and payments in a project
+that has neither, update the plugin.
+:::
 
 ## The four skills
 
@@ -41,10 +50,10 @@ process: same steps, same commands, whether a human or an agent is driving.
 
 | Skill | What it drives |
 | --- | --- |
-| [`sysspec`](https://github.com/hungovercoders/sysspec/blob/main/skills/sysspec/SKILL.md) | Working against specs: the gated/ungated distinction, the order of operations across the eighteen tools, implementing from Gherkin, and the full [conventions](/conventions/) list. |
-| [`author-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/author-service/SKILL.md) | Writing and changing a service's specs with their owner, on any stack: features first, then contracts, service levels, and the route for a breaking change. Asks, proposes and confirms; never invents a requirement. |
-| [`implement-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/implement-service/SKILL.md) | Building the real thing: a new repo pinning a released `<service>/v<version>` tag in `contracts.lock`, verified end to end with one command, `sysspec verify` (wrapped as `task contracts:verify`). |
-| [`consume-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/consume-service/SKILL.md) | Building a consumer (a UI, client, or downstream system) against the pinned mocks, before or without the real service existing. |
+| [`sysspec`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/sysspec/SKILL.md) | Working against specs: the gated/ungated distinction, the order of operations across the tools, implementing from Gherkin, and the full [conventions](/conventions/) list. |
+| [`author-service`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/author-service/SKILL.md) | Writing and changing a service's specs with their owner, on any stack: features first, then contracts, service levels, and the route for a breaking change. Asks, proposes and confirms; never invents a requirement. |
+| [`implement-service`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/implement-service/SKILL.md) | Building the real thing: a new repo pinning a released `<service>/v<version>` tag in `contracts.lock`, verified end to end with one command, `sysspec verify` (wrapped as `task contracts:verify`). |
+| [`consume-service`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/consume-service/SKILL.md) | Building a consumer (a UI, client, or downstream system) against the pinned mocks, before or without the real service existing. |
 
 With the plugin installed, ask for what you want ("implement orders",
 "build a UI against payments") and the matching skill drives the loop. See

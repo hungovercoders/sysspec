@@ -32,7 +32,9 @@ to edit here. Pin with `--client <name>` and `fetch` brings them to
 
 ## Phase 0. Locate the contracts and mocks
 
-- **Interactive sessions** use the `sysspec` MCP tools. `get_service(<name>)`
+- **Interactive sessions** use the `sysspec` MCP tools, where this
+  repository's `.mcp.json` has that server (the plugin brings skills, not
+  a server; `get_system` names the suite a server answers for). `get_service(<name>)`
   gives the surface, `get_acceptance_criteria(<name>, names_only=true)` the
   index of what the service guarantees (then the scenarios you depend on,
   one at a time), `get_operation(<name>, operation_id=...)` one request

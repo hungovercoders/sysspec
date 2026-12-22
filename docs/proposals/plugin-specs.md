@@ -1,6 +1,6 @@
 # Proposal: the plugin stops serving the demo's specs
 
-Status: accepted by the owner, with the recommended answer to each question. The plugin half is being built first; the `pin` half follows once the packages publish from `main` (#165).
+Status: accepted by the owner, with the recommended answer to each question. The plugin half is built (plugin 3.0.0); the `pin` half follows once the packages publish from `main` (#165).
 
 ## Recommendation
 
@@ -152,14 +152,14 @@ Two small changes close it:
   cannot run an interactive Claude Code session from here, so this step
   is yours or a colleague's.
 
-## Not verified
+## Verified
 
-These come from the Claude Code documentation, read through a summary,
-and should be confirmed by the manual check above:
-
-- That a marketplace entry may point at a subdirectory
-  (`source: "./plugin"`).
-- That nothing outside the plugin's directory is loaded with it.
+Both facts about how Claude Code loads a plugin were checked by
+installing the plugin from a clone into an empty configuration
+(`claude plugin marketplace add`, `claude plugin install`,
+`claude plugin details`): a marketplace entry may point at a
+subdirectory (`source: "./plugin"`), and the installed copy holds the
+manifest and the four skills and nothing else, with no MCP server.
 
 ## Order, and the demo split
 

@@ -5,7 +5,7 @@ description: Building against a spec suite is its own journey, in its own reposi
 
 Building against a spec suite happens in its own repository; the spec repo
 stays contracts-only ([Setting up repositories](/repositories/) says why). Install the [plugin](/plugin-and-skills/) so the
-skills and MCP tools are in your session, then ask for what you want
+skills are in your session, then ask for what you want
 ("implement orders", "build a UI against payments") and the matching skill
 drives the loop.
 
@@ -39,9 +39,9 @@ untouched, and an agent only gets involved when the gates show code changes
 are needed. The specs never push work at implementations.
 
 The full walkthroughs live in the skills themselves,
-[`implement-service/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/skills/implement-service/SKILL.md)
+[`implement-service/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/implement-service/SKILL.md)
 and
-[`consume-service/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/skills/consume-service/SKILL.md),
+[`consume-service/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/consume-service/SKILL.md),
 written to be read as documentation and executed as agent process.
 
 To see one finished, [`examples/greeter-service`](https://github.com/hungovercoders/sysspec/tree/main/examples/greeter-service)
