@@ -6,6 +6,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -943,4 +944,61 @@ test("a term has a name once and a definition", () => {
   const out = errs.join("\n");
   expect(out).toContain("concept 'order' term 'placed' needs a definition");
   expect(out).toContain("concept 'order' term 'placed' is declared more than once");
+});
+
+// --- rules ---------------------------------------------------------------------
+
+const RULES = `    rules:
+      - id: at-least-one-line
+        statement: An order has at least one line.
+`;
+const tagFeature = (service: string, tag: string) => {
+  const dir = path.join(specs, service, "features");
+  const f = path.join(dir, readdirSync(dir).filter((n) => n.endsWith(".feature")).sort()[0]);
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/^(\s*)(@operation:\S+)/m, `$1$2 ${tag}`));
+};
+
+test("a rule is held by a scenario tagged with its full id, in any service's features", () => {
+  twoDomains();
+  concepts("commerce", CONCEPTS + RULES);
+  tagFeature("payments", "@rule:commerce.order.at-least-one-line");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
+});
+
+test("a rule no scenario holds fails, and so does a tag that names no rule", () => {
+  const errs = captureErr();
+  twoDomains();
+  concepts("commerce", CONCEPTS + RULES);
+  tagFeature("orders", "@rule:commerce.order.never-declared");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain(
+    "concepts/commerce.yaml: rule 'commerce.order.at-least-one-line' has no scenario tagged @rule:commerce.order.at-least-one-line",
+  );
+  expect(out).toMatch(
+    /orders\/features\/\S+\.feature is tagged @rule:commerce\.order\.never-declared, which no concepts file declares/,
+  );
+});
+
+test("a rule has a lower-kebab-case id, once, and a statement", () => {
+  const errs = captureErr();
+  twoDomains();
+  concepts(
+    "commerce",
+    CONCEPTS + RULES + "      - id: at-least-one-line\n      - id: Not_Kebab\n        statement: x\n      - statement: no id\n",
+  );
+  tagFeature("orders", "@rule:commerce.order.at-least-one-line");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("rule 'commerce.order.at-least-one-line' is declared more than once");
+  expect(out).toContain("rule 'commerce.order.at-least-one-line' needs a statement - what must always be true");
+  expect(out).toContain("concept 'order' rules[2] needs a lower-kebab-case id, got 'Not_Kebab'");
+  expect(out).toContain("concept 'order' rules[3] needs a lower-kebab-case id, got None");
+});
+
+test("a suite with no concepts keeps any @rule tags of its own", () => {
+  tagFeature("orders", "@rule:whatever.the.suite-means");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(runLint(null, specs)).toBe(0);
 });

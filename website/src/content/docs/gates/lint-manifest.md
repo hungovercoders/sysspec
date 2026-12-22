@@ -36,7 +36,9 @@ indexes:
   service in the domain as its owner, or is external; its identifier
   names one concept and is a property of a contract in the domain;
   every `represented_by` resolves to a place in an artifact a service
-  declares; and every relationship reaches a declared concept
+  declares; every relationship reaches a declared concept; every rule
+  has a scenario tagged `@rule:<domain>.<concept>.<rule>`, and every
+  such tag names a declared rule
 - when the suite has a [`teams.yaml`](/model/#teams), every service's
   `owner` is a team declared there, and every team says how it is reached
   (and, where it lists `members`, lists GitHub logins, each once;
@@ -102,6 +104,13 @@ A concept points at a field the contract does not have:
 ```text
 Manifest drift:
   concepts/commerce.yaml: concept 'order' represented_by 'orders/contracts/openapi.v5.yaml' pointer '/components/schemas/Ordr' does not resolve
+```
+
+A rule that no scenario holds:
+
+```text
+Manifest drift:
+  concepts/payments.yaml: rule 'payments.payment.settles-once' has no scenario tagged @rule:payments.payment.settles-once - a rule is held by a scenario, and what cannot be one belongs in the definition
 ```
 
 A consumer's copy of a message no longer describes what arrives:

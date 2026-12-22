@@ -694,6 +694,15 @@ export function runLint(only: string | null, specsDir: string): number {
               .filter((p: unknown) => typeof p === "string"),
           };
         }),
+        [...dirs, ...clientDirs(specsDir)].flatMap((d) => {
+          const features = path.join(d, FEATURES_SUBDIR);
+          return isDir(features)
+            ? readdirSync(features)
+                .filter((f) => f.endsWith(".feature"))
+                .sort()
+                .map((f) => path.join(features, f))
+            : [];
+        }),
       ),
     );
   }

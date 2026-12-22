@@ -442,6 +442,15 @@ export function operationTags(feature: string): string[] {
     .flatMap((line) => [...line.matchAll(/@operation:([\w.-]+)/g)].map((m) => m[1]));
 }
 
+/** The rule ids a feature file's scenarios are tagged with
+ * (`@rule:<domain>.<concept>.<rule>`), read from tag lines only. */
+export function ruleTags(feature: string): string[] {
+  return feature
+    .split("\n")
+    .filter((line) => line.trim().startsWith("@"))
+    .flatMap((line) => [...line.matchAll(/@rule:([\w.-]+)/g)].map((m) => m[1]));
+}
+
 /** Files renamed since `ref`, new path -> the path it was published at.
  * A contract that moved is the same contract: the diff gates hold it to
  * what was published of it, wherever that was kept. */
