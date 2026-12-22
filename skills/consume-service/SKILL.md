@@ -1,6 +1,6 @@
 ---
 name: consume-service
-description: Build a consumer of a spec suite service, meaning a UI, client app, or downstream system that calls its API or subscribes to its events, against mocks and before or without the real service existing. Use when asked to build a frontend or client against orders or payments, integrate with a service's API or events from outside, generate a client from the contracts, or develop against mock data.
+description: Build a consumer of a spec suite service, meaning a UI, client app, or downstream system that calls its API or subscribes to its events, against mocks and before or without the real service existing. Use when asked to build a frontend or client against one of the suite's services, integrate with a service's API or events from outside, generate a client from the contracts, or develop against mock data.
 ---
 
 # Consume a spec suite service

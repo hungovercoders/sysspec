@@ -1,6 +1,6 @@
 ---
 name: implement-service
-description: Build a real implementation of a sysspec service, from interview to verified definition of done. Use when asked to implement a service (e.g. orders, payments), build one of its APIs for real, or take its contracts to production.
+description: Build a real implementation of a sysspec service, from interview to verified definition of done. Use when asked to implement one of the suite's services, build one of its APIs for real, or take its contracts to production.
 ---
 
 # Implement a sysspec service

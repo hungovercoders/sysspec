@@ -32,6 +32,8 @@ test("npm pack ships templates, lockfile and rulesets; excludes build junk", { t
     // tarball, `lint datacontracts` has nothing to validate against.
     "templates/odcs/odcs-json-schema-v3.2.0.json",
     "templates/init/gitignore",
+    "templates/init/AGENTS.md",
+    "templates/init/CLAUDE.md",
     "templates/init/githooks/pre-commit",
     "templates/init/mcp.json",
     "templates/init/Taskfile.yml",

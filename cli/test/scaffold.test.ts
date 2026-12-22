@@ -101,6 +101,13 @@ test("the system manifest carries the instance's own name, domain and org", () =
   expect(readFileSync(path.join(target, "specs", "greeter", "service.yaml"), "utf-8")).toContain("domain: commerce\n");
   // The README heads with the same name, so the repo introduces itself.
   expect(readFileSync(path.join(target, "README.md"), "utf-8")).toContain("# Acme Commerce");
+  // An agent opening the repo is told whose it is and how to work in it.
+  const agents = readFileSync(path.join(target, "AGENTS.md"), "utf-8");
+  expect(agents).toContain("the spec of record for Acme Commerce");
+  expect(agents).toContain("/plugin marketplace add o/r");
+  expect(agents).toContain("`author-service`");
+  expect(agents).not.toMatch(/__[A-Z_]+__/);
+  expect(readFileSync(path.join(target, "CLAUDE.md"), "utf-8")).toBe("@AGENTS.md\n");
 });
 
 test("without --system the title falls back to the org's last label", () => {

@@ -1,6 +1,6 @@
 # Proposal: business concepts in sysspec
 
-Status: accepted by the owner, answers included. Nothing here is built yet.
+Status: accepted by the owner and built (#186 to #194). What was left out of the first version is on #195. Where the tool differs from this text, [the model page](../../website/src/content/docs/model.md) is current.
 
 ## Recommendation
 

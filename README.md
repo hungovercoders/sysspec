@@ -31,8 +31,10 @@ The repo holds three things.
 2. **The distribution.** Reusable GitHub workflows
    (`.github/workflows/sysspec-*.yml`) and a Claude Code plugin carrying
    the MCP tools and the four skills.
-3. **The living example.** **sysspec demo** is the `orders`/`payments`
-   spec suite that `specs/system.yaml` names, and it doubles as the
+3. **The living example.** **sysspec demo** is the commerce spec suite
+   that `specs/system.yaml` names (four services, `orders`, `payments`,
+   `fulfilment` and `notifications`, and a `storefront` client), and it
+   doubles as the
    toolkit's regression suite, so every toolkit change has to keep it
    green. It is published as a live catalog at
    **<https://demo.sysspec.dev>**, with its MCP endpoint at `/mcp`.
@@ -86,6 +88,7 @@ claude mcp add sysspec --scope project \
 Then ask in your own words:
 
 - "Who consumes `orders.placed.v2`?"
+- "What is a Customer, and which service owns it?"
 - "What does a customer have to supply to place an order?"
 - "If we dropped `customer_id` from `order_placed_v2`, who breaks, and is that
   a major?"
@@ -120,7 +123,8 @@ against payments") and the matching skill drives the loop:
   released `<service>/v<version>` tag in `contracts.lock` (`sysspec pin`),
   fetches that surface read-only into `.contracts/` (`sysspec fetch`),
   binds the feature files strictly, and proves itself with one command,
-  `sysspec verify`, the same locally and in CI.
+  `sysspec verify` (wrapped as `task contracts:verify`), the same locally
+  and in CI.
 - **`consume-service`** builds a consumer (a UI, client, or downstream
   system) against the pinned mocks, before or without the real service
   existing.
@@ -165,6 +169,18 @@ locally and in CI. The git hooks run faster tiers of it: lint and the
 version gates before each commit, and the test suites and builds before
 each push.
 
+Around the services, a suite may declare more of the system, each in an
+optional file that `lint:manifest` holds once it exists:
+
+| File | Declares |
+| --- | --- |
+| `specs/domains.yaml` | The business domains the services sit in, and the team that owns each |
+| `specs/teams.yaml` | The teams that own services, and how each is reached |
+| `specs/<name>/client.yaml` | A client: a UI, partner integration, report or job that uses the system and publishes nothing, with its journeys as feature files |
+| `specs/concepts/<domain>.yaml` | A domain's business concepts: what each is, the service that owns it, the field that identifies it and its rules, held by scenarios tagged `@rule:<id>` |
+
+[The model](https://sysspec.dev/model/) has each in full.
+
 ## Layout
 
 ```
@@ -180,15 +196,26 @@ sysspec/
 ├── mocks/                    Microcks stack + per-service example files
 ├── deploy/                   the demo Worker (docs site + MCP), Cloudflare
 ├── website/                  the sysspec website (tool docs), Cloudflare
-└── specs/                    the example: orders, payments
+├── examples/                 a reference implementation of the scaffold's
+│                             starter service, held by `sysspec verify`
+├── docs/proposals/           design proposals, kept once decided
+└── specs/                    the example: orders, payments, fulfilment,
+    │                         notifications and the storefront client
     ├── system.yaml           the system these specs describe: title,
     │                         domain, event namespace, MCP endpoint - the
     │                         catalog's annotation, unique to each suite
-    └── <service>/
-        ├── service.yaml      manifest: version, artifacts, produces, consumes
-        ├── contracts/        a file per live major: openapi.v<N>.yaml,
-        │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
-        └── features/         acceptance criteria, tagged @operation:<id>
+    ├── domains.yaml          the business domains, and who owns each
+    ├── teams.yaml            the teams, and how each is reached
+    ├── concepts/<domain>.yaml  a domain's business concepts and rules
+    ├── <service>/
+    │   ├── service.yaml      manifest: version, artifacts, produces, consumes
+    │   ├── contracts/        a file per live major: openapi.v<N>.yaml,
+    │   │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
+    │   ├── features/         acceptance criteria, tagged @operation:<id>
+    │   └── slos/             service levels, in OpenSLO
+    └── <client>/
+        ├── client.yaml       what it calls, consumes and reads
+        └── features/         its journeys across the services it calls
 ```
 
 `service.yaml` is the single source of truth for an artifact's version, so
@@ -216,8 +243,9 @@ Eighteen read-only tools, the same ones behind both uses above:
 | `get_artifact(service, path)` | Any declared artifact, with its authority class. |
 | `trace_channel(address)` | Who produces and consumes it, i.e. who you break, and the team to talk to at each end. |
 | `impact(service, message \| column \| operation)` | Consumers, scenarios, records and relationships a change reaches; for an operation, exactly its tagged scenarios. |
+| `impact(concept \| rule)` | Every contract property that means a business concept, or the scenarios that hold one of its rules and who their operations reach. |
 | `validate_payload(service, message, payload)` | Does this JSON meet the contract? Leaf errors if not. |
-| `search_specs(query, kind)` | Ranked matching lines with JSON pointers, not whole files. |
+| `search_specs(query, kind)` | Ranked matching lines with JSON pointers, not whole files; a business concept the query names comes first. |
 
 No write tool exists. Reads are confined to the service directory **and**
 to paths the manifest actually declares, so dropping a file into the tree

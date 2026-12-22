@@ -3,7 +3,7 @@ title: Claude Code plugin & skills
 description: The MCP tools plus four skills, installable in any Claude Code session.
 ---
 
-The sysspec repo doubles as a Claude Code plugin: the MCP server plus three
+The sysspec repo doubles as a Claude Code plugin: the MCP server plus four
 skills are the installed surface. Four ways in, in order of preference.
 
 **1. Install from the marketplace (no clone needed).** Inside any Claude
@@ -43,7 +43,7 @@ process: same steps, same commands, whether a human or an agent is driving.
 | --- | --- |
 | [`sysspec`](https://github.com/hungovercoders/sysspec/blob/main/skills/sysspec/SKILL.md) | Working against specs: the gated/ungated distinction, the order of operations across the eighteen tools, implementing from Gherkin, and the full [conventions](/conventions/) list. |
 | [`author-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/author-service/SKILL.md) | Writing and changing a service's specs with their owner, on any stack: features first, then contracts, service levels, and the route for a breaking change. Asks, proposes and confirms; never invents a requirement. |
-| [`implement-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/implement-service/SKILL.md) | Building the real thing: a new repo pinning a released `<service>/v<version>` tag in `contracts.lock`, verified end to end with `task contracts:verify`. |
+| [`implement-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/implement-service/SKILL.md) | Building the real thing: a new repo pinning a released `<service>/v<version>` tag in `contracts.lock`, verified end to end with one command, `sysspec verify` (wrapped as `task contracts:verify`). |
 | [`consume-service`](https://github.com/hungovercoders/sysspec/blob/main/skills/consume-service/SKILL.md) | Building a consumer (a UI, client, or downstream system) against the pinned mocks, before or without the real service existing. |
 
 With the plugin installed, ask for what you want ("implement orders",
