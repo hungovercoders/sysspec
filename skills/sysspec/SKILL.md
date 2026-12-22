@@ -75,6 +75,18 @@ Every `get_artifact` response tells you which class it is. Believe it.
    something lives. Hits are ranked and, in YAML, carry a `pointer` to pass
    straight to `get_artifact(section=...)`. The response says `truncated`
    when there were more hits than it returned; raise `limit` only then.
+   Where a domain declares its business concepts
+   (`specs/concepts/<domain>.yaml`), a query that names one returns it
+   under `concepts`, ahead of the hits: its definition, the service that
+   owns it, the field that identifies it, its terms and its rules. Ask
+   this before assuming what a business word means, and never infer that
+   two fields are the same thing from their names: the read tools mark
+   the fields that mean a concept (`concepts`, or `concept` on a data
+   contract column), and `impact(concept="<domain>/<name>")` lists every
+   place one is carried. Before changing a rule,
+   `impact(rule="<domain>.<concept>.<rule>")` gives the scenarios that
+   hold it and who their operations reach. A suite with no concepts
+   files answers none of this: say so, and do not make up a definition.
 6. `validate_payload(service, message, payload)` to check an example, a
    fixture or a captured event against the contract of record.
 
