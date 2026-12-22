@@ -44,6 +44,28 @@ system intent as versioned, gated artifacts. Built on
 - `specs/domains.yaml` declares the business domains the services sit in
   and the team that owns each. A service's `domain` must be one of them.
 
+- A domain may say what its words mean. Nothing holds you to it until
+  the file exists; to start, write `specs/concepts/__DOMAIN_NAME__.yaml`
+  (the file is named after the domain):
+
+  ```yaml
+  apiVersion: sysspec/v1
+  kind: Concepts
+  concepts:
+    - name: greeting
+      title: Greeting
+      owner: greeter                # the service that is its source of truth
+      definition: What the greeter says to someone it has been given the name of.
+      identified_by: greeting_id    # the field that means it in this domain's contracts
+      represented_by:               # pointers into contracts, never copies
+        - { service: greeter, path: contracts/openapi.v1.yaml, pointer: /components/schemas/Greeting }
+  ```
+
+  `lint:manifest` then fails a pointer to a field the contract does not
+  have. A concept may also list `rules`, each held by the scenarios
+  tagged `@rule:__DOMAIN_NAME__.<concept>.<rule>`, and the MCP tools
+  answer "what is a Greeting?" from the file.
+
 - `specs/teams.yaml` declares the teams that own the services and how
   each is reached. A service's `owner` must be one of them. A team may
   list its `members` by GitHub login; `task check:teams` holds the list
