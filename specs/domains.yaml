@@ -6,7 +6,7 @@ kind: Domains
 domains:
   - name: commerce
     title: Commerce
-    summary: Taking a customer's order and seeing it through, from placement to close-out.
+    summary: Taking a customer's order and seeing it through, from placement to shipment.
     owner: team-commerce
 
   - name: payments
