@@ -19,7 +19,7 @@ with `SPECS_DIR`.
 ## Run it locally
 
 ```bash
-# stdio (what .mcp.json and the Claude plugin wire up)
+# stdio (what a repository's .mcp.json wires up)
 SPECS_DIR=./specs npx -y sysspec-mcp
 
 # streamable HTTP on a port
@@ -83,7 +83,7 @@ not public:
 cd mcp
 npm install
 npm test            # tool contract (fs + bundled sources), stdio + http e2e
-npm run build       # dist/ is committed; the plugin runs it directly
+npm run build       # dist/ is committed; this repository's .mcp.json runs it directly
 ```
 
 `dist/browser.mjs` is the tools with no server: `createTools(bundle).call(name, args)`
@@ -91,8 +91,8 @@ over a bundled spec tree, with nothing from Node. The build copies it into the
 catalog template (`cli/templates/init/docs-site/src/lib/spec-tools.mjs`), where
 the "Ask these specs" page runs it; `task check:mcp:dist` fails when they differ.
 
-`dist/stdio.mjs` is a dependency-free bundle committed to the repo so the
-Claude plugin can run the server from a marketplace checkout with nothing
+`dist/stdio.mjs` is a dependency-free bundle committed to the repo so this
+repository's own `.mcp.json` can run the server from a checkout with nothing
 but node. `task check:mcp:dist` fails CI when it is stale, so rebuild and
 commit after changing `src/`.
 

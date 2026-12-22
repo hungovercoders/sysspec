@@ -14,8 +14,8 @@ export class FsSpecSource implements SpecSource {
   private async specsDir(): Promise<string> {
     if (!this.rawSpecsDir) {
       throw new Error(
-        "SPECS_DIR is not set. In a plugin this is wired up in " +
-          ".mcp.json as ${CLAUDE_PLUGIN_ROOT}/specs.",
+        "SPECS_DIR is not set. Set it to the spec tree to serve: a " +
+          "repository's .mcp.json does, as `specs` in a spec repo.",
       );
     }
     const root = path.resolve(this.rawSpecsDir);

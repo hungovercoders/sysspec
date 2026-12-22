@@ -3,7 +3,7 @@
  *
  * Two ways to serve the same read-only spec tools:
  *
- * - stdio (default) — how the Claude plugin and local `.mcp.json` wire it up.
+ * - stdio (default) — how a repository's `.mcp.json` wires it up.
  * - http — stateless streamable HTTP for a hosted deployment (any container
  *   host), so remote clients connect with just a URL.
  *

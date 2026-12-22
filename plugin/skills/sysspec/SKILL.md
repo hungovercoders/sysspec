@@ -5,9 +5,14 @@ description: Use when working against any service in the specs, such as implemen
 
 # Working against the system specs
 
-The specs are reached only through the `sysspec` MCP tools. Do not search
-the filesystem for specs or feature files; the copies you would find are
-not the record.
+The specs are reached through the `sysspec` MCP tools: the server this
+repository's `.mcp.json` names, which serves this repository's specs. The
+plugin brings no server of its own, so a `sysspec` server from anywhere
+else may be answering about another system; `get_system` names the suite.
+Where the repository has no such server, read its record and nothing
+else: `specs/` in a spec repo, the pinned copy under `.contracts/` in an
+implementation or a client. Do not search the filesystem for other
+specs or feature files; the copies you would find are not the record.
 
 ## Two classes of artifact
 

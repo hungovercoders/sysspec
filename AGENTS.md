@@ -20,16 +20,17 @@ below are the agent-specific sharp edges.
   `validate_payload`, `search_specs`) rather than grepping files. The
   tools tell you which artifacts are gated, who consumes what and which
   team to talk to.
-- **Skills define the deeper processes.** `skills/sysspec/SKILL.md` covers
+- **Skills define the deeper processes.** `plugin/skills/sysspec/SKILL.md` covers
   the authoring conventions and how to work against specs.
-  `skills/author-service/SKILL.md` covers writing and changing a service's
+  `plugin/skills/author-service/SKILL.md` covers writing and changing a service's
   specs with their owner: ask, propose, confirm, never invent.
-  `skills/implement-service/SKILL.md` covers building a real implementation
+  `plugin/skills/implement-service/SKILL.md` covers building a real implementation
   of a service, from contracts.lock pinning through the verification loop
-  to staying in sync. `skills/consume-service/SKILL.md` covers building a
+  to staying in sync. `plugin/skills/consume-service/SKILL.md` covers building a
   consumer, a UI or client, against a service's pinned mocks.
 - **Version everything you touch.** A gated artifact change takes artifact
-  and service version bumps; a change to the plugin surface (cli, mcp,
-  skills, templates) takes a `.claude-plugin/plugin.json` bump.
-  `check:version` and `lint:manifest` catch the first, and the second is on
-  you.
+  and service version bumps; a change under `cli/` or `mcp/` takes
+  that package's version bump and a rebuilt `dist/`; a change to the
+  plugin (`plugin/`: the skills and their manifest) takes a
+  `plugin/.claude-plugin/plugin.json` bump. `check:version`, `check:cli`,
+  `check:mcp` and `check:plugin` catch each.

@@ -81,6 +81,15 @@ pinned copy that `sysspec fetch` wrote to `.contracts/`: that is the
 record for its pin, read-only. In a spec repository, the catalog's
 **Ask these specs** page runs the same tools in a browser.
 
+## An agent answers about orders and payments
+
+Before plugin 3.0.0 the Claude Code plugin brought an MCP server that
+read the example suite in the sysspec repository, in every project.
+Update the plugin (`/plugin marketplace update hungovercoders`, then
+reinstall): it now brings skills only, and the tools come from the
+project's own `.mcp.json`. `get_system()` names the suite a server is
+answering about.
+
 ## A gate fails and you think the gate is wrong
 
 Say so, and stop. A gated artifact is not edited to make a check pass,
