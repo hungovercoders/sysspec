@@ -263,6 +263,8 @@ test("an operation no scenario is tagged with, and a tag that names no operation
   const out = drift();
   expect(out).toContain("operation get_order_v3 has no scenario tagged @operation:get_order_v3");
   expect(out).toContain("is tagged @operation:fetch_order_v3, which no contract of orders declares");
+  // The tag is on more than one scenario, and is one finding.
+  expect(out.match(/@operation:fetch_order_v3, which no contract/g)).toHaveLength(1);
 });
 
 test("a contract kept under another name, or in the directories of before, is drift", () => {

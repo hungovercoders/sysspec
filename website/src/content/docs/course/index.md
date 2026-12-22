@@ -1,15 +1,23 @@
 ---
 title: 'Course: sysspec from nothing to a verified service'
-description: Seven lessons on one small system. Write a spec, grow it, break it on purpose, ask it questions, pin a release, build a service the release accepts, and consume it.
+description: Twelve lessons on one small system, in two parts. The loop - spec, change, break, ask, build, consume - and then the model - ownership, contracts, meaning, clients and agents.
 ---
 
-Seven lessons, about an hour and three quarters in all. You build one small system and keep
-it through the whole course: a `greeter` service that publishes an event,
+Twelve lessons in two parts. You build one small system and keep it
+through the whole course: a `greeter` service that publishes an event,
 and a `badges` service that reacts to it. Each lesson ends with something
 that works and a few questions to check yourself against.
 
+- **Part 1, the loop**, is seven lessons and under two hours. At the end
+  you have a service a release accepts and a consumer verified against
+  it. It stands on its own.
+- **Part 2, the model**, is five more and about an hour and a quarter:
+  the rest of what a suite holds, and how to work on it with an agent.
+
 Every command is one you run, and every output shown is what it printed
 when the course was written.
+
+## Part 1: the loop
 
 | | Lesson | You will | Time |
 | --- | --- | --- | --- |
@@ -20,6 +28,16 @@ when the course was written.
 | 5 | [Build against a pin](/course/build-against-a-pin/) | start the repository that will implement `greeter`: pin a release and fetch it read-only | 10 min |
 | 6 | [Make it pass](/course/make-it-pass/) | run a real implementation against the pin until `verify` accepts it, and fix what the spec forgot | 25 min |
 | 7 | [The consumer's side](/course/consume-it/) | pin the same release from the code that will become `badges`, and verify a handler against its mocks, with no Docker | 15 min |
+
+## Part 2: the model
+
+| | Lesson | You will | Time |
+| --- | --- | --- | --- |
+| 8 | [Who owns it](/course/who-owns-it/) | read the suite's teams and domains, ask for one team per domain, and give `badges` a domain of its own | 15 min |
+| 9 | [A contract from nothing](/course/write-a-contract/) | give `badges` an HTTP operation from an empty file: behaviour, contract, manifest and examples | 20 min |
+| 10 | [What the words mean](/course/what-words-mean/) | say what a greeting and a badge are, and tie a rule to the scenario that holds it | 15 min |
+| 11 | [A client and its journey](/course/a-client/) | declare a screen that uses both services, and write what a visitor does across them | 15 min |
+| 12 | [Write a spec with an agent](/course/with-an-agent/) | hand a requirement to an agent, and know what it should ask and what it must never decide | 10 min |
 
 ## Before you start
 
@@ -62,5 +80,14 @@ export SYSSPEC_BASE=main
   producer existing.
 - What `sysspec verify` proves about an implementation, and what to do
   when it finds a hole in the spec.
+
+And after part 2:
+
+- What teams and domains are for, and what the linter holds about them.
+- How to write a contract that promises something, and why every
+  contract has an example.
+- Where a business rule lives, and what keeps it true.
+- Why something that publishes nothing is still worth declaring.
+- What an agent may decide in a spec repo, and what is only yours.
 
 Start with [lesson 1](/tutorial/).

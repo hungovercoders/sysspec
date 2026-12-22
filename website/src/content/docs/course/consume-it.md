@@ -249,7 +249,7 @@ consumer can build against the new version yet. The fix is an example in
 `mocks/`, through the spec repo's gates, and a new release to pin.
 </details>
 
-## You have finished the course
+## You have finished part 1
 
 You scaffolded a suite, made a gated change, added a service the linter
 held to its neighbour, shipped a breaking change without breaking anyone,
@@ -257,8 +257,14 @@ asked the system about itself, pinned a release from outside, built a
 service the release accepts, and verified a consumer of it against its
 mocks.
 
-- To write specs for something real, with an agent that asks before it
-  assumes: the [`author-service` skill](/plugin-and-skills/).
+That is the loop, and it stands on its own. Part 2 is the rest of what
+a suite holds: who owns what, how a contract is written from nothing,
+what the words mean, the things that only use the system, and working
+on all of it with an agent.
+
+Next: [lesson 8, who owns it](/course/who-owns-it/). Or, if this is
+where you stop:
+
 - To build a service or a client with an agent, in any stack:
   [Implement or consume a service](/implement-and-consume/).
 - To put the gates in CI: [Gates and CI](/gates-and-ci/).

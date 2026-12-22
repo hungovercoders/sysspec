@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe as suite, expect, test } from "vitest";
 import { dispatch, matchChannel, restBase } from "../src/mock-engine.js";
-import { buildBundle, runBundle, serve } from "../src/mocks-serve.js";
+import { buildBundle, runBundle, runParity, serve } from "../src/mocks-serve.js";
 import { Exit } from "../src/util.js";
 
 const FIXTURES = path.join(__dirname, "fixtures");
@@ -120,6 +120,21 @@ suite("buildBundle", () => {
 });
 
 suite("runBundle", () => {
+  test("the smoke suite is red, not a crash, on an event nothing is an example of", async () => {
+    const t = tree();
+    rmSync(path.join(t.mocks, "payments.events.examples.yaml"));
+    const was = console.log;
+    console.log = () => {};
+    try {
+      await expect(runParity(null, t.specs, t.mocks, 0)).rejects.toThrow(Exit);
+      await expect(runParity(null, t.specs, t.mocks, 0)).rejects.toThrow(
+        /no event mock on ws:\/\/127\.0\.0\.1:\d+\/api\/ws\/Payments\/2\.0\.0\/\w+ .*SEND <operation>/,
+      );
+    } finally {
+      console.log = was;
+    }
+  });
+
   test("writes the bundle, creating the output directory", () => {
     const t = tree();
     // A deploy bakes the bundle into a gitignored directory, which a fresh

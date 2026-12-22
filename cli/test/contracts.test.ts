@@ -272,6 +272,10 @@ test("verify keeps the stack's flags for the stack", async () => {
 test("the commands take their flags and reject stray words", async () => {
   expect(await main(["pin", "orders", "--repo", repo, "--lock", lock])).toBe(0);
   expect(await main(["pin", "--check", "--lock", lock])).toBe(0);
+  // The flag the help names: the lock then says whose journeys to fetch.
+  expect(await main(["pin", "orders", "--repo", repo, "--lock", lock, "--client", "storefront"])).toBe(0);
+  expect(readLock(lock).client).toBe("storefront");
+  await expect(main(["pin", "orders", "--lock", lock, "--client", "Not A Name"])).rejects.toThrow(/is not a client name/);
   await expect(main(["fetch", "orders", "--lock", lock])).rejects.toThrow(/unexpected argument 'orders'/);
   await expect(main(["pin", "orders", "--rpeo", repo])).rejects.toThrow(/unknown flag --rpeo/);
 });

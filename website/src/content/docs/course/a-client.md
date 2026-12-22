@@ -1,0 +1,214 @@
+---
+title: 'Lesson 11: a client and its journey'
+description: Declare something that uses the system and publishes nothing - a screen at the door - and write what a visitor does across both services.
+---
+
+Everything so far has been a service: it publishes a contract, so others
+depend on it. A screen, a partner's integration, a report and a
+scheduled job are different. They use the system's contracts and publish
+none. Nothing depends on them, so they have no contracts and no
+compatibility to hold.
+
+What they do have is a list of what they depend on, and that list is
+worth writing down: it is how a service finds out a screen will break.
+
+This lesson adds a kiosk: the screen at the door that greets a visitor
+and shows the badge they earned.
+
+```bash title="in the spec repo"
+git checkout -b claude/kiosk
+export SYSSPEC_BASE=main
+```
+
+## 1. Declare it
+
+`specs/kiosk/client.yaml`:
+
+```yaml
+apiVersion: sysspec/v1
+kind: Client
+name: kiosk
+title: Kiosk
+type: ui
+domain: welcome
+owner: team-greeter
+summary: >
+  The screen at the door. It greets a visitor by name and shows the
+  badge they earned.
+
+calls:
+  - service: greeter
+    operation: greet_v1
+  - service: badges
+    operation: get_badges_v1
+
+consumes:
+  - badges.awarded.v1
+
+journeys:
+  - path: features/arrive.feature
+    version: 1.0.0
+    summary: A visitor is greeted and shown their badge.
+```
+
+`type` is `ui`, `partner`, `report` or `job`. `calls` lists HTTP
+operations, `consumes` lists channels, and a report would list the data
+contracts it `reads`.
+
+## 2. A journey
+
+A service's feature file says what one operation promises. What a
+visitor does crosses two services, and belongs to neither. It is the
+client's, in `specs/kiosk/features/arrive.feature`:
+
+```gherkin
+Feature: Arriving
+  A visitor gives their name at the door, is greeted, and sees the badge
+  they earned for it.
+
+  @operation:greet_v1 @operation:get_badge_v1
+  Scenario: A visitor is greeted and shown their badge
+    Given a visitor types the name "Ada"
+    When they press "Greet me"
+    Then they are shown a greeting for "Ada"
+    And once a badge is awarded for that greeting, they are shown the badge for "Ada"
+
+  @operation:get_greeting_v1
+  Scenario: A visitor who gives no name is asked for one
+    When a visitor presses "Greet me" without typing a name
+    Then they are asked for their name
+```
+
+It is written in the visitor's words. Status codes and field names stay
+in the services' own features; the tags say which operations each
+scenario takes.
+
+```bash title="in the spec repo"
+task lint:manifest
+```
+
+```text
+Manifest drift:
+  kiosk: calls badges operation 'get_badges_v1', which its OpenAPI contracts do not define (get_badge_v1)
+  kiosk: features/arrive.feature is tagged @operation:get_badge_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)
+  kiosk: features/arrive.feature is tagged @operation:get_greeting_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)
+```
+
+Three lines, two mistakes:
+
+- **The client calls an operation that does not exist.** `badges` has
+  `get_badge_v1`; the linter says so. Fix `calls`, and the second line
+  goes with it.
+- **A journey takes an operation the client never said it uses.** The
+  second scenario is about a refused greeting, which is `greet_v1`. A
+  journey can only use what the client declares, so the list stays true.
+
+```text
+2 manifest(s) and 1 client(s) consistent with contracts and specs graph.
+```
+
+## 3. Version it
+
+```bash title="in the spec repo"
+git add -A
+task check:version
+```
+
+```text
+new journey: specs/kiosk/features/arrive.feature @ 1.0.0
+
+1 gated artifact(s) changed, all versioned correctly.
+```
+
+A journey is gated like any feature file. The client itself has no
+version: nobody pins a client.
+
+```bash title="in the spec repo"
+git commit -m "feat(kiosk): the screen at the door, and what a visitor does with it"
+git checkout main && git merge --ff-only claude/kiosk
+```
+
+## 4. Ask the services' side
+
+This is what the file is for. `task docs:serve`, **Ask these specs**,
+and run `impact` for the service `badges` and the operation
+`get_badge_v1`, as the badges team would before changing it:
+
+```json
+{
+  "service": "badges",
+  "operation": "get_badge_v1",
+  "method": "GET",
+  "path": "/v1/badges/{badge_id}",
+  "responses": ["200", "404"],
+  "called_by": [],
+  "called_by_clients": ["kiosk"],
+  "journeys": [
+    { "client": "kiosk", "path": "features/arrive.feature",
+      "scenarios": ["A visitor is greeted and shown their badge"] }
+  ],
+  "talk_to": [
+    { "client": "kiosk", "team": "team-greeter", "title": "Greeter",
+      "contacts": [{ "kind": "email", "address": "team-greeter@example.com" }] }
+  ],
+  "features": [ … ]
+}
+```
+
+No service calls it, and a screen does. Before this lesson the answer
+was "nobody", and it would have been wrong.
+
+`trace_channel` on `badges.awarded.v1` now has a `consumed_by_clients`,
+and `get_domain` for `welcome` lists the kiosk beside the greeter. The
+catalog gives the client a page with its journeys on it.
+
+## 5. In the client's own repository
+
+The kiosk's code lives elsewhere, like any consumer's, and starts as
+lesson 7 did: pin, fetch, verify against the mocks. One flag is new:
+
+```bash
+sysspec pin greeter --repo ../my-specs --client kiosk
+```
+
+The lock then names the client, and `sysspec fetch` brings
+`specs/kiosk/` with the service's contracts, so the journeys are there
+to bind step definitions to. They come from the pinned release, like
+everything else: a journey written after a release is in the next one.
+
+## What is not here
+
+How the kiosk looks. Its layout, components and copy are not in the
+spec repo, because no gate could hold them to anything and design tools
+already own them. The suite holds what it can check: what the client
+uses, who owns it, and what its users do.
+
+## Check yourself
+
+<details>
+<summary>The kiosk has no contract. Why declare it at all?</summary>
+
+Because services cannot see it otherwise. `impact` answers from what is
+written down; a consumer that is not written down is a consumer nobody
+warns. The declaration costs a file and makes "who would I break?"
+correct.
+</details>
+
+<details>
+<summary>Why is the journey not in greeter's or badges' feature files?</summary>
+
+It crosses both, and neither owns it. A service's features say what each
+operation promises to any caller. A journey says what one client does
+with several, and changes when the client's users do something
+different, not when a service does.
+</details>
+
+<details>
+<summary>A backend-for-frontend sits between the kiosk and the services. Client or service?</summary>
+
+Service. It publishes an API the kiosk depends on, so it has promises to
+keep and a contract to version. A client is only ever the end of the
+line.
+</details>
+
+Next: [lesson 12, write a spec with an agent](/course/with-an-agent/).
