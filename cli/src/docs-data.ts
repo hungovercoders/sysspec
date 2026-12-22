@@ -43,6 +43,7 @@ import { scenarios as scenarioTags } from "./features.js";
 import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
 import { CLIENT_FILE, callList, clientDirs, journeyList, loadClients } from "./clients.js";
+import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
@@ -755,11 +756,18 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
       }
       return { dir: m.name, manifestYaml: text(path.join(root, "service.yaml")) ?? "", files };
     });
+  const conceptsYaml: Record<string, string> = {};
+  for (const [domain, file] of conceptFiles(specsDir)) {
+    const body = text(file);
+    if (body !== null) conceptsYaml[domain] = body;
+  }
   return {
     services,
     systemYaml: text(path.join(specsDir, "system.yaml")),
     teamsYaml: text(path.join(specsDir, "teams.yaml")),
     domainsYaml: text(path.join(specsDir, "domains.yaml")),
+    // A domain's concepts file, by domain; a suite with none has no key.
+    ...(Object.keys(conceptsYaml).length ? { conceptsYaml } : {}),
     clients: clientDirs(specsDir).map((d) => ({
       dir: path.basename(d),
       manifestYaml: text(path.join(d, CLIENT_FILE)) ?? "",

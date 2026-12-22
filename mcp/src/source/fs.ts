@@ -69,6 +69,26 @@ export class FsSpecSource implements SpecSource {
     return this.suiteFile("domains.yaml");
   }
 
+  async loadConcepts(): Promise<Map<string, Record<string, unknown>>> {
+    const dir = path.join(await this.specsDir(), "concepts");
+    const out = new Map<string, Record<string, unknown>>();
+    let names: string[];
+    try {
+      names = (await fs.readdir(dir)).filter((n) => /\.ya?ml$/.test(n)).sort();
+    } catch {
+      return out; // no concepts directory
+    }
+    for (const name of names) {
+      try {
+        const doc = parse(await fs.readFile(path.join(dir, name), "utf-8"));
+        if (doc && typeof doc === "object") out.set(name.replace(/\.ya?ml$/, ""), doc as Record<string, unknown>);
+      } catch {
+        // Unreadable: the lint reports it; the tools answer without it.
+      }
+    }
+    return out;
+  }
+
   async loadClients(): Promise<Record<string, unknown>[]> {
     const root = await this.specsDir();
     const out: Record<string, unknown>[] = [];

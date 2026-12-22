@@ -159,6 +159,8 @@ export function createServer(source: SpecSource): McpServer {
         "consume, and the other domains on the far end of them\n" +
         "(consumed_by_domains read what this domain publishes;\n" +
         "depends_on_domains publish what it reads).\n\n" +
+        "Where the domain declares its business concepts they are listed by\n" +
+        "name; search_specs(query=<name>, kind='concept') gives one in full.\n\n" +
         "name is the domain's name as a service's domain gives it (list_domains\n" +
         "lists them).",
       inputSchema: { name: z.string() },
@@ -291,7 +293,14 @@ export function createServer(source: SpecSource): McpServer {
         "chars) with a score and, in YAML files, the JSON pointer of the line —\n" +
         "pass it to get_artifact(section=...). Narrow with kind= (asyncapi,\n" +
         "openapi, data-contract, feature, doc, manifest) and service=; raise\n" +
-        "limit (max 100) only if truncated is true and you need more.",
+        "limit (max 100) only if truncated is true and you need more.\n\n" +
+        "Where a domain declares its business concepts, a query that names one\n" +
+        "(its name, title, identifier or one of its terms) also returns it under\n" +
+        "concepts, ahead of the hits: what it is, the service that owns it (or\n" +
+        "that it is external) and that service's team, the field that identifies\n" +
+        "it, its terms and its rules. That is the answer to 'what is a\n" +
+        "Customer?'; a word two domains define returns both, each with its\n" +
+        "domain. kind='concept' returns concepts only.",
       inputSchema: {
         query: z.string(),
         kind: z.string().nullable().optional(),
