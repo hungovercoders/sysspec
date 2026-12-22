@@ -365,13 +365,25 @@ export function createServer(source: SpecSource): McpServer {
         "  declared, exactly the scenarios tagged @operation:<it>, and for an\n" +
         "  HTTP operation the client journeys that take it (journeys);\n" +
         "- column= '<table>.<column>' in one of the service's data contracts:\n" +
-        "  every ODCS relationship pointing at it, and the scenarios naming it.\n\n" +
+        "  every ODCS relationship pointing at it, and the scenarios naming it;\n" +
+        "- concept= '<domain>/<name>', a business concept a domain declares:\n" +
+        "  what represents it, every contract property that means it\n" +
+        "  (carried_by: in its own domain, in consumers' copies of its\n" +
+        "  messages, and in domains that refer to it), its rules with the\n" +
+        "  scenarios holding each, and the teams to talk to;\n" +
+        "- rule= '<domain>.<concept>.<rule>', one of a concept's rules: the\n" +
+        "  scenarios tagged @rule:<it>, the operations they are about, and who\n" +
+        "  consumes or calls those.\n\n" +
+        "service= is required with message, operation and column, and not used\n" +
+        "with concept and rule (search_specs finds a concept by name).\n\n" +
         "Use before changing a contract: what is listed is what you break.",
       inputSchema: {
-        service: z.string(),
+        service: z.string().nullable().optional(),
         message: z.string().nullable().optional(),
         column: z.string().nullable().optional(),
         operation: z.string().nullable().optional(),
+        concept: z.string().nullable().optional(),
+        rule: z.string().nullable().optional(),
       },
     },
     async (args) => run(() => impact(source, args)),

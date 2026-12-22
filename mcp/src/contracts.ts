@@ -24,6 +24,7 @@ import {
   talkTo,
   utf8Len,
 } from "./core.js";
+import { conceptImpact, ruleImpact } from "./concepts.js";
 import { splitGherkin } from "./gherkin.js";
 import { resolvePointer } from "./pointer.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
@@ -262,10 +263,15 @@ export async function getDataContract(
 // --------------------------------------------------------------------------
 
 export interface ImpactArgs {
-  service: string;
+  /** Required with message, column and operation; not used with concept and rule. */
+  service?: string | null;
   message?: string | null;
   column?: string | null;
   operation?: string | null;
+  /** A business concept, `<domain>/<name>`. */
+  concept?: string | null;
+  /** A concept's rule, `<domain>.<concept>.<rule>`. */
+  rule?: string | null;
 }
 
 /** The service's scenarios tagged with any of the operations: exact, by
@@ -562,12 +568,19 @@ export async function impact(source: SpecSource, args: ImpactArgs): Promise<obje
   const message = args.message ?? null;
   const col = args.column ?? null;
   const operation = args.operation ?? null;
-  if ([message, col, operation].filter((x) => x !== null).length !== 1) {
+  const concept = args.concept ?? null;
+  const rule = args.rule ?? null;
+  if ([message, col, operation, concept, rule].filter((x) => x !== null).length !== 1) {
     throw new Error(
-      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>) " +
-        "or operation= (an operationId or AsyncAPI operation)",
+      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>), " +
+        "operation= (an operationId or AsyncAPI operation), concept= (<domain>/<name>) " +
+        "or rule= (<domain>.<concept>.<rule>)",
     );
   }
+  // A concept and a rule belong to a domain, not to one service.
+  if (concept !== null) return conceptImpact(source, concept);
+  if (rule !== null) return ruleImpact(source, rule, (s, op) => operationImpact(source, s, op) as Promise<Dict>);
+  if (!args.service) throw new Error("service= is required with message=, column= or operation=");
   const svc = await service(source, args.service);
   const out =
     operation !== null

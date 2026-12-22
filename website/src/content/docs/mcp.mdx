@@ -50,7 +50,7 @@ down are written from the server's own tool definitions.
 | `search_specs(query, kind?, service?, limit?)` | Search artifact contents (and service manifests) across services. |
 | `get_operation(service, operation_id?, method?, path?, max_bytes?)` | Return one OpenAPI operation with its $refs resolved: parameters (path-level included), request body and every response, inline. |
 | `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
-| `impact(service, message?, column?, operation?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, exactly the scenarios tagged @operation:&lt;it>, and for an HTTP operation the client journeys that take it (journeys); - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it. |
+| `impact(service?, message?, column?, operation?, concept?, rule?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, exactly the scenarios tagged @operation:&lt;it>, and for an HTTP operation the client journeys that take it (journeys); - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it; - concept= '&lt;domain>/&lt;name>', a business concept a domain declares: what represents it, every contract property that means it (carried_by: in its own domain, in consumers' copies of its messages, and in domains that refer to it), its rules with the scenarios holding each, and the teams to talk to; - rule= '&lt;domain>.&lt;concept>.&lt;rule>', one of a concept's rules: the scenarios tagged @rule:&lt;it>, the operations they are about, and who consumes or calls those. |
 | `validate_payload(service, message, payload?)` | Validate a JSON payload against a message schema — an AsyncAPI message's payload or, failing that, an OpenAPI component schema — with $refs resolved. |
 
 {/* generated:mcp-tools:end - task site:reference */}
@@ -311,7 +311,18 @@ Who and what a change would reach. Pass exactly one of:
   declared, exactly the scenarios tagged @operation:<it>, and for an
   HTTP operation the client journeys that take it (journeys);
 - column= '<table>.<column>' in one of the service's data contracts:
-  every ODCS relationship pointing at it, and the scenarios naming it.
+  every ODCS relationship pointing at it, and the scenarios naming it;
+- concept= '<domain>/<name>', a business concept a domain declares:
+  what represents it, every contract property that means it
+  (carried_by: in its own domain, in consumers' copies of its
+  messages, and in domains that refer to it), its rules with the
+  scenarios holding each, and the teams to talk to;
+- rule= '<domain>.<concept>.<rule>', one of a concept's rules: the
+  scenarios tagged @rule:<it>, the operations they are about, and who
+  consumes or calls those.
+
+service= is required with message, operation and column, and not used
+with concept and rule (search_specs finds a concept by name).
 
 Use before changing a contract: what is listed is what you break.
 ```
