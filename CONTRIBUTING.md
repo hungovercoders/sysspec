@@ -41,6 +41,7 @@ in order:
 | `lint:datacontracts` | the ODCS 3.2 JSON Schema (vendored, strict) over the data contracts, then datacontract-cli, then Spectral for naming |
 | `lint:manifest` | manifests ⇄ contracts ⇄ spec graph consistency, and the dialect - a contract is `contracts/<kind>.v<N>.yaml` of major N, its paths start `/v<N>`, its `operationId`s end `_v<N>`, a message and its operations end `_v<M>` of the event's type, an ODCS `id` ends `-v<N>`, every operation has a scenario tagged `@operation:<id>` and every tag names an operation; also `name` matching its directory, a `summary`, one producer per channel, semver versions, feature references resolve to real messages and channels, ODCS relationships resolve to columns that exist, `status` is `draft`, `published` or `deprecated` and a deprecated service carries a `deprecation` note, an `slo` is valid OpenSLO v1 at `slos/<name>.yaml`, about its own service and operations that exist, and `specs/system.yaml` is complete when present. The optional files are held once they exist: `domains.yaml` (every service's `domain` is declared and owned by a team), `teams.yaml` (every `owner` is a declared team that says how it is reached), a `client.yaml` (what it calls, consumes and reads exists; its journeys are listed, versioned and tagged), a consumer's copy of a message (it has not drifted from its producer's) and `concepts/<domain>.yaml` (pointers resolve, and every rule has a scenario tagged `@rule:<id>`) |
 | `check:version` | any gated artifact change bumps its manifest version *and* the service's top-level version (upwards only); artifact major ⇒ service major; a moved file carries on from the version it was published at; removing a published artifact ⇒ service major; a `status: draft` service is left alone, and a published one cannot return to draft |
+| `check:notices` | the scaffold's copy of the third-party notices generator is the canonical one (`scripts/third-party-notices.mjs`) |
 | `check:plugin` | a change to the plugin (`plugin/`: the skills and their manifest, and the marketplace manifest) bumps the plugin version |
 | `check:cli` / `check:mcp` | changes under `cli/` / `mcp/` bump that package's version |
 | `check:cli:dist` / `check:mcp:dist` | the committed bundles match the source (checked before the tests, which execute them) |
@@ -197,3 +198,23 @@ The hosted-URL image needs no release: `mcp-image.yml` republishes
 `ghcr.io/hungovercoders/sysspec-mcp` (server + this repo's specs) on
 every push to main, and any container host serves it. See
 [mcp/README.md](mcp/README.md).
+
+## Licensing
+
+The project is MIT ([LICENSE](LICENSE); copies in `cli/` and `mcp/` ship
+with the npm packages). Contributions are accepted under the same terms.
+
+Everything we publish redistributes bundled third-party code, so every
+build writes a notices file from the packages the artifact actually
+contains — `scripts/third-party-notices.mjs`, driven by the bundle's
+esbuild markers (`cli/dist`, `mcp/dist`, committed and covered by the dist
+gates) or by the Vite plugin it exports (both Astro sites, written next to
+the built site). The scaffold template carries an identical copy of the
+script so generated catalogs get the same file; `task check:notices` fails
+when the two copies drift. When you add a dependency that reaches a shipped
+bundle you need do nothing; when you add one the module graph cannot see
+(fonts through CSS, a runtime copied in by an integration) add it to the
+build script's `--add` list. The catalog also carries a copy of the MCP
+server's browser bundle (`src/lib/spec-tools.mjs`) and does not install
+what that inlines, so the MCP build writes the copy's notices beside it
+(`spec-tools.NOTICES.txt`) and the catalog's build appends them.
