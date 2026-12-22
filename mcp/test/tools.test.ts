@@ -769,6 +769,9 @@ describe.each(sources)("%s source", (_label, makeSource) => {
         path: "concepts/commerce.yaml",
       },
     ]);
+    // Asked as a question, with its question mark, it is the same answer.
+    const asked: any = await searchSpecs(source, { query: "What is a Customer?" });
+    expect(asked.concepts).toEqual(out.concepts);
     // The line hits are what they were.
     expect(out.hits.length).toBeGreaterThan(0);
   });

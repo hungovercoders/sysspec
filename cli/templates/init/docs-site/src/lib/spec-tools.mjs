@@ -8567,7 +8567,7 @@ async function traceChannel(source, address) {
   };
 }
 function normalizeForSearch(text) {
-  return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().replace(/[_\-./]+/g, " ").replace(/\s+/g, " ").trim();
+  return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().replace(/[_\-./?!]+/g, " ").replace(/\s+/g, " ").trim();
 }
 function pointerAt(text, offset) {
   let doc;

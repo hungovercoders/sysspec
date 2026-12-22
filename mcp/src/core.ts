@@ -1093,7 +1093,9 @@ export function normalizeForSearch(text: string): string {
   return text
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .toLowerCase()
-    .replace(/[_\-./]+/g, " ")
+    // A question is asked with a question mark: "what is a badge?" names
+    // the badge, not something called "badge?".
+    .replace(/[_\-./?!]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

@@ -22927,7 +22927,11 @@ async function wsReceiveOne(url, timeoutMs) {
     });
     ws.on("error", (err) => {
       clearTimeout(timer);
-      reject(err);
+      reject(
+        new Exit(
+          `no event mock on ${url} (${err.message}) - an event has an example under 'SEND <operation>' in mocks/<service>.events.examples.yaml`
+        )
+      );
     });
   });
 }
@@ -25311,7 +25315,7 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   const tagged = /* @__PURE__ */ new Set();
   for (const f of featureFiles) {
     const rel = path17.join(FEATURES_SUBDIR, f);
-    for (const id of operationTags(readFileSync19(path17.join(featuresDir, f), "utf-8"))) {
+    for (const id of new Set(operationTags(readFileSync19(path17.join(featuresDir, f), "utf-8")))) {
       tagged.add(id);
       if (!operationIds2.has(id)) {
         problems.push(`${name}: ${rel} is tagged @operation:${id}, which no contract of ${name} declares`);
@@ -27434,7 +27438,7 @@ async function main(argv = process.argv.slice(2)) {
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check");
+    args.only("repo", "lock", "check", "client");
     const lock = args.get("lock", "contracts.lock");
     if (args.bool("check")) {
       if (sub) throw new Exit("sysspec pin --check: takes no service - it checks the lock as written");

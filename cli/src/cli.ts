@@ -518,7 +518,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check");
+    args.only("repo", "lock", "check", "client");
     const lock = args.get("lock", "contracts.lock")!;
     if (args.bool("check")) {
       if (sub) throw new Exit("sysspec pin --check: takes no service - it checks the lock as written");

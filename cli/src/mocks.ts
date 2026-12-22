@@ -395,7 +395,14 @@ async function wsReceiveOne(url: string, timeoutMs: number): Promise<string> {
     });
     ws.on("error", (err) => {
       clearTimeout(timer);
-      reject(err);
+      // A channel the mocks do not serve is a finding, not a crash: no
+      // example of that event has been written.
+      reject(
+        new Exit(
+          `no event mock on ${url} (${err.message}) - ` +
+            "an event has an example under 'SEND <operation>' in mocks/<service>.events.examples.yaml",
+        ),
+      );
     });
   });
 }

@@ -600,7 +600,8 @@ function lintService(
   const tagged = new Set<string>();
   for (const f of featureFiles) {
     const rel = path.join(FEATURES_SUBDIR, f);
-    for (const id of operationTags(readFileSync(path.join(featuresDir, f), "utf-8"))) {
+    // Once per file: a tag on five scenarios is one mistake, not five.
+    for (const id of new Set(operationTags(readFileSync(path.join(featuresDir, f), "utf-8")))) {
       tagged.add(id);
       if (!operationIds.has(id)) {
         problems.push(`${name}: ${rel} is tagged @operation:${id}, which no contract of ${name} declares`);

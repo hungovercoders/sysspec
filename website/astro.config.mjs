@@ -71,6 +71,11 @@ export default defineConfig({
             { label: '5. Build against a pin', link: '/course/build-against-a-pin/' },
             { label: '6. Make it pass', link: '/course/make-it-pass/' },
             { label: '7. The consumer\'s side', link: '/course/consume-it/' },
+            { label: '8. Who owns it', link: '/course/who-owns-it/' },
+            { label: '9. A contract from nothing', link: '/course/write-a-contract/' },
+            { label: '10. What the words mean', link: '/course/what-words-mean/' },
+            { label: '11. A client and its journey', link: '/course/a-client/' },
+            { label: '12. Write a spec with an agent', link: '/course/with-an-agent/' },
           ],
         },
         {
