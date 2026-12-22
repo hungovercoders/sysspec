@@ -125,6 +125,28 @@ change. The files are
 optional, need a `domains.yaml`, and a domain without one is not held
 to it.
 
+A file per domain keeps each domain's language its own, so three rules
+say what a field means wherever it is:
+
+- In a domain's own contracts, a concept's `identified_by` names it:
+  `order_id` in any commerce service is commerce's Order.
+- In a consumer's copy of a message, a field means what the producer's
+  domain says. Payments' copy of Orders' `order_placed_v2` carries
+  commerce's `order_id` and `customer_id`, and the payments file says
+  nothing about them.
+- In its own contracts, a domain uses another domain's concept by
+  saying how one of its own relates to it. Payment's `order_id` is
+  commerce's Order because the payments file says
+  `relationships: [{ to: commerce/order, as: settles }]`.
+
+The MCP tools answer from the files. `search_specs` returns a concept
+the query names, ahead of its hits: "what is a Customer?" has an
+answer. `impact(concept="commerce/order")` lists every contract property
+that means it, and `impact(rule="payments.payment.settles-once")` the
+scenarios that hold a rule and who their operations reach.
+`get_message_schema`, `get_operation` and `get_data_contract` say which
+fields mean a concept, and `get_domain` lists the domain's concepts.
+
 ## Teams
 
 A service's `owner` names a team. `specs/teams.yaml` declares the teams,

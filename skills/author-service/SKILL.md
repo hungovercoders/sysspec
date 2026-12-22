@@ -41,6 +41,21 @@ users do across services is a journey: a feature file under its
 scenario tagged `@operation:<id>` with operations the client `calls`.
 A journey is a requirement like any other: the user's to state.
 
+A domain may say what its words mean in `specs/concepts/<domain>.yaml`
+(`kind: Concepts`): each concept's definition, the service that owns it
+(or `external: true`), the field that identifies it, pointers to the
+contracts that represent it, how it relates to other concepts, its
+terms and its rules. A rule has an id and is held by the scenarios
+tagged `@rule:<domain>.<concept>.<rule>`; `lint manifest` fails a rule
+no scenario holds and a pointer that does not resolve. What a concept
+is, who owns it and what must always be true of it are business meaning:
+the user's to say. Propose a definition or a rule only from text the
+specs already contain, show where it came from, and get a yes. Never
+add a concept to explain a field you did not understand - ask. When a
+change adds or renames a field that identifies a concept, or a scenario
+that states one of its rules, update the domain's file in the same
+change. If the suite has no concepts files, do not start one unasked.
+
 ## Whose decision is what
 
 **The user owns the requirements. You do not invent them.** A rule, a
