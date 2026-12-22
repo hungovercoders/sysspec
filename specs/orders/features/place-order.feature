@@ -18,7 +18,7 @@ Feature: Placing an order
     And the order total is 2500 pence
     And an "order_placed_v2" event is guaranteed to be published for the order
 
-  @operation:place_order_v5 @operation:publish_order_placed_v2
+  @operation:place_order_v5 @operation:publish_order_placed_v2 @rule:commerce.order.event-with-order
   Scenario: The order and its event succeed or fail together
     Given event publication is unavailable
     When the customer places an order for 1 unit of "SKU-RED" at 1250 pence
@@ -97,7 +97,7 @@ Feature: Placing an order
     Then the response status is 400
     And the problem body carries an error_code and message
 
-  @operation:place_order_v5
+  @operation:place_order_v5 @rule:commerce.order.at-least-one-line
   Scenario Outline: Orders must have at least one valid line
     When the customer places an order with <lines>
     Then the response status is 400

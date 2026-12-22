@@ -522,7 +522,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.journeys).toEqual([
       {
         path: "features/buy-and-follow-an-order.feature",
-        version: "1.1.0",
+        version: "1.2.0",
         summary: "A customer places an order and follows it until it is paid and shipped.",
         scenarios: [
           { name: "A customer places an order and sees it was taken", operations: ["place_order_v5", "get_order_v5"] },
@@ -534,7 +534,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       },
     ]);
     const one: any = await getClient(source, "storefront", "features/buy-and-follow-an-order.feature");
-    expect(one).toMatchObject({ client: "storefront", version: "1.1.0", gated: true });
+    expect(one).toMatchObject({ client: "storefront", version: "1.2.0", gated: true });
     expect(one.gherkin).toContain("Feature: Buying something and following the order");
     expect(one.scenarios).toHaveLength(5);
     await expect(getClient(source, "storefront", "features/nope.feature")).rejects.toThrow(

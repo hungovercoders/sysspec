@@ -24,7 +24,7 @@ Feature: Buying something and following the order
   Scenario: The customer sees the order shipped, with how to track it
     Given a customer's order has been paid for
     When the order is shipped with carrier "Royal Mail" and tracking reference "RM-123"
-    Then looking the order up shows it as shipped
+    Then looking the order up shows that it has shipped
     And they are shown the carrier "Royal Mail" and tracking reference "RM-123"
 
   @operation:get_order_v5 @operation:get_shipment_v1

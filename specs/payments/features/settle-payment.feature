@@ -5,7 +5,7 @@ Feature: Settling a payment
 
   Settlement is terminal. Authorisation is not.
 
-  @operation:publish_payment_settled_v2
+  @operation:publish_payment_settled_v2 @rule:payments.payment.settles-once
   Scenario: Settlement emits exactly one event
     Given an authorised payment of 2500 pence for an order
     When the processor confirms settlement
@@ -29,13 +29,13 @@ Feature: Settling a payment
     When the payment for that order is authorised and the processor confirms settlement
     Then the "payment_settled_v2" event's order_id is that order's order_id
 
-  @operation:publish_payment_settled_v2
+  @operation:publish_payment_settled_v2 @rule:payments.payment.settles-once
   Scenario: Duplicate settlement callbacks are idempotent
     Given a payment has already settled
     When the processor sends the settlement callback for that payment again
     Then no second "payment_settled_v2" event is published
 
-  @operation:publish_payment_settled_v2
+  @operation:publish_payment_settled_v2 @rule:payments.payment.settlement-is-terminal
   Scenario: A reversal after authorisation does not emit settlement
     Given an authorised payment for an order
     When the authorisation is reversed
