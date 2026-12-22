@@ -23,20 +23,17 @@ in the title become `+`). Event channels:
 and answers on Microcks' own URL shapes, with no stack to start and no
 state to load. It exists for two reasons: developing a consumer without
 Docker, and hosting the mocks somewhere - `sysspec mocks bundle` bakes the
-same data into a JSON file a Worker or any other runtime serves (see
-[deploy/README.md](../deploy/README.md), and `mocks.sysspec.dev` for this
-repo's own deployment).
+same data into a JSON file a Worker or any other runtime serves. This
+repository does not host one.
 
 Because the URL shapes are Microcks', the smoke suite is the gate:
 
 ```sh
 sysspec mocks test --serve                              # task mocks:parity
-sysspec mocks test --microcks-url https://mocks.sysspec.dev \
-                   --async-minion-url https://mocks.sysspec.dev
 ```
 
 That is the same suite `task mocks:test` runs against Microcks. Agreement
-between the two engines is proven on every push and every preview, never
+between the two engines is proven on every push, never
 asserted.
 
 What the served mocks deliberately do not do, because Microcks does it and

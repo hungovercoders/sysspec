@@ -63,7 +63,7 @@ in order:
 | `check:null` | the falsifiability gate self-test: a hollow suite goes red, an honest all-failing one green |
 | `check:verify` | `fetch` and `verify` self-test, as a consumer repo runs them: this commit pinned and fetched, a suite that passes against its mocks and fails against the null service, and a suite that checks nothing flagged (in the mocks group: needs Docker) |
 | `mocks:load` / `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green |
-| `mocks:parity` | the served mocks (`mocks serve`, and so the hosted ones) answer the same example suite as the Microcks stack |
+| `mocks:parity` | the served mocks (`mocks serve`, no Docker) answer the same example suite as the Microcks stack |
 
 Scope most tasks to one service with `SERVICE=<name>`.
 
