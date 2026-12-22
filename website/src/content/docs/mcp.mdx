@@ -214,6 +214,11 @@ Call with no message first to list the names available on a service —
 the response carries names only, no schema bodies. This is the
 cheapest schema accessor for the caller; prefer it over get_artifact
 whenever you only need a shape.
+
+Where the suite declares business concepts, concepts lists the fields
+of the payload that mean one (pointer into payload, the concept as
+<domain>/<name>, and how: its own domain, a copy of the producer's
+message, or a reference to another domain's concept).
 ```
 
 ### get_acceptance_criteria
@@ -283,6 +288,9 @@ Return one OpenAPI operation with its $refs resolved: parameters
 Address it by operation_id, or by method + path ('POST', '/orders').
 Call with neither to list the service's operations. Cheaper and more
 complete than get_artifact on the paths section.
+
+Where the suite declares business concepts, concepts lists the
+parameters and fields that mean one (pointer into operation).
 ```
 
 ### get_data_contract
@@ -295,7 +303,8 @@ path: that contract's purpose, reader context (instructions, verified
 question/answer pairs, constraints) and tables. With table: one table's
 columns (types, required, enum values, synonyms, quality rules) and
 relationships. The context is gated contract text — follow it when
-answering questions about the data.
+answering questions about the data. Where the suite declares business
+concepts, a column that means one carries concept: <domain>/<name>.
 ```
 
 ### impact

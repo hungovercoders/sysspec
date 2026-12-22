@@ -230,7 +230,11 @@ export function createServer(source: SpecSource): McpServer {
         "Call with no message first to list the names available on a service —\n" +
         "the response carries names only, no schema bodies. This is the\n" +
         "cheapest schema accessor for the caller; prefer it over get_artifact\n" +
-        "whenever you only need a shape.",
+        "whenever you only need a shape.\n\n" +
+        "Where the suite declares business concepts, concepts lists the fields\n" +
+        "of the payload that mean one (pointer into payload, the concept as\n" +
+        "<domain>/<name>, and how: its own domain, a copy of the producer's\n" +
+        "message, or a reference to another domain's concept).",
       inputSchema: { service: z.string(), message: z.string().nullable().optional() },
     },
     async ({ service, message }) => run(() => getMessageSchema(source, service, message)),
@@ -319,7 +323,9 @@ export function createServer(source: SpecSource): McpServer {
         "(path-level included), request body and every response, inline.\n\n" +
         "Address it by operation_id, or by method + path ('POST', '/orders').\n" +
         "Call with neither to list the service's operations. Cheaper and more\n" +
-        "complete than get_artifact on the paths section.",
+        "complete than get_artifact on the paths section.\n\n" +
+        "Where the suite declares business concepts, concepts lists the\n" +
+        "parameters and fields that mean one (pointer into operation).",
       inputSchema: {
         service: z.string(),
         operation_id: z.string().nullable().optional(),
@@ -341,7 +347,8 @@ export function createServer(source: SpecSource): McpServer {
         "question/answer pairs, constraints) and tables. With table: one table's\n" +
         "columns (types, required, enum values, synonyms, quality rules) and\n" +
         "relationships. The context is gated contract text — follow it when\n" +
-        "answering questions about the data.",
+        "answering questions about the data. Where the suite declares business\n" +
+        "concepts, a column that means one carries concept: <domain>/<name>.",
       inputSchema: {
         service: z.string(),
         path: z.string().nullable().optional(),

@@ -22,6 +22,7 @@
 
 import { isMap, isScalar, isSeq, parse, parseDocument, stringify } from "yaml";
 import { bounded } from "./bounded.js";
+import { conceptLabels } from "./concepts.js";
 import { splitGherkin } from "./gherkin.js";
 import { resolvePointer } from "./pointer.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
@@ -839,6 +840,13 @@ export async function getMessageSchema(
       })),
     };
   }
+  // The fields of the payload that mean a business concept, where the
+  // suite declares any: pointers are into `payload`.
+  const labelled = async (a: ArtifactMeta, at: string, payload: unknown) => {
+    const doc = (parse(await read(source, svc, a.path)) ?? {}) as Record<string, any>;
+    const concepts = await conceptLabels(source, svc, doc, at, payload);
+    return concepts.length ? { concepts } : {};
+  };
   for (const [a, name, body] of asyncapiMessages) {
     if (name === message) {
       return {
@@ -847,6 +855,7 @@ export async function getMessageSchema(
         source: "asyncapi",
         contract_version: a.version ?? null,
         payload: body.payload ?? {},
+        ...(await labelled(a, `/components/messages/${name}`, body.payload ?? {})),
       };
     }
   }
@@ -858,6 +867,7 @@ export async function getMessageSchema(
         source: "openapi",
         contract_version: a.version ?? null,
         payload: body,
+        ...(await labelled(a, `/components/schemas/${name}`, body)),
       };
     }
   }

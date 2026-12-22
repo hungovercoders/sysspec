@@ -92,6 +92,8 @@ export async function meanings(source: SpecSource): Promise<Meanings> {
     return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
   };
 
+  // A relationship inside the domain is by a concept's own identifier
+  // already; `inDomain` covers both.
   const meaningOf: Meanings["meaningOf"] = (svc, doc, pointer, property) => {
     const who = speaker(svc, doc, pointer);
     const found = inDomain(who.domain, property);
@@ -126,6 +128,37 @@ export function propertyPlaces(doc: unknown): { name: string; pointer: string }[
     }
   };
   walk(doc, "");
+  return out;
+}
+
+/** The properties under one part of a contract that mean a concept:
+ * `at` is where that part sits in `doc` (it decides whose language is
+ * spoken there), and each pointer is relative to `node`. Empty when the
+ * suite declares no concepts, or none is meant. */
+export async function conceptLabels(
+  source: SpecSource,
+  svc: ServiceEntry,
+  doc: Dict,
+  at: string,
+  node: unknown,
+): Promise<Dict[]> {
+  const index = await meanings(source);
+  if (index.concepts.length === 0) return [];
+  const out: Dict[] = [];
+  for (const place of propertyPlaces(node)) {
+    const meaning = index.meaningOf(svc, doc, at, place.name);
+    if (!meaning) continue;
+    out.push({
+      property: place.name,
+      pointer: place.pointer,
+      concept: `${meaning.concept.domain}/${meaning.concept.name}`,
+      // domain: this service's own domain says so; copy: the producer's
+      // does, of a message this service receives; reference: its domain
+      // declares a relationship to another domain's concept.
+      via: meaning.via,
+      ...(meaning.from ? { copy_of: meaning.from } : {}),
+    });
+  }
   return out;
 }
 
