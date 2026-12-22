@@ -1,0 +1,162 @@
+---
+title: "Lesson 7: the consumer's side"
+description: Pin the same release from the code that will become badges, and run greeter's mocks from the pin, with no Docker and without the real greeter.
+---
+
+`badges` awards a badge when someone is greeted, so its code reads
+greeter's event. It does not need the greeter service of lesson 6 to be
+running, or even to exist: the release it pins carries examples, and the
+examples are enough to build against.
+
+## 1. A repository for the consumer
+
+```bash title="next to the spec repo, not inside it"
+cd ..
+mkdir badges-service && cd badges-service
+git init -b main
+sysspec pin greeter --repo ../my-specs
+sysspec fetch
+```
+
+```text
+pinned greeter/v1.3.0 at f295132eeb1fa32389f159a33f77eb22f369da4c in contracts.lock
+fetched greeter/v1.3.0 (f295132eeb1f) into .contracts/, read-only
+```
+
+Your sha will differ. It is the newest release, the one lesson 6 made: a
+consumer pins what it reads exactly as an implementation pins what it
+builds.
+
+## 2. Serve the mocks from the pin
+
+```bash title="in the badges-service repo"
+sysspec mocks serve --specs-dir .contracts/specs --mocks-dir .contracts/mocks
+```
+
+```text
+sysspec mocks serving on http://127.0.0.1:8686
+  REST   http://127.0.0.1:8686/rest/Greeter+API/1.1.0 (2 operations)
+         POST /v1/greetings
+         GET /v1/greetings/{greeting_id}
+  EVENT  ws://127.0.0.1:8686/api/ws/Greeter/1.1.0/publish_greeter_greeted_v1
+  note: .contracts/specs/greeter/contracts/asyncapi.v2.yaml: no event examples for Greeter 2.0.0
+Ctrl-C to stop
+```
+
+No Docker and nothing to load: it read the pinned contracts and the
+example files beside them, and answers on the same addresses the full
+mock stack uses.
+
+Read the `note`. Lesson 3 added a second version of the event and no
+example of it, so there is nothing to serve on `greeter.greeted.v2`. It
+is a gap in the spec repo, named here by the first consumer to look. It
+does not hurt `badges`, which reads `.v1`.
+
+## 3. See what you have to handle
+
+In a second terminal, listen where `badges` will:
+
+```bash title="in the badges-service repo, second terminal"
+sysspec mocks watch --channel Greeter/1.1.0/publish_greeter_greeted_v1 \
+  --async-minion-url http://127.0.0.1:8686
+```
+
+```json
+{
+  "specversion": "1.0",
+  "id": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+  "source": "/greeter",
+  "type": "com.acme.greeter.greeted.v1",
+  "subject": "11111111-1111-1111-1111-111111111111",
+  "time": "2026-01-01T09:00:00Z",
+  "datacontenttype": "application/json",
+  "data": {
+    "greeting_id": "11111111-1111-1111-1111-111111111111",
+    "name": "Ada",
+    "greeted_at": "2026-01-01T09:00:00Z"
+  }
+}
+```
+
+The same event arrives every few seconds, with the same `id` each time.
+That is the second scenario you wrote for `badges` in lesson 2, handed to
+you as a test: the same greeting delivered twice earns one badge.
+
+The HTTP side answers too:
+
+```bash title="in the badges-service repo, second terminal"
+curl -s -X POST http://127.0.0.1:8686/rest/Greeter+API/1.1.0/v1/greetings \
+  -H 'content-type: application/json' -d '{"name":"Ada"}'
+```
+
+```json
+{
+  "greeting_id": "11111111-1111-1111-1111-111111111111",
+  "name": "Ada",
+  "greeted_at": "2026-01-01T09:00:00Z"
+}
+```
+
+It is the example, whatever you send: the mocks are stateless, so they
+show a consumer the shapes and never pretend to be the service.
+
+## 4. Where it goes from here
+
+The code of `badges` is yours to write, in any stack: a handler that
+takes that envelope, awards a badge once, and publishes
+`badge_awarded_v1`. Its definition of done is one command, the consumer's
+counterpart of lesson 6:
+
+```bash
+sysspec verify --against-mocks -- <your test command>
+```
+
+It runs your tests against the pinned mocks, and then against a service
+that answers `200 {}` to everything, where they must fail. That command starts
+the full mock stack, which needs Docker, so the course stops short of it.
+
+When greeter releases again, `sysspec pin greeter` moves the lock and
+your tests say whether you still read it correctly. When greeter wants
+to retire `greeter.greeted.v1`, lesson 3 already said how it finds out
+who is in the way: `badges` is in its `consumed_by` until this repository
+moves to `.v2`.
+
+## Check yourself
+
+<details>
+<summary>Greeter was built in lesson 6. Why did this lesson not start it?</summary>
+
+A consumer builds against the contract, not against a running copy of
+somebody else's service. The mocks come from the pinned release, so they
+are there before the real service is, and they do not change when it is
+redeployed.
+</details>
+
+<details>
+<summary>The mock sends the same event, with the same id, again and again. Is that a flaw?</summary>
+
+It is what a queue does: at least once. A handler that awards a second
+badge on the second delivery fails the scenario lesson 2 wrote, and the
+mock is the cheapest place to find that out.
+</details>
+
+<details>
+<summary>The mocks had nothing for <code>greeter.greeted.v2</code>. Whose problem is that?</summary>
+
+The spec repo's. The contract is there and no example of it is, so no
+consumer can build against the new version yet. The fix is an example in
+`mocks/`, through the spec repo's gates, and a new release to pin.
+</details>
+
+## You have finished the course
+
+You scaffolded a suite, made a gated change, added a service the linter
+held to its neighbour, shipped a breaking change without breaking anyone,
+asked the system about itself, pinned a release from outside, built a
+service the release accepts, and started a consumer against its mocks.
+
+- To write specs for something real, with an agent that asks before it
+  assumes: the [`author-service` skill](/plugin-and-skills/).
+- To build a service or a client with an agent, in any stack:
+  [Implement or consume a service](/implement-and-consume/).
+- To put the gates in CI: [Gates and CI](/gates-and-ci/).

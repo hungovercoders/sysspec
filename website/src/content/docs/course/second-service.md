@@ -33,7 +33,7 @@ name: badges
 title: Badges
 version: 1.0.0
 status: draft
-domain: Examples
+domain: examples
 owner: team-badges
 summary: >
   Awards a badge the first time someone is greeted.
@@ -62,7 +62,8 @@ consumes:
 version gates leave it alone while you shape it. The `consumes` line has
 a mistake in it. Leave it; the linter will find it.
 
-`owner` names a team, and the suite keeps its teams in one file. Add this
+`domain` names a business domain by its `name` in `specs/domains.yaml`;
+the scaffold has one, `examples`. `owner` names a team, and the suite keeps its teams in one file. Add this
 one to the end of `specs/teams.yaml`, with how to reach it:
 
 ```yaml
@@ -74,7 +75,7 @@ one to the end of `specs/teams.yaml`, with how to reach it:
         address: team-badges@example.com
 ```
 
-A service owned by a team that is not in that file fails the linter.
+A service whose team or domain is not declared fails the linter.
 
 ## 3. Write the behaviour first
 

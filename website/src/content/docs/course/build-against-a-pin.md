@@ -6,19 +6,21 @@ description: From another repository, pin a release of a service, fetch it read-
 Specs live in their own repository. The code that implements or consumes
 them lives somewhere else, and never copies them. It names one release
 and fetches it. This lesson does that for the code that will become the
-`badges` service, which has to read greeter's events.
+`greeter` service; [lesson 6](/course/make-it-pass/) builds it, and
+[lesson 7](/course/consume-it/) does the same for `badges`, which reads
+what greeter publishes.
 
 ## 1. A repository beside the specs
 
 ```bash title="next to the spec repo, not inside it"
 cd ..
-mkdir badges-service && cd badges-service
+mkdir greeter-service && cd greeter-service
 git init -b main
 ```
 
 ## 2. Pin a release
 
-```bash title="in the badges-service repo"
+```bash title="in the greeter-service repo"
 sysspec pin greeter --repo ../my-specs
 ```
 
@@ -42,7 +44,7 @@ fails if the two ever disagree.
 
 ## 3. Fetch it
 
-```bash title="in the badges-service repo"
+```bash title="in the greeter-service repo"
 sysspec fetch
 ```
 
@@ -55,6 +57,7 @@ fetched greeter/v1.2.0 (7148df585051) into .contracts/, read-only
 .contracts/mocks/greeter.rest.examples.yaml
 .contracts/specs/greeter/contracts/asyncapi.v1.yaml
 .contracts/specs/greeter/contracts/asyncapi.v2.yaml
+.contracts/specs/greeter/contracts/datacontract.v1.yaml
 .contracts/specs/greeter/contracts/openapi.v1.yaml
 .contracts/specs/greeter/features/greet.feature
 .contracts/specs/greeter/service.yaml
@@ -66,7 +69,7 @@ every fetch replaces it. There is no local copy to drift.
 
 ## 4. See what you are building against
 
-```bash title="in the badges-service repo"
+```bash title="in the greeter-service repo"
 sysspec outline operations --format md
 ```
 
@@ -81,22 +84,27 @@ sysspec outline operations --format md
 
 With no `--service-dir`, the commands read the pinned fetch. Both
 versions of the event are there, because both are live at this release.
+That table is the work: four operations to build, and the scenarios that
+say when each is right.
 
 ## 5. Where it goes from here
 
-From this point the work is code. [Lesson 6](/course/make-it-pass/) does
-it for greeter itself, and [Implement or consume a service](/implement-and-consume/)
-covers both sides in full:
+From this point the work is code, and one command says when it is done:
 
+- An **implementation**, which this repository is, runs the feature files
+  against itself through a recording proxy:
+  `sysspec verify --base-url <url> -- <your test command>`. It fails
+  unless every exchange met the contract and every documented response
+  and event was actually reached. [Lesson 6](/course/make-it-pass/) runs it.
 - A **consumer** runs its tests against mocks built from the pinned
   examples: `sysspec verify --against-mocks -- <your test command>`.
-- An **implementation** runs the feature files against itself through a
-  recording proxy: `sysspec verify --base-url <url> -- <your test command>`.
-  It fails unless every exchange met the contract and every documented
-  response and event was actually reached.
+  [Lesson 7](/course/consume-it/) starts one.
 - Either way the suite is also run against a service that proves
   nothing, and must fail there. A test that passes against nothing is
   not a test.
+
+[Implement or consume a service](/implement-and-consume/) covers both
+sides in full.
 
 When greeter releases again, moving is one line: `sysspec pin greeter`
 rewrites the lock to the newest release, and your CI says whether you
@@ -130,5 +138,5 @@ contract they illustrate.
 ## Next
 
 A pin and a fetch are where the code starts. [Lesson 6](/course/make-it-pass/)
-builds the greeter service against this release and runs `sysspec verify`
+builds the greeter service in this repository and runs `sysspec verify`
 until it passes.

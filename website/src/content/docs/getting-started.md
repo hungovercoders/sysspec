@@ -66,7 +66,8 @@ tag, which is the release hook the
 New to this? The [tutorial](/tutorial/) takes one change through the
 gates, red then green, in about ten minutes. It is the first lesson of
 [the course](/course/), which carries the same suite on to a second
-service, a breaking change and a pinned release.
+service, a breaking change, a service a pinned release accepts and a
+consumer of it.
 
 ## Where to next
 

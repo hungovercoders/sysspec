@@ -23,7 +23,7 @@ git add -A && git commit -m "chore: scaffold specs"
 ```
 
 You now have one starter service, `greeter`, with an OpenAPI contract, an
-AsyncAPI contract and a feature file. It greets a name over HTTP
+AsyncAPI contract, a data contract and a feature file. It greets a name over HTTP
 (`greet_v1`, `get_greeting_v1`) and publishes one event,
 `greeter_greeted_v1`, on `greeter.greeted.v1`. Everything passes:
 
@@ -87,7 +87,7 @@ task check:version
 Gated artifact drift:
   specs/greeter/contracts/asyncapi.v1.yaml (asyncapi) changed but version stayed at 1.0.0
 
-Bump the version in service.yaml, or revert. Contracts and feature files are not edited to match implementations.
+Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and feature files are not edited to match implementations.
 
 What this gate checks and how to fix it: https://sysspec.dev/gates/check-version/
 ```
