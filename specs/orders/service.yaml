@@ -2,7 +2,7 @@ apiVersion: sysspec/v1
 kind: Service
 name: orders
 title: Orders
-version: 5.2.1
+version: 5.3.0
 domain: commerce
 owner: team-commerce
 summary: >
@@ -24,7 +24,7 @@ artifacts:
 
   - kind: feature
     path: features/place-order.feature
-    version: 3.1.1
+    version: 3.2.0
     gated: true
     summary: Acceptance criteria for order placement and guaranteed event publication.
 

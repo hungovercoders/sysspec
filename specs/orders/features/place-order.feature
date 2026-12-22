@@ -8,7 +8,7 @@ Feature: Placing an order
   itself wrong, that is a versioned change to this file.
 
   Background:
-    Given the customer "c-1001" exists
+    Given a customer exists
 
   @operation:place_order_v5 @operation:publish_order_placed_v2
   Scenario: A valid order is accepted and its event is guaranteed
