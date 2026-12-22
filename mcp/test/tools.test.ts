@@ -522,7 +522,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.journeys).toEqual([
       {
         path: "features/buy-and-follow-an-order.feature",
-        version: "1.1.0",
+        version: "1.2.0",
         summary: "A customer places an order and follows it until it is paid and shipped.",
         scenarios: [
           { name: "A customer places an order and sees it was taken", operations: ["place_order_v5", "get_order_v5"] },
