@@ -11,7 +11,8 @@
 # Either way the package is staged on npm via trusted publishing (OIDC -
 # no token stored; provenance attached automatically). The staged version
 # goes live only after a maintainer approves it with 2FA:
-# `npm stage approve sysspec-mcp@<version>` or on npmjs.com.
+# `npm stage approve <uuid>` (the uuid from `npm stage list sysspec-mcp`)
+# in an interactive terminal, or on npmjs.com.
 #
 # The jobs are split so the write token never meets third-party code: the
 # publish job (checkout, mise, npm) holds only read and id-token; the tag
@@ -96,7 +97,7 @@ jobs:
         with:
           ref: ${{ needs.decide.outputs.sha }}
           persist-credentials: false
-      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npx vitest run

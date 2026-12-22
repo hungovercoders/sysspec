@@ -167,7 +167,8 @@ Either way it builds and tests, stages the package via npm trusted
 publishing (OIDC, so provenance is attached and no token is stored), and
 moves the floating `v<major>` tag that adopter workflows reference. A
 staged version goes live when a maintainer approves it:
-`npm stage approve sysspec@<version>`. Product `v*` tags live alongside
+`npm stage approve <uuid>`, with the uuid from `npm stage list sysspec`
+(it does not take `sysspec@<version>`), or on npmjs.com. Product `v*` tags live alongside
 the `<service>/v*` contract tags.
 
 One-time setup: publish the first version manually (`npm publish` from
@@ -180,8 +181,8 @@ publisher* for `sysspec` pointing at this repository and workflow
 The MCP server (`mcp/`) is published to npm as `sysspec-mcp`, the same
 two ways by `mcp-release.yml`: on merge under `RELEASE_ON_MERGE`, whenever
 `mcp/package.json` carries a version with no `mcp-v<version>` tag, or by
-pushing that tag by hand. Approve the staged version with
-`npm stage approve sysspec-mcp@<version>`.
+pushing that tag by hand. Approve the staged version the same way, with the
+uuid from `npm stage list sysspec-mcp`.
 
 `SYSSPEC_MCP` in `cli/src/pins.ts` is the version scaffolded repos pin.
 Move it only to a version that is live on npm, or every new scaffold's
