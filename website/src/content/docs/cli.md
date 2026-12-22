@@ -394,21 +394,34 @@ flags:
 ### sysspec mocks
 
 ```text
-usage: sysspec mocks up|down|load|test|watch [flags]
+usage: sysspec mocks up|down|load|test|watch|serve|bundle [flags]
 
   up, down   start or stop the Microcks stack
   load       upload every contract and example to Microcks
-  test       smoke-test the loaded mocks
+  test       smoke-test the loaded mocks; with --serve, the same suite
+             against mocks this command serves itself (no Docker)
   watch      print the events published on --channel
+  serve      serve the mocks straight from the specs and examples, on
+             Microcks' URL shapes, with no Docker
+  bundle     write the served mocks as one JSON file another runtime
+             can serve
 
 flags:
   --compose-file <file>      up, down, load: compose file (default: bundled)
-  --service <name>           load, test: one service only
-  --specs-dir <dir>          load, test: specs root (default specs)
-  --mocks-dir <dir>          load, test: examples (default mocks)
+  --service <name>           load, test, serve, bundle: one service only
+  --specs-dir <dir>          load, test, serve, bundle: specs root
+                             (default specs; .contracts/specs for a pin)
+  --mocks-dir <dir>          load, test, serve, bundle: examples
+                             (default mocks; .contracts/mocks for a pin)
   --microcks-url <url>       default http://localhost:8585
-  --async-minion-url <url>   default http://localhost:8081
-  --channel <address>        watch: the channel address (required)
+  --async-minion-url <url>   default http://localhost:8081; the served
+                             mocks' own address to watch those
+  --channel <address>        watch: <Title>/<version>/<operation> (required)
+  --serve                    test: against mocks served by this command
+  --port <n>                 serve: default 8686; test --serve: any free
+  --host <address>           serve: default 127.0.0.1
+  --out <file>               bundle: where to write it (required)
+  --source <text>            bundle: what it was built from, e.g. a commit
 ```
 
 ### sysspec contract

@@ -70,6 +70,7 @@ export default defineConfig({
             { label: '4. Ask the specs', link: '/course/ask-the-specs/' },
             { label: '5. Build against a pin', link: '/course/build-against-a-pin/' },
             { label: '6. Make it pass', link: '/course/make-it-pass/' },
+            { label: '7. The consumer\'s side', link: '/course/consume-it/' },
           ],
         },
         {

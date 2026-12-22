@@ -3,8 +3,8 @@ title: 'Lesson 6: make it pass'
 description: Run a real implementation against the pinned release until sysspec verify says it satisfies the contract, and find out what the spec forgot on the way.
 ---
 
-Lesson 5 pinned a release. This one builds the service the release
-describes and asks the only question that matters about it: does this
+Lesson 5 pinned a release from `greeter-service`. This one builds, in
+that repository, the service the release describes and asks the only question that matters about it: does this
 repository satisfy `greeter/v1.2.0`? The answer is a command, and it
 starts red.
 
@@ -13,20 +13,11 @@ You need the suite from lessons 1 to 3, and Node 20 or later and
 through `uvx`. mise provides both inside the spec repo; for a directory
 outside it, `mise use --global node uv` does the same.
 
-## 1. A repository for the code
+## 1. Where you are
 
-```bash title="next to the spec repo, not inside it"
-cd ..
-mkdir greeter-service && cd greeter-service
-git init -b main
-sysspec pin greeter --repo ../my-specs
-sysspec fetch
-```
-
-```text
-pinned greeter/v1.2.0 at 1f4a3e4fc4960e1438958b622ae5d1c974385888 in contracts.lock
-fetched greeter/v1.2.0 (1f4a3e4fc496) into .contracts/, read-only
-```
+In `greeter-service`, the repository lesson 5 made, with `contracts.lock`
+naming `greeter/v1.2.0` and that release fetched into `.contracts/`. If
+you are starting here, do lesson 5's three commands first.
 
 ## 2. Start from the reference implementation
 
@@ -104,7 +95,8 @@ evidence: the run does not show what the contract says
 The two checks that passed are worth a look as well:
 
 - **Negative control.** The same suite was run against a service that
-  answers `200 {}` to everything, and all eight scenarios failed there.
+  answers `200 {}` to everything, and not one of the eight scenarios
+  passed there.
   A suite that passes against nothing proves nothing.
 - **Schema fuzz.** Several hundred generated requests, and every answer
   matched the OpenAPI.
@@ -170,11 +162,13 @@ Then("the data of the {string} event carries language {string}", async function 
 });
 ```
 
-And make the service take it. In `greet` in `server.mjs`, allow the key
-and keep the value:
+And make the service take it. In `greet` in `server.mjs`, allow the key,
+refuse a value that is not a string, and keep it:
 
 ```js title="server.mjs"
     Object.keys(body).every((key) => key === "name" || key === "language");
+  const language = closed && (body.language === undefined || typeof body.language === "string");
+  if (!closed || !language || typeof body.name !== "string" || body.name.length < 1) {
 ```
 
 ```js title="server.mjs"
@@ -233,7 +227,7 @@ The scenario that names `language` already exists, so the intent gate has
 its reason. Bump, check, release:
 
 ```bash title="in the spec repo"
-sysspec bump
+task bump
 task check
 git add -A && git commit -m "feat(greeter): greet_v1 takes the language"
 git checkout main && git merge --ff-only claude/greet-language
@@ -270,6 +264,11 @@ verify ok: this repository satisfies greeter/v1.3.0
 
 The code did not change between the last red and this green. The
 contract did, through its own gates, and the pin moved to it.
+
+The check on `language` in step 5 earned its place here. The schema fuzz
+now knows the field is a string and sends everything else; a service that
+kept whatever it was given would have answered `201` with a `language`
+that is not one, and failed.
 
 Commit `contracts.lock` with the code. In CI the same `verify` line is
 the definition of done.
@@ -311,15 +310,8 @@ proxy already holds the suite's own exchanges to the contract, so the
 verdict stands without them.
 </details>
 
-## You have finished the course
+## Next
 
-You scaffolded a suite, made a gated change, added a service the linter
-held to its neighbour, shipped a breaking change without breaking anyone,
-asked the system about itself, pinned a release from outside, and built a
-service the release accepts.
-
-- To write specs for something real, with an agent that asks before it
-  assumes: the [`author-service` skill](/plugin-and-skills/).
-- To build a service with an agent, in any stack:
-  [Implement or consume a service](/implement-and-consume/).
-- To put the gates in CI: [Gates and CI](/gates-and-ci/).
+Greeter exists and its release accepts it. [Lesson 7](/course/consume-it/)
+turns to `badges`, which reads what greeter publishes, and runs against
+greeter's mocks without needing the service you just built.

@@ -47,4 +47,5 @@ written to be read as documentation and executed as agent process.
 To see one finished, [`examples/greeter-service`](https://github.com/hungovercoders/sysspec/tree/main/examples/greeter-service)
 is a hundred-line implementation of the service the scaffold writes,
 which `sysspec verify` accepts, and [lesson 6 of the course](/course/make-it-pass/)
-builds on it by hand.
+builds on it by hand. [Lesson 7](/course/consume-it/) starts a consumer
+against the same release's mocks.

@@ -17,15 +17,20 @@ export SYSSPEC_BASE=main
 Before touching anything, ask the specs. With an agent connected (lesson
 4), that is the `impact` tool; in the catalog it is **Ask these specs →
 Try the tools → impact**, with service `greeter` and message
-`greeter_greeted_v1`. The answer ends:
+`greeter_greeted_v1`. The answer is long; these are the parts to read:
 
 ```json
 "consumers": ["badges"],
+"talk_to": [
+  { "service": "badges", "team": "team-badges", "title": "Badges",
+    "contacts": [{ "kind": "email", "address": "team-badges@example.com" }] }
+],
+…
 "note": "A breaking change to greeter_greeted_v1 breaks badges: it needs a new major channel (.vN) or their agreement, and a major service bump."
 ```
 
-So there is a consumer, and the tool has already said what the change
-will cost.
+So there is a consumer, the tool names the team to talk to, and it has
+already said what the change will cost.
 
 ## 2. Try it the wrong way
 
