@@ -877,6 +877,44 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.concept).toBe("commerce/order");
   });
 
+  test("a_messages_fields_say_which_concept_they_mean_and_how", async () => {
+    // Payments' own event: its payment, and commerce's order by reference.
+    const own: any = await getMessageSchema(source, "payments", "payment_settled_v2");
+    expect(own.concepts).toEqual([
+      { property: "payment_id", pointer: "/properties/data/properties/payment_id", concept: "payments/payment", via: "domain" },
+      { property: "order_id", pointer: "/properties/data/properties/order_id", concept: "commerce/order", via: "reference" },
+    ]);
+    // Its copy of Orders' event speaks commerce's language.
+    const copy: any = await getMessageSchema(source, "payments", "order_placed_v2");
+    expect(copy.concepts.map((c: any) => [c.property, c.concept, c.via, c.copy_of])).toEqual([
+      ["order_id", "commerce/order", "copy", "orders"],
+      ["customer_id", "commerce/customer", "copy", "orders"],
+    ]);
+    // An OpenAPI schema, and the payload itself is the contract's, untouched.
+    const order: any = await getMessageSchema(source, "orders", "Order");
+    expect(order.concepts.map((c: any) => c.concept)).toEqual(["commerce/order", "commerce/customer"]);
+    expect(JSON.stringify(order.payload)).not.toContain("concept");
+    // The index of names carries none.
+    expect(await getMessageSchema(source, "orders")).not.toHaveProperty("concepts");
+  });
+
+  test("an_operations_parameters_and_fields_say_which_concept_they_mean", async () => {
+    const out: any = await getOperation(source, { service: "fulfilment", operation_id: "get_shipment_v1" });
+    const byProperty = new Map(out.concepts.map((c: any) => [c.property, c]));
+    expect((byProperty.get("order_id") as any).concept).toBe("commerce/order");
+    expect((byProperty.get("shipment_id") as any).concept).toBe("commerce/shipment");
+    expect(out.concepts.some((c: any) => c.pointer === "/parameters/0")).toBe(true);
+    expect(JSON.stringify(out.operation)).not.toContain('"concept"');
+  });
+
+  test("a_data_contract_column_says_which_concept_it_means", async () => {
+    const out: any = await getDataContract(source, { service: "payments", table: "payment_settled_events" });
+    const concept = (name: string) => out.columns.find((c: any) => c.name === name).concept;
+    expect(concept("payment_id")).toBe("payments/payment");
+    expect(concept("order_id")).toBe("commerce/order");
+    expect(out.columns.filter((c: any) => "concept" in c)).toHaveLength(2);
+  });
+
   // -- discovery sanity ------------------------------------------------------
 
   test("lifecycle_status_shows_in_listings_and_in_impact", async () => {
@@ -1014,6 +1052,25 @@ describe("a suite with no concepts answers as it did", () => {
       { service: "payments", column: "payment_settled_events.payment_id" },
     ]) {
       expect(await impact(withConcepts, args)).toEqual(await impact(without, args));
+    }
+    // The read tools carry no concepts either, and are otherwise the same.
+    const strip = (o: any) => {
+      const { concepts: _c, ...rest } = o;
+      if (Array.isArray(rest.columns)) rest.columns = rest.columns.map(({ concept: _x, ...c }: any) => c);
+      return rest;
+    };
+    const reads: [(s: SpecSource) => Promise<object>, boolean][] = [
+      [(s) => getMessageSchema(s, "payments", "payment_settled_v2"), true],
+      [(s) => getOperation(s, { service: "orders", operation_id: "get_order_v5" }), true],
+      [(s) => getDataContract(s, { service: "orders", table: "order_placed_events" }), true],
+      [(s) => getDataContract(s, { service: "orders" }), false],
+    ];
+    for (const [call, labelled] of reads) {
+      const before: any = await call(without);
+      const after: any = await call(withConcepts);
+      expect(JSON.stringify(before)).not.toContain('"concept');
+      expect(strip(after)).toEqual(before);
+      expect(JSON.stringify(after).includes('"concept')).toBe(labelled);
     }
     await expect(impact(without, { concept: "commerce/order" })).rejects.toThrow(/declares no business concepts/);
     await expect(impact(without, { rule: "commerce.order.at-least-one-line" })).rejects.toThrow(/declares no business concepts/);

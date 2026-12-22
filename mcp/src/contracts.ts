@@ -24,7 +24,7 @@ import {
   talkTo,
   utf8Len,
 } from "./core.js";
-import { conceptImpact, ruleImpact } from "./concepts.js";
+import { conceptImpact, conceptLabels, ruleImpact } from "./concepts.js";
 import { splitGherkin } from "./gherkin.js";
 import { resolvePointer } from "./pointer.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
@@ -134,6 +134,10 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
             `The resolved operation exceeds ${max_bytes} bytes, so its $refs are ` +
             "left as pointers - fetch each with get_artifact(section=...) or raise max_bytes.";
         }
+        // The parameters and fields that mean a business concept, where
+        // the suite declares any: pointers are into `operation` as returned.
+        const concepts = await conceptLabels(source, svc, doc, "/paths", out.operation);
+        if (concepts.length) out.concepts = concepts;
         return out;
       }
     }
@@ -210,6 +214,13 @@ export async function getDataContract(
       for (const t of (doc.schema ?? []) as Dict[]) {
         names.push(String(t?.name));
         if (t?.name !== table && t?.physicalName !== table) continue;
+        // A column that means a business concept says which.
+        const labels = new Map(
+          (await conceptLabels(source, svc, doc, "/schema", { properties: t.properties ?? [] })).map((l) => [
+            l.property as string,
+            l.concept as string,
+          ]),
+        );
         return {
           service: svc.name,
           path: a.path,
@@ -219,7 +230,10 @@ export async function getDataContract(
           table: t.name,
           physical_name: t.physicalName ?? null,
           description: summaryOf(t.description),
-          columns: (t.properties ?? []).map(column),
+          columns: (t.properties ?? []).map((p: Dict) => {
+            const concept = labels.get(String(p?.name));
+            return concept ? { ...column(p), concept } : column(p);
+          }),
           relationships: tableRelationships(t),
           quality: t.quality ?? [],
         };
