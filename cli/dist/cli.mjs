@@ -116,17 +116,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path22) {
-      const ctrl = callVisitor(key, node, visitor, path22);
+    function visit_(key, node, visitor, path23) {
+      const ctrl = callVisitor(key, node, visitor, path23);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path22, ctrl);
-        return visit_(key, ctrl, visitor, path22);
+        replaceNode(key, path23, ctrl);
+        return visit_(key, ctrl, visitor, path23);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path22 = Object.freeze(path22.concat(node));
+          path23 = Object.freeze(path23.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path22);
+            const ci = visit_(i, node.items[i], visitor, path23);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -137,13 +137,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path22 = Object.freeze(path22.concat(node));
-          const ck = visit_("key", node.key, visitor, path22);
+          path23 = Object.freeze(path23.concat(node));
+          const ck = visit_("key", node.key, visitor, path23);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path22);
+          const cv = visit_("value", node.value, visitor, path23);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -164,17 +164,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path22) {
-      const ctrl = await callVisitor(key, node, visitor, path22);
+    async function visitAsync_(key, node, visitor, path23) {
+      const ctrl = await callVisitor(key, node, visitor, path23);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path22, ctrl);
-        return visitAsync_(key, ctrl, visitor, path22);
+        replaceNode(key, path23, ctrl);
+        return visitAsync_(key, ctrl, visitor, path23);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path22 = Object.freeze(path22.concat(node));
+          path23 = Object.freeze(path23.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path22);
+            const ci = await visitAsync_(i, node.items[i], visitor, path23);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -185,13 +185,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path22 = Object.freeze(path22.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path22);
+          path23 = Object.freeze(path23.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path23);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path22);
+          const cv = await visitAsync_("value", node.value, visitor, path23);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -218,23 +218,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path22) {
+    function callVisitor(key, node, visitor, path23) {
       if (typeof visitor === "function")
-        return visitor(key, node, path22);
+        return visitor(key, node, path23);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path22);
+        return visitor.Map?.(key, node, path23);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path22);
+        return visitor.Seq?.(key, node, path23);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path22);
+        return visitor.Pair?.(key, node, path23);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path22);
+        return visitor.Scalar?.(key, node, path23);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path22);
+        return visitor.Alias?.(key, node, path23);
       return void 0;
     }
-    function replaceNode(key, path22, node) {
-      const parent = path22[path22.length - 1];
+    function replaceNode(key, path23, node) {
+      const parent = path23[path23.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -844,10 +844,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path22, value) {
+    function collectionFromPath(schema, path23, value) {
       let v = value;
-      for (let i = path22.length - 1; i >= 0; --i) {
-        const k = path22[i];
+      for (let i = path23.length - 1; i >= 0; --i) {
+        const k = path23[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -866,7 +866,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path22) => path22 == null || typeof path22 === "object" && !!path22[Symbol.iterator]().next().done;
+    var isEmptyPath = (path23) => path23 == null || typeof path23 === "object" && !!path23[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -896,11 +896,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path22, value) {
-        if (isEmptyPath(path22))
+      addIn(path23, value) {
+        if (isEmptyPath(path23))
           this.add(value);
         else {
-          const [key, ...rest] = path22;
+          const [key, ...rest] = path23;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -914,8 +914,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path22) {
-        const [key, ...rest] = path22;
+      deleteIn(path23) {
+        const [key, ...rest] = path23;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -929,8 +929,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path22, keepScalar) {
-        const [key, ...rest] = path22;
+      getIn(path23, keepScalar) {
+        const [key, ...rest] = path23;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -948,8 +948,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path22) {
-        const [key, ...rest] = path22;
+      hasIn(path23) {
+        const [key, ...rest] = path23;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -959,8 +959,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path22, value) {
-        const [key, ...rest] = path22;
+      setIn(path23, value) {
+        const [key, ...rest] = path23;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -1164,27 +1164,27 @@ var require_stringifyString = __commonJS({
       return true;
     }
     function doubleQuotedString(value, ctx) {
-      const json = JSON.stringify(value);
+      const json2 = JSON.stringify(value);
       if (ctx.options.doubleQuotedAsJSON)
-        return json;
+        return json2;
       const { implicitKey } = ctx;
       const minMultiLineLength = ctx.options.doubleQuotedMinMultiLineLength;
       const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
       let str = "";
       let start = 0;
-      for (let i = 0, ch = json[i]; ch; ch = json[++i]) {
-        if (ch === " " && json[i + 1] === "\\" && json[i + 2] === "n") {
-          str += json.slice(start, i) + "\\ ";
+      for (let i = 0, ch = json2[i]; ch; ch = json2[++i]) {
+        if (ch === " " && json2[i + 1] === "\\" && json2[i + 2] === "n") {
+          str += json2.slice(start, i) + "\\ ";
           i += 1;
           start = i;
           ch = "\\";
         }
         if (ch === "\\")
-          switch (json[i + 1]) {
+          switch (json2[i + 1]) {
             case "u":
               {
-                str += json.slice(start, i);
-                const code = json.substr(i + 2, 4);
+                str += json2.slice(start, i);
+                const code = json2.substr(i + 2, 4);
                 switch (code) {
                   case "0000":
                     str += "\\0";
@@ -1214,23 +1214,23 @@ var require_stringifyString = __commonJS({
                     if (code.substr(0, 2) === "00")
                       str += "\\x" + code.substr(2);
                     else
-                      str += json.substr(i, 6);
+                      str += json2.substr(i, 6);
                 }
                 i += 5;
                 start = i + 1;
               }
               break;
             case "n":
-              if (implicitKey || json[i + 2] === '"' || json.length < minMultiLineLength) {
+              if (implicitKey || json2[i + 2] === '"' || json2.length < minMultiLineLength) {
                 i += 1;
               } else {
-                str += json.slice(start, i) + "\n\n";
-                while (json[i + 2] === "\\" && json[i + 3] === "n" && json[i + 4] !== '"') {
+                str += json2.slice(start, i) + "\n\n";
+                while (json2[i + 2] === "\\" && json2[i + 3] === "n" && json2[i + 4] !== '"') {
                   str += "\n";
                   i += 2;
                 }
                 str += indent;
-                if (json[i + 2] === " ")
+                if (json2[i + 2] === " ")
                   str += "\\";
                 i += 1;
                 start = i + 1;
@@ -1240,7 +1240,7 @@ var require_stringifyString = __commonJS({
               i += 1;
           }
       }
-      str = start ? str + json.slice(start) : json;
+      str = start ? str + json2.slice(start) : json2;
       return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
     }
     function singleQuotedString(value, ctx) {
@@ -3475,9 +3475,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path22, value) {
+      addIn(path23, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path22, value);
+          this.contents.addIn(path23, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3552,14 +3552,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path22) {
-        if (Collection.isEmptyPath(path22)) {
+      deleteIn(path23) {
+        if (Collection.isEmptyPath(path23)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path22) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path23) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3574,10 +3574,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path22, keepScalar) {
-        if (Collection.isEmptyPath(path22))
+      getIn(path23, keepScalar) {
+        if (Collection.isEmptyPath(path23))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path22, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path23, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path22) {
-        if (Collection.isEmptyPath(path22))
+      hasIn(path23) {
+        if (Collection.isEmptyPath(path23))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path22) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path23) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3608,13 +3608,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path22, value) {
-        if (Collection.isEmptyPath(path22)) {
+      setIn(path23, value) {
+        if (Collection.isEmptyPath(path23)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path22), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path23), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path22, value);
+          this.contents.setIn(path23, value);
         }
       }
       /**
@@ -3662,11 +3662,11 @@ var require_Document = __commonJS({
           throw new Error(`With a null YAML version, the { schema: Schema } option is required`);
       }
       // json & jsonArg are only used from toJSON()
-      toJS({ json, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
+      toJS({ json: json2, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
         const ctx = {
           anchors: /* @__PURE__ */ new Map(),
           doc: this,
-          keep: !json,
+          keep: !json2,
           mapAsMap: mapAsMap === true,
           mapKeyWarned: false,
           maxAliasCount: typeof maxAliasCount === "number" ? maxAliasCount : 100
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path22) => {
+    visit.itemAtPath = (cst, path23) => {
       let item = cst;
-      for (const [field, index] of path22) {
+      for (const [field, index] of path23) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path22) => {
-      const parent = visit.itemAtPath(cst, path22.slice(0, -1));
-      const field = path22[path22.length - 1][0];
+    visit.parentCollection = (cst, path23) => {
+      const parent = visit.itemAtPath(cst, path23.slice(0, -1));
+      const field = path23[path23.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path22, item, visitor) {
-      let ctrl = visitor(item, path22);
+    function _visit(path23, item, visitor) {
+      let ctrl = visitor(item, path23);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path22.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path23.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path22);
+            ctrl = ctrl(item, path23);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path22) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path23) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7266,7 +7266,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse20(src, reviver, options) {
+    function parse21(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -7307,7 +7307,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse20;
+    exports.parse = parse21;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify4;
@@ -7406,8 +7406,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path22) {
-  const res = run(["git", "show", `${ref}:${path22}`]);
+function blob(ref, path23) {
+  const res = run(["git", "show", `${ref}:${path23}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function mergeBase(base) {
@@ -10366,7 +10366,7 @@ var require_extension = __commonJS({
       if (dest[name] === void 0) dest[name] = [elem];
       else dest[name].push(elem);
     }
-    function parse20(header) {
+    function parse21(header) {
       const offers = /* @__PURE__ */ Object.create(null);
       let params = /* @__PURE__ */ Object.create(null);
       let mustUnescape = false;
@@ -10506,7 +10506,7 @@ var require_extension = __commonJS({
         }).join(", ");
       }).join(", ");
     }
-    module.exports = { format, parse: parse20 };
+    module.exports = { format, parse: parse21 };
   }
 });
 
@@ -10540,7 +10540,7 @@ var require_websocket = __commonJS({
     var {
       EventTarget: { addEventListener, removeEventListener }
     } = require_event_target();
-    var { format, parse: parse20 } = require_extension();
+    var { format, parse: parse21 } = require_extension();
     var { toBuffer } = require_buffer_util();
     var kAborted = /* @__PURE__ */ Symbol("kAborted");
     var protocolVersions = [8, 13];
@@ -11217,7 +11217,7 @@ var require_websocket = __commonJS({
           }
           let extensions;
           try {
-            extensions = parse20(secWebSocketExtensions);
+            extensions = parse21(secWebSocketExtensions);
           } catch (err) {
             const message = "Invalid Sec-WebSocket-Extensions header";
             abortHandshake(websocket, socket, message);
@@ -11509,7 +11509,7 @@ var require_subprotocol = __commonJS({
   "node_modules/ws/lib/subprotocol.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
-    function parse20(header) {
+    function parse21(header) {
       const protocols = /* @__PURE__ */ new Set();
       let start = -1;
       let end = -1;
@@ -11545,7 +11545,7 @@ var require_subprotocol = __commonJS({
       protocols.add(protocol);
       return protocols;
     }
-    module.exports = { parse: parse20 };
+    module.exports = { parse: parse21 };
   }
 });
 
@@ -15208,8 +15208,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path22) {
-      let input = path22;
+    function removeDotSegments(path23) {
+      let input = path23;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -15618,8 +15618,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path22 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path22 && path22 !== "/" ? path22 : void 0;
+        const path23 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path23 && path23 !== "/" ? path23 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -15783,7 +15783,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse20(serialize(uri, options), options);
+        parse21(serialize(uri, options), options);
       }
       return uri;
     }
@@ -15823,8 +15823,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse20(serialize(base, options), options);
-        relative2 = parse20(serialize(relative2, options), options);
+        base = parse21(serialize(base, options), options);
+        relative2 = parse21(serialize(relative2, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative2.scheme) {
@@ -16122,7 +16122,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse20(uri, opts) {
+    function parse21(uri, opts) {
       return parseWithStatus(uri, opts).parsed;
     }
     function normalizeString(uri, opts) {
@@ -16159,7 +16159,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse20
+      parse: parse21
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -21845,6 +21845,13 @@ var Args = class {
     if (Number.isNaN(n)) throw new Exit(`${this.usage}: --${name} needs an integer, got '${v}'`);
     return n;
   }
+  /** A bare `--flag`, carrying no value. */
+  has(name) {
+    const v = this.flags.get(name);
+    if (v === void 0) return false;
+    if (v !== true) throw new Exit(`${this.usage}: --${name} takes no value`);
+    return true;
+  }
   /** A typo'd flag must not silently fall back to a default. */
   only(...names) {
     for (const name of this.flags.keys()) {
@@ -22226,10 +22233,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line)) continue;
     const cells = line.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path22 = cells[severity + 2];
+    const path23 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path22) continue;
-    const detail = oldValue ? `${path22} (was ${oldValue})` : path22;
+    if (!path23) continue;
+    const detail = oldValue ? `${path23} (was ${oldValue})` : path23;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -23817,9 +23824,9 @@ verify: ${name}`);
   } else {
     const contract2 = readContract(path9.join(specsDir, lock.service));
     const recordFile = opts.record ?? DEFAULT_RECORD;
-    const replay = "contract tests - the mock examples replayed against the implementation";
+    const replay2 = "contract tests - the mock examples replayed against the implementation";
     if (opts.restEndpoint || opts.asyncEndpoint) {
-      await step(replay, async () => {
+      await step(replay2, async () => {
         await load2();
         return contract(
           lock.service,
@@ -23830,7 +23837,7 @@ verify: ${name}`);
         );
       });
     } else {
-      verdicts.push([replay, "not run", "no --rest-endpoint or --async-endpoint; the proxy holds the suite's exchanges to the contract"]);
+      verdicts.push([replay2, "not run", "no --rest-endpoint or --async-endpoint; the proxy holds the suite's exchanges to the contract"]);
     }
     await step("the bound feature suite, through the recording proxy", async () => {
       rmSync3(recordFile, { force: true });
@@ -24935,19 +24942,478 @@ function runLint(only, specsDir) {
   return 0;
 }
 
-// src/outline.ts
+// src/mocks-serve.ts
 var import_yaml19 = __toESM(require_dist(), 1);
-init_features();
-import { existsSync as existsSync2, mkdirSync as mkdirSync4, readFileSync as readFileSync19, writeFileSync as writeFileSync8 } from "fs";
+import { mkdirSync as mkdirSync4, readdirSync as readdirSync10, readFileSync as readFileSync19, writeFileSync as writeFileSync8 } from "fs";
+import { createServer as createServer3 } from "http";
 import path17 from "path";
+
+// src/mock-engine.ts
+function decodeSegment(segment) {
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+  }
+  return decoded.replaceAll("+", " ");
+}
+function encodeTitle(title) {
+  return title.replaceAll(" ", "+");
+}
+function restBase(service) {
+  return `/rest/${encodeTitle(service.title)}/${service.version}`;
+}
+function wsPath(service, channel) {
+  return `/api/ws/${encodeTitle(service.title)}/${service.version}/${channel.operation}`;
+}
+var PUBLISH_INTERVAL_MS = 3e3;
+function replay(channel) {
+  let next = 0;
+  return () => {
+    if (channel.messages.length === 0) return null;
+    return channel.messages[next++ % channel.messages.length];
+  };
+}
+var JSON_HEADERS = { "Content-Type": "application/json" };
+var CORS_HEADERS = {
+  // The mocks exist to be called from a consumer being built against them,
+  // a browser UI included; a mock nothing may call is not a mock.
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+  "Access-Control-Allow-Headers": "*",
+  "Access-Control-Max-Age": "86400"
+};
+function json(status, body) {
+  return {
+    status,
+    headers: { ...JSON_HEADERS, ...CORS_HEADERS },
+    body: JSON.stringify(body, null, 2)
+  };
+}
+function splitPath(pathname) {
+  return pathname.split("/").filter((s) => s.length > 0);
+}
+function matchService(bundle, segments) {
+  if (segments.length < 3 || segments[0] !== "rest") return null;
+  const title = decodeSegment(segments[1]);
+  const version = decodeSegment(segments[2]);
+  const service = bundle.services.find(
+    (s) => s.kind === "rest" && s.title === title && s.version === version
+  );
+  if (!service) return null;
+  const rest = segments.slice(3).map(decodeSegment);
+  return [service, `/${rest.join("/")}`];
+}
+function matchRoute(service, method, opSegments) {
+  for (const route of service.routes) {
+    if (route.method !== method) continue;
+    if (route.segments.length !== opSegments.length) continue;
+    const captured = {};
+    let ok = true;
+    for (let i = 0; i < route.segments.length; i++) {
+      const spec = route.segments[i];
+      if (spec.startsWith("{") && spec.endsWith("}")) {
+        captured[spec.slice(1, -1)] = opSegments[i];
+      } else if (spec !== opSegments[i]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return [route, captured];
+  }
+  return null;
+}
+function selectCase(route, captured, query) {
+  let best = null;
+  let bestScore = -1;
+  for (const c of route.cases) {
+    let score = 0;
+    let ok = true;
+    for (const [name, want] of Object.entries(c.pathParams)) {
+      if (captured[name] !== want) {
+        ok = false;
+        break;
+      }
+      score += 1;
+    }
+    if (!ok) continue;
+    for (const [name, want] of Object.entries(c.query)) {
+      if (query[name] !== want) {
+        ok = false;
+        break;
+      }
+      score += 1;
+    }
+    if (!ok) continue;
+    if (score > bestScore) {
+      best = c;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+function caseResponse(c) {
+  const headers = { ...CORS_HEADERS };
+  if (c.body !== null) headers["Content-Type"] = c.mediaType;
+  return { status: c.status, headers, body: c.body ?? "" };
+}
+function describe(bundle) {
+  return {
+    name: "sysspec-mocks",
+    ...bundle.source ? { source: bundle.source } : {},
+    services: bundle.services.map((s) => ({
+      service: s.service,
+      title: s.title,
+      version: s.version,
+      ...s.kind === "rest" ? {
+        rest: restBase(s),
+        operations: s.routes.map((r) => `${r.method} ${r.path}`)
+      } : {
+        events: s.channels.map((c) => wsPath(s, c))
+      }
+    }))
+  };
+}
+function dispatch(bundle, method, pathname, query = {}) {
+  if (method === "OPTIONS") return { status: 204, headers: { ...CORS_HEADERS }, body: "" };
+  const segments = splitPath(pathname);
+  if (segments.length === 0) return json(200, describe(bundle));
+  if (segments.length === 1 && segments[0] === "health") return json(200, { status: "ok" });
+  const matched = matchService(bundle, segments);
+  if (!matched) {
+    return json(404, {
+      error: `No mock service at ${pathname}`,
+      mock: "sysspec",
+      rest: bundle.services.filter((s) => s.kind === "rest").map(restBase)
+    });
+  }
+  const [service, opPath] = matched;
+  const route = matchRoute(service, method, splitPath(opPath));
+  if (!route) {
+    return json(404, {
+      error: `${service.title} ${service.version} has no mocked operation ${method} ${opPath}`,
+      mock: "sysspec",
+      operations: service.routes.map((r) => `${r.method} ${r.path}`)
+    });
+  }
+  const [matchedRoute, captured] = route;
+  const selected = selectCase(matchedRoute, captured, query);
+  if (!selected) {
+    return json(404, {
+      error: `No example of ${method} ${matchedRoute.path} dispatches this request. Mock cases dispatch by URI, so the path and query parameters must match an example exactly.`,
+      mock: "sysspec",
+      cases: matchedRoute.cases.map((c) => ({
+        name: c.name,
+        ...c.pathParams,
+        ...c.query
+      }))
+    });
+  }
+  return caseResponse(selected);
+}
+function matchChannel(bundle, pathname) {
+  const segments = splitPath(pathname);
+  if (segments.length !== 5 || segments[0] !== "api" || segments[1] !== "ws") return null;
+  const title = decodeSegment(segments[2]);
+  const version = decodeSegment(segments[3]);
+  const operation = decodeSegment(segments[4]);
+  const service = bundle.services.find(
+    (s) => s.kind === "events" && s.title === title && s.version === version
+  );
+  if (!service) return null;
+  const channel = service.channels.find((c) => c.operation === operation);
+  return channel ? [service, channel] : null;
+}
+
+// src/mocks-serve.ts
+init_util();
+function templated(value, where) {
+  if (value.includes("{{")) {
+    throw new Exit(
+      `${where}: mock templating is not supported by the served mocks - the example must hold a literal payload, or the mock would serve something the Microcks stack does not`
+    );
+  }
+}
+var specKey = (title, version) => JSON.stringify([title, version]);
+function examplesFor(mocksDir, service) {
+  let files = [];
+  try {
+    files = readdirSync10(mocksDir).filter((f) => f.startsWith(`${service}.`) && f.endsWith(".examples.yaml")).sort().map((f) => path17.join(mocksDir, f));
+  } catch {
+    files = [];
+  }
+  const index = /* @__PURE__ */ new Map();
+  for (const file of files) {
+    const doc = (0, import_yaml19.parse)(readFileSync19(file, "utf-8")) ?? {};
+    const meta = doc.metadata ?? {};
+    if (!meta.name || !meta.version) {
+      throw new Exit(`${file}: metadata.name and metadata.version are required`);
+    }
+    index.set(specKey(String(meta.name), String(meta.version)), [file, doc]);
+  }
+  return index;
+}
+function splitParams(params, routePath) {
+  const pathParams = {};
+  const query = {};
+  for (const [name, value] of Object.entries(params)) {
+    if (routePath.includes(`{${name}}`)) pathParams[name] = String(value);
+    else query[name] = String(value);
+  }
+  return [pathParams, query];
+}
+function restRoutes(doc, examples2, file) {
+  const paths = doc.paths ?? {};
+  const routes = [];
+  for (const [op, rawCases] of Object.entries(examples2.operations ?? {})) {
+    const spaceAt = op.indexOf(" ");
+    if (spaceAt === -1) {
+      throw new Exit(`${file}: '${op}' is not a REST operation ('<METHOD> <path>')`);
+    }
+    const method = op.slice(0, spaceAt).toUpperCase();
+    const opPath = op.slice(spaceAt + 1);
+    const pathItem = paths[opPath] ?? {};
+    if (!(method.toLowerCase() in pathItem)) {
+      throw new Exit(
+        `${file}: '${op}' is not in the contract - the specs are the authority, so an example cannot introduce an operation the OpenAPI document does not declare`
+      );
+    }
+    const cases = [];
+    for (const [name, body] of Object.entries(rawCases ?? {})) {
+      const request = body?.request ?? {};
+      const response = body?.response ?? {};
+      const payload = response.body === void 0 || response.body === null ? null : String(response.body);
+      if (payload !== null) templated(payload, `${file}: '${op}' [${name}]`);
+      const [pathParams, query] = splitParams(request.parameters ?? {}, opPath);
+      cases.push({
+        name,
+        pathParams,
+        query,
+        status: parseInt(String(response.status ?? 200), 10),
+        mediaType: String(response.mediaType ?? "application/json"),
+        body: payload
+      });
+    }
+    if (cases.length > 1) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const c of cases) {
+        const key = JSON.stringify([c.pathParams, c.query]);
+        if (key === "[{},{}]" || seen.has(key)) {
+          throw new Exit(
+            `${file}: '${op}' has cases that dispatch identically ([${c.name}]) - cases on one operation must differ by path or query parameter`
+          );
+        }
+        seen.add(key);
+      }
+    }
+    routes.push({
+      method,
+      path: opPath,
+      segments: opPath.split("/").filter((s) => s.length > 0),
+      cases
+    });
+  }
+  return routes;
+}
+function sendOperationNames(doc) {
+  return Object.entries(doc.operations ?? {}).filter(([, op]) => op?.action === "send").map(([name]) => name);
+}
+function eventChannels(doc, examples2, file) {
+  const sends = new Set(sendOperationNames(doc));
+  const channels = [];
+  for (const [op, rawCases] of Object.entries(examples2.operations ?? {})) {
+    if (!op.startsWith("SEND ")) {
+      throw new Exit(`${file}: '${op}' is not an event operation ('SEND <operation>')`);
+    }
+    const operation = op.slice(5);
+    if (!sends.has(operation)) {
+      throw new Exit(
+        `${file}: '${op}' is not in the contract - the AsyncAPI document declares no send operation by that name`
+      );
+    }
+    const messages = [];
+    for (const [name, body] of Object.entries(rawCases ?? {})) {
+      const payload = body?.eventMessage?.payload;
+      if (payload === void 0 || payload === null) {
+        throw new Exit(`${file}: '${op}' [${name}] has no eventMessage.payload`);
+      }
+      templated(String(payload), `${file}: '${op}' [${name}]`);
+      messages.push(String(payload));
+    }
+    channels.push({ operation, messages });
+  }
+  return channels;
+}
+function buildBundle(only, specsDir, mocksDir, source) {
+  const services = [];
+  const gaps = [];
+  for (const dir of serviceDirs2(specsDir, only)) {
+    const name = path17.basename(dir);
+    const examples2 = examplesFor(mocksDir, name);
+    const used = /* @__PURE__ */ new Set();
+    const take = (title, version) => {
+      const key = specKey(title, version);
+      const hit = examples2.get(key);
+      if (hit) used.add(key);
+      return hit ?? null;
+    };
+    for (const [specFile, doc] of specDocs(dir, "openapi")) {
+      const [title, version] = info(doc);
+      const hit = take(title, version);
+      if (!hit) {
+        gaps.push(`${specFile}: no REST examples for ${title} ${version}`);
+        continue;
+      }
+      const [file, examplesDoc] = hit;
+      services.push({
+        title,
+        version,
+        kind: "rest",
+        service: name,
+        routes: restRoutes(doc, examplesDoc, file),
+        channels: []
+      });
+    }
+    for (const [specFile, doc] of specDocs(dir, "asyncapi")) {
+      const [title, version] = info(doc);
+      const hit = take(title, version);
+      if (!hit) {
+        gaps.push(`${specFile}: no event examples for ${title} ${version}`);
+        continue;
+      }
+      const [file, examplesDoc] = hit;
+      const channels = eventChannels(doc, examplesDoc, file);
+      for (const op of sendOperationNames(doc)) {
+        if (!channels.some((c) => c.operation === op)) {
+          gaps.push(`${file}: no example for SEND ${op}`);
+        }
+      }
+      services.push({ title, version, kind: "events", service: name, routes: [], channels });
+    }
+    for (const [key, [file]] of examples2) {
+      if (used.has(key)) continue;
+      const [title, version] = JSON.parse(key);
+      throw new Exit(
+        `${file}: metadata names '${title}' ${version}, which no spec in ${dir} declares - examples belong to a contract, so the name and version must match a spec's info.title and info.version`
+      );
+    }
+  }
+  if (services.length === 0) {
+    throw new Exit(`no mockable specs found under ${specsDir}/ - nothing to serve`);
+  }
+  return { bundle: { version: 1, ...source ? { source } : {}, services }, gaps };
+}
+function drain(req) {
+  req.resume();
+}
+async function serve2(bundle, port, host, intervalMs = PUBLISH_INTERVAL_MS) {
+  const { WebSocketServer: WebSocketServer2 } = await Promise.resolve().then(() => (init_wrapper(), wrapper_exports));
+  const wss = new WebSocketServer2({ noServer: true });
+  const server = createServer3((req, res) => {
+    drain(req);
+    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+    const query = {};
+    for (const [k, v] of url.searchParams) query[k] = v;
+    const out = dispatch(bundle, (req.method ?? "GET").toUpperCase(), url.pathname, query);
+    res.writeHead(out.status, {
+      ...out.headers,
+      "Content-Length": String(Buffer.byteLength(out.body))
+    });
+    res.end(req.method === "HEAD" ? void 0 : out.body);
+  });
+  server.on("upgrade", (req, socket, head) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const matched = matchChannel(bundle, url.pathname);
+    if (!matched) {
+      socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    const [, channel] = matched;
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const next = replay(channel);
+      const publish = () => {
+        const message = next();
+        if (message !== null) ws.send(message);
+      };
+      publish();
+      const timer = setInterval(publish, intervalMs);
+      ws.on("close", () => clearInterval(timer));
+      ws.on("error", () => clearInterval(timer));
+    });
+  });
+  await new Promise((resolve, reject) => {
+    server.on("error", reject);
+    server.listen(port, host, () => resolve());
+  });
+  return server;
+}
+function banner(bundle, origin, gaps) {
+  console.log(`sysspec mocks serving on ${origin}`);
+  for (const s of bundle.services) {
+    if (s.kind === "rest") {
+      console.log(`  REST   ${origin}${restBase(s)} (${s.routes.length} operations)`);
+      for (const r of s.routes) console.log(`         ${r.method} ${r.path}`);
+    } else {
+      for (const c of s.channels) {
+        console.log(`  EVENT  ${origin.replace(/^http/, "ws")}${wsPath(s, c)}`);
+      }
+    }
+  }
+  for (const gap of gaps) console.log(`  note: ${gap}`);
+}
+async function runServe(only, specsDir, mocksDir, port, host) {
+  const { bundle, gaps } = buildBundle(only, specsDir, mocksDir);
+  const server = await serve2(bundle, port, host);
+  const shown = host === "0.0.0.0" || host === "::" ? "localhost" : host;
+  banner(bundle, `http://${shown}:${port}`, gaps);
+  console.log("Ctrl-C to stop");
+  await new Promise((resolve) => {
+    const stop = () => {
+      server.close(() => resolve());
+      server.closeAllConnections?.();
+    };
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+  });
+  return 0;
+}
+async function runParity(only, specsDir, mocksDir, port) {
+  const { bundle, gaps } = buildBundle(only, specsDir, mocksDir);
+  const server = await serve2(bundle, port, "127.0.0.1");
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  console.log(`mocks parity: the example suite, against the served bundle at ${origin}`);
+  for (const gap of gaps) console.log(`  note: ${gap}`);
+  try {
+    return await test(only, specsDir, mocksDir, origin, origin);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(() => resolve()));
+  }
+}
+function runBundle(only, specsDir, mocksDir, out, source) {
+  const { bundle, gaps } = buildBundle(only, specsDir, mocksDir, source ?? void 0);
+  mkdirSync4(path17.dirname(path17.resolve(out)), { recursive: true });
+  writeFileSync8(out, `${JSON.stringify(bundle, null, 2)}
+`);
+  console.log(`wrote ${out} (${describe(bundle).services.length} mock services)`);
+  for (const gap of gaps) console.log(`  note: ${gap}`);
+  return 0;
+}
+
+// src/outline.ts
+var import_yaml20 = __toESM(require_dist(), 1);
+init_features();
+import { existsSync as existsSync2, mkdirSync as mkdirSync5, readFileSync as readFileSync20, writeFileSync as writeFileSync9 } from "fs";
+import path18 from "path";
 init_util();
 var METHODS2 = ["get", "put", "post", "delete", "patch", "head", "options"];
 var STEP = /^(Given|When|Then|And|But|\*)\s+/;
-var relative = (serviceDir, file) => path17.relative(serviceDir, file).split(path17.sep).join("/");
+var relative = (serviceDir, file) => path18.relative(serviceDir, file).split(path18.sep).join("/");
 function allScenarios(serviceDir) {
   const out = [];
   for (const file of artifactFiles(serviceDir, "feature")) {
-    for (const [name, s] of scenarios(readFileSync19(file, "utf-8"))) {
+    for (const [name, s] of scenarios(readFileSync20(file, "utf-8"))) {
       if (name === "Background") continue;
       out.push({
         scenario: {
@@ -24966,12 +25432,12 @@ var securedBy = (doc, op) => {
   return security.length > 0 && security.every((requirement) => Object.keys(requirement).length > 0);
 };
 function outline(serviceDir) {
-  const manifest = (0, import_yaml19.parse)(readFileSync19(path17.join(serviceDir, "service.yaml"), "utf-8")) ?? {};
+  const manifest = (0, import_yaml20.parse)(readFileSync20(path18.join(serviceDir, "service.yaml"), "utf-8")) ?? {};
   const tagged = allScenarios(serviceDir);
   const answering = (id) => tagged.filter((t) => t.operations.includes(id)).map((t) => t.scenario);
   const operations = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
-    const doc = (0, import_yaml19.parse)(readFileSync19(file, "utf-8")) ?? {};
+    const doc = (0, import_yaml20.parse)(readFileSync20(file, "utf-8")) ?? {};
     for (const [route, rawItem] of Object.entries(doc.paths ?? {})) {
       const item = inline(doc, rawItem);
       for (const method of METHODS2.filter((m) => item?.[m])) {
@@ -24991,7 +25457,7 @@ function outline(serviceDir) {
     }
   }
   for (const file of artifactFiles(serviceDir, "asyncapi")) {
-    const doc = (0, import_yaml19.parse)(readFileSync19(file, "utf-8")) ?? {};
+    const doc = (0, import_yaml20.parse)(readFileSync20(file, "utf-8")) ?? {};
     for (const [id, op] of Object.entries(doc.operations ?? {})) {
       if (op?.action !== "send" && op?.action !== "receive") continue;
       const channel = inline(doc, op.channel ?? {});
@@ -25008,7 +25474,7 @@ function outline(serviceDir) {
   }
   const known = new Set(operations.map((o) => o.id));
   return {
-    service: String(manifest.name ?? path17.basename(serviceDir)),
+    service: String(manifest.name ?? path18.basename(serviceDir)),
     version: manifest.version === void 0 ? null : String(manifest.version),
     operations,
     untagged: tagged.filter((t) => !t.operations.some((id) => known.has(id))).map((t) => t.scenario)
@@ -25055,7 +25521,7 @@ function httpFile(serviceDir) {
   const requests = [];
   const sources = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
-    const doc = (0, import_yaml19.parse)(readFileSync19(file, "utf-8")) ?? {};
+    const doc = (0, import_yaml20.parse)(readFileSync20(file, "utf-8")) ?? {};
     sources.push(relative(serviceDir, file));
     for (const [route, rawItem] of Object.entries(doc.paths ?? {})) {
       const item = inline(doc, rawItem);
@@ -25121,7 +25587,7 @@ function runOutline(what, serviceDir, opts) {
   }
   if (opts.check) {
     if (!opts.out) throw new Exit("sysspec outline: --check compares with a file - name it with --out");
-    if (!existsSync2(opts.out) || readFileSync19(opts.out, "utf-8") !== text5) {
+    if (!existsSync2(opts.out) || readFileSync20(opts.out, "utf-8") !== text5) {
       console.error(
         `outline ${what}: ${opts.out} is not what the specs produce - run 'sysspec outline ${what} --out ${opts.out}' and commit it`
       );
@@ -25134,8 +25600,8 @@ function runOutline(what, serviceDir, opts) {
     process.stdout.write(text5);
     return 0;
   }
-  mkdirSync4(path17.dirname(path17.resolve(opts.out)), { recursive: true });
-  writeFileSync8(opts.out, text5);
+  mkdirSync5(path18.dirname(path18.resolve(opts.out)), { recursive: true });
+  writeFileSync9(opts.out, text5);
   console.log(`outline ${what}: wrote ${opts.out}, ${summary}`);
   return 0;
 }
@@ -25143,8 +25609,8 @@ function runOutline(what, serviceDir, opts) {
 // src/scaffold.ts
 init_pins();
 init_util();
-import { chmodSync as chmodSync2, mkdirSync as mkdirSync5, readdirSync as readdirSync10, readFileSync as readFileSync20, statSync as statSync4, writeFileSync as writeFileSync9 } from "fs";
-import path18 from "path";
+import { chmodSync as chmodSync2, mkdirSync as mkdirSync6, readdirSync as readdirSync11, readFileSync as readFileSync21, statSync as statSync4, writeFileSync as writeFileSync10 } from "fs";
+import path19 from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var RENAMES = {
   gitignore: ".gitignore",
@@ -25170,29 +25636,29 @@ var SKIP = /* @__PURE__ */ new Set([
   "docs-site/public/specs"
 ]);
 function templatesRoot() {
-  return path18.join(path18.dirname(fileURLToPath3(import.meta.url)), "..", "templates", "init");
+  return path19.join(path19.dirname(fileURLToPath3(import.meta.url)), "..", "templates", "init");
 }
 function ownVersion() {
-  const pkg = path18.join(path18.dirname(fileURLToPath3(import.meta.url)), "..", "package.json");
-  return JSON.parse(readFileSync20(pkg, "utf-8")).version;
+  const pkg = path19.join(path19.dirname(fileURLToPath3(import.meta.url)), "..", "package.json");
+  return JSON.parse(readFileSync21(pkg, "utf-8")).version;
 }
 function copy(node, target, subs, rel = "") {
   const written = [];
-  for (const child of readdirSync10(node, { withFileTypes: true })) {
+  for (const child of readdirSync11(node, { withFileTypes: true })) {
     const childRel = rel ? `${rel}/${child.name}` : child.name;
     if (SKIP.has(childRel)) continue;
-    const out = path18.join(target, RENAMES[child.name] ?? child.name);
-    const source = path18.join(node, child.name);
+    const out = path19.join(target, RENAMES[child.name] ?? child.name);
+    const source = path19.join(node, child.name);
     if (child.isDirectory()) {
-      mkdirSync5(out, { recursive: true });
+      mkdirSync6(out, { recursive: true });
       written.push(...copy(source, out, subs, childRel));
     } else {
-      let text5 = readFileSync20(source, "utf-8");
+      let text5 = readFileSync21(source, "utf-8");
       for (const [key, value] of Object.entries(subs)) {
         text5 = text5.replaceAll(key, value);
       }
-      mkdirSync5(path18.dirname(out), { recursive: true });
-      writeFileSync9(out, text5);
+      mkdirSync6(path19.dirname(out), { recursive: true });
+      writeFileSync10(out, text5);
       chmodSync2(out, statSync4(source).mode & 511);
       written.push(out);
     }
@@ -25206,14 +25672,14 @@ function runInit(targetDir, org, sysspecRepo, system = null, domain = null) {
   const target = targetDir;
   let existing = [];
   try {
-    existing = readdirSync10(target);
+    existing = readdirSync11(target);
   } catch {
     existing = [];
   }
   if (existing.length) {
     throw new Exit(`${target} exists and is not empty`);
   }
-  mkdirSync5(target, { recursive: true });
+  mkdirSync6(target, { recursive: true });
   const version = ownVersion();
   const systemTitle = (system ?? systemTitleFrom(org)).trim();
   const systemDomain = (domain ?? "Examples").trim();
@@ -25235,7 +25701,7 @@ function runInit(targetDir, org, sysspecRepo, system = null, domain = null) {
   };
   const written = copy(templatesRoot(), target, subs);
   for (const p of written.sort()) {
-    console.log(`  ${path18.relative(target, p)}`);
+    console.log(`  ${path19.relative(target, p)}`);
   }
   console.log(
     `
@@ -25256,10 +25722,10 @@ Next steps:
 // src/site-check.ts
 init_pins();
 init_util();
-import { existsSync as existsSync3, readFileSync as readFileSync21, readdirSync as readdirSync11, realpathSync, statSync as statSync5 } from "fs";
+import { existsSync as existsSync3, readFileSync as readFileSync22, readdirSync as readdirSync12, realpathSync, statSync as statSync5 } from "fs";
 import http2 from "http";
 import { createRequire } from "module";
-import path19 from "path";
+import path20 from "path";
 var WIDTHS = [390, 768, 1440];
 var THEMES = ["light", "dark"];
 var CHILD = "SYSSPEC_SITE_CHECK_CHILD";
@@ -25287,16 +25753,16 @@ function normalBase(base) {
   return trimmed ? `/${trimmed}/` : "/";
 }
 function walk(dir, out = []) {
-  for (const name of readdirSync11(dir).sort()) {
-    const full = path19.join(dir, name);
+  for (const name of readdirSync12(dir).sort()) {
+    const full = path20.join(dir, name);
     if (statSync5(full).isDirectory()) walk(full, out);
     else out.push(full);
   }
   return out;
 }
 function sitePages(dir, base = "/") {
-  return walk(dir).filter((f) => f.endsWith(".html") && path19.basename(f) !== "404.html").map((f) => {
-    const rel = path19.relative(dir, f).split(path19.sep).join("/");
+  return walk(dir).filter((f) => f.endsWith(".html") && path20.basename(f) !== "404.html").map((f) => {
+    const rel = path20.relative(dir, f).split(path20.sep).join("/");
     return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
   });
 }
@@ -25312,9 +25778,9 @@ function resolveFile(dir, base, urlPath) {
     p = base;
   }
   const rel = p.slice(base.length);
-  const full = path19.join(dir, rel);
+  const full = path20.join(dir, rel);
   if (!full.startsWith(dir)) return null;
-  const candidates = rel === "" || rel.endsWith("/") ? [path19.join(full, "index.html")] : [full, path19.join(full, "index.html")];
+  const candidates = rel === "" || rel.endsWith("/") ? [path20.join(full, "index.html")] : [full, path20.join(full, "index.html")];
   for (const c of candidates) {
     if (existsSync3(c) && statSync5(c).isFile()) return c;
   }
@@ -25325,12 +25791,12 @@ function brokenLinks(dir, base = "/") {
   const problems = [];
   const ids = /* @__PURE__ */ new Map();
   const idsFor = (file) => {
-    if (!ids.has(file)) ids.set(file, idsOf(readFileSync21(file, "utf-8")));
+    if (!ids.has(file)) ids.set(file, idsOf(readFileSync22(file, "utf-8")));
     return ids.get(file);
   };
   for (const page of sitePages(dir, base)) {
     const file = resolveFile(dir, base, page);
-    const html = readFileSync21(file, "utf-8");
+    const html = readFileSync22(file, "utf-8");
     const seen = /* @__PURE__ */ new Set();
     for (const m of html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']*)["']/g)) {
       const href = m[1].replace(/&amp;/g, "&");
@@ -25351,16 +25817,16 @@ function brokenLinks(dir, base = "/") {
   }
   return problems;
 }
-function serve2(dir, base) {
+function serve3(dir, base) {
   const server = http2.createServer((req, res) => {
     const file = resolveFile(dir, base, new URL(req.url ?? "/", "http://site").pathname);
     if (!file) {
       res.writeHead(404, { "content-type": "text/plain" }).end("not found");
       return;
     }
-    const body = readFileSync21(file);
+    const body = readFileSync22(file);
     res.writeHead(200, {
-      "content-type": MIME[path19.extname(file)] ?? "application/octet-stream",
+      "content-type": MIME[path20.extname(file)] ?? "application/octet-stream",
       // Stated, so a page's weight can be added up from what it fetched.
       "content-length": body.length
     });
@@ -25369,9 +25835,9 @@ function serve2(dir, base) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 function moduleRoots() {
-  const roots = [path19.join(process.cwd(), "noop.js")];
-  for (const dir of (process.env.PATH ?? "").split(path19.delimiter)) {
-    const bin = path19.join(dir, "playwright");
+  const roots = [path20.join(process.cwd(), "noop.js")];
+  for (const dir of (process.env.PATH ?? "").split(path20.delimiter)) {
+    const bin = path20.join(dir, "playwright");
     if (existsSync3(bin)) roots.push(realpathSync(bin));
   }
   return roots;
@@ -25389,7 +25855,7 @@ function loadTools() {
   const pw = resolveModule("playwright");
   const axe = resolveModule("axe-core/axe.min.js");
   if (!pw || !axe) return null;
-  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync21(axe, "utf-8") };
+  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync22(axe, "utf-8") };
 }
 var DEFAULT_BUDGET_KB = 1500;
 function siteCheckJobs() {
@@ -25511,7 +25977,7 @@ ${String(e).split("\n")[0]}`
 }
 async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB) {
   const weights = /* @__PURE__ */ new Map();
-  const dir = path19.resolve(dirArg);
+  const dir = path20.resolve(dirArg);
   if (!existsSync3(dir) || !statSync5(dir).isDirectory()) {
     throw new Exit(`site check: ${dirArg} is not a built site - build it first`);
   }
@@ -25533,7 +25999,7 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
       );
       return again.status;
     }
-    const server = await serve2(dir, base);
+    const server = await serve3(dir, base);
     try {
       const origin = `http://127.0.0.1:${server.address().port}`;
       problems.push(...await browserProblems(tools, origin, pages, budgetKb, weights));
@@ -25556,26 +26022,26 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
 }
 
 // src/template-check.ts
-var import_yaml20 = __toESM(require_dist(), 1);
+var import_yaml21 = __toESM(require_dist(), 1);
 init_util();
-import { existsSync as existsSync4, readFileSync as readFileSync22 } from "fs";
-import path20 from "path";
+import { existsSync as existsSync4, readFileSync as readFileSync23 } from "fs";
+import path21 from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 function protocolFile() {
-  return path20.join(path20.dirname(fileURLToPath4(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
+  return path21.join(path21.dirname(fileURLToPath4(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
 }
-var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync22(file, "utf-8"));
+var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync23(file, "utf-8"));
 function templateProblems(opts) {
   const protocol = opts.protocol ?? readProtocol();
   const problems = [];
-  const at = (rel) => path20.join(opts.dir, rel);
+  const at = (rel) => path21.join(opts.dir, rel);
   for (const [rel, why] of Object.entries(protocol.layout)) {
     if (!existsSync4(at(rel))) problems.push(`${rel} is missing - ${why}`);
   }
   if (existsSync4(at("Taskfile.yml"))) {
     let tasks = {};
     try {
-      tasks = (0, import_yaml20.parse)(readFileSync22(at("Taskfile.yml"), "utf-8"))?.tasks ?? {};
+      tasks = (0, import_yaml21.parse)(readFileSync23(at("Taskfile.yml"), "utf-8"))?.tasks ?? {};
     } catch (e) {
       problems.push(`Taskfile.yml does not parse: ${e.message.split("\n")[0]}`);
     }
@@ -25587,7 +26053,7 @@ function templateProblems(opts) {
   const componentsFile = at(protocol.components.file);
   if (existsSync4(componentsFile)) {
     try {
-      const components = JSON.parse(readFileSync22(componentsFile, "utf-8")).components;
+      const components = JSON.parse(readFileSync23(componentsFile, "utf-8")).components;
       if (!components || typeof components !== "object" || Array.isArray(components)) {
         problems.push(`${protocol.components.file} has no 'components' object`);
       } else {
@@ -25609,7 +26075,7 @@ function templateProblems(opts) {
   const recordFile = at(protocol.runRecord.file);
   if (existsSync4(recordFile)) {
     try {
-      const record = JSON.parse(readFileSync22(recordFile, "utf-8"));
+      const record = JSON.parse(readFileSync23(recordFile, "utf-8"));
       const pattern = new RegExp(protocol.runRecord.pattern);
       if (!Array.isArray(record)) problems.push(`${protocol.runRecord.file} is not ${protocol.runRecord.format}`);
       else {
@@ -25630,12 +26096,12 @@ function templateProblems(opts) {
     if (!existsSync4(opts.peer)) throw new Exit(`sysspec template check: no such peer directory ${opts.peer}`);
     for (const rel of protocol.shared.files) {
       const mine = at(rel);
-      const theirs = path20.join(opts.peer, rel);
+      const theirs = path21.join(opts.peer, rel);
       if (!existsSync4(mine) && !existsSync4(theirs)) continue;
       if (!existsSync4(mine) || !existsSync4(theirs)) {
         problems.push(`${rel} is stack-neutral, and only ${existsSync4(mine) ? opts.dir : opts.peer} has it`);
-      } else if (!readFileSync22(mine).equals(readFileSync22(theirs))) {
-        problems.push(`${rel} is stack-neutral, and differs from ${path20.join(opts.peer, rel)}`);
+      } else if (!readFileSync23(mine).equals(readFileSync23(theirs))) {
+        problems.push(`${rel} is stack-neutral, and differs from ${path21.join(opts.peer, rel)}`);
       }
     }
   }
@@ -25657,7 +26123,7 @@ function runTemplateCheck(opts) {
 }
 
 // src/surface.ts
-import { readFileSync as readFileSync23 } from "fs";
+import { readFileSync as readFileSync24 } from "fs";
 
 // node_modules/smol-toml/dist/date.js
 var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[T ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|[-+]\d{2}:\d{2})?$/i;
@@ -26237,7 +26703,7 @@ function peekTable(key, table, meta, type) {
   }
   return [k, t, state.c];
 }
-function parse18(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
+function parse19(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
   let ctx = { s: toml, p: 0, d: maxDepth };
   let res = {};
   let meta = {};
@@ -26308,7 +26774,7 @@ function parse18(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
 init_util();
 function versionOf(text5, versionFile, key) {
   if (text5 === null) return null;
-  let doc = versionFile.endsWith(".toml") ? parse18(text5) : JSON.parse(text5);
+  let doc = versionFile.endsWith(".toml") ? parse19(text5) : JSON.parse(text5);
   for (const part of key.split(".")) doc = doc?.[part];
   return typeof doc === "string" || typeof doc === "number" ? String(doc) : null;
 }
@@ -26324,7 +26790,7 @@ function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   }
   const baseText = blob(mb, versionFile);
   const before = versionOf(baseText, versionFile, jsonKey);
-  const now = versionOf(readFileSync23(versionFile, "utf-8"), versionFile, jsonKey);
+  const now = versionOf(readFileSync24(versionFile, "utf-8"), versionFile, jsonKey);
   if (now === null) {
     console.error(`${versionFile} has no version string at '${jsonKey}'`);
     return 1;
@@ -26359,11 +26825,11 @@ ${versionFile} version is ${now} (base ${before})${wrong ? ` - ${wrong.message}`
 }
 
 // src/team-members.ts
-var import_yaml21 = __toESM(require_dist(), 1);
+var import_yaml22 = __toESM(require_dist(), 1);
 init_teams();
 init_util();
-import { readFileSync as readFileSync24 } from "fs";
-import path21 from "path";
+import { readFileSync as readFileSync25 } from "fs";
+import path22 from "path";
 var ApiError = class extends Error {
 };
 async function githubMembers(apiUrl, token, team) {
@@ -26400,7 +26866,7 @@ async function githubMembers(apiUrl, token, team) {
   }
 }
 async function runTeamsCheck(specsDir, opts) {
-  const where = path21.join(specsDir, TEAMS_FILE);
+  const where = path22.join(specsDir, TEAMS_FILE);
   const read = readTeams(specsDir);
   if (read.names === null) {
     console.log(`no ${where} - no teams to check.`);
@@ -26412,7 +26878,7 @@ async function runTeamsCheck(specsDir, opts) {
 ${where} is not valid - fix it (sysspec lint manifest) before checking it against GitHub.`);
     return 1;
   }
-  const doc = (0, import_yaml21.parse)(readFileSync24(where, "utf-8"));
+  const doc = (0, import_yaml22.parse)(readFileSync25(where, "utf-8"));
   let teams = doc.teams;
   if (opts.team !== null) {
     teams = teams.filter((t) => t.name === opts.team);
@@ -26484,7 +26950,7 @@ commands:
   docs data|diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
-  mocks up|down|load|test|watch
+  mocks up|down|load|test|watch|serve|bundle
   contract test
   null run --results <file> -- <suite command>
   outline operations|http [--service-dir <dir>] what follows from a service's specs
@@ -26854,6 +27320,35 @@ async function main(argv = process.argv.slice(2)) {
     );
   }
   if (command === "mocks") {
+    if (sub === "serve") {
+      args.only("service", "specs-dir", "mocks-dir", "port", "host");
+      return runServe(
+        args.get("service"),
+        args.get("specs-dir", "specs"),
+        args.get("mocks-dir", "mocks"),
+        args.int("port", 8686),
+        args.get("host", "127.0.0.1")
+      );
+    }
+    if (sub === "bundle") {
+      args.only("service", "specs-dir", "mocks-dir", "out", "source");
+      return runBundle(
+        args.get("service"),
+        args.get("specs-dir", "specs"),
+        args.get("mocks-dir", "mocks"),
+        args.require("out"),
+        args.get("source")
+      );
+    }
+    if (sub === "test" && args.has("serve")) {
+      args.only("serve", "service", "specs-dir", "mocks-dir", "port");
+      return runParity(
+        args.get("service"),
+        args.get("specs-dir", "specs"),
+        args.get("mocks-dir", "mocks"),
+        args.int("port", 0)
+      );
+    }
     if (sub === "watch") {
       args.only("channel", "async-minion-url");
       return watch(

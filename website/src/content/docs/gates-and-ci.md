@@ -67,6 +67,9 @@ own Taskfile.
 | `task mocks:up` | Start the Microcks mock stack |
 | `task mocks:down` | Stop the Microcks mock stack |
 | `task mocks:load` | Load every service's contracts and examples into Microcks (scope with SERVICE=) |
+| `task mocks:serve` | Serve the mocks straight from the specs and examples, no Docker (PORT=, HOST=) |
+| `task mocks:bundle` | Bake the mocks into a bundle a Worker or other runtime can serve (OUT=) |
+| `task mocks:parity` | The served mocks must answer the example suite exactly as the Microcks stack does |
 | `task mocks:watch` | Watch a mock event channel (CHANNEL=&lt;Title>/&lt;version>/&lt;operation>) |
 | `task contract:test` | Hold a real implementation (REST_ENDPOINT/ASYNC_ENDPOINT) - or, with no overrides, the mocks - to the contracts |
 | `task mocks:test` | Smoke-test the HTTP and event mocks against the example files |

@@ -28,6 +28,9 @@ test("npm pack ships templates, lockfile and rulesets; excludes build junk", { t
     "dist/THIRD_PARTY_NOTICES.txt",
     "templates/init/docs-site/scripts/third-party-notices.mjs",
     "templates/init/docs-site/src/lib/spec-tools.NOTICES.txt",
+    // The engine a hosted mock imports; without it in the tarball an
+    // adopter's Worker has no dispatch to share with `mocks serve`.
+    "dist/mock-engine.mjs",
     "templates/docker-compose.yml",
     "templates/spectral/datacontracts.yaml",
     "templates/spectral/house.yaml",

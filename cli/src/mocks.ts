@@ -93,7 +93,7 @@ export function serviceDirs(specsDir: string, only: string | null): string[] {
   return dirs;
 }
 
-function specDocs(serviceDir: string, kind: string): [string, Dict][] {
+export function specDocs(serviceDir: string, kind: string): [string, Dict][] {
   return artifactFiles(serviceDir, kind).map((f) => [f, (parse(readFileSync(f, "utf-8")) ?? {}) as Dict]);
 }
 
