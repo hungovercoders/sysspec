@@ -7526,7 +7526,7 @@ var ArtifactMissingError = class extends Error {
 
 // src/core.ts
 var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
-var SEARCH_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest"]);
+var SEARCH_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest", "concept"]);
 var DEFAULT_MAX_BYTES = 5e4;
 function artifacts(svc) {
   return svc.manifest.artifacts ?? [];
@@ -7925,6 +7925,30 @@ async function domainIndex(source) {
   }
   return out;
 }
+async function conceptList(source) {
+  const out = [];
+  const str2 = (v) => typeof v === "string" ? v : "";
+  const list = (v) => Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [];
+  for (const [domain, doc] of await source.loadConcepts()) {
+    for (const raw of list(doc.concepts)) {
+      if (typeof raw.name !== "string") continue;
+      out.push({
+        domain,
+        name: raw.name,
+        title: str2(raw.title) || raw.name,
+        definition: summaryOf(raw.definition),
+        owner: typeof raw.owner === "string" ? raw.owner : null,
+        external: raw.external === true,
+        identified_by: typeof raw.identified_by === "string" ? raw.identified_by : null,
+        rules: list(raw.rules).filter((r) => typeof r.id === "string").map((r) => ({ id: `${domain}.${raw.name}.${r.id}`, statement: summaryOf(r.statement) })),
+        terms: list(raw.terms).filter((t) => typeof t.name === "string").map((t) => ({ name: t.name, definition: summaryOf(t.definition) })),
+        relationships: list(raw.relationships).filter((r) => typeof r.to === "string").map((r) => ({ to: r.to.includes("/") ? r.to : `${domain}/${r.to}`, as: str2(r.as) })),
+        represented_by: list(raw.represented_by)
+      });
+    }
+  }
+  return out;
+}
 var NO_DOMAINS = "This suite has no domains.yaml, so a service's domain is a bare label. list_services gives each service's domain.";
 async function listDomains(source) {
   const domains = await domainIndex(source);
@@ -7957,6 +7981,7 @@ async function getDomain(source, name) {
   );
   const team = reach(await teamIndex(source), domain.owner);
   const domainClients = pySorted([...(await clientIndex(source)).values()].filter((c) => c.domain === domain.name).map((c) => c.name));
+  const concepts = (await conceptList(source)).filter((c) => c.domain === domain.name);
   return {
     ...domain,
     ...team ? { team } : {},
@@ -7968,6 +7993,9 @@ async function getDomain(source, name) {
       ...lifecycle(s.manifest)
     })),
     ...domainClients.length ? { clients: domainClients } : {},
+    // The domain's own language, where it has a concepts file:
+    // search_specs(kind="concept") gives each in full.
+    ...concepts.length ? { concepts: concepts.map((c) => ({ name: c.name, title: c.title })) } : {},
     produces,
     consumes,
     // Who reads what this domain publishes, and whose events it reads.
@@ -8317,8 +8345,39 @@ async function searchSpecs(source, args) {
     if (line.toLowerCase().includes(needle)) points += terms.length + 1;
     return points;
   };
+  const concepts = [];
+  if (!kind || kind === "concept") {
+    const teams = await teamIndex(source);
+    const services = await source.loadServices();
+    const scored = (await conceptList(source)).map((c) => {
+      const words = new Set(
+        [c.name, c.title, ...c.terms.map((t) => t.name)].flatMap((w) => normalizeForSearch(w).split(" "))
+      );
+      const id = c.identified_by ? normalizeForSearch(c.identified_by) : "";
+      const byId = id && ` ${phrase} `.includes(` ${id} `) ? id.split(" ").length : 0;
+      return { c, points: Math.max(terms.filter((t) => words.has(t)).length, byId) };
+    }).filter((x) => x.points > 0).filter((x) => !serviceName || x.c.owner === serviceName).sort((a, b) => b.points - a.points);
+    for (const { c } of scored) {
+      const team = c.owner ? reach(teams, services.get(c.owner)?.manifest.owner) : void 0;
+      concepts.push({
+        concept: `${c.domain}/${c.name}`,
+        domain: c.domain,
+        name: c.name,
+        title: c.title,
+        definition: c.definition,
+        ...c.external ? { external: true } : { owner: c.owner },
+        ...team ? { team } : {},
+        ...c.identified_by ? { identified_by: c.identified_by } : {},
+        ...c.relationships.length ? { relationships: c.relationships } : {},
+        ...c.terms.length ? { terms: c.terms } : {},
+        ...c.rules.length ? { rules: c.rules } : {},
+        path: `concepts/${c.domain}.yaml`
+      });
+    }
+  }
   const hits = [];
   for (const svc of (await source.loadServices()).values()) {
+    if (kind === "concept") break;
     if (serviceName && svc.name !== serviceName) continue;
     const files = artifacts(svc).map((a) => ({
       kind: a.kind,
@@ -8380,6 +8439,8 @@ async function searchSpecs(source, args) {
     kind: kind ?? null,
     service: serviceName ?? null,
     terms,
+    // Only when the query names one, or concepts were asked for.
+    ...concepts.length || kind === "concept" ? { concepts } : {},
     hits: page,
     total_matches: hits.length,
     returned: page.length,
@@ -8919,6 +8980,7 @@ var BundledSpecSource = class {
   teams;
   domains;
   clients;
+  concepts = /* @__PURE__ */ new Map();
   constructor(bundle) {
     for (const svc of bundle.services) {
       const manifest = parse(svc.manifestYaml) ?? {};
@@ -8932,10 +8994,20 @@ var BundledSpecSource = class {
       const doc = parse(c.manifestYaml);
       return doc && typeof doc === "object" ? [{ name: c.dir, ...doc, journey_files: c.files ?? {} }] : [];
     });
+    for (const domain of Object.keys(bundle.conceptsYaml ?? {}).sort()) {
+      try {
+        const doc = parse(bundle.conceptsYaml[domain]);
+        if (doc && typeof doc === "object") this.concepts.set(domain, doc);
+      } catch {
+      }
+    }
     this.domains = bundle.domainsYaml ? parse(bundle.domainsYaml) ?? null : null;
   }
   async loadDomains() {
     return this.domains;
+  }
+  async loadConcepts() {
+    return this.concepts;
   }
   async loadClients() {
     return this.clients;

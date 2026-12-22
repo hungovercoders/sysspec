@@ -751,6 +751,67 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     );
   });
 
+  // -- concepts -------------------------------------------------------------
+
+  test("search_specs_answers_what_a_concept_is_ahead_of_the_hits", async () => {
+    const out: any = await searchSpecs(source, { query: "what is a Customer" });
+    expect(Object.keys(out).indexOf("concepts")).toBeLessThan(Object.keys(out).indexOf("hits"));
+    expect(out.concepts).toEqual([
+      {
+        concept: "commerce/customer",
+        domain: "commerce",
+        name: "customer",
+        title: "Customer",
+        definition:
+          "A person or organisation with an account at the shop, who places orders and is told what becomes of them.",
+        external: true,
+        identified_by: "customer_id",
+        path: "concepts/commerce.yaml",
+      },
+    ]);
+    // The line hits are what they were.
+    expect(out.hits.length).toBeGreaterThan(0);
+  });
+
+  test("search_specs_gives_a_concepts_owner_team_rules_and_terms", async () => {
+    const out: any = await searchSpecs(source, { query: "payment", kind: "concept" });
+    expect(out.hits).toEqual([]);
+    expect(out.concepts).toHaveLength(1);
+    const payment = out.concepts[0];
+    expect(payment).toMatchObject({ concept: "payments/payment", owner: "payments", identified_by: "payment_id" });
+    expect(payment.team.name).toBe("team-payments");
+    expect(payment.relationships).toEqual([{ to: "commerce/order", as: "settles" }]);
+    expect(payment.rules.map((r: any) => r.id)).toEqual([
+      "payments.payment.settles-once",
+      "payments.payment.settlement-is-terminal",
+    ]);
+    // A term of a concept finds it; so does its identifier.
+    const paid: any = await searchSpecs(source, { query: "paid", kind: "concept" });
+    expect(paid.concepts.map((c: any) => c.concept)).toEqual(["commerce/order"]);
+    expect(paid.concepts[0].terms.map((t: any) => t.name)).toEqual(["placed", "paid", "cancelled"]);
+    const byId: any = await searchSpecs(source, { query: "shipment_id", kind: "concept" });
+    expect(byId.concepts.map((c: any) => c.concept)).toEqual(["commerce/shipment"]);
+  });
+
+  test("search_specs_says_nothing_of_concepts_when_the_query_names_none", async () => {
+    const out: any = await searchSpecs(source, { query: "idempotency" });
+    expect(out).not.toHaveProperty("concepts");
+    const none: any = await searchSpecs(source, { query: "idempotency", kind: "concept" });
+    expect(none.concepts).toEqual([]);
+    expect(none.total_matches).toBe(0);
+  });
+
+  test("get_domain_lists_the_domains_concepts", async () => {
+    const commerce: any = await getDomain(source, "commerce");
+    expect(commerce.concepts).toEqual([
+      { name: "customer", title: "Customer" },
+      { name: "order", title: "Order" },
+      { name: "shipment", title: "Shipment" },
+    ]);
+    const payments: any = await getDomain(source, "payments");
+    expect(payments.concepts).toEqual([{ name: "payment", title: "Payment" }]);
+  });
+
   // -- discovery sanity ------------------------------------------------------
 
   test("lifecycle_status_shows_in_listings_and_in_impact", async () => {
@@ -849,5 +910,32 @@ describe("calls and clients across every edge", () => {
     const out: any = await listClients(new BundledSpecSource({ services: [] } as SpecsBundle));
     expect(out.present).toBe(false);
     expect(out.note).toMatch(/declares no clients/);
+  });
+});
+
+describe("a suite with no concepts answers as it did", () => {
+  let bundle: SpecsBundle;
+  beforeAll(() => {
+    execFileSync(process.execPath, [path.join(here, "..", "scripts", "bundle-specs.mjs")], {
+      env: { ...process.env, SPECS_DIR: specsDir },
+    });
+    bundle = JSON.parse(
+      readFileSync(path.join(here, "..", "src", "generated", "specs-bundle.json"), "utf-8"),
+    ) as SpecsBundle;
+  });
+
+  test("search_specs and get_domain carry no concepts key, and the hits are the same", async () => {
+    const withConcepts = new BundledSpecSource(bundle);
+    const { conceptsYaml: _dropped, ...rest } = bundle;
+    const without = new BundledSpecSource(rest);
+    const before: any = await searchSpecs(without, { query: "customer" });
+    const after: any = await searchSpecs(withConcepts, { query: "customer" });
+    expect(before).not.toHaveProperty("concepts");
+    expect(after.concepts).toHaveLength(1);
+    const { concepts: _c, ...afterRest } = after;
+    expect(afterRest).toEqual(before);
+    expect(await getDomain(without, "commerce")).not.toHaveProperty("concepts");
+    const none: any = await searchSpecs(without, { query: "customer", kind: "concept" });
+    expect(none).toMatchObject({ concepts: [], hits: [] });
   });
 });

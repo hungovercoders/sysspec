@@ -62,6 +62,16 @@ try {
   // No domains file: a service's domain is then a label, and the tools say so.
 }
 
+// A domain's concepts file, by domain; none is no key at all.
+const conceptsYaml = {};
+try {
+  for (const f of (await fs.readdir(path.join(specsDir, "concepts"))).filter((f) => /\.ya?ml$/.test(f)).sort()) {
+    conceptsYaml[f.replace(/\.ya?ml$/, "")] = await fs.readFile(path.join(specsDir, "concepts", f), "utf-8");
+  }
+} catch {
+  // No concepts.
+}
+
 // Clients: directories holding a client.yaml and no contracts of their own.
 const clients = [];
 for (const entry of (await fs.readdir(specsDir, { withFileTypes: true })).filter((e) => e.isDirectory()).sort((a, b) => (a.name < b.name ? -1 : 1))) {
@@ -88,7 +98,14 @@ for (const entry of (await fs.readdir(specsDir, { withFileTypes: true })).filter
 await fs.mkdir(path.dirname(outFile), { recursive: true });
 const tmpFile = `${outFile}.${process.pid}.tmp`;
 try {
-  await fs.writeFile(tmpFile, JSON.stringify({ services, systemYaml, teamsYaml, domainsYaml, clients }));
+  await fs.writeFile(tmpFile, JSON.stringify({
+      services,
+      systemYaml,
+      teamsYaml,
+      domainsYaml,
+      ...(Object.keys(conceptsYaml).length ? { conceptsYaml } : {}),
+      clients,
+    }));
   // Windows refuses to replace a file another process has open (EPERM /
   // EBUSY) - a parallel reader, briefly. Retry before giving up.
   for (let attempt = 1; ; attempt++) {

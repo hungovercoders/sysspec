@@ -19891,6 +19891,312 @@ var init_slo = __esm({
   }
 });
 
+// src/concepts.ts
+import { readFileSync as readFileSync12, readdirSync as readdirSync6 } from "fs";
+import path10 from "path";
+function conceptFiles(specsDir) {
+  const dir = path10.join(specsDir, CONCEPTS_DIR);
+  const files = /* @__PURE__ */ new Map();
+  if (!isDir(dir)) return files;
+  for (const entry of readdirSync6(dir).sort()) {
+    if (/\.ya?ml$/.test(entry)) files.set(entry.replace(/\.ya?ml$/, ""), path10.join(dir, entry));
+  }
+  return files;
+}
+function hasProperty(doc, name) {
+  const seen = /* @__PURE__ */ new Set();
+  const walk2 = (node) => {
+    if (typeof node !== "object" || node === null || seen.has(node)) return false;
+    seen.add(node);
+    if (Array.isArray(node)) return node.some(walk2);
+    const o = node;
+    const props = o.properties;
+    if (isObject2(props) && Object.prototype.hasOwnProperty.call(props, name)) return true;
+    if (Array.isArray(props) && props.some((p) => p?.name === name)) return true;
+    if (Array.isArray(o.parameters) && o.parameters.some((p) => p?.name === name)) return true;
+    return Object.values(o).some(walk2);
+  };
+  return walk2(doc);
+}
+function resolvePointer(doc, pointer) {
+  if (pointer === "" || pointer === "/") return doc;
+  if (!pointer.startsWith("/")) return void 0;
+  let node = doc;
+  for (const raw of pointer.slice(1).split("/")) {
+    const key = raw.replace(/~1/g, "/").replace(/~0/g, "~");
+    if (Array.isArray(node)) {
+      if (!/^\d+$/.test(key)) return void 0;
+      node = node[Number(key)];
+    } else if (isObject2(node) && Object.prototype.hasOwnProperty.call(node, key)) {
+      node = node[key];
+    } else {
+      return void 0;
+    }
+    if (node === void 0) return void 0;
+  }
+  return node;
+}
+function tableProblem(doc, ref) {
+  const [table, column, ...rest] = ref.split(".");
+  if (rest.length) return `'${ref}' is not a table or table.column`;
+  const tables = Array.isArray(doc.schema) ? doc.schema : [];
+  const found = tables.find((t) => t?.name === table);
+  if (!found) return `table '${table}' does not exist`;
+  if (column === void 0) return null;
+  const columns = Array.isArray(found.properties) ? found.properties : [];
+  return columns.some((c) => c?.name === column) ? null : `column '${table}.${column}' does not exist`;
+}
+function readConcepts(specsDir, domains, services, features2 = []) {
+  const files = conceptFiles(specsDir);
+  const tagged = /* @__PURE__ */ new Map();
+  for (const file of features2) {
+    let body = "";
+    try {
+      body = readFileSync12(file, "utf-8");
+    } catch {
+      continue;
+    }
+    for (const id of new Set(ruleTags(body))) tagged.set(id, [...tagged.get(id) ?? [], file]);
+  }
+  if (files.size === 0) return [];
+  const rules = /* @__PURE__ */ new Set();
+  const rel = (file) => path10.relative(specsDir, file).split(path10.sep).join("/");
+  if (domains === null) {
+    return [
+      `${CONCEPTS_DIR}/: a concepts file is named after a domain, and the suite declares none - add ${DOMAINS_FILE}`
+    ];
+  }
+  const problems = [];
+  const byName = new Map(services.map((s) => [s.name, s]));
+  const docs = /* @__PURE__ */ new Map();
+  const contract2 = (service, artifact) => {
+    const file = path10.join(service.dir, artifact);
+    if (!docs.has(file)) {
+      let doc = null;
+      try {
+        if (isFile(file)) doc = (0, import_yaml12.parse)(readFileSync12(file, "utf-8"));
+      } catch {
+        doc = null;
+      }
+      docs.set(file, doc);
+    }
+    return docs.get(file);
+  };
+  const parsed = /* @__PURE__ */ new Map();
+  const declared = /* @__PURE__ */ new Map();
+  for (const [domain, file] of files) {
+    const where = rel(file);
+    if (!domains.has(domain)) {
+      const known = [...domains].sort().join(", ");
+      problems.push(
+        `${where}: '${domain}' is not a domain declared in ${DOMAINS_FILE}${known ? ` (${known})` : ""} - a concepts file is named after its domain`
+      );
+    }
+    let doc;
+    try {
+      doc = (0, import_yaml12.parse)(readFileSync12(file, "utf-8")) ?? {};
+    } catch (err) {
+      problems.push(`${where}: not readable as YAML (${err.message.split("\n")[0]})`);
+      continue;
+    }
+    if (doc.kind !== "Concepts") problems.push(`${where}: kind must be 'Concepts', got ${pyRepr(doc.kind ?? null)}`);
+    if (doc.apiVersion !== "sysspec/v1") {
+      problems.push(`${where}: apiVersion must be 'sysspec/v1', got ${pyRepr(doc.apiVersion ?? null)}`);
+    }
+    if (!Array.isArray(doc.concepts) || doc.concepts.length === 0) {
+      problems.push(`${where}: concepts must be a non-empty list`);
+      continue;
+    }
+    const names = /* @__PURE__ */ new Set();
+    const concepts = [];
+    doc.concepts.forEach((concept, i) => {
+      const name = concept?.name;
+      if (typeof name !== "string" || !NAME_RE5.test(name)) {
+        problems.push(`${where}: concepts[${i}] needs a lower-kebab-case name, got ${pyRepr(name ?? null)}`);
+        return;
+      }
+      if (names.has(name)) problems.push(`${where}: concept '${name}' is declared more than once`);
+      names.add(name);
+      concepts.push(concept);
+    });
+    parsed.set(domain, { where, concepts });
+    declared.set(domain, names);
+  }
+  for (const [domain, { where, concepts }] of parsed) {
+    const inDomain = services.filter((s) => s.domain === domain);
+    const identifiers = /* @__PURE__ */ new Map();
+    const pointerProblems = (label, ref) => {
+      if (!isObject2(ref) || !text4(ref.service) || !text4(ref.path)) {
+        return [`${where}: ${label} represented_by needs a service and a path`];
+      }
+      const at = `${ref.service}/${ref.path}`;
+      const service = byName.get(ref.service);
+      if (!service) return [`${where}: ${label} represented_by service '${ref.service}' is not a service in the suite`];
+      if (!service.artifacts.includes(ref.path)) {
+        return [`${where}: ${label} represented_by '${at}' is not an artifact ${ref.service}'s manifest declares`];
+      }
+      const hasPointer = ref.pointer !== void 0;
+      const hasTable = ref.table !== void 0;
+      if (hasPointer === hasTable) {
+        return [`${where}: ${label} represented_by '${at}' needs a pointer or a table, one of the two`];
+      }
+      const doc = contract2(service, ref.path);
+      if (hasPointer) {
+        if (typeof ref.pointer !== "string" || !ref.pointer.startsWith("/")) {
+          return [`${where}: ${label} represented_by '${at}' pointer must be a JSON pointer starting with '/'`];
+        }
+        return resolvePointer(doc, ref.pointer) === void 0 ? [`${where}: ${label} represented_by '${at}' pointer '${ref.pointer}' does not resolve`] : [];
+      }
+      if (!text4(ref.table)) return [`${where}: ${label} represented_by '${at}' table must be a table or table.column`];
+      const why = tableProblem(isObject2(doc) ? doc : {}, ref.table);
+      return why ? [`${where}: ${label} represented_by '${at}' ${why}`] : [];
+    };
+    for (const concept of concepts) {
+      const name = concept.name;
+      const label = `concept '${name}'`;
+      if (!text4(concept.title)) problems.push(`${where}: ${label} needs a title`);
+      if (!text4(concept.definition)) problems.push(`${where}: ${label} needs a definition - what it is`);
+      const external = concept.external;
+      if (external !== void 0 && typeof external !== "boolean") {
+        problems.push(`${where}: ${label} external must be true or false, got ${pyRepr(external)}`);
+      }
+      const hasOwner = concept.owner !== void 0;
+      if (hasOwner && external === true) {
+        problems.push(`${where}: ${label} has an owner and is external - it is one or the other`);
+      } else if (!hasOwner && external !== true) {
+        problems.push(
+          `${where}: ${label} needs an owner - the service that is its source of truth - or 'external: true'`
+        );
+      } else if (hasOwner) {
+        const owner = text4(concept.owner) ? byName.get(concept.owner) : void 0;
+        if (!owner) {
+          problems.push(`${where}: ${label} owner ${pyRepr(concept.owner)} is not a service in the suite`);
+        } else if (owner.domain !== domain) {
+          problems.push(
+            `${where}: ${label} owner '${owner.name}' is not a service in the domain '${domain}'`
+          );
+        }
+      }
+      if (concept.identified_by !== void 0) {
+        const id = concept.identified_by;
+        if (!text4(id)) {
+          problems.push(`${where}: ${label} identified_by must be a property name`);
+        } else {
+          const other = identifiers.get(id);
+          if (other) {
+            problems.push(`${where}: '${id}' identifies both '${other}' and '${name}' - one concept per identifier`);
+          }
+          identifiers.set(id, name);
+          const carried2 = inDomain.some((s) => s.artifacts.some((a) => hasProperty(contract2(s, a), id)));
+          if (!carried2) {
+            problems.push(
+              `${where}: ${label} identified_by '${id}' is a property of no contract in the domain '${domain}'`
+            );
+          }
+        }
+      }
+      if (concept.represented_by !== void 0) {
+        if (!Array.isArray(concept.represented_by)) {
+          problems.push(`${where}: ${label} represented_by must be a list`);
+        } else {
+          for (const ref of concept.represented_by) problems.push(...pointerProblems(label, ref));
+        }
+      }
+      if (concept.relationships !== void 0) {
+        if (!Array.isArray(concept.relationships)) {
+          problems.push(`${where}: ${label} relationships must be a list`);
+        } else {
+          for (const r of concept.relationships) {
+            if (!isObject2(r) || !text4(r.to) || !text4(r.as)) {
+              problems.push(`${where}: ${label} a relationship needs 'to' (a concept) and 'as' (what it is to it)`);
+              continue;
+            }
+            const parts = r.to.split("/");
+            const [toDomain, toName] = parts.length === 2 ? parts : [domain, r.to];
+            if (parts.length > 2 || !declared.get(toDomain)?.has(toName)) {
+              problems.push(
+                parts.length === 1 ? `${where}: ${label} relationship to '${r.to}' is not a concept in this file - another domain's concept is named <domain>/<name>` : `${where}: ${label} relationship to '${r.to}' is not a concept ${CONCEPTS_DIR}/${toDomain}.yaml declares`
+              );
+            } else if (parts.length === 2 && toDomain === domain) {
+              problems.push(`${where}: ${label} relationship to '${r.to}' is in this domain - name it '${toName}'`);
+            }
+          }
+        }
+      }
+      if (concept.rules !== void 0) {
+        if (!Array.isArray(concept.rules)) {
+          problems.push(`${where}: ${label} rules must be a list`);
+        } else {
+          const ids = /* @__PURE__ */ new Set();
+          concept.rules.forEach((rule, i) => {
+            if (!isObject2(rule) || typeof rule.id !== "string" || !NAME_RE5.test(rule.id)) {
+              problems.push(
+                `${where}: ${label} rules[${i}] needs a lower-kebab-case id, got ${pyRepr(rule?.id ?? null)}`
+              );
+              return;
+            }
+            const full = `${domain}.${name}.${rule.id}`;
+            if (ids.has(rule.id)) problems.push(`${where}: rule '${full}' is declared more than once`);
+            ids.add(rule.id);
+            rules.add(full);
+            if (!text4(rule.statement)) {
+              problems.push(`${where}: rule '${full}' needs a statement - what must always be true`);
+            }
+            if (!tagged.has(full)) {
+              problems.push(
+                `${where}: rule '${full}' has no scenario tagged @rule:${full} - a rule is held by a scenario, and what cannot be one belongs in the definition`
+              );
+            }
+          });
+        }
+      }
+      if (concept.terms !== void 0) {
+        if (!Array.isArray(concept.terms)) {
+          problems.push(`${where}: ${label} terms must be a list`);
+        } else {
+          const terms = /* @__PURE__ */ new Set();
+          concept.terms.forEach((term, i) => {
+            if (!isObject2(term) || !text4(term.name)) {
+              problems.push(`${where}: ${label} terms[${i}] needs a name`);
+              return;
+            }
+            const termLabel = `${label} term '${term.name}'`;
+            if (terms.has(term.name)) problems.push(`${where}: ${termLabel} is declared more than once`);
+            terms.add(term.name);
+            if (!text4(term.definition)) problems.push(`${where}: ${termLabel} needs a definition`);
+            if (term.represented_by !== void 0) {
+              const refs = Array.isArray(term.represented_by) ? term.represented_by : [term.represented_by];
+              for (const ref of refs) problems.push(...pointerProblems(termLabel, ref));
+            }
+          });
+        }
+      }
+    }
+  }
+  for (const id of [...tagged.keys()].sort()) {
+    if (rules.has(id)) continue;
+    for (const file of tagged.get(id)) {
+      problems.push(
+        `${rel(file)} is tagged @rule:${id}, which no concepts file declares - a rule is named <domain>.<concept>.<rule>`
+      );
+    }
+  }
+  return problems;
+}
+var import_yaml12, CONCEPTS_DIR, NAME_RE5, text4, isObject2;
+var init_concepts = __esm({
+  "src/concepts.ts"() {
+    "use strict";
+    import_yaml12 = __toESM(require_dist(), 1);
+    init_domains();
+    init_util();
+    CONCEPTS_DIR = "concepts";
+    NAME_RE5 = /^[a-z0-9][a-z0-9-]*$/;
+    text4 = (v) => typeof v === "string" && v.trim() !== "";
+    isObject2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  }
+});
+
 // src/docs-data.ts
 var docs_data_exports = {};
 __export(docs_data_exports, {
@@ -19907,8 +20213,8 @@ __export(docs_data_exports, {
   systemEntry: () => systemEntry
 });
 import { createHash } from "crypto";
-import { cpSync, mkdirSync as mkdirSync3, readFileSync as readFileSync12, rmSync as rmSync4, writeFileSync as writeFileSync5 } from "fs";
-import path10 from "path";
+import { cpSync, mkdirSync as mkdirSync3, readFileSync as readFileSync13, rmSync as rmSync4, writeFileSync as writeFileSync5 } from "fs";
+import path11 from "path";
 function unfence(lines) {
   return lines.slice(1, -1).join("\n");
 }
@@ -19981,7 +20287,7 @@ function httpOperations(m, specs2, restExamples) {
   const ops = [];
   for (const a of m.artifacts ?? []) {
     if (a.kind !== "openapi") continue;
-    const doc = readYaml2(path10.join(specs2, m.name, a.path));
+    const doc = readYaml2(path11.join(specs2, m.name, a.path));
     for (const [path_, methods] of Object.entries(doc.paths ?? {})) {
       for (const [method, op] of Object.entries(methods ?? {})) {
         if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
@@ -20331,7 +20637,7 @@ function artifactHistories(m) {
   return new Map([...histories].map(([p, entries]) => [p, [...entries].reverse()]));
 }
 function parseYamlLines(lines) {
-  return (0, import_yaml12.parse)(lines.join("\n"));
+  return (0, import_yaml13.parse)(lines.join("\n"));
 }
 function systemEntry(manifests, raw, titles = /* @__PURE__ */ new Map()) {
   const domains = pySorted([
@@ -20374,10 +20680,10 @@ function buildData(manifests, specs2, mocks) {
         summary: a.summary ?? "",
         history: histories.get(a.path) ?? []
       };
-      const source = path10.join(specs2, name, a.path);
+      const source = path11.join(specs2, name, a.path);
       if (a.kind !== "doc" && entry.history.length && !entry.history.some((r) => r.version === a.version)) {
         try {
-          entry.unreleased = snapshot(a.kind, readFileSync12(source, "utf-8"));
+          entry.unreleased = snapshot(a.kind, readFileSync13(source, "utf-8"));
         } catch {
         }
       }
@@ -20387,16 +20693,16 @@ function buildData(manifests, specs2, mocks) {
         const er = odcsEr(odcs);
         if (er.length) entry.er_mermaid = unfence(er);
       } else if (a.kind === "openapi" || a.kind === "asyncapi") {
-        entry.text = readFileSync12(source, "utf-8");
+        entry.text = readFileSync13(source, "utf-8");
         entry.about = contractAbout(readYaml2(source));
       } else if (a.kind === "feature") {
-        entry.text = readFileSync12(source, "utf-8");
+        entry.text = readFileSync13(source, "utf-8");
         entry.feature = featureData(a, entry.text);
       } else if (a.kind === "slo") {
-        entry.text = readFileSync12(source, "utf-8");
+        entry.text = readFileSync13(source, "utf-8");
         entry.slo = sloSummary(readYaml2(source));
       } else if (a.kind === "doc") {
-        entry.text = readFileSync12(source, "utf-8");
+        entry.text = readFileSync13(source, "utf-8");
         entry.label = docLabel(source, a.summary ?? "");
       }
       artifacts.push(entry);
@@ -20484,32 +20790,39 @@ function collectMermaid(data) {
 function specsBundle(manifests, specsDir) {
   const text5 = (file) => {
     try {
-      return readFileSync12(file, "utf-8");
+      return readFileSync13(file, "utf-8");
     } catch {
       return null;
     }
   };
   const services = [...manifests].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map((m) => {
-    const root = path10.resolve(specsDir, m.name);
+    const root = path11.resolve(specsDir, m.name);
     const files = {};
     for (const a of m.artifacts ?? []) {
-      const file = path10.resolve(root, String(a.path));
-      if (!file.startsWith(root + path10.sep)) continue;
+      const file = path11.resolve(root, String(a.path));
+      if (!file.startsWith(root + path11.sep)) continue;
       const body = text5(file);
       if (body !== null) files[String(a.path)] = body;
     }
-    return { dir: m.name, manifestYaml: text5(path10.join(root, "service.yaml")) ?? "", files };
+    return { dir: m.name, manifestYaml: text5(path11.join(root, "service.yaml")) ?? "", files };
   });
+  const conceptsYaml = {};
+  for (const [domain, file] of conceptFiles(specsDir)) {
+    const body = text5(file);
+    if (body !== null) conceptsYaml[domain] = body;
+  }
   return {
     services,
-    systemYaml: text5(path10.join(specsDir, "system.yaml")),
-    teamsYaml: text5(path10.join(specsDir, "teams.yaml")),
-    domainsYaml: text5(path10.join(specsDir, "domains.yaml")),
+    systemYaml: text5(path11.join(specsDir, "system.yaml")),
+    teamsYaml: text5(path11.join(specsDir, "teams.yaml")),
+    domainsYaml: text5(path11.join(specsDir, "domains.yaml")),
+    // A domain's concepts file, by domain; a suite with none has no key.
+    ...Object.keys(conceptsYaml).length ? { conceptsYaml } : {},
     clients: clientDirs(specsDir).map((d) => ({
-      dir: path10.basename(d),
-      manifestYaml: text5(path10.join(d, CLIENT_FILE)) ?? "",
+      dir: path11.basename(d),
+      manifestYaml: text5(path11.join(d, CLIENT_FILE)) ?? "",
       files: Object.fromEntries(
-        (journeyList(readYaml2(path10.join(d, CLIENT_FILE)).journeys) ?? []).map((j) => [j.path, text5(path10.join(d, j.path))]).filter((e) => e[1] != null)
+        (journeyList(readYaml2(path11.join(d, CLIENT_FILE)).journeys) ?? []).map((j) => [j.path, text5(path11.join(d, j.path))]).filter((e) => e[1] != null)
       )
     }))
   };
@@ -20520,27 +20833,27 @@ function runData(specsDir, siteDir, mocksDir = "mocks") {
     throw new Exit(`no service manifests found under ${specsDir}/*/service.yaml`);
   }
   const data = buildData(manifests, specsDir, mocksDir);
-  const dataFile = path10.join(siteDir, "src", "data", "specs.json");
-  mkdirSync3(path10.dirname(dataFile), { recursive: true });
+  const dataFile = path11.join(siteDir, "src", "data", "specs.json");
+  mkdirSync3(path11.dirname(dataFile), { recursive: true });
   writeFileSync5(dataFile, pyJson(data) + "\n");
-  const publicDir = path10.join(siteDir, "public", "specs");
+  const publicDir = path11.join(siteDir, "public", "specs");
   rmSync4(publicDir, { recursive: true, force: true });
   for (const m of manifests) {
     for (const a of m.artifacts ?? []) {
-      const source = path10.join(specsDir, m.name, a.path);
-      const target = path10.join(publicDir, m.name, a.path);
-      mkdirSync3(path10.dirname(target), { recursive: true });
+      const source = path11.join(specsDir, m.name, a.path);
+      const target = path11.join(publicDir, m.name, a.path);
+      mkdirSync3(path11.dirname(target), { recursive: true });
       cpSync(source, target, { preserveTimestamps: true });
     }
   }
   writeFileSync5(
-    path10.join(path10.dirname(dataFile), "specs-bundle.json"),
+    path11.join(path11.dirname(dataFile), "specs-bundle.json"),
     JSON.stringify(specsBundle(manifests, specsDir)) + "\n"
   );
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;
 }
-var import_yaml12, stem, securityNames;
+var import_yaml13, stem, securityNames;
 var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
@@ -20549,11 +20862,12 @@ var init_docs_data = __esm({
     init_release_diff();
     init_slo();
     init_clients();
+    init_concepts();
     init_domains();
     init_teams();
     init_util();
-    import_yaml12 = __toESM(require_dist(), 1);
-    stem = (p) => path10.basename(p).replace(/\.[^.]*$/, "");
+    import_yaml13 = __toESM(require_dist(), 1);
+    stem = (p) => path11.basename(p).replace(/\.[^.]*$/, "");
     securityNames = (requirements) => Array.isArray(requirements) ? [...new Set(requirements.flatMap((r) => Object.keys(r ?? {})))] : [];
   }
 });
@@ -20563,22 +20877,22 @@ import {
   accessSync,
   constants as constants2,
   mkdtempSync as mkdtempSync3,
-  readdirSync as readdirSync6,
-  readFileSync as readFileSync13,
+  readdirSync as readdirSync7,
+  readFileSync as readFileSync14,
   rmSync as rmSync5,
   statSync as statSync2,
   writeFileSync as writeFileSync6
 } from "fs";
 import { tmpdir as tmpdir3 } from "os";
-import path11 from "path";
+import path12 from "path";
 function readYaml2(file) {
-  return (0, import_yaml13.parse)(readFileSync13(file, "utf-8")) ?? {};
+  return (0, import_yaml14.parse)(readFileSync14(file, "utf-8")) ?? {};
 }
 function which(cmd) {
   const exts = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE").split(";") : [""];
-  for (const dir of (process.env.PATH ?? "").split(path11.delimiter).filter(Boolean)) {
+  for (const dir of (process.env.PATH ?? "").split(path12.delimiter).filter(Boolean)) {
     for (const ext of exts) {
-      const candidate = path11.join(dir, cmd + ext);
+      const candidate = path12.join(dir, cmd + ext);
       try {
         accessSync(candidate, constants2.X_OK);
         if (statSync2(candidate).isFile()) return candidate;
@@ -20590,10 +20904,10 @@ function which(cmd) {
 }
 function loadManifests(specs2) {
   if (!isDir(specs2)) return [];
-  return readdirSync6(specs2).sort().map((d) => path11.join(specs2, d, "service.yaml")).filter(isFile).map(readYaml2);
+  return readdirSync7(specs2).sort().map((d) => path12.join(specs2, d, "service.yaml")).filter(isFile).map(readYaml2);
 }
 function loadSystem(specs2) {
-  const file = path11.join(specs2, "system.yaml");
+  const file = path12.join(specs2, "system.yaml");
   return isFile(file) ? readYaml2(file) : null;
 }
 function nodeId(name) {
@@ -20604,7 +20918,7 @@ function channelIndex(manifests, specs2) {
   for (const m of manifests) {
     for (const a of m.artifacts ?? []) {
       if (a.kind !== "asyncapi") continue;
-      const doc = readYaml2(path11.join(specs2, m.name, a.path));
+      const doc = readYaml2(path12.join(specs2, m.name, a.path));
       const channels = doc.channels ?? {};
       const messages = doc.components?.messages ?? {};
       for (const [opKey, op] of Object.entries(doc.operations ?? {})) {
@@ -20647,7 +20961,7 @@ function surfaceIndex(manifests, specs2) {
     const ops = [];
     const data = [];
     for (const a of m.artifacts ?? []) {
-      const file = path11.join(specs2, m.name, a.path);
+      const file = path12.join(specs2, m.name, a.path);
       if (a.kind === "openapi") {
         const doc = readYaml2(file);
         for (const [path_, methods] of Object.entries(doc.paths ?? {})) {
@@ -20660,7 +20974,7 @@ function surfaceIndex(manifests, specs2) {
         }
       } else if (a.kind === "data-contract") {
         const odcs = readYaml2(file);
-        const stem2 = path11.basename(a.path).replace(/\.[^.]*$/, "");
+        const stem2 = path12.basename(a.path).replace(/\.[^.]*$/, "");
         data.push([stem2, odcs.name ?? stem2]);
       }
     }
@@ -20669,7 +20983,7 @@ function surfaceIndex(manifests, specs2) {
   return out;
 }
 function loadExamples(mocksDir, service) {
-  const file = path11.join(mocksDir, `${service}.events.examples.yaml`);
+  const file = path12.join(mocksDir, `${service}.events.examples.yaml`);
   const examples2 = /* @__PURE__ */ new Map();
   if (!isFile(file)) return examples2;
   const doc = readYaml2(file);
@@ -20687,7 +21001,7 @@ function loadExamples(mocksDir, service) {
   return examples2;
 }
 function loadRestExamples(mocksDir, service) {
-  const file = path11.join(mocksDir, `${service}.rest.examples.yaml`);
+  const file = path12.join(mocksDir, `${service}.rest.examples.yaml`);
   const examples2 = /* @__PURE__ */ new Map();
   if (!isFile(file)) return examples2;
   const doc = readYaml2(file);
@@ -20880,38 +21194,38 @@ function parseFeature(text5) {
   return [title, description, background, scenarios2];
 }
 function docLabel(src, summary) {
-  for (const line of splitLines(readFileSync13(src, "utf-8"))) {
+  for (const line of splitLines(readFileSync14(src, "utf-8"))) {
     const match = line.match(/^#\s+(.+)/);
     if (match) return match[1].trim();
   }
-  return summary ? clean(summary).replace(/\.+$/, "") : path11.basename(src).replace(/\.[^.]*$/, "");
+  return summary ? clean(summary).replace(/\.+$/, "") : path12.basename(src).replace(/\.[^.]*$/, "");
 }
 function rglobMd(dir) {
   const out = [];
   if (!isDir(dir)) return out;
-  for (const entry of readdirSync6(dir, { withFileTypes: true })) {
-    const p = path11.join(dir, entry.name);
+  for (const entry of readdirSync7(dir, { withFileTypes: true })) {
+    const p = path12.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...rglobMd(p));
     else if (entry.name.endsWith(".md")) out.push(p);
   }
   return out.sort();
 }
 function mermaidBlocks(specs2, docs) {
-  const specsSub = path11.join(docs, "specs") + path11.sep;
+  const specsSub = path12.join(docs, "specs") + path12.sep;
   const pages = rglobMd(docs).filter((p) => !p.startsWith(specsSub));
   const sources = [];
   if (isDir(specs2)) {
-    for (const d of readdirSync6(specs2).sort()) {
-      const docsDir = path11.join(specs2, d, "docs");
+    for (const d of readdirSync7(specs2).sort()) {
+      const docsDir = path12.join(specs2, d, "docs");
       if (!isDir(docsDir)) continue;
-      for (const f of readdirSync6(docsDir).sort()) {
-        if (f.endsWith(".md")) sources.push(path11.join(docsDir, f));
+      for (const f of readdirSync7(docsDir).sort()) {
+        if (f.endsWith(".md")) sources.push(path12.join(docsDir, f));
       }
     }
   }
   const blocks = [];
   for (const f of [...pages, ...sources]) {
-    const text5 = readFileSync13(f, "utf-8");
+    const text5 = readFileSync14(f, "utf-8");
     for (const match of text5.matchAll(MERMAID_FENCE)) {
       const line = text5.slice(0, match.index).split("\n").length;
       blocks.push([f, line, match[1]]);
@@ -20937,10 +21251,10 @@ function browserEnv() {
 }
 async function checkDiagrams(specsDir, docsDir, siteDir = "docs-site") {
   const blocks = mermaidBlocks(specsDir, docsDir);
-  const dataFile = path11.join(siteDir, "src", "data", "specs.json");
+  const dataFile = path12.join(siteDir, "src", "data", "specs.json");
   if (isFile(dataFile)) {
     const { collectMermaid: collectMermaid2 } = await Promise.resolve().then(() => (init_docs_data(), docs_data_exports));
-    const data = JSON.parse(readFileSync13(dataFile, "utf-8"));
+    const data = JSON.parse(readFileSync14(dataFile, "utf-8"));
     for (const [label, chart] of collectMermaid2(data)) {
       blocks.push([`${dataFile} (${label})`, 0, chart]);
     }
@@ -20951,9 +21265,9 @@ async function checkDiagrams(specsDir, docsDir, siteDir = "docs-site") {
   }
   const [config, env] = browserEnv();
   let failures = 0;
-  const tmp = mkdtempSync3(path11.join(tmpdir3(), "sysspec-mmd-"));
+  const tmp = mkdtempSync3(path12.join(tmpdir3(), "sysspec-mmd-"));
   try {
-    const configFile = path11.join(tmp, "puppeteer.json");
+    const configFile = path12.join(tmp, "puppeteer.json");
     writeFileSync6(configFile, JSON.stringify(config));
     const mmdc = (input, output) => run(
       [
@@ -20970,15 +21284,15 @@ async function checkDiagrams(specsDir, docsDir, siteDir = "docs-site") {
       ],
       { env }
     );
-    const batch = path11.join(tmp, "all.md");
+    const batch = path12.join(tmp, "all.md");
     writeFileSync6(batch, blocks.map(([, , source]) => "```mermaid\n" + source + "\n```\n").join("\n"));
-    if (mmdc(batch, path11.join(tmp, "all-out.md")).status === 0) {
+    if (mmdc(batch, path12.join(tmp, "all-out.md")).status === 0) {
       for (const [f, line] of blocks) console.log(`mermaid ok: ${f}:${line}`);
     } else {
       for (const [f, line, source] of blocks) {
-        const mmd = path11.join(tmp, "diagram.mmd");
+        const mmd = path12.join(tmp, "diagram.mmd");
         writeFileSync6(mmd, source);
-        const res = mmdc(mmd, path11.join(tmp, "diagram.svg"));
+        const res = mmdc(mmd, path12.join(tmp, "diagram.svg"));
         if (res.status !== 0) {
           failures += 1;
           const detail = (res.stderr || res.stdout).trim();
@@ -21002,11 +21316,11 @@ ${failures} of ${blocks.length} diagram(s) failed to parse.`);
 ${blocks.length} diagram(s) parsed.`);
   return 0;
 }
-var import_yaml13, STEP_RE, SCENARIO_RE, PHASES, MERMAID_FENCE;
+var import_yaml14, STEP_RE, SCENARIO_RE, PHASES, MERMAID_FENCE;
 var init_docs_gen = __esm({
   "src/docs-gen.ts"() {
     "use strict";
-    import_yaml13 = __toESM(require_dist(), 1);
+    import_yaml14 = __toESM(require_dist(), 1);
     init_pins();
     init_util();
     STEP_RE = /^(Given|When|Then|And|But|\*)\s+(.+)$/;
@@ -23594,9 +23908,9 @@ init_docs_gen();
 init_docs_data();
 
 // src/intent.ts
-var import_yaml14 = __toESM(require_dist(), 1);
-import { readdirSync as readdirSync7, readFileSync as readFileSync14 } from "fs";
-import path12 from "path";
+var import_yaml15 = __toESM(require_dist(), 1);
+import { readdirSync as readdirSync8, readFileSync as readFileSync15 } from "fs";
+import path13 from "path";
 init_util();
 var BACKTICK = /`([^`]+)`/g;
 var PROSE_SUFFIX = /\/(description|summary|title|examples)$/;
@@ -23625,7 +23939,7 @@ var OASDIFF_GATED = {
   "new-required-request-parameter": "backtick"
 };
 function emptyBase(kind, currentText) {
-  const doc = (0, import_yaml14.parse)(currentText) ?? {};
+  const doc = (0, import_yaml15.parse)(currentText) ?? {};
   const skeletons = {
     openapi: () => ({ openapi: doc.openapi ?? "3.0.3", info: doc.info ?? {}, paths: {} }),
     "data-contract": () => ({
@@ -23644,7 +23958,7 @@ function emptyBase(kind, currentText) {
       components: { messages: {} }
     })
   };
-  return (0, import_yaml14.stringify)((skeletons[kind] ?? skeletons.asyncapi)());
+  return (0, import_yaml15.stringify)((skeletons[kind] ?? skeletons.asyncapi)());
 }
 function openapiTokens(entries) {
   const tokens = /* @__PURE__ */ new Set();
@@ -23695,7 +24009,7 @@ function asyncapiTokens(changes, channels) {
   return tokens;
 }
 function asyncapiAdded(baseFile, current) {
-  const channels = ((0, import_yaml14.parse)(readFileSync14(current, "utf-8")) ?? {}).channels ?? {};
+  const channels = ((0, import_yaml15.parse)(readFileSync15(current, "utf-8")) ?? {}).channels ?? {};
   return asyncapiTokens(asyncapiChanges(baseFile, current), channels);
 }
 function odcsIndex(doc) {
@@ -23720,8 +24034,8 @@ function odcsIndex(doc) {
   return { names, enums };
 }
 function odcsAdded(baseFile, current) {
-  const base = odcsIndex((0, import_yaml14.parse)(readFileSync14(baseFile, "utf-8")) ?? {});
-  const head = odcsIndex((0, import_yaml14.parse)(readFileSync14(current, "utf-8")) ?? {});
+  const base = odcsIndex((0, import_yaml15.parse)(readFileSync15(baseFile, "utf-8")) ?? {});
+  const head = odcsIndex((0, import_yaml15.parse)(readFileSync15(current, "utf-8")) ?? {});
   const tokens = /* @__PURE__ */ new Set();
   for (const [key, name] of head.names) {
     if (!base.names.has(key)) tokens.add(name);
@@ -23758,21 +24072,21 @@ function runGate3(base, only, specsDir, allowMissingBase = false) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const service = serviceDir.split("/").pop();
     if (only && service !== only) continue;
-    const featuresDir = path12.join(serviceDir, "features");
+    const featuresDir = path13.join(serviceDir, "features");
     let featureFiles = [];
     try {
-      featureFiles = readdirSync7(featuresDir).filter((f) => f.endsWith(".feature")).sort().map((f) => path12.join(featuresDir, f));
+      featureFiles = readdirSync8(featuresDir).filter((f) => f.endsWith(".feature")).sort().map((f) => path13.join(featuresDir, f));
     } catch {
       featureFiles = [];
     }
-    const corpus = featureFiles.map((p) => readFileSync14(p, "utf-8")).join("\n");
-    for (const [rel, [kind]] of manifestVersions(readFileSync14(manifestPath, "utf-8"))) {
+    const corpus = featureFiles.map((p) => readFileSync15(p, "utf-8")).join("\n");
+    for (const [rel, [kind]] of manifestVersions(readFileSync15(manifestPath, "utf-8"))) {
       const full = `${serviceDir}/${rel}`;
       const extract = ADDED[kind];
       if (!changed.has(full) || extract === void 0) continue;
       checked += 1;
-      const baseText = blob(mb, moved.get(full) ?? full) ?? emptyBase(kind, readFileSync14(full, "utf-8"));
-      const baseFile = writeTmp(baseText, path12.extname(rel));
+      const baseText = blob(mb, moved.get(full) ?? full) ?? emptyBase(kind, readFileSync15(full, "utf-8"));
+      const baseFile = writeTmp(baseText, path13.extname(rel));
       let tokens;
       try {
         tokens = [...extract(baseFile, full)].sort();
@@ -23807,22 +24121,22 @@ ${checked} changed spec(s) checked for stated intent.`);
 
 // src/lint.ts
 var import__ = __toESM(require__2(), 1);
-var import_yaml15 = __toESM(require_dist(), 1);
+var import_yaml16 = __toESM(require_dist(), 1);
 init_clients();
-import { readFileSync as readFileSync15, rmSync as rmSync6, statSync as statSync3, writeFileSync as writeFileSync7 } from "fs";
-import path13 from "path";
+import { readFileSync as readFileSync16, rmSync as rmSync6, statSync as statSync3, writeFileSync as writeFileSync7 } from "fs";
+import path14 from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
 init_pins();
 init_util();
 var DC_RULESET_NAME = ".spectral-datacontracts.yaml";
-var TEMPLATES = path13.join(path13.dirname(fileURLToPath2(import.meta.url)), "..", "templates");
-var DC_RULESET_DEFAULT = path13.join(TEMPLATES, "spectral", "datacontracts.yaml");
-var ODCS_SCHEMA = path13.join(TEMPLATES, "odcs", "odcs-json-schema-v3.2.0.json");
+var TEMPLATES = path14.join(path14.dirname(fileURLToPath2(import.meta.url)), "..", "templates");
+var DC_RULESET_DEFAULT = path14.join(TEMPLATES, "spectral", "datacontracts.yaml");
+var ODCS_SCHEMA = path14.join(TEMPLATES, "odcs", "odcs-json-schema-v3.2.0.json");
 var RULESET_NAME = ".spectral.yaml";
 var HOUSE_RULESETS = {
-  "sysspec:house": path13.join(TEMPLATES, "spectral", "house.yaml"),
+  "sysspec:house": path14.join(TEMPLATES, "spectral", "house.yaml"),
   // The house rules and what a contract-validating router adds: opt-in.
-  "sysspec:house-strict": path13.join(TEMPLATES, "spectral", "strict.yaml"),
+  "sysspec:house-strict": path14.join(TEMPLATES, "spectral", "strict.yaml"),
   "sysspec:house-datacontracts": DC_RULESET_DEFAULT
 };
 var RESOLVED_NAME = ".spectral.sysspec-resolved.yaml";
@@ -23845,10 +24159,10 @@ function spectral(files, suiteRuleset, fallback) {
     ruleset = suiteRuleset;
     const resolved = resolveRuleset(
       // A comment may name the ruleset without extending it.
-      readFileSync15(suiteRuleset, "utf-8").replace(/^\s*#.*$/gm, "")
+      readFileSync16(suiteRuleset, "utf-8").replace(/^\s*#.*$/gm, "")
     );
     if (resolved !== null) {
-      written = path13.join(path13.dirname(suiteRuleset), RESOLVED_NAME);
+      written = path14.join(path14.dirname(suiteRuleset), RESOLVED_NAME);
       writeFileSync7(written, resolved);
       ruleset = written;
     }
@@ -23876,7 +24190,7 @@ function specs(only, specsDir) {
   return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
 }
 function features(only, specsDir) {
-  const dirs = [...serviceDirs2(specsDir, only), ...only ? [] : clientDirs(specsDir)].map((d) => path13.join(d, "features")).filter((d) => {
+  const dirs = [...serviceDirs2(specsDir, only), ...only ? [] : clientDirs(specsDir)].map((d) => path14.join(d, "features")).filter((d) => {
     try {
       return statSync3(d).isDirectory();
     } catch {
@@ -23904,7 +24218,7 @@ function odcsSchemaProblems(doc, validate) {
   return problems;
 }
 function validateOdcs(files) {
-  const schema = JSON.parse(readFileSync15(ODCS_SCHEMA, "utf-8"));
+  const schema = JSON.parse(readFileSync16(ODCS_SCHEMA, "utf-8"));
   const ajv = new import__.default.default({
     strict: false,
     allErrors: true,
@@ -23913,10 +24227,10 @@ function validateOdcs(files) {
   const validate = ajv.compile(schema);
   let failed = 0;
   for (const dc2 of files) {
-    const problems = odcsSchemaProblems((0, import_yaml15.parse)(readFileSync15(dc2, "utf-8")), validate);
+    const problems = odcsSchemaProblems((0, import_yaml16.parse)(readFileSync16(dc2, "utf-8")), validate);
     if (problems.length === 0) continue;
     failed = 1;
-    console.error(`${dc2}: does not satisfy ${path13.basename(ODCS_SCHEMA)}`);
+    console.error(`${dc2}: does not satisfy ${path14.basename(ODCS_SCHEMA)}`);
     for (const p of problems) console.error(`  ${p}`);
   }
   return failed;
@@ -23930,7 +24244,7 @@ function datacontracts(only, specsDir) {
     console.log(`no data contracts for '${only || "*"}'`);
     return 0;
   }
-  console.log(`validating against ${path13.basename(ODCS_SCHEMA)}`);
+  console.log(`validating against ${path14.basename(ODCS_SCHEMA)}`);
   const schemaRc = validateOdcs(files);
   if (schemaRc) return schemaRc;
   for (const dc2 of files) {
@@ -23952,16 +24266,16 @@ import { readdirSync as readdirSync9, readFileSync as readFileSync18 } from "fs"
 import path16 from "path";
 
 // src/consumer-drift.ts
-var import_yaml16 = __toESM(require_dist(), 1);
-import { readFileSync as readFileSync16 } from "fs";
-import path14 from "path";
+var import_yaml17 = __toESM(require_dist(), 1);
+import { readFileSync as readFileSync17 } from "fs";
+import path15 from "path";
 init_util();
-var isObject2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isObject3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var show = (v) => JSON.stringify(v);
 var types = (schema) => schema.type === void 0 ? null : [].concat(schema.type);
 var values = (schema) => schema.const !== void 0 ? [schema.const] : Array.isArray(schema.enum) ? schema.enum : null;
 function copyDrift(producer, consumer, at = "") {
-  if (!isObject2(producer) || !isObject2(consumer)) return [];
+  if (!isObject3(producer) || !isObject3(consumer)) return [];
   const where = at || "the payload";
   const out = [];
   const want = types(consumer);
@@ -23987,8 +24301,8 @@ function copyDrift(producer, consumer, at = "") {
       if (stray.length) out.push(`${where} can be sent as ${show(stray)}, which the copy does not allow`);
     }
   }
-  const theirs = isObject2(producer.properties) ? producer.properties : {};
-  const mine = isObject2(consumer.properties) ? consumer.properties : {};
+  const theirs = isObject3(producer.properties) ? producer.properties : {};
+  const mine = isObject3(consumer.properties) ? consumer.properties : {};
   const guaranteed = new Set(Array.isArray(producer.required) ? producer.required : []);
   for (const field of Array.isArray(consumer.required) ? consumer.required : []) {
     if (!guaranteed.has(field)) {
@@ -24013,7 +24327,7 @@ function copyDrift(producer, consumer, at = "") {
       out.push(`${where} is closed in the copy (additionalProperties: false), and open in the producer's contract`);
     }
   }
-  if (isObject2(consumer.items) && isObject2(producer.items)) {
+  if (isObject3(consumer.items) && isObject3(producer.items)) {
     out.push(...copyDrift(producer.items, consumer.items, `${at}[].`));
   }
   return out.map((line) => line.replace(/^(\S*)\. /, "$1 "));
@@ -24024,7 +24338,7 @@ function carried(dirs) {
     for (const file of artifactFiles(dir, "asyncapi")) {
       let doc;
       try {
-        doc = (0, import_yaml16.parse)(readFileSync16(file, "utf-8")) ?? {};
+        doc = (0, import_yaml17.parse)(readFileSync17(file, "utf-8")) ?? {};
       } catch {
         continue;
       }
@@ -24038,8 +24352,8 @@ function carried(dirs) {
           const payload = inline(doc, ref)?.payload;
           if (message) {
             out.push({
-              service: path14.basename(dir),
-              file: path14.basename(file),
+              service: path15.basename(dir),
+              file: path15.basename(file),
               operation,
               action: op.action,
               address,
@@ -24077,308 +24391,7 @@ function driftProblems(dirs, only = null) {
 // src/manifest-lint.ts
 init_slo();
 init_clients();
-
-// src/concepts.ts
-var import_yaml17 = __toESM(require_dist(), 1);
-init_domains();
-init_util();
-import { readFileSync as readFileSync17, readdirSync as readdirSync8 } from "fs";
-import path15 from "path";
-var CONCEPTS_DIR = "concepts";
-var NAME_RE5 = /^[a-z0-9][a-z0-9-]*$/;
-var text4 = (v) => typeof v === "string" && v.trim() !== "";
-var isObject3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-function conceptFiles(specsDir) {
-  const dir = path15.join(specsDir, CONCEPTS_DIR);
-  const files = /* @__PURE__ */ new Map();
-  if (!isDir(dir)) return files;
-  for (const entry of readdirSync8(dir).sort()) {
-    if (/\.ya?ml$/.test(entry)) files.set(entry.replace(/\.ya?ml$/, ""), path15.join(dir, entry));
-  }
-  return files;
-}
-function hasProperty(doc, name) {
-  const seen = /* @__PURE__ */ new Set();
-  const walk2 = (node) => {
-    if (typeof node !== "object" || node === null || seen.has(node)) return false;
-    seen.add(node);
-    if (Array.isArray(node)) return node.some(walk2);
-    const o = node;
-    const props = o.properties;
-    if (isObject3(props) && Object.prototype.hasOwnProperty.call(props, name)) return true;
-    if (Array.isArray(props) && props.some((p) => p?.name === name)) return true;
-    if (Array.isArray(o.parameters) && o.parameters.some((p) => p?.name === name)) return true;
-    return Object.values(o).some(walk2);
-  };
-  return walk2(doc);
-}
-function resolvePointer(doc, pointer) {
-  if (pointer === "" || pointer === "/") return doc;
-  if (!pointer.startsWith("/")) return void 0;
-  let node = doc;
-  for (const raw of pointer.slice(1).split("/")) {
-    const key = raw.replace(/~1/g, "/").replace(/~0/g, "~");
-    if (Array.isArray(node)) {
-      if (!/^\d+$/.test(key)) return void 0;
-      node = node[Number(key)];
-    } else if (isObject3(node) && Object.prototype.hasOwnProperty.call(node, key)) {
-      node = node[key];
-    } else {
-      return void 0;
-    }
-    if (node === void 0) return void 0;
-  }
-  return node;
-}
-function tableProblem(doc, ref) {
-  const [table, column, ...rest] = ref.split(".");
-  if (rest.length) return `'${ref}' is not a table or table.column`;
-  const tables = Array.isArray(doc.schema) ? doc.schema : [];
-  const found = tables.find((t) => t?.name === table);
-  if (!found) return `table '${table}' does not exist`;
-  if (column === void 0) return null;
-  const columns = Array.isArray(found.properties) ? found.properties : [];
-  return columns.some((c) => c?.name === column) ? null : `column '${table}.${column}' does not exist`;
-}
-function readConcepts(specsDir, domains, services, features2 = []) {
-  const files = conceptFiles(specsDir);
-  const tagged = /* @__PURE__ */ new Map();
-  for (const file of features2) {
-    let body = "";
-    try {
-      body = readFileSync17(file, "utf-8");
-    } catch {
-      continue;
-    }
-    for (const id of new Set(ruleTags(body))) tagged.set(id, [...tagged.get(id) ?? [], file]);
-  }
-  if (files.size === 0) return [];
-  const rules = /* @__PURE__ */ new Set();
-  const rel = (file) => path15.relative(specsDir, file).split(path15.sep).join("/");
-  if (domains === null) {
-    return [
-      `${CONCEPTS_DIR}/: a concepts file is named after a domain, and the suite declares none - add ${DOMAINS_FILE}`
-    ];
-  }
-  const problems = [];
-  const byName = new Map(services.map((s) => [s.name, s]));
-  const docs = /* @__PURE__ */ new Map();
-  const contract2 = (service, artifact) => {
-    const file = path15.join(service.dir, artifact);
-    if (!docs.has(file)) {
-      let doc = null;
-      try {
-        if (isFile(file)) doc = (0, import_yaml17.parse)(readFileSync17(file, "utf-8"));
-      } catch {
-        doc = null;
-      }
-      docs.set(file, doc);
-    }
-    return docs.get(file);
-  };
-  const parsed = /* @__PURE__ */ new Map();
-  const declared = /* @__PURE__ */ new Map();
-  for (const [domain, file] of files) {
-    const where = rel(file);
-    if (!domains.has(domain)) {
-      const known = [...domains].sort().join(", ");
-      problems.push(
-        `${where}: '${domain}' is not a domain declared in ${DOMAINS_FILE}${known ? ` (${known})` : ""} - a concepts file is named after its domain`
-      );
-    }
-    let doc;
-    try {
-      doc = (0, import_yaml17.parse)(readFileSync17(file, "utf-8")) ?? {};
-    } catch (err) {
-      problems.push(`${where}: not readable as YAML (${err.message.split("\n")[0]})`);
-      continue;
-    }
-    if (doc.kind !== "Concepts") problems.push(`${where}: kind must be 'Concepts', got ${pyRepr(doc.kind ?? null)}`);
-    if (doc.apiVersion !== "sysspec/v1") {
-      problems.push(`${where}: apiVersion must be 'sysspec/v1', got ${pyRepr(doc.apiVersion ?? null)}`);
-    }
-    if (!Array.isArray(doc.concepts) || doc.concepts.length === 0) {
-      problems.push(`${where}: concepts must be a non-empty list`);
-      continue;
-    }
-    const names = /* @__PURE__ */ new Set();
-    const concepts = [];
-    doc.concepts.forEach((concept, i) => {
-      const name = concept?.name;
-      if (typeof name !== "string" || !NAME_RE5.test(name)) {
-        problems.push(`${where}: concepts[${i}] needs a lower-kebab-case name, got ${pyRepr(name ?? null)}`);
-        return;
-      }
-      if (names.has(name)) problems.push(`${where}: concept '${name}' is declared more than once`);
-      names.add(name);
-      concepts.push(concept);
-    });
-    parsed.set(domain, { where, concepts });
-    declared.set(domain, names);
-  }
-  for (const [domain, { where, concepts }] of parsed) {
-    const inDomain = services.filter((s) => s.domain === domain);
-    const identifiers = /* @__PURE__ */ new Map();
-    const pointerProblems = (label, ref) => {
-      if (!isObject3(ref) || !text4(ref.service) || !text4(ref.path)) {
-        return [`${where}: ${label} represented_by needs a service and a path`];
-      }
-      const at = `${ref.service}/${ref.path}`;
-      const service = byName.get(ref.service);
-      if (!service) return [`${where}: ${label} represented_by service '${ref.service}' is not a service in the suite`];
-      if (!service.artifacts.includes(ref.path)) {
-        return [`${where}: ${label} represented_by '${at}' is not an artifact ${ref.service}'s manifest declares`];
-      }
-      const hasPointer = ref.pointer !== void 0;
-      const hasTable = ref.table !== void 0;
-      if (hasPointer === hasTable) {
-        return [`${where}: ${label} represented_by '${at}' needs a pointer or a table, one of the two`];
-      }
-      const doc = contract2(service, ref.path);
-      if (hasPointer) {
-        if (typeof ref.pointer !== "string" || !ref.pointer.startsWith("/")) {
-          return [`${where}: ${label} represented_by '${at}' pointer must be a JSON pointer starting with '/'`];
-        }
-        return resolvePointer(doc, ref.pointer) === void 0 ? [`${where}: ${label} represented_by '${at}' pointer '${ref.pointer}' does not resolve`] : [];
-      }
-      if (!text4(ref.table)) return [`${where}: ${label} represented_by '${at}' table must be a table or table.column`];
-      const why = tableProblem(isObject3(doc) ? doc : {}, ref.table);
-      return why ? [`${where}: ${label} represented_by '${at}' ${why}`] : [];
-    };
-    for (const concept of concepts) {
-      const name = concept.name;
-      const label = `concept '${name}'`;
-      if (!text4(concept.title)) problems.push(`${where}: ${label} needs a title`);
-      if (!text4(concept.definition)) problems.push(`${where}: ${label} needs a definition - what it is`);
-      const external = concept.external;
-      if (external !== void 0 && typeof external !== "boolean") {
-        problems.push(`${where}: ${label} external must be true or false, got ${pyRepr(external)}`);
-      }
-      const hasOwner = concept.owner !== void 0;
-      if (hasOwner && external === true) {
-        problems.push(`${where}: ${label} has an owner and is external - it is one or the other`);
-      } else if (!hasOwner && external !== true) {
-        problems.push(
-          `${where}: ${label} needs an owner - the service that is its source of truth - or 'external: true'`
-        );
-      } else if (hasOwner) {
-        const owner = text4(concept.owner) ? byName.get(concept.owner) : void 0;
-        if (!owner) {
-          problems.push(`${where}: ${label} owner ${pyRepr(concept.owner)} is not a service in the suite`);
-        } else if (owner.domain !== domain) {
-          problems.push(
-            `${where}: ${label} owner '${owner.name}' is not a service in the domain '${domain}'`
-          );
-        }
-      }
-      if (concept.identified_by !== void 0) {
-        const id = concept.identified_by;
-        if (!text4(id)) {
-          problems.push(`${where}: ${label} identified_by must be a property name`);
-        } else {
-          const other = identifiers.get(id);
-          if (other) {
-            problems.push(`${where}: '${id}' identifies both '${other}' and '${name}' - one concept per identifier`);
-          }
-          identifiers.set(id, name);
-          const carried2 = inDomain.some((s) => s.artifacts.some((a) => hasProperty(contract2(s, a), id)));
-          if (!carried2) {
-            problems.push(
-              `${where}: ${label} identified_by '${id}' is a property of no contract in the domain '${domain}'`
-            );
-          }
-        }
-      }
-      if (concept.represented_by !== void 0) {
-        if (!Array.isArray(concept.represented_by)) {
-          problems.push(`${where}: ${label} represented_by must be a list`);
-        } else {
-          for (const ref of concept.represented_by) problems.push(...pointerProblems(label, ref));
-        }
-      }
-      if (concept.relationships !== void 0) {
-        if (!Array.isArray(concept.relationships)) {
-          problems.push(`${where}: ${label} relationships must be a list`);
-        } else {
-          for (const r of concept.relationships) {
-            if (!isObject3(r) || !text4(r.to) || !text4(r.as)) {
-              problems.push(`${where}: ${label} a relationship needs 'to' (a concept) and 'as' (what it is to it)`);
-              continue;
-            }
-            const parts = r.to.split("/");
-            const [toDomain, toName] = parts.length === 2 ? parts : [domain, r.to];
-            if (parts.length > 2 || !declared.get(toDomain)?.has(toName)) {
-              problems.push(
-                parts.length === 1 ? `${where}: ${label} relationship to '${r.to}' is not a concept in this file - another domain's concept is named <domain>/<name>` : `${where}: ${label} relationship to '${r.to}' is not a concept ${CONCEPTS_DIR}/${toDomain}.yaml declares`
-              );
-            } else if (parts.length === 2 && toDomain === domain) {
-              problems.push(`${where}: ${label} relationship to '${r.to}' is in this domain - name it '${toName}'`);
-            }
-          }
-        }
-      }
-      if (concept.rules !== void 0) {
-        if (!Array.isArray(concept.rules)) {
-          problems.push(`${where}: ${label} rules must be a list`);
-        } else {
-          const ids = /* @__PURE__ */ new Set();
-          concept.rules.forEach((rule, i) => {
-            if (!isObject3(rule) || typeof rule.id !== "string" || !NAME_RE5.test(rule.id)) {
-              problems.push(
-                `${where}: ${label} rules[${i}] needs a lower-kebab-case id, got ${pyRepr(rule?.id ?? null)}`
-              );
-              return;
-            }
-            const full = `${domain}.${name}.${rule.id}`;
-            if (ids.has(rule.id)) problems.push(`${where}: rule '${full}' is declared more than once`);
-            ids.add(rule.id);
-            rules.add(full);
-            if (!text4(rule.statement)) {
-              problems.push(`${where}: rule '${full}' needs a statement - what must always be true`);
-            }
-            if (!tagged.has(full)) {
-              problems.push(
-                `${where}: rule '${full}' has no scenario tagged @rule:${full} - a rule is held by a scenario, and what cannot be one belongs in the definition`
-              );
-            }
-          });
-        }
-      }
-      if (concept.terms !== void 0) {
-        if (!Array.isArray(concept.terms)) {
-          problems.push(`${where}: ${label} terms must be a list`);
-        } else {
-          const terms = /* @__PURE__ */ new Set();
-          concept.terms.forEach((term, i) => {
-            if (!isObject3(term) || !text4(term.name)) {
-              problems.push(`${where}: ${label} terms[${i}] needs a name`);
-              return;
-            }
-            const termLabel = `${label} term '${term.name}'`;
-            if (terms.has(term.name)) problems.push(`${where}: ${termLabel} is declared more than once`);
-            terms.add(term.name);
-            if (!text4(term.definition)) problems.push(`${where}: ${termLabel} needs a definition`);
-            if (term.represented_by !== void 0) {
-              const refs = Array.isArray(term.represented_by) ? term.represented_by : [term.represented_by];
-              for (const ref of refs) problems.push(...pointerProblems(termLabel, ref));
-            }
-          });
-        }
-      }
-    }
-  }
-  for (const id of [...tagged.keys()].sort()) {
-    if (rules.has(id)) continue;
-    for (const file of tagged.get(id)) {
-      problems.push(
-        `${rel(file)} is tagged @rule:${id}, which no concepts file declares - a rule is named <domain>.<concept>.<rule>`
-      );
-    }
-  }
-  return problems;
-}
-
-// src/manifest-lint.ts
+init_concepts();
 init_domains();
 init_teams();
 init_util();

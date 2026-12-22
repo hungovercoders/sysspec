@@ -157,6 +157,9 @@ consume, and the other domains on the far end of them
 (consumed_by_domains read what this domain publishes;
 depends_on_domains publish what it reads).
 
+Where the domain declares its business concepts they are listed by
+name; search_specs(query=<name>, kind='concept') gives one in full.
+
 name is the domain's name as a service's domain gives it (list_domains
 lists them).
 ```
@@ -261,6 +264,14 @@ chars) with a score and, in YAML files, the JSON pointer of the line —
 pass it to get_artifact(section=...). Narrow with kind= (asyncapi,
 openapi, data-contract, feature, doc, manifest) and service=; raise
 limit (max 100) only if truncated is true and you need more.
+
+Where a domain declares its business concepts, a query that names one
+(its name, title, identifier or one of its terms) also returns it under
+concepts, ahead of the hits: what it is, the service that owns it (or
+that it is external) and that service's team, the field that identifies
+it, its terms and its rules. That is the answer to 'what is a
+Customer?'; a word two domains define returns both, each with its
+domain. kind='concept' returns concepts only.
 ```
 
 ### get_operation

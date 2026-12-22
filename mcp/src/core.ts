@@ -28,7 +28,7 @@ import { pyList, pyRepr, pySorted } from "./pyformat.js";
 import { ArtifactMeta, ArtifactMissingError, ServiceEntry, SpecSource } from "./source/types.js";
 
 export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
-export const SEARCH_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest"]);
+export const SEARCH_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest", "concept"]);
 export const DEFAULT_MAX_BYTES = 50_000;
 
 export function artifacts(svc: ServiceEntry): ArtifactMeta[] {
@@ -610,6 +610,56 @@ export async function domainIndex(source: SpecSource): Promise<Map<string, Domai
   return out;
 }
 
+export interface Concept {
+  domain: string;
+  name: string;
+  title: string;
+  definition: string;
+  /** The service that is its source of truth; null when external. */
+  owner: string | null;
+  external: boolean;
+  identified_by: string | null;
+  /** Full rule ids, `<domain>.<concept>.<rule>`, with their statements. */
+  rules: { id: string; statement: string }[];
+  terms: { name: string; definition: string }[];
+  relationships: { to: string; as: string }[];
+  represented_by: Record<string, unknown>[];
+}
+
+/** Every concept the suite declares, in file then declared order. Lenient
+ * where the lint is strict: what is malformed is left out. */
+export async function conceptList(source: SpecSource): Promise<Concept[]> {
+  const out: Concept[] = [];
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const list = (v: unknown): Record<string, any>[] =>
+    Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [];
+  for (const [domain, doc] of await source.loadConcepts()) {
+    for (const raw of list(doc.concepts)) {
+      if (typeof raw.name !== "string") continue;
+      out.push({
+        domain,
+        name: raw.name,
+        title: str(raw.title) || raw.name,
+        definition: summaryOf(raw.definition),
+        owner: typeof raw.owner === "string" ? raw.owner : null,
+        external: raw.external === true,
+        identified_by: typeof raw.identified_by === "string" ? raw.identified_by : null,
+        rules: list(raw.rules)
+          .filter((r) => typeof r.id === "string")
+          .map((r) => ({ id: `${domain}.${raw.name}.${r.id}`, statement: summaryOf(r.statement) })),
+        terms: list(raw.terms)
+          .filter((t) => typeof t.name === "string")
+          .map((t) => ({ name: t.name, definition: summaryOf(t.definition) })),
+        relationships: list(raw.relationships)
+          .filter((r) => typeof r.to === "string")
+          .map((r) => ({ to: r.to.includes("/") ? r.to : `${domain}/${r.to}`, as: str(r.as) })),
+        represented_by: list(raw.represented_by),
+      });
+    }
+  }
+  return out;
+}
+
 const NO_DOMAINS =
   "This suite has no domains.yaml, so a service's domain is a bare label. " +
   "list_services gives each service's domain.";
@@ -651,6 +701,7 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
     );
   const team = reach(await teamIndex(source), domain.owner);
   const domainClients = pySorted([...(await clientIndex(source)).values()].filter((c) => c.domain === domain.name).map((c) => c.name));
+  const concepts = (await conceptList(source)).filter((c) => c.domain === domain.name);
   return {
     ...domain,
     ...(team ? { team } : {}),
@@ -662,6 +713,9 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
       ...lifecycle(s.manifest),
     })),
     ...(domainClients.length ? { clients: domainClients } : {}),
+    // The domain's own language, where it has a concepts file:
+    // search_specs(kind="concept") gives each in full.
+    ...(concepts.length ? { concepts: concepts.map((c) => ({ name: c.name, title: c.title })) } : {}),
     produces,
     consumes,
     // Who reads what this domain publishes, and whose events it reads.
@@ -1118,8 +1172,47 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
     return points;
   };
 
+  // A business concept the query names - by its name, title, identifier
+  // or one of its terms - is the answer to "what is a ...?", and leads.
+  const concepts: Record<string, unknown>[] = [];
+  if (!kind || kind === "concept") {
+    const teams = await teamIndex(source);
+    const services = await source.loadServices();
+    const scored = (await conceptList(source))
+      .map((c) => {
+        const words = new Set(
+          [c.name, c.title, ...c.terms.map((t) => t.name)].flatMap((w) => normalizeForSearch(w).split(" ")),
+        );
+        // An identifier matches whole: "id" alone names every concept.
+        const id = c.identified_by ? normalizeForSearch(c.identified_by) : "";
+        const byId = id && ` ${phrase} `.includes(` ${id} `) ? id.split(" ").length : 0;
+        return { c, points: Math.max(terms.filter((t) => words.has(t)).length, byId) };
+      })
+      .filter((x) => x.points > 0)
+      .filter((x) => !serviceName || x.c.owner === serviceName)
+      .sort((a, b) => b.points - a.points);
+    for (const { c } of scored) {
+      const team = c.owner ? reach(teams, services.get(c.owner)?.manifest.owner) : undefined;
+      concepts.push({
+        concept: `${c.domain}/${c.name}`,
+        domain: c.domain,
+        name: c.name,
+        title: c.title,
+        definition: c.definition,
+        ...(c.external ? { external: true } : { owner: c.owner }),
+        ...(team ? { team } : {}),
+        ...(c.identified_by ? { identified_by: c.identified_by } : {}),
+        ...(c.relationships.length ? { relationships: c.relationships } : {}),
+        ...(c.terms.length ? { terms: c.terms } : {}),
+        ...(c.rules.length ? { rules: c.rules } : {}),
+        path: `concepts/${c.domain}.yaml`,
+      });
+    }
+  }
+
   const hits: SearchHit[] = [];
   for (const svc of (await source.loadServices()).values()) {
+    if (kind === "concept") break;
     if (serviceName && svc.name !== serviceName) continue;
     const files: { kind: string; path: string }[] = artifacts(svc).map((a) => ({
       kind: a.kind,
@@ -1187,6 +1280,8 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
     kind: kind ?? null,
     service: serviceName ?? null,
     terms,
+    // Only when the query names one, or concepts were asked for.
+    ...(concepts.length || kind === "concept" ? { concepts } : {}),
     hits: page,
     total_matches: hits.length,
     returned: page.length,
