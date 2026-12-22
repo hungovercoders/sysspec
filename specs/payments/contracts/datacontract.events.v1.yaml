@@ -2,7 +2,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: payments-events-history-v1
 name: Payment events history
-version: 1.5.0
+version: 1.6.0
 status: active
 domain: Commerce
 tenant: hungovercoders
@@ -39,8 +39,8 @@ context:
         not settled - it may still be in flight.
     - question: Can one order settle more than once?
       answer: >
-        No. payment_id is unique and settlement is terminal, so at most one
-        settlement row exists per payment.
+        No. An order has one payment, and a payment settles once, so at
+        most one settlement row exists per order.
   constraints:
     - constraint: >
         Never use this as a real-time balance or a payment status check -

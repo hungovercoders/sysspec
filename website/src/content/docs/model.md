@@ -79,7 +79,7 @@ kind: Teams
 teams:
   - name: team-commerce          # what a service's owner names
     title: Commerce
-    summary: Owns the Order aggregate, from placement to close-out.
+    summary: Owns the Order aggregate, from placement to payment.
     contacts:                    # at least one; any kind you use
       - kind: slack
         address: '#commerce-dev'

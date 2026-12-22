@@ -7,7 +7,7 @@ domain: commerce
 owner: team-commerce
 summary: >
   Owns the Order aggregate. Accepts order placement over HTTP, emits
-  lifecycle events, and consumes payment settlement to close orders out.
+  lifecycle events, and consumes payment settlement to mark orders paid.
 
 artifacts:
   - kind: asyncapi
