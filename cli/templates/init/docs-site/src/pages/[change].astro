@@ -1,0 +1,282 @@
+---
+// What this build would change if it merged: the report `sysspec change`
+// prints, as a page. It exists only on a build whose specs differ from
+// their base - a pull request's preview, a working tree with edits -
+// and is absent on the trunk, where there is no change to show.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import {
+  KIND_LABELS,
+  change,
+  channelHref,
+  clientHref,
+  contactHref,
+  operationHref,
+  serviceByName,
+  slug,
+  system,
+  teamHref,
+  withBase,
+} from '../lib/specs';
+import type { ChangeDiff, ChangeTouch, ChangeUser } from '../lib/specs';
+
+export function getStaticPaths() {
+  return change ? [{ params: { change: 'change' } }] : [];
+}
+
+const report = change!;
+const gates = report.gates ?? [];
+const failing = gates.filter((g) => g.ok === false);
+const undecided = gates.filter((g) => g.ok === null);
+const services = report.services ?? [];
+const journeys = report.journeys ?? [];
+const rules = report.rules ?? [];
+const also = report.also_changed ?? [];
+
+const STEP: Record<string, string> = {
+  first: 'first release',
+  breaking: 'major',
+  additive: 'minor',
+  clarifying: 'patch',
+  none: 'no bump',
+};
+const COMPAT: Record<string, [string, string]> = {
+  additive: ['compatible', 'sc-chip sc-chip--ok'],
+  breaking: ['breaking', 'sc-chip sc-chip--warn'],
+  behaviour: ['existing behaviour changed', 'sc-chip sc-chip--warn'],
+  new: ['new', 'sc-chip sc-chip--ok'],
+  unclassified: ['not classified', 'sc-chip'],
+};
+const SHOWN = 12;
+const arrow = (a: string | null, b: string | null) => (a === b ? `${b}` : `${a ?? 'new'} → ${b ?? 'removed'}`);
+const owes = (u: ChangeUser) =>
+  u.additions_only
+    ? ['nothing to do', 'only additions to what it uses', 'sc-chip sc-chip--ok']
+    : u.touched.some((t) => t.removed.length)
+      ? ['to change', 'something it uses was removed', 'sc-chip sc-chip--warn']
+      : ['to check', 'something it uses changed', 'sc-chip sc-chip--warn'];
+const touchHref = (service: string, t: ChangeTouch) =>
+  t.kind === 'channel'
+    ? channelHref(t.name)
+    : t.kind === 'operation' && serviceByName[service]
+      ? operationHref(serviceByName[service], t.name)
+      : null;
+const userHref = (u: ChangeUser) =>
+  u.kind === 'client' ? clientHref(u.name) : serviceByName[u.name] ? withBase(`/services/${u.name}/`) : null;
+const diffRows = (d: ChangeDiff) => [
+  ...d.added.slice(0, SHOWN).map((e) => ['add', 'added', e]),
+  ...(d.added.length > SHOWN ? [['more', '', `and ${d.added.length - SHOWN} more added`]] : []),
+  ...d.changed.slice(0, SHOWN).map((e) => ['change', 'changed', e]),
+  ...(d.changed.length > SHOWN ? [['more', '', `and ${d.changed.length - SHOWN} more changed`]] : []),
+  ...d.removed.slice(0, SHOWN).map((e) => ['remove', 'removed', e]),
+  ...(d.removed.length > SHOWN ? [['more', '', `and ${d.removed.length - SHOWN} more removed`]] : []),
+];
+
+const headings = [
+  { depth: 2, slug: 'verdict', text: 'The verdict' },
+  ...services.map((s) => ({ depth: 2, slug: slug(`change-${s.name}`), text: s.title })),
+  ...(journeys.length ? [{ depth: 2, slug: 'journeys', text: 'Journeys' }] : []),
+  ...(rules.length ? [{ depth: 2, slug: 'rules', text: 'Rules touched' }] : []),
+  ...(also.length ? [{ depth: 2, slug: 'also-changed', text: 'Also changed' }] : []),
+];
+---
+<StarlightPage
+  frontmatter={{
+    title: 'This change',
+    description: `What this build of ${system.title} would change if it merged: what moves, whether the gates allow it, and who it reaches.`,
+  }}
+  headings={headings}
+>
+  <p>
+    This build's specs differ from <code>{report.base}</code>. This is what
+    the difference does: what changes, in the terms a reader of a contract
+    uses; whether the gates allow it; and who it reaches. It is the report{' '}
+    <code>sysspec change</code> prints, and it is gone once the change merges.
+  </p>
+
+  <h2 id="verdict">The verdict</h2>
+  {report.allowed === true && (
+    <p class="sc-verdict sc-verdict--ok">
+      <strong>Allowed.</strong> The diff gates accept this change: every changed
+      artifact carries the bump it owes.
+    </p>
+  )}
+  {report.allowed === false && (
+    <p class="sc-verdict sc-verdict--no">
+      <strong>Refused.</strong>{' '}
+      {failing.map((g, i) => (<>{i > 0 && ', '}<code>{g.gate}</code></>))}{' '}
+      {failing.length === 1 ? 'does' : 'do'} not accept this change as it stands.
+    </p>
+  )}
+  {report.allowed == null && (
+    <p class="sc-verdict">
+      <strong>Not decided.</strong>{' '}
+      {undecided.length
+        ? <>{undecided.map((g, i) => (<>{i > 0 && ', '}<code>{g.gate}</code></>))} could not run in this build.</>
+        : <>The gates were not run for this build.</>}
+    </p>
+  )}
+  {[...failing, ...undecided].map((g) => (
+    <details class="sc-gate-output">
+      <summary>What <code>{g.gate}</code> said</summary>
+      <pre tabindex="0">{g.lines.join('\n')}</pre>
+    </details>
+  ))}
+  {services.length === 0 && journeys.length === 0 && (
+    <p>
+      No gated artifact changed: no contract, feature file or journey. No
+      version moves and nobody is reached.
+    </p>
+  )}
+
+  {services.map((s) => {
+    const affected = s.reaches.filter((u) => u.affected);
+    const untouched = s.reaches.filter((u) => !u.affected);
+    return (
+      <>
+        <h2 id={slug(`change-${s.name}`)}>{s.title}</h2>
+        <p class="sc-release-meta">
+          <span><code>{arrow(s.version_before, s.version_now)}</code></span>
+          <span>{STEP[s.declared] ?? s.declared}</span>
+          {s.status === 'draft' && <span>draft: not released</span>}
+          {s.talk_to && <span>owned by <a href={teamHref(s.talk_to.team)}>{s.talk_to.title}</a></span>}
+          {serviceByName[s.name] && <span><a href={withBase(`/services/${s.name}/`)}>the service</a></span>}
+        </p>
+        <ul class="sc-release-changes" role="list">
+          {s.artifacts.map((a) => (
+            <li>
+              {a.state === 'removed'
+                ? <span class="sc-chip sc-chip--warn">removed</span>
+                : a.compat && <span class={COMPAT[a.compat][1]}>{COMPAT[a.compat][0]}</span>}{' '}
+              <strong>{KIND_LABELS[a.kind] ?? a.kind}</strong>{' '}
+              <code>{a.path.split('/').pop()}</code>{' '}
+              {arrow(a.version_before, a.version_now)}
+              {diffRows(a.diff).length > 0 && (
+                <ul>
+                  {diffRows(a.diff).map(([cls, label, text]) =>
+                    cls === 'more'
+                      ? <li class="sc-opt">{text}</li>
+                      : <li><span class={`sc-diff sc-diff--${cls}`}>{label}</span> {text}</li>,
+                  )}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        <h3 id={slug(`reach-${s.name}`)}>Who it reaches</h3>
+        {s.reaches.length === 0 && <p>Nothing in these specs uses {s.title}.</p>}
+        {affected.length > 0 && (
+          <div class="sc-table-wrap"><table class="sc-table">
+            <thead>
+              <tr><th>Who</th><th>What of theirs it touches</th><th>What it asks of them</th><th>Talk to</th></tr>
+            </thead>
+            <tbody>
+              {affected.map((u) => (
+                <tr>
+                  <td>
+                    {userHref(u) ? <a href={userHref(u)}>{u.title}</a> : u.title}
+                    <div class="sc-opt">{u.kind}</div>
+                  </td>
+                  <td>
+                    {u.touched.map((t) => (
+                      <div>
+                        {touchHref(s.name, t) ? <a href={touchHref(s.name, t)}><code>{t.name}</code></a> : <code>{t.name}</code>}
+                        <span class="sc-opt">
+                          {' '}{[
+                            t.added.length && `${t.added.length} added`,
+                            t.changed.length && `${t.changed.length} changed`,
+                            t.removed.length && `${t.removed.length} removed`,
+                          ].filter(Boolean).join(', ')}
+                        </span>
+                      </div>
+                    ))}
+                    {(u.journeys ?? []).map((j) => (
+                      <div class="sc-opt">
+                        journey <code>{j.path.split('/').pop()}</code>: {j.scenarios.join('; ')}
+                      </div>
+                    ))}
+                  </td>
+                  <td>
+                    <span class={owes(u)[2]}>{owes(u)[0]}</span>
+                    <div class="sc-opt">{owes(u)[1]}</div>
+                  </td>
+                  <td>
+                    {u.talk_to ? (
+                      <>
+                        <a href={teamHref(u.talk_to.team)}>{u.talk_to.title}</a>
+                        {u.talk_to.contacts.map((c) => (
+                          <div class="sc-opt">
+                            {c.kind}{' '}
+                            {contactHref(c) ? <a href={contactHref(c)}>{c.address}</a> : <code>{c.address}</code>}
+                          </div>
+                        ))}
+                      </>
+                    ) : <span class="sc-opt">no team declared</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+        {untouched.length > 0 && (
+          <p>
+            Uses {s.title} and is not touched by this change:{' '}
+            {untouched.map((u, i) => (
+              <>{i > 0 && ', '}{userHref(u) ? <a href={userHref(u)}>{u.title}</a> : u.title}</>
+            ))}.
+          </p>
+        )}
+      </>
+    );
+  })}
+
+  {journeys.length > 0 && (
+    <>
+      <h2 id="journeys">Journeys</h2>
+      <p>A client's journeys are its own acceptance criteria: versioned like a feature file, pinned by nobody.</p>
+      <ul class="sc-release-changes" role="list">
+        {journeys.map((j) => (
+          <li>
+            <strong><a href={clientHref(j.client)}>{j.title}</a></strong>{' '}
+            <code>{j.path.split('/').pop()}</code>{' '}
+            {arrow(j.version_before, j.version_now)}
+            <ul>
+              {diffRows(j.diff).map(([cls, label, text]) =>
+                cls === 'more'
+                  ? <li class="sc-opt">{text}</li>
+                  : <li><span class={`sc-diff sc-diff--${cls}`}>{label}</span> {text}</li>,
+              )}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {rules.length > 0 && (
+    <>
+      <h2 id="rules">Rules touched</h2>
+      <p>The business rules whose scenarios this change adds, alters or drops.</p>
+      <ul class="sc-release-changes" role="list">
+        {rules.map((r) => (
+          <li>
+            <code>{r.id}</code>{' '}
+            {r.statement ?? <span class="sc-opt">no such rule in the concepts files</span>}
+            <ul>
+              {r.scenarios.map((x) => (
+                <li><span class="sc-diff sc-diff--change">{x.what}</span> {x.scenario}</li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {also.length > 0 && (
+    <>
+      <h2 id="also-changed">Also changed</h2>
+      <p>Not versioned: held by the linter, not by a bump.</p>
+      <ul>{also.map((f) => <li><code>{f}</code></li>)}</ul>
+    </>
+  )}
+</StarlightPage>

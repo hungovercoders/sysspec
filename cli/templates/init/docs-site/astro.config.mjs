@@ -99,6 +99,20 @@ export default defineConfig({
       },
       sidebar: [
         { label: 'Overview', link: '/' },
+        // Only on a build whose specs differ from their base: a pull
+        // request's preview. What the change does and who it reaches.
+        ...(specs.change
+          ? [{
+              label: 'This change',
+              link: '/change/',
+              badge:
+                specs.change.allowed === false
+                  ? { text: 'refused', variant: 'danger' }
+                  : specs.change.allowed === true
+                    ? { text: 'allowed', variant: 'success' }
+                    : { text: 'preview', variant: 'note' },
+            }]
+          : []),
         // Asking comes before building: the specs answer questions for
         // anyone, agents included, and that is the cheapest way in.
         { label: 'Ask these specs', link: '/ask/' },
