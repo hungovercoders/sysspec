@@ -381,11 +381,20 @@ export const CLASSIFIERS: Record<string, (base: string, current: string) => [boo
   "data-contract": odcsBreaking,
 };
 
+/** What the gate made of one changed artifact, for a caller that
+ * reports on a change as well as gating it. */
+export interface CompatResult {
+  path: string;
+  kind: string;
+  verdict: "new" | "additive" | "breaking" | "behaviour" | "unclassified";
+}
+
 export function runGate(
   base: string,
   only: string | null,
   specsDir: string,
   allowMissingBase = false,
+  observe: (result: CompatResult) => void = () => {},
 ): number {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
@@ -416,6 +425,7 @@ export function runGate(
       const baseText = blob(mb, was);
       if (baseText === null) {
         console.log(`new artifact, nothing to compare: ${full}`);
+        observe({ path: full, kind, verdict: "new" });
         continue;
       }
       if (kind === "feature") {
@@ -429,6 +439,7 @@ export function runGate(
           continue;
         }
         checked += 1;
+        observe({ path: full, kind, verdict: "behaviour" });
         const versionBefore = before.get(was.slice(serviceDir.length + 1))?.[1] ?? null;
         const list = changes
           .map(
@@ -453,6 +464,7 @@ export function runGate(
       const classify = CLASSIFIERS[kind];
       if (classify === undefined) {
         console.log(`unclassified (${kind}) - version gate only: ${full}`);
+        observe({ path: full, kind, verdict: "unclassified" });
         continue;
       }
 
@@ -464,6 +476,7 @@ export function runGate(
       } finally {
         removeTmp(baseFile);
       }
+      observe({ path: full, kind, verdict: breaking ? "breaking" : "additive" });
       if (!breaking) {
         console.log(`additive ok: ${full}`);
         continue;

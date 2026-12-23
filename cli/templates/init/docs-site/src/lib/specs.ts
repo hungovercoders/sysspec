@@ -563,6 +563,69 @@ export const odcsHeadings = (odcs: Record<string, any>) => {
   return sections.filter(([shown]) => shown).map(([, text]) => ({ depth: 2, slug: slug(text), text }));
 };
 
+// -- the change this build carries against its base ------------------------
+// Present only when the specs differ from the base: `sysspec change`.
+
+export interface ChangeDiff {
+  added: string[];
+  removed: string[];
+  changed: string[];
+}
+export interface ChangeReach {
+  team: string;
+  title: string;
+  contacts: { kind: string; address: string; url?: string }[];
+}
+export interface ChangeTouch extends ChangeDiff {
+  kind: 'channel' | 'operation' | 'data';
+  name: string;
+}
+export interface ChangeUser {
+  kind: 'service' | 'client';
+  name: string;
+  title: string;
+  talk_to?: ChangeReach;
+  touched: ChangeTouch[];
+  affected: boolean;
+  additions_only: boolean;
+  journeys?: { path: string; scenarios: string[] }[];
+}
+export interface ChangeReport {
+  base: string;
+  allowed?: boolean | null;
+  gates?: { gate: string; ok: boolean | null; lines: string[] }[];
+  services?: {
+    name: string;
+    title: string;
+    status: string;
+    talk_to?: ChangeReach;
+    version_before: string | null;
+    version_now: string | null;
+    declared: string;
+    artifacts: {
+      path: string;
+      kind: Artifact['kind'];
+      state: 'new' | 'changed' | 'removed';
+      version_before: string | null;
+      version_now: string | null;
+      compat?: string;
+      diff: ChangeDiff;
+    }[];
+    reaches: ChangeUser[];
+  }[];
+  journeys?: {
+    client: string;
+    title: string;
+    path: string;
+    version_before: string | null;
+    version_now: string | null;
+    diff: ChangeDiff;
+  }[];
+  rules?: { id: string; statement: string | null; scenarios: { path: string; scenario: string; what: string }[] }[];
+  also_changed?: string[];
+}
+export const change = ((data as { change?: ChangeReport }).change ?? null) as ChangeReport | null;
+
 export const LEVEL_LABELS: Record<ChangeLevel, string> = {
   first: 'first release',
   breaking: 'breaking',

@@ -11,6 +11,7 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Args } from "./args.js";
 import { runBump } from "./bump.js";
+import { runChange } from "./change.js";
 import * as compat from "./compat.js";
 import * as contracts from "./contracts.js";
 import { checkDiagrams } from "./docs-gen.js";
@@ -37,6 +38,7 @@ commands:
   check version|compat|intent|surface   diff-based gates against a base ref
   check teams                           declared team members against GitHub's
   bump [--level patch|minor|major]       write the version bumps a spec change owes
+  change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
   lint manifest|specs|features|datacontracts
   docs data|diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
@@ -81,6 +83,22 @@ flags:
   --team <name>            teams: one team only
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
                            else https://api.github.com)`,
+  change: `usage: sysspec change [flags]
+
+  What the working tree would do if it merged, against the base:
+  what it changes, in a reader's terms (operations, fields, responses,
+  messages, columns, scenarios); whether the diff gates allow it, run
+  as they are; and who it reaches - the services and clients that use
+  what changed, their teams, and the journeys that take it.
+
+  A report, not a gate: it exits 0 whether the change is allowed or
+  refused, and says which.
+
+flags:
+  --base <ref>             base to diff against (default as for check)
+  --specs-dir <dir>        specs root (default specs)
+  --format <md|json>       Markdown for a pull request comment (default),
+                           or the data the catalog's page renders`,
   bump: `usage: sysspec bump [flags]
 
   For every gated artifact changed since the base and not yet bumped:
@@ -108,13 +126,18 @@ flags:
   --service <name>    one service only`,
   docs: `usage: sysspec docs data|diagrams [flags]
 
-  data       write the spec data the docs site renders
+  data       write the spec data the docs site renders; when the specs
+             differ from the base it carries that change too (sysspec
+             change), and the site gains a "This change" page
   diagrams   parse every mermaid diagram in the generated site
 
 flags:
   --specs-dir <dir>   specs root (default specs)
   --site-dir <dir>    docs site (default docs-site)
   --mocks-dir <dir>   data: mock examples (default mocks)
+  --base <ref>        data: base the change is read against (default as
+                      for check)
+  --no-change         data: leave the change out
   --docs-dir <dir>    diagrams: extra markdown docs (default docs)`,
   site: `usage: sysspec site check [flags]
 
@@ -384,6 +407,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       );
     }
   }
+  if (command === "change") {
+    if (sub) extra.unshift(sub);
+    if (extra.length) throw new Exit(`sysspec change: unexpected argument '${extra[0]}'`);
+    args.only("base", "specs-dir", "format");
+    const format = args.get("format", "md")!;
+    if (format !== "md" && format !== "json") throw new Exit(`sysspec change: --format is md or json, got '${format}'`);
+    return runChange(args.get("base", defaultBase())!, args.get("specs-dir", "specs")!, format);
+  }
   if (command === "bump") {
     if (sub) extra.unshift(sub);
     if (extra.length) throw new Exit(`sysspec bump: unexpected argument '${extra[0]}'`);
@@ -423,8 +454,13 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "docs") {
     const specsDir = args.get("specs-dir", "specs")!;
     if (sub === "data") {
-      args.only("specs-dir", "site-dir", "mocks-dir");
-      return runData(specsDir, args.get("site-dir", "docs-site")!, args.get("mocks-dir", "mocks")!);
+      args.only("specs-dir", "site-dir", "mocks-dir", "base", "no-change");
+      return runData(
+        specsDir,
+        args.get("site-dir", "docs-site")!,
+        args.get("mocks-dir", "mocks")!,
+        args.bool("no-change") ? null : args.get("base", defaultBase())!,
+      );
     }
     if (sub === "diagrams") {
       args.only("specs-dir", "docs-dir", "site-dir");

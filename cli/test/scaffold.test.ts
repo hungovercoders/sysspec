@@ -59,6 +59,12 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   expect(teams).toContain(`npx -y sysspec@${ownVersion} check teams`);
   expect(teams).toContain("secrets.ORG_MEMBERS_READ_TOKEN");
 
+  // A pull request is told what its change does, by the reusable workflow at the same major.
+  const change = readFileSync(path.join(target, ".github", "workflows", "change.yml"), "utf-8");
+  expect(change).toContain(`/.github/workflows/sysspec-change.yml@v${ownVersion.split(".")[0]}`);
+  expect(change).toContain("pull-requests: write");
+  expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).toContain("npx -y {{.SYSSPEC}} change --base");
+
   const asyncapi = readFileSync(
     path.join(target, "specs", "greeter", "contracts", "asyncapi.v1.yaml"),
     "utf-8",

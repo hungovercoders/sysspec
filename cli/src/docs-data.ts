@@ -43,6 +43,7 @@ import { scenarios as scenarioTags } from "./features.js";
 import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
 import { CLIENT_FILE, callList, clientDirs, journeyList, loadClients } from "./clients.js";
+import { buildChange, type ChangeReport } from "./change.js";
 import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
@@ -780,13 +781,30 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
   };
 }
 
-export function runData(specsDir: string, siteDir: string, mocksDir = "mocks"): number {
+/** The change this build carries against its base, for the catalog's
+ * "This change" page: present on a pull request's preview and on a
+ * working tree with edits, absent on the trunk. A report that cannot be
+ * built is left out, never a failed build. */
+function changeAgainst(base: string | null, specsDir: string): ChangeReport | null {
+  if (!base) return null;
+  try {
+    const report = buildChange(base, specsDir);
+    return report.present ? report : null;
+  } catch (err) {
+    console.error(`change against ${base} left out of the catalog: ${(err as Error).message}`);
+    return null;
+  }
+}
+
+export function runData(specsDir: string, siteDir: string, mocksDir = "mocks", base: string | null = null): number {
   const manifests = loadManifests(specsDir);
   if (manifests.length === 0) {
     throw new Exit(`no service manifests found under ${specsDir}/*/service.yaml`);
   }
 
-  const data = buildData(manifests, specsDir, mocksDir);
+  const data: Dict = buildData(manifests, specsDir, mocksDir);
+  const change = changeAgainst(base, specsDir);
+  if (change) data.change = change;
   const dataFile = path.join(siteDir, "src", "data", "specs.json");
   mkdirSync(path.dirname(dataFile), { recursive: true });
   writeFileSync(dataFile, pyJson(data) + "\n");

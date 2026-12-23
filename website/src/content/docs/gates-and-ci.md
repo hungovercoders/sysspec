@@ -50,6 +50,7 @@ own Taskfile.
 | `task check:fast` | Pre-commit tier - lint and the diff gates, without the docs build |
 | `task check` | Diff gates and the docs build |
 | `task bump` | Write the version bumps a spec change owes - a major when breaking, else a minor (task bump -- --level patch) |
+| `task change` | What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json) |
 | `task check:version` | Gated artifacts must bump their manifest versions when they change |
 | `task check:compat` | Breaking contract changes must carry a major version bump |
 | `task check:intent` | Added schema elements must be named in the service's features |
@@ -84,6 +85,39 @@ implementation, a check, or a test pass; that direction is a finding, not
 a fix. Changing one deliberately is a versioned act with its
 own gates ([the model](/model/) walks through it).
 
+## What a change reaches, before it merges
+
+The gates say whether a change is allowed. `task change` (`sysspec
+change`) says what it does:
+
+```bash
+task change
+```
+
+- **The verdict**: allowed, or refused and by which of `check:version`,
+  `check:compat` and `check:intent`, with what each said. The gates are
+  run as they are; the report decides nothing of its own.
+- **What changes**, in a reader's terms and not as lines of YAML: the
+  operations, responses, fields, messages, columns and scenarios that
+  came, went or changed, each artifact's version before and after, and
+  whether the change is compatible or breaking.
+- **Who it reaches**: every service and client that uses what changed,
+  the team that owns each and how to reach it, a client's journeys that
+  take a changed operation, and what the change asks of each: nothing
+  (only additions), a check (something it uses changed) or a change
+  (something it uses was removed). Those who use the service and are not
+  touched are listed as such.
+- **Rules touched**: the business rules whose scenarios were added,
+  altered or dropped.
+
+It is a report, not a gate: it exits 0 either way. A pull request gets
+it twice. The scaffolded `change` workflow keeps it as one comment on
+the pull request, and a catalog built from specs that differ from their
+base has a **This change** page with the same content, linked to the
+services, channels, clients and teams it names. On the trunk there is no
+change, so there is no page. `task change -- --format json` prints the
+data both are rendered from.
+
 ## Reusable workflows
 
 Scaffolded repos don't copy CI, they reference it. The sysspec repo
@@ -98,9 +132,10 @@ uses: hungovercoders/sysspec/.github/workflows/sysspec-ci.yml@v0
 | `sysspec-ci.yml` | checkout, pinned toolchain via mise, npm cache, `task ci` (or any `task-command`), with a `timeout-minutes` input |
 | `sysspec-pages.yml` | build the generated docs site and deploy to GitHub Pages |
 | `sysspec-release-tags.yml` | tag each changed service `<service>/v<version>` at the commit given as `ref` |
+| `sysspec-change.yml` | on a pull request, `task change` into the job summary and one comment on the pull request, kept up to date; it reports and never fails a change |
 | `sysspec-mcp-image.yml` | build and push a Docker image of the MCP server with your specs: the published `sysspec-mcp` at your `.mcp.json` pin by default, or your own `dockerfile` |
 
-`sysspec init` wires the first three up for you; updates arrive by moving
+`sysspec init` wires the first four up for you; updates arrive by moving
 the major tag, never by editing your repo. The scaffolded release tagging
 runs only after the `ci` workflow succeeds on a push to main, and tags the
 commit that went green, so a red main never publishes a contract version.

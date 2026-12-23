@@ -1,0 +1,68 @@
+# Reusable: what a pull request's spec change does, as a sticky comment
+# on it and in the job summary - what changes, whether the gates allow
+# it, and who it reaches (`sysspec change`, run as `task change`).
+#
+# A report, not a gate: it passes whether the change is allowed or
+# refused. CI is what refuses.
+#
+# Consumers:
+#   permissions: { contents: read, pull-requests: write }
+#   jobs:
+#     change:
+#       uses: hungovercoders/sysspec/.github/workflows/sysspec-change.yml@v<major>  # current: v0
+name: sysspec-change
+
+on:
+  workflow_call:
+    inputs:
+      task-command:
+        description: The task that prints the report as Markdown
+        type: string
+        default: change
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  change:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('**/package-lock.json', 'Taskfile.yml') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: What this change does
+        env:
+          TASK_COMMAND: ${{ inputs.task-command }}
+          SYSSPEC_BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          task --silent $TASK_COMMAND > change.md
+          cat change.md >> "$GITHUB_STEP_SUMMARY"
+      # A pull request from a fork has a read-only token: the summary
+      # above is its report, and the comment is skipped rather than failed.
+      - name: Keep one comment on the pull request up to date
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('change.md', 'utf8');
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            const existing = comments.find(c => c.body?.startsWith('<!-- sysspec-change:'));
+            if (existing) {
+              // Also when the change went away: the comment then says so.
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else if (body.startsWith('<!-- sysspec-change: present -->')) {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

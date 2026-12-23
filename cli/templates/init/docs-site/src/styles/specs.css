@@ -303,6 +303,16 @@
 .sc-diff--change { color: var(--ss-accent-high); }
 .sc-release-commits { margin: 0.25rem 0 1rem; }
 
+/* --- what this change would do ----------------------------------------- */
+.sl-markdown-content .sc-verdict {
+  padding: 0.75rem 1rem; border-radius: var(--ss-radius); line-height: 1.6; font-size: 0.9375rem;
+  background: var(--ss-surface-2); color: var(--ss-text); border: 1px solid var(--ss-hairline); margin: 0 0 1rem;
+}
+.sl-markdown-content .sc-verdict--ok { border-color: var(--ss-ok); background: color-mix(in srgb, var(--ss-ok) 10%, transparent); }
+.sl-markdown-content .sc-verdict--no { border-color: var(--ss-warn); background: color-mix(in srgb, var(--ss-warn) 10%, transparent); }
+.sc-gate-output { margin: 0 0 1rem; font-size: 0.875rem; }
+.sc-gate-output pre { font-size: 0.78rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* The tool explorer on "Ask these specs", and the answers worked at build time. */
 .sc-explorer { border: 1px solid var(--ss-hairline); border-radius: var(--ss-radius); background: var(--ss-surface); padding: 1rem 1.125rem; margin: 1rem 0 1.5rem; }
 .sc-explorer-form { display: grid; gap: 0.75rem; }
