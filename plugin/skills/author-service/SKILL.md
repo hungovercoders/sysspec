@@ -109,6 +109,9 @@ something, say so and get a yes.
      versions say what kind of change this was
    Never relax a rule or edit the base to get green. A different standard
    is a change to the suite's ruleset, made deliberately and separately.
+   Then `task change` (where the suite has it): it says what the change
+   does and which services, clients and teams it reaches. Show the user
+   that, not the diff.
 6. **Let the user see it.** `sysspec outline operations --service-dir
    specs/<service> --format md` is the list of what the service now does and
    how many scenarios answer for each; `task docs:serve` renders the whole

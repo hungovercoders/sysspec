@@ -1,0 +1,20 @@
+name: change
+
+# What a pull request's change to the specs does, as one comment on it,
+# kept up to date: what changes, whether the gates allow it, and who it
+# reaches. It reports; ci is what refuses. Nothing is posted for a pull
+# request that leaves specs/ alone.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: change-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  change:
+    uses: __SYSSPEC_REPO_SLUG__/.github/workflows/sysspec-change.yml@__KIT_MAJOR__

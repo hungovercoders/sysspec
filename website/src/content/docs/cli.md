@@ -16,6 +16,7 @@ commands:
   check version|compat|intent|surface   diff-based gates against a base ref
   check teams                           declared team members against GitHub's
   bump [--level patch|minor|major]       write the version bumps a spec change owes
+  change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
   lint manifest|specs|features|datacontracts
   docs data|diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
@@ -125,6 +126,16 @@ direction of every declared version, whether or not its file changed:
 - Any other change no rule can rank (from `latest` to `nightly`, or
   across schemes as above) is accepted, with a note when it is the bump
   a change relies on.
+
+### `change`
+
+`sysspec change` reports on the same diff the gates judge: what it
+changes in a reader's terms, whether `check version`, `check compat` and
+`check intent` allow it, and which services, clients, teams and journeys
+it reaches. It prints Markdown (for a pull request comment) or, with
+`--format json`, the data the catalog's **This change** page renders. It
+is a report and exits 0 whether the change is allowed or refused; see
+[what a change reaches](/gates-and-ci/#what-a-change-reaches-before-it-merges).
 
 ### `lint`
 
@@ -326,6 +337,27 @@ flags:
   --allow-missing-base     skip, even in CI, when the base ref does not exist
 ```
 
+### sysspec change
+
+```text
+usage: sysspec change [flags]
+
+  What the working tree would do if it merged, against the base:
+  what it changes, in a reader's terms (operations, fields, responses,
+  messages, columns, scenarios); whether the diff gates allow it, run
+  as they are; and who it reaches - the services and clients that use
+  what changed, their teams, and the journeys that take it.
+
+  A report, not a gate: it exits 0 whether the change is allowed or
+  refused, and says which.
+
+flags:
+  --base <ref>             base to diff against (default as for check)
+  --specs-dir <dir>        specs root (default specs)
+  --format <md|json>       Markdown for a pull request comment (default),
+                           or the data the catalog's page renders
+```
+
 ### sysspec lint
 
 ```text
@@ -346,13 +378,18 @@ flags:
 ```text
 usage: sysspec docs data|diagrams [flags]
 
-  data       write the spec data the docs site renders
+  data       write the spec data the docs site renders; when the specs
+             differ from the base it carries that change too (sysspec
+             change), and the site gains a "This change" page
   diagrams   parse every mermaid diagram in the generated site
 
 flags:
   --specs-dir <dir>   specs root (default specs)
   --site-dir <dir>    docs site (default docs-site)
   --mocks-dir <dir>   data: mock examples (default mocks)
+  --base <ref>        data: base the change is read against (default as
+                      for check)
+  --no-change         data: leave the change out
   --docs-dir <dir>    diagrams: extra markdown docs (default docs)
 ```
 

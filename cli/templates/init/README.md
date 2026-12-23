@@ -16,6 +16,11 @@ system intent as versioned, gated artifacts. Built on
   versions the change owes to `service.yaml`; merges
   to main publish each changed service as a `<service>/v<version>` git tag
   that implementation and consumer repos pin.
+- `task change` says what the change in front of you does before it
+  merges: what it changes, whether the gates allow it, and which
+  services, clients and teams it reaches. A pull request gets the same
+  report as a comment (`.github/workflows/change.yml`), and a catalog
+  built from changed specs has a **This change** page.
 - The catalog build writes `third-party-notices.txt` next to the site (the
   licenses of everything it bundles), so publishing it is compliant as-is.
 - `task mocks:load` stands up Microcks mocks of every service so UIs and

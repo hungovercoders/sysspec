@@ -1,0 +1,19 @@
+# What a pull request's change to the demo specs does: a sticky comment
+# and the job summary. Nothing is posted for a pull request that leaves
+# specs/ alone.
+name: change
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: change-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  change:
+    uses: ./.github/workflows/sysspec-change.yml

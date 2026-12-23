@@ -46,6 +46,14 @@ tasks:
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
         npx -y {{.SYSSPEC}} bump --base "$base" {{.CLI_ARGS}}
 
+  change:
+    desc: What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json)
+    cmds:
+      - |
+        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
+        git fetch -q origin "${base#origin/}" 2>/dev/null || true
+        npx -y {{.SYSSPEC}} change --base "$base" {{.CLI_ARGS}}
+
   check:version:
     desc: Gated artifacts must bump their manifest versions when they change
     cmds:

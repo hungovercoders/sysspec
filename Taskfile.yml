@@ -172,6 +172,14 @@ tasks:
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
         node {{.ROOT_DIR}}/cli/dist/cli.mjs bump --base "$base" {{.CLI_ARGS}}
 
+  change:
+    desc: What the working tree's change to the demo specs would do if it merged - what changes, whether the gates allow it, who it reaches
+    cmds:
+      - |
+        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
+        git fetch -q origin "${base#origin/}" 2>/dev/null || true
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs change --base "$base" {{.CLI_ARGS}}
+
   check:version:
     desc: Gated artifacts (contracts, features) must bump their manifest version when they change
     cmds:

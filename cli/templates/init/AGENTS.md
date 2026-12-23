@@ -28,6 +28,9 @@ It holds specs only; what is built from them lives in other repositories.
   green, the same locally and in CI; `task check` is the quicker tier.
   Never weaken a gate (the Taskfile, the lint rules, the workflows) to
   get green: a red gate is information, reported as it is.
+- **Say who a change reaches.** `task change` reports what the change in
+  the working tree does and which services, clients and teams it
+  reaches. Tell the user before proposing it, not after.
 - **Version what you change.** After changing a gated artifact run
   `task bump`, which writes the versions the change owes. A schema
   element you add must be named in a scenario, or `check:intent` fails.

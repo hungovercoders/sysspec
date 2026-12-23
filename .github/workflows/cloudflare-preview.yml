@@ -59,16 +59,21 @@ jobs:
           url=$(grep -oE 'https://pr-[0-9]+-[a-z0-9.-]+\.workers\.dev' upload.log | head -1)
           [ -n "$url" ] || { echo "no preview URL in wrangler output"; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          # The catalog has a "This change" page only when specs/ differs from the base.
+          if [ -f ../../site/change/index.html ]; then echo "change=1" >> "$GITHUB_OUTPUT"; fi
       - name: Post the preview URL as a sticky comment
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PREVIEW_URL: ${{ steps.upload.outputs.url }}
+          CHANGE_PAGE: ${{ steps.upload.outputs.change }}
         with:
           script: |
             const marker = '<!-- cloudflare-preview -->';
             const url = process.env.PREVIEW_URL;
             const body = `${marker}\n**Cloudflare preview** (site + MCP from this PR's specs)\n\n` +
-              `- Site: ${url}\n- MCP endpoint: ${url}/mcp\n\n` +
+              `- Site: ${url}\n- MCP endpoint: ${url}/mcp\n` +
+              (process.env.CHANGE_PAGE ? `- What this change to the specs does, and who it reaches: ${url}/change/\n` : '') +
+              `\n` +
               `Updated on every push; the alias is stable for this PR.`;
             const { owner, repo } = context.repo;
             const issue_number = context.payload.pull_request.number;
