@@ -11,6 +11,7 @@ import {
   getSystem,
   getTeam,
   listServices,
+  restOf,
   listClients,
   getClient,
   listDomains,
@@ -30,18 +31,24 @@ type ToolResult = {
 /** The result, and with it the files that could not be read as YAML and
  * were answered without: one malformed file is named, it does not take
  * the other services' answers down with it. */
+// Answers are JSON on one line: a model reads it as well, and the
+// indentation was a sixth of a large answer.
 function ok(result: unknown, unreadable: Unreadable[]): ToolResult {
-  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  // A list that was cut short says so in a block of its own, after it.
+  const rest = restOf(result);
+  const after = rest ? [{ type: "text" as const, text: JSON.stringify(rest) }] : [];
+  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }, ...after] };
   const note =
     "These files could not be read or used, so this answer is without them. " +
     "Fix them, or run `sysspec lint manifest`, which reports each.";
   if (result !== null && typeof result === "object" && !Array.isArray(result)) {
-    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }, null, 2) }] };
+    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
   }
   return {
     content: [
-      { type: "text", text: JSON.stringify(result, null, 2) },
-      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }, null, 2) },
+      { type: "text", text: JSON.stringify(result) },
+      ...after,
+      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }) },
     ],
   };
 }
@@ -52,11 +59,14 @@ function fail(err: unknown): ToolResult {
 }
 
 async function run(source: SpecSource, fn: () => Promise<unknown>): Promise<ToolResult> {
+  source.begin?.();
   try {
     source.unreadable.begin();
     return ok(await fn(), source.unreadable.list());
   } catch (err) {
     return fail(err);
+  } finally {
+    source.end?.();
   }
 }
 
@@ -96,10 +106,21 @@ export function createServer(source: SpecSource): McpServer {
         "summary. The version is the one consumers pin (<service>/v<version>).\n" +
         "status is draft (not released, cannot be pinned), published, or\n" +
         "deprecated (deprecation says what its consumers should do).\n\n" +
-        "Start here. Returns no artifact contents — use get_service next.",
-      inputSchema: {},
+        "Start here. Returns no artifact contents — use get_service next.\n\n" +
+        "Narrow with domain=, team= (the owner) or status=. A call returns at\n" +
+        "most 100 services (limit, up to 500); when there are more, a second\n" +
+        "block gives total and next_offset - pass it as offset= for the rest.\n" +
+        "In a large suite, get_system and list_domains describe the whole in\n" +
+        "less.",
+      inputSchema: {
+        domain: z.string().nullable().optional(),
+        team: z.string().nullable().optional(),
+        status: z.string().nullable().optional(),
+        limit: z.number().int().default(100),
+        offset: z.number().int().default(0),
+      },
     },
-    async () => run(source, () => listServices(source)),
+    async (args) => run(source, () => listServices(source, args)),
   );
 
   registerTool(
@@ -321,8 +342,9 @@ export function createServer(source: SpecSource): McpServer {
         "exact matches lead. Returns matching lines only (each capped at 200\n" +
         "chars) with a score and, in YAML files, the JSON pointer of the line —\n" +
         "pass it to get_artifact(section=...). Narrow with kind= (asyncapi,\n" +
-        "openapi, data-contract, feature, doc, manifest) and service=; raise\n" +
-        "limit (max 100) only if truncated is true and you need more.\n\n" +
+        "openapi, data-contract, feature, doc, manifest) and service=. When\n" +
+        "truncated is true, next_offset is where the rest starts: pass it as\n" +
+        "offset=, or raise limit (1 to 100).\n\n" +
         "Where a domain declares its business concepts, a query that names one\n" +
         "(its name, title, identifier or one of its terms) also returns it under\n" +
         "concepts, ahead of the hits: what it is, the service that owns it (or\n" +
@@ -335,6 +357,7 @@ export function createServer(source: SpecSource): McpServer {
         kind: z.string().nullable().optional(),
         service: z.string().nullable().optional(),
         limit: z.number().int().default(20),
+        offset: z.number().int().default(0),
       },
     },
     async (args) => run(source, () => searchSpecs(source, args)),

@@ -140,6 +140,7 @@ await (async () => {
 
   const calls = [
     ["list_services", {}],
+    ["list_services", { domain: first.domain }],
     ["get_system", {}],
     ["list_teams", {}],
     ["list_domains", {}],
@@ -149,14 +150,17 @@ await (async () => {
     ["trace_channel", { address: `${first.name}.greeted.v1` }],
     ["impact", { service: first.name, message: `${first.name}_greeted_v1` }],
     ["search_specs", { query: "greeting" }],
+    ["search_specs", { query: "what is a greeting?", limit: 100 }],
+    // A name that is not there: the refusal is the answer measured.
+    ["get_service", { name: "no-such-service" }, "refused"],
   ];
   let slowest = ["", 0];
   let largest = ["", 0];
-  for (const [name, args] of calls) {
+  for (const [name, args, refused] of calls) {
     const from = performance.now();
     const answer = await ask("tools/call", { name, arguments: args });
     const seconds = (performance.now() - from) / 1000;
-    if (answer.error || answer.result?.isError) {
+    if (answer.error || Boolean(answer.result?.isError) !== Boolean(refused)) {
       console.error(`${name} failed: ${JSON.stringify(answer.error ?? answer.result).slice(0, 600)}`);
       child.kill();
       process.exit(1);

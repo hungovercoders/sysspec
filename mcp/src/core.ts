@@ -48,13 +48,55 @@ export function artifactMeta(svc: ServiceEntry, path: string): ArtifactMeta {
   );
 }
 
+/** How many names a miss lists in full. Past it, the nearest few. */
+const FEW = 30;
+
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** The names nearest to one that was not found: those that contain it
+ * or that it contains first, then by edits apart. */
+export function nearest(wanted: string, names: string[], count = 5): string[] {
+  const w = wanted.toLowerCase();
+  return names
+    .map((name) => {
+      const n = name.toLowerCase();
+      const within = w.length > 1 && (n.includes(w) || w.includes(n)) ? 0 : 1;
+      return { name, within, apart: distance(w, n) };
+    })
+    .sort((a, b) => a.within - b.within || a.apart - b.apart || (a.name < b.name ? -1 : 1))
+    .slice(0, count)
+    .map((x) => x.name);
+}
+
+/** The error for a name that is not there. A few names are all listed;
+ * of many, the nearest, with the tool that lists the rest - a typo in a
+ * suite of hundreds does not cost a page. */
+export function noSuch(what: string, wanted: string, names: Iterable<string>, label: string, lister: string): string {
+  const all = pySorted(names);
+  if (all.length <= FEW) return `No ${what} ${pyRepr(wanted)}. ${label}: ${pyList(all)}`;
+  return (
+    `No ${what} ${pyRepr(wanted)}. Nearest of ${all.length}: ${pyList(nearest(wanted, all))}. ` +
+    `${lister} names them all.`
+  );
+}
+
 export async function service(source: SpecSource, name: string): Promise<ServiceEntry> {
   const services = await source.loadServices();
   const svc = services.get(name);
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
     if (broken) throw new UnreadableError(broken.path, broken.error);
-    throw new Error(`No service ${pyRepr(name)}. Available: ${pyList(pySorted(services.keys()))}`);
+    throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
   }
   return svc;
 }
@@ -113,9 +155,49 @@ export function lifecycle(m: Record<string, any>): { status: string; deprecation
   return status === "deprecated" ? { status, deprecation: summaryOf(m.deprecation) } : { status };
 }
 
-export async function listServices(source: SpecSource): Promise<object[]> {
-  const out = [];
-  for (const svc of (await source.loadServices()).values()) {
+export interface ListServicesArgs {
+  domain?: string | null;
+  team?: string | null;
+  status?: string | null;
+  limit?: number;
+  offset?: number;
+}
+
+/** How many services list_services returns in one call. */
+export const SERVICES_PAGE = 100;
+const SERVICES_PAGE_MAX = 500;
+
+/** What a list that was cut short left out, kept beside the list so its
+ * shape stays a list. The server sends it as a second block. */
+const REST = new WeakMap<object, Record<string, unknown>>();
+
+export function restOf(result: unknown): Record<string, unknown> | undefined {
+  return result !== null && typeof result === "object" ? REST.get(result) : undefined;
+}
+
+export async function listServices(source: SpecSource, args: ListServicesArgs = {}): Promise<object[]> {
+  const { domain = null, team = null, status = null } = args;
+  const all = [...(await source.loadServices()).values()];
+  if (status !== null && !["draft", "published", "deprecated"].includes(status)) {
+    throw new Error(`Unknown status ${pyRepr(status)}. A service is draft, published or deprecated.`);
+  }
+  // A filter that matches nothing is nearly always a mistyped name.
+  const named = (key: "domain" | "owner", value: string, what: string, lister: string) => {
+    const inUse = new Set(all.map((s) => String(s.manifest[key] ?? "")).filter(Boolean));
+    if (!inUse.has(value)) throw new Error(noSuch(`service with ${what}`, value, inUse, `In use`, lister));
+  };
+  if (domain !== null) named("domain", domain, "the domain", "list_domains");
+  if (team !== null) named("owner", team, "the owner", "list_teams");
+  const limit = Math.max(1, Math.min(args.limit ?? SERVICES_PAGE, SERVICES_PAGE_MAX));
+  const offset = Math.max(0, args.offset ?? 0);
+  const matching = all.filter(
+    (s) =>
+      (domain === null || s.manifest.domain === domain) &&
+      (team === null || s.manifest.owner === team) &&
+      (status === null || lifecycle(s.manifest).status === status),
+  );
+  const out: object[] = [];
+  for (const svc of matching.slice(offset, offset + limit)) {
     const m = svc.manifest;
     out.push({
       name: svc.name,
@@ -126,6 +208,21 @@ export async function listServices(source: SpecSource): Promise<object[]> {
       ...lifecycle(m),
       summary: summaryOf(m.summary),
       artifact_count: artifacts(svc).length,
+    });
+  }
+  if (offset > 0 || offset + out.length < matching.length) {
+    const next = offset + out.length;
+    const more = next < matching.length;
+    REST.set(out, {
+      total: matching.length,
+      offset,
+      returned: out.length,
+      truncated: more,
+      ...(more ? { next_offset: next } : {}),
+      note: more
+        ? `These are ${out.length} of ${matching.length} services. Pass offset=${next} for the next, ` +
+          "or narrow with domain=, team= or status=. get_system and list_domains describe the whole in less."
+        : `These are the last ${out.length} of ${matching.length} services.`,
     });
   }
   return out;
@@ -472,7 +569,7 @@ export async function getClient(source: SpecSource, name: string, journey: strin
   const clients = await clientIndex(source);
   const client = clients.get(name);
   if (!client) {
-    throw new Error(`No client ${pyRepr(name)}. Clients: ${pyList(pySorted([...clients.keys()]))}`);
+    throw new Error(noSuch("client", name, clients.keys(), "Clients", "list_clients"));
   }
   if (journey !== null) {
     const found = client.journeys.find((j) => j.path === journey);
@@ -570,7 +667,7 @@ export async function getTeam(source: SpecSource, name: string): Promise<object>
   if (teams === null) throw new Error(NO_TEAMS);
   const team = teams.get(name);
   if (!team) {
-    throw new Error(`No team ${pyRepr(name)}. Teams: ${pyList(pySorted([...teams.keys()]))}`);
+    throw new Error(noSuch("team", name, teams.keys(), "Teams", "list_teams"));
   }
   const services = await source.loadServices();
   const mine = [...services.values()].filter((s) => s.manifest.owner === team.name);
@@ -705,7 +802,7 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
   if (domains === null) throw new Error(NO_DOMAINS);
   const domain = domains.get(name);
   if (!domain) {
-    throw new Error(`No domain ${pyRepr(name)}. Domains: ${pyList(pySorted([...domains.keys()]))}`);
+    throw new Error(noSuch("domain", name, domains.keys(), "Domains", "list_domains"));
   }
   const all = [...(await source.loadServices()).values()];
   const inside = all.filter((s) => s.manifest.domain === domain.name);
@@ -1184,6 +1281,7 @@ export interface SearchSpecsArgs {
   kind?: string | null;
   service?: string | null;
   limit?: number;
+  offset?: number;
 }
 
 /** Lowercase, with camelCase humps and _ - . / separators turned into
@@ -1204,13 +1302,24 @@ export function normalizeForSearch(text: string): string {
  * offset on its line - what get_artifact(section=...) takes. Null when
  * the text is not a YAML mapping document. */
 export function pointerAt(text: string, offset: number): string | null {
-  let doc;
+  return pointerIn(yamlDocument(text), offset);
+}
+
+type YamlDocument = ReturnType<typeof parseDocument>;
+
+/** The text as a YAML document with its positions, or null when it is
+ * not one. Parsing is the cost of a pointer: do it once for a file. */
+function yamlDocument(text: string): YamlDocument | null {
   try {
-    doc = parseDocument(text);
+    const doc = parseDocument(text);
+    return doc.errors.length ? null : doc;
   } catch {
     return null;
   }
-  if (doc.errors.length) return null;
+}
+
+function pointerIn(doc: YamlDocument | null, offset: number): string | null {
+  if (doc === null) return null;
   const tokens: string[] = [];
   let node: unknown = doc.contents;
   for (;;) {
@@ -1254,9 +1363,17 @@ interface SearchHit {
   pointer?: string | null;
 }
 
+/** A hit before it is ranked: where its pointer is to be found, should
+ * it make the page. */
+interface FoundHit extends SearchHit {
+  at?: { text: string; offset: number };
+}
+
 export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Promise<object> {
   const { query, kind = null, service: serviceName = null } = args;
-  let limit = args.limit ?? 20;
+  const asked = args.limit ?? 20;
+  const limit = Math.max(1, Math.min(asked, 100));
+  const offset = Math.max(0, args.offset ?? 0);
   if (!query || !query.trim()) {
     throw new Error("query must not be empty. Search for a message, field, channel or phrase.");
   }
@@ -1266,7 +1383,6 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
   if (serviceName !== null && serviceName !== undefined) {
     await service(source, serviceName); // throws listing available services if unknown
   }
-  limit = Math.max(1, Math.min(limit, 100));
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
   const terms = [...new Set(phrase.split(" ").filter(Boolean))];
@@ -1322,7 +1438,7 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
     }
   }
 
-  const hits: SearchHit[] = [];
+  const hits: FoundHit[] = [];
   for (const svc of (await source.loadServices()).values()) {
     if (kind === "concept") break;
     if (serviceName && svc.name !== serviceName) continue;
@@ -1354,7 +1470,7 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
       for (let i = 0; i < lines.length; i++) {
         const points = score(lines[i]);
         if (points === 0) continue;
-        const hit: SearchHit = {
+        const hit: FoundHit = {
           service: svc.name,
           kind: f.kind,
           path: f.path,
@@ -1364,7 +1480,7 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
         };
         if (isYaml) {
           const indent = lines[i].length - lines[i].trimStart().length;
-          hit.pointer = pointerAt(text, offsets[i] + indent);
+          hit.at = { text, offset: offsets[i] + indent };
         }
         hits.push(hit);
       }
@@ -1373,20 +1489,32 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
 
   // Best score first; within a score, take services in turn so one
   // alphabetically early service cannot fill the whole page.
-  const ranked: SearchHit[] = [];
-  for (const points of [...new Set(hits.map((h) => h.score))].sort((a, b) => b - a)) {
-    const queues = new Map<string, SearchHit[]>();
-    for (const h of hits.filter((x) => x.score === points)) {
-      queues.set(h.service, [...(queues.get(h.service) ?? []), h]);
-    }
-    while ([...queues.values()].some((q) => q.length)) {
-      for (const q of queues.values()) {
-        const h = q.shift();
-        if (h) ranked.push(h);
-      }
+  const byScore = new Map<number, Map<string, FoundHit[]>>();
+  for (const h of hits) {
+    let queues = byScore.get(h.score);
+    if (!queues) byScore.set(h.score, (queues = new Map()));
+    const queue = queues.get(h.service);
+    if (queue) queue.push(h);
+    else queues.set(h.service, [h]);
+  }
+  const ranked: FoundHit[] = [];
+  for (const points of [...byScore.keys()].sort((a, b) => b - a)) {
+    const queues = [...byScore.get(points)!.values()];
+    const longest = Math.max(...queues.map((q) => q.length));
+    for (let turn = 0; turn < longest; turn++) {
+      for (const q of queues) if (turn < q.length) ranked.push(q[turn]);
     }
   }
-  const page = ranked.slice(0, limit);
+  // A pointer costs a parse of its file, so only the hits returned get
+  // one, and a file is parsed once however many of them are in it.
+  const documents = new Map<string, YamlDocument | null>();
+  const page: SearchHit[] = ranked.slice(offset, offset + limit).map(({ at, ...hit }) => {
+    if (!at) return hit;
+    if (!documents.has(at.text)) documents.set(at.text, yamlDocument(at.text));
+    return { ...hit, pointer: pointerIn(documents.get(at.text)!, at.offset) };
+  });
+  const next = offset + page.length;
+  const truncated = next < hits.length;
   return {
     query,
     kind: kind ?? null,
@@ -1397,6 +1525,9 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
     hits: page,
     total_matches: hits.length,
     returned: page.length,
-    truncated: hits.length > page.length,
+    truncated,
+    ...(offset > 0 ? { offset } : {}),
+    ...(truncated ? { next_offset: next } : {}),
+    ...(asked !== limit ? { limit_note: `limit is 1 to 100: ${asked} was read as ${limit}.` } : {}),
   };
 }

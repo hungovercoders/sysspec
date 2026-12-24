@@ -32,8 +32,8 @@ held to. A change to sysspec that takes a step past its budget fails
 | the catalog build | 19.6 s | 55 s | 86.4 s | 315 s |
 | the catalog on disk | 171 MB | 215 MB | 1291 MB | 1615 MB |
 | the MCP server, until it answers | 0.1 s | 3 s | 0.1 s | 3 s |
-| the slowest MCP tool call | 2.3 s | 7 s | 6.4 s | 25 s |
-| the largest MCP response | 36 KB | 45 KB | 109 KB | 137 KB |
+| the slowest MCP tool call | 0.2 s | 1 s | 0.4 s | 2 s |
+| the largest MCP response | 41 KB | 50 KB | 41 KB | 50 KB |
 
 <!-- generated:scale-budgets:end - task site:reference -->
 
@@ -52,7 +52,11 @@ become several times slower or larger, not a slow day.
   catalog's change history, and carries the change report. **The catalog build** is the site it makes,
   with its size on disk.
 - **The MCP server** is started on the suite and asked one question of
-  each kind: the slowest answer and the largest are what is held.
+  each kind, a name that is not there among them: the slowest answer and
+  the largest are what is held. No answer grows with the suite without
+  saying so: `list_services` returns 100 services a call and where the
+  next begin, `search_specs` a page of its hits, and a name that is not
+  found the nearest few.
 
 ## Run it
 

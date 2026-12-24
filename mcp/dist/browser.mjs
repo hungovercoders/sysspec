@@ -7868,13 +7868,38 @@ function artifactMeta(svc, path) {
     `${pyRepr(path)} is not declared by service ${pyRepr(svc.name)}. Declared artifacts: ${pyList(declared)}`
   );
 }
+var FEW = 30;
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+function nearest(wanted, names, count = 5) {
+  const w = wanted.toLowerCase();
+  return names.map((name) => {
+    const n = name.toLowerCase();
+    const within = w.length > 1 && (n.includes(w) || w.includes(n)) ? 0 : 1;
+    return { name, within, apart: distance(w, n) };
+  }).sort((a, b) => a.within - b.within || a.apart - b.apart || (a.name < b.name ? -1 : 1)).slice(0, count).map((x) => x.name);
+}
+function noSuch(what, wanted, names, label, lister) {
+  const all = pySorted(names);
+  if (all.length <= FEW) return `No ${what} ${pyRepr(wanted)}. ${label}: ${pyList(all)}`;
+  return `No ${what} ${pyRepr(wanted)}. Nearest of ${all.length}: ${pyList(nearest(wanted, all))}. ${lister} names them all.`;
+}
 async function service(source, name) {
   const services = await source.loadServices();
   const svc = services.get(name);
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
     if (broken) throw new UnreadableError(broken.path, broken.error);
-    throw new Error(`No service ${pyRepr(name)}. Available: ${pyList(pySorted(services.keys()))}`);
+    throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
   }
   return svc;
 }
@@ -7911,9 +7936,31 @@ function lifecycle(m) {
   const status = m.status === "draft" || m.status === "deprecated" ? m.status : "published";
   return status === "deprecated" ? { status, deprecation: summaryOf(m.deprecation) } : { status };
 }
-async function listServices(source) {
+var SERVICES_PAGE = 100;
+var SERVICES_PAGE_MAX = 500;
+var REST = /* @__PURE__ */ new WeakMap();
+function restOf(result) {
+  return result !== null && typeof result === "object" ? REST.get(result) : void 0;
+}
+async function listServices(source, args = {}) {
+  const { domain = null, team = null, status = null } = args;
+  const all = [...(await source.loadServices()).values()];
+  if (status !== null && !["draft", "published", "deprecated"].includes(status)) {
+    throw new Error(`Unknown status ${pyRepr(status)}. A service is draft, published or deprecated.`);
+  }
+  const named = (key, value, what, lister) => {
+    const inUse = new Set(all.map((s) => String(s.manifest[key] ?? "")).filter(Boolean));
+    if (!inUse.has(value)) throw new Error(noSuch(`service with ${what}`, value, inUse, `In use`, lister));
+  };
+  if (domain !== null) named("domain", domain, "the domain", "list_domains");
+  if (team !== null) named("owner", team, "the owner", "list_teams");
+  const limit = Math.max(1, Math.min(args.limit ?? SERVICES_PAGE, SERVICES_PAGE_MAX));
+  const offset = Math.max(0, args.offset ?? 0);
+  const matching = all.filter(
+    (s) => (domain === null || s.manifest.domain === domain) && (team === null || s.manifest.owner === team) && (status === null || lifecycle(s.manifest).status === status)
+  );
   const out = [];
-  for (const svc of (await source.loadServices()).values()) {
+  for (const svc of matching.slice(offset, offset + limit)) {
     const m = svc.manifest;
     out.push({
       name: svc.name,
@@ -7924,6 +7971,18 @@ async function listServices(source) {
       ...lifecycle(m),
       summary: summaryOf(m.summary),
       artifact_count: artifacts(svc).length
+    });
+  }
+  if (offset > 0 || offset + out.length < matching.length) {
+    const next = offset + out.length;
+    const more = next < matching.length;
+    REST.set(out, {
+      total: matching.length,
+      offset,
+      returned: out.length,
+      truncated: more,
+      ...more ? { next_offset: next } : {},
+      note: more ? `These are ${out.length} of ${matching.length} services. Pass offset=${next} for the next, or narrow with domain=, team= or status=. get_system and list_domains describe the whole in less.` : `These are the last ${out.length} of ${matching.length} services.`
     });
   }
   return out;
@@ -8138,7 +8197,7 @@ async function getClient(source, name, journey = null) {
   const clients = await clientIndex(source);
   const client = clients.get(name);
   if (!client) {
-    throw new Error(`No client ${pyRepr(name)}. Clients: ${pyList(pySorted([...clients.keys()]))}`);
+    throw new Error(noSuch("client", name, clients.keys(), "Clients", "list_clients"));
   }
   if (journey !== null) {
     const found = client.journeys.find((j) => j.path === journey);
@@ -8223,7 +8282,7 @@ async function getTeam(source, name) {
   if (teams === null) throw new Error(NO_TEAMS);
   const team = teams.get(name);
   if (!team) {
-    throw new Error(`No team ${pyRepr(name)}. Teams: ${pyList(pySorted([...teams.keys()]))}`);
+    throw new Error(noSuch("team", name, teams.keys(), "Teams", "list_teams"));
   }
   const services = await source.loadServices();
   const mine = [...services.values()].filter((s) => s.manifest.owner === team.name);
@@ -8309,7 +8368,7 @@ async function getDomain(source, name) {
   if (domains === null) throw new Error(NO_DOMAINS);
   const domain = domains.get(name);
   if (!domain) {
-    throw new Error(`No domain ${pyRepr(name)}. Domains: ${pyList(pySorted([...domains.keys()]))}`);
+    throw new Error(noSuch("domain", name, domains.keys(), "Domains", "list_domains"));
   }
   const all = [...(await source.loadServices()).values()];
   const inside = all.filter((s) => s.manifest.domain === domain.name);
@@ -8672,14 +8731,16 @@ async function traceChannel(source, address) {
 function normalizeForSearch(text) {
   return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().replace(/[_\-./?!]+/g, " ").replace(/\s+/g, " ").trim();
 }
-function pointerAt(text, offset) {
-  let doc;
+function yamlDocument(text) {
   try {
-    doc = parseDocument(text);
+    const doc = parseDocument(text);
+    return doc.errors.length ? null : doc;
   } catch {
     return null;
   }
-  if (doc.errors.length) return null;
+}
+function pointerIn(doc, offset) {
+  if (doc === null) return null;
   const tokens = [];
   let node = doc.contents;
   for (; ; ) {
@@ -8714,7 +8775,9 @@ function pointerAt(text, offset) {
 }
 async function searchSpecs(source, args) {
   const { query, kind = null, service: serviceName = null } = args;
-  let limit = args.limit ?? 20;
+  const asked = args.limit ?? 20;
+  const limit = Math.max(1, Math.min(asked, 100));
+  const offset = Math.max(0, args.offset ?? 0);
   if (!query || !query.trim()) {
     throw new Error("query must not be empty. Search for a message, field, channel or phrase.");
   }
@@ -8724,7 +8787,6 @@ async function searchSpecs(source, args) {
   if (serviceName !== null && serviceName !== void 0) {
     await service(source, serviceName);
   }
-  limit = Math.max(1, Math.min(limit, 100));
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
   const terms = [...new Set(phrase.split(" ").filter(Boolean))];
@@ -8787,11 +8849,11 @@ async function searchSpecs(source, args) {
       }
       const isYaml = /\.ya?ml$/.test(f.path);
       const lines = splitLines2(text);
-      let offset = 0;
+      let offset2 = 0;
       const offsets = [];
       for (const line of lines) {
-        offsets.push(offset);
-        offset += line.length + 1;
+        offsets.push(offset2);
+        offset2 += line.length + 1;
       }
       for (let i = 0; i < lines.length; i++) {
         const points = score(lines[i]);
@@ -8806,26 +8868,36 @@ async function searchSpecs(source, args) {
         };
         if (isYaml) {
           const indent = lines[i].length - lines[i].trimStart().length;
-          hit.pointer = pointerAt(text, offsets[i] + indent);
+          hit.at = { text, offset: offsets[i] + indent };
         }
         hits.push(hit);
       }
     }
   }
+  const byScore = /* @__PURE__ */ new Map();
+  for (const h of hits) {
+    let queues = byScore.get(h.score);
+    if (!queues) byScore.set(h.score, queues = /* @__PURE__ */ new Map());
+    const queue = queues.get(h.service);
+    if (queue) queue.push(h);
+    else queues.set(h.service, [h]);
+  }
   const ranked = [];
-  for (const points of [...new Set(hits.map((h) => h.score))].sort((a, b) => b - a)) {
-    const queues = /* @__PURE__ */ new Map();
-    for (const h of hits.filter((x) => x.score === points)) {
-      queues.set(h.service, [...queues.get(h.service) ?? [], h]);
-    }
-    while ([...queues.values()].some((q) => q.length)) {
-      for (const q of queues.values()) {
-        const h = q.shift();
-        if (h) ranked.push(h);
-      }
+  for (const points of [...byScore.keys()].sort((a, b) => b - a)) {
+    const queues = [...byScore.get(points).values()];
+    const longest = Math.max(...queues.map((q) => q.length));
+    for (let turn = 0; turn < longest; turn++) {
+      for (const q of queues) if (turn < q.length) ranked.push(q[turn]);
     }
   }
-  const page = ranked.slice(0, limit);
+  const documents = /* @__PURE__ */ new Map();
+  const page = ranked.slice(offset, offset + limit).map(({ at, ...hit }) => {
+    if (!at) return hit;
+    if (!documents.has(at.text)) documents.set(at.text, yamlDocument(at.text));
+    return { ...hit, pointer: pointerIn(documents.get(at.text), at.offset) };
+  });
+  const next = offset + page.length;
+  const truncated = next < hits.length;
   return {
     query,
     kind: kind ?? null,
@@ -8836,7 +8908,10 @@ async function searchSpecs(source, args) {
     hits: page,
     total_matches: hits.length,
     returned: page.length,
-    truncated: hits.length > page.length
+    truncated,
+    ...offset > 0 ? { offset } : {},
+    ...truncated ? { next_offset: next } : {},
+    ...asked !== limit ? { limit_note: `limit is 1 to 100: ${asked} was read as ${limit}.` } : {}
   };
 }
 
@@ -9554,7 +9629,7 @@ function createTools(bundle) {
   const source = new BundledSpecSource(bundle);
   const table = {
     get_system: () => getSystem(source),
-    list_services: () => listServices(source),
+    list_services: (a) => listServices(source, a),
     get_service: (a) => getService(source, a.name),
     list_clients: () => listClients(source),
     get_client: (a) => getClient(source, a.name, a.journey ?? null),
@@ -9578,7 +9653,9 @@ function createTools(bundle) {
       const fn = table[name];
       if (!fn) return { ok: false, error: `No tool ${name}. Known: ${TOOL_NAMES.join(", ")}` };
       try {
-        return { ok: true, result: await fn(given(args)) };
+        const result = await fn(given(args));
+        const rest = restOf(result);
+        return rest ? { ok: true, result, rest } : { ok: true, result };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
       }
