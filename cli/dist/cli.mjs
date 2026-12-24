@@ -4453,7 +4453,7 @@ var require_resolve_block_scalar = __commonJS({
       if (!header)
         return { value: "", type: null, comment: "", range: [start, start, start] };
       const type = header.mode === ">" ? Scalar.Scalar.BLOCK_FOLDED : Scalar.Scalar.BLOCK_LITERAL;
-      const lines = scalar.source ? splitLines3(scalar.source) : [];
+      const lines = scalar.source ? splitLines4(scalar.source) : [];
       let chompStart = lines.length;
       for (let i = lines.length - 1; i >= 0; --i) {
         const content = lines[i][1];
@@ -4611,7 +4611,7 @@ var require_resolve_block_scalar = __commonJS({
       }
       return { mode, indent, chomp, comment, length };
     }
-    function splitLines3(source) {
+    function splitLines4(source) {
       const split = source.split(/\n( *)/);
       const first = split[0];
       const m = first.match(/^( *)/);
@@ -7407,8 +7407,23 @@ function git(...args) {
   return res.stdout;
 }
 function blob(ref, path24) {
-  const res = run(["git", "show", `${ref}:${path24}`]);
+  const res = run(["git", "show", `${ref}:${fromHere(path24)}`]);
   return res.status === 0 ? res.stdout : null;
+}
+function fromHere(p) {
+  if (path.isAbsolute(p)) p = path.relative(process.cwd(), p).split(path.sep).join("/");
+  return p.startsWith("./") || p.startsWith("../") ? p : `./${p}`;
+}
+function repoPrefix() {
+  const res = run(["git", "rev-parse", "--show-prefix"]);
+  return res.status === 0 ? res.stdout.trim() : "";
+}
+function hereOf(prefix, p) {
+  return prefix === "" ? p : path.posix.relative(prefix, p);
+}
+function changedSince(ref) {
+  const prefix = repoPrefix();
+  return splitLines(git("diff", "--name-only", ref)).map((p) => hereOf(prefix, p));
 }
 function mergeBase(base) {
   const res = run(["git", "merge-base", base, "HEAD"]);
@@ -7631,9 +7646,10 @@ function ruleTags(feature) {
 }
 function renamedSince(ref) {
   const moved = /* @__PURE__ */ new Map();
+  const prefix = repoPrefix();
   for (const line of gitLines("diff", "-M", "--name-status", "--diff-filter=R", ref)) {
     const [, from, to] = line.split("	");
-    if (from && to) moved.set(to, from);
+    if (from && to) moved.set(hereOf(prefix, to), hereOf(prefix, from));
   }
   return moved;
 }
@@ -8341,7 +8357,7 @@ function notABump(now, before, what = "version") {
 function runGate(base, specsDir, allowMissingBase = false) {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const failures = [];
   let checked = 0;
@@ -8699,7 +8715,7 @@ function runGate2(base, only, specsDir, allowMissingBase = false, observe = () =
 }) {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const failures = [];
   let checked = 0;
@@ -9703,7 +9719,7 @@ function changelogData(m) {
 }
 function manifestAt(ref, name) {
   for (const root of ["specs", "catalog"]) {
-    const out = gitLines("show", `${ref}:${root}/${name}/service.yaml`);
+    const out = gitLines("show", `${ref}:${fromHere(`${root}/${name}/service.yaml`)}`);
     if (out.length) return [root, parseYamlLines(out) ?? {}];
   }
   return null;
@@ -9713,7 +9729,7 @@ function releaseChanges(name, older, tag) {
   if (!now) return [];
   const before = older ? manifestAt(older, name) : null;
   const text5 = (ref, root, rel) => {
-    const res = run(["git", "show", `${ref}:${root}/${name}/${rel}`]);
+    const res = run(["git", "show", `${ref}:${fromHere(`${root}/${name}/${rel}`)}`]);
     return res.status === 0 ? res.stdout : null;
   };
   const beforeArtifacts = before?.[1].artifacts ?? [];
@@ -9775,7 +9791,7 @@ function artifactHistories(m) {
     let manifest = null;
     let root = "specs";
     for (const candidate of ["specs", "catalog"]) {
-      const out = gitLines("show", `${tag}:${candidate}/${name}/service.yaml`);
+      const out = gitLines("show", `${tag}:${fromHere(`${candidate}/${name}/service.yaml`)}`);
       if (out.length) {
         manifest = parseYamlLines(out) ?? {};
         root = candidate;
@@ -9798,7 +9814,7 @@ function artifactHistories(m) {
       if (!a.version) continue;
       const entries = histories.get(a.path) ?? [];
       if (!entries.length || entries[entries.length - 1].version !== a.version) {
-        const res = a.kind === "doc" ? null : run(["git", "show", `${tag}:${root}/${name}/${a.path}`]);
+        const res = a.kind === "doc" ? null : run(["git", "show", `${tag}:${fromHere(`${root}/${name}/${a.path}`)}`]);
         entries.push({
           version: a.version,
           date,
@@ -10648,7 +10664,7 @@ function mentioned(token, corpus) {
 function runGate3(base, only, specsDir, allowMissingBase = false) {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const failures = [];
   let checked = 0;
@@ -10813,7 +10829,7 @@ function buildChange(base, specsDir, opts = {}) {
   const mb = mergeBase(base);
   if (mb === null) return { present: false, base, reason: `no history in common with ${base}` };
   const prefix = `${specsDir.replace(/\/+$/, "")}/`;
-  const changed = splitLines(git("diff", "--name-only", mb)).filter((f) => f.startsWith(prefix));
+  const changed = changedSince(mb).filter((f) => f.startsWith(prefix));
   if (changed.length === 0) return { present: false, base, merge_base: mb, reason: `nothing under ${prefix} differs from ${base}` };
   const changedSet = new Set(changed);
   const moved = renamedSince(mb);
@@ -23137,7 +23153,7 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
   const asked = level;
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const writes = /* @__PURE__ */ new Map();
   const read = (file) => writes.get(file) ?? readFileSync7(file, "utf-8");
@@ -27296,7 +27312,7 @@ function versionOf(text5, versionFile, key) {
 function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = splitLines(git("diff", "--name-only", mb)).filter(
+  const changed = changedSince(mb).filter(
     (f) => paths.some((p) => f.startsWith(p))
   );
   if (changed.length === 0) {

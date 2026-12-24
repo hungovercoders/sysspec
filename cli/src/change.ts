@@ -18,7 +18,7 @@ import { scenarios } from "./features.js";
 import { runGate as intentGate } from "./intent.js";
 import { diffElements, levelOfChange, type ElementDiff } from "./release-diff.js";
 import { loadTeams } from "./teams.js";
-import { blob, git, isFile, mergeBase, renamedSince, ruleTags, serviceStatus, splitLines } from "./util.js";
+import { blob, changedSince, isFile, mergeBase, renamedSince, ruleTags, serviceStatus, splitLines } from "./util.js";
 import { GATED_KINDS, listManifests, manifestVersions, runGate as versionGate, serviceVersion } from "./versioning.js";
 
 type Dict = Record<string, any>;
@@ -207,7 +207,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
   const mb = mergeBase(base);
   if (mb === null) return { present: false, base, reason: `no history in common with ${base}` };
   const prefix = `${specsDir.replace(/\/+$/, "")}/`;
-  const changed = splitLines(git("diff", "--name-only", mb)).filter((f) => f.startsWith(prefix));
+  const changed = changedSince(mb).filter((f) => f.startsWith(prefix));
   if (changed.length === 0) return { present: false, base, merge_base: mb, reason: `nothing under ${prefix} differs from ${base}` };
   const changedSet = new Set(changed);
   const moved = renamedSince(mb);

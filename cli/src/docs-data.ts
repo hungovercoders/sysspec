@@ -47,7 +47,7 @@ import { buildChange, type ChangeReport } from "./change.js";
 import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
-import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
+import { Exit, fromHere, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
 /** A fenced ```mermaid block from docs-gen as a bare chart string. */
 function unfence(lines: string[]): string {
@@ -417,7 +417,7 @@ function changelogData(m: Dict): Dict[] {
  * specs have lived in. */
 function manifestAt(ref: string, name: string): [string, Dict] | null {
   for (const root of ["specs", "catalog"]) {
-    const out = gitLines("show", `${ref}:${root}/${name}/service.yaml`);
+    const out = gitLines("show", `${ref}:${fromHere(`${root}/${name}/service.yaml`)}`);
     if (out.length) return [root, (parseYamlLines(out) ?? {}) as Dict];
   }
   return null;
@@ -431,7 +431,7 @@ function releaseChanges(name: string, older: string | null, tag: string): Dict[]
   if (!now) return [];
   const before = older ? manifestAt(older, name) : null;
   const text = (ref: string, root: string, rel: string): string | null => {
-    const res = run(["git", "show", `${ref}:${root}/${name}/${rel}`]);
+    const res = run(["git", "show", `${ref}:${fromHere(`${root}/${name}/${rel}`)}`]);
     return res.status === 0 ? res.stdout : null;
   };
   const beforeArtifacts: Dict[] = before?.[1].artifacts ?? [];
@@ -505,7 +505,7 @@ function artifactHistories(m: Dict): Map<string, Dict[]> {
     let manifest: Dict | null = null;
     let root = "specs";
     for (const candidate of ["specs", "catalog"]) {
-      const out = gitLines("show", `${tag}:${candidate}/${name}/service.yaml`);
+      const out = gitLines("show", `${tag}:${fromHere(`${candidate}/${name}/service.yaml`)}`);
       if (out.length) {
         manifest = (parseYamlLines(out) ?? {}) as Dict;
         root = candidate;
@@ -530,7 +530,7 @@ function artifactHistories(m: Dict): Map<string, Dict[]> {
       if (!a.version) continue;
       const entries = histories.get(a.path) ?? [];
       if (!entries.length || entries[entries.length - 1].version !== a.version) {
-        const res = a.kind === "doc" ? null : run(["git", "show", `${tag}:${root}/${name}/${a.path}`]);
+        const res = a.kind === "doc" ? null : run(["git", "show", `${tag}:${fromHere(`${root}/${name}/${a.path}`)}`]);
         entries.push({
           version: a.version,
           date,

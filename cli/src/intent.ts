@@ -20,14 +20,13 @@ import { parse, stringify } from "yaml";
 import { asyncapiChanges, removeTmp, writeTmp } from "./compat.js";
 import {
   blob,
+  changedSince,
   explain,
-  git,
   isDigits,
   mergeBase,
   missingBase,
   renamedSince,
   run,
-  splitLines,
 } from "./util.js";
 import { listManifests, manifestVersions } from "./versioning.js";
 
@@ -248,7 +247,7 @@ export function runGate(
 ): number {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
 
   const failures: string[] = [];

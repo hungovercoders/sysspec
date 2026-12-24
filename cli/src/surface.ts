@@ -8,7 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import { parse as parseToml } from "smol-toml";
-import { blob, git, mergeBase, missingBase, splitLines } from "./util.js";
+import { blob, changedSince, mergeBase, missingBase } from "./util.js";
 import { notABump } from "./versioning.js";
 
 /** The version string at a dotted key of a JSON or TOML file's text. */
@@ -34,7 +34,7 @@ export function runGate(
 ): number {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = splitLines(git("diff", "--name-only", mb)).filter((f) =>
+  const changed = changedSince(mb).filter((f) =>
     paths.some((p) => f.startsWith(p)),
   );
   if (changed.length === 0) {

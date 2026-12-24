@@ -63,10 +63,43 @@ export function git(...args: string[]): string {
   return res.stdout;
 }
 
-/** Content of path at ref, or null when it does not exist there. */
+/** Content of path at ref, or null when it does not exist there. The
+ * path is read from the working directory, as every other path in the
+ * CLI is, not from the top of the repository: a suite kept below the
+ * repository root is still the suite. */
 export function blob(ref: string, path: string): string | null {
-  const res = run(["git", "show", `${ref}:${path}`]);
+  const res = run(["git", "show", `${ref}:${fromHere(path)}`]);
   return res.status === 0 ? res.stdout : null;
+}
+
+/** `<ref>:<path>` reads a path from the top of the repository unless it
+ * starts ./ or ../ - so a path the CLI holds from the working directory
+ * is given that start. */
+export function fromHere(p: string): string {
+  if (path.isAbsolute(p)) p = path.relative(process.cwd(), p).split(path.sep).join("/");
+  return p.startsWith("./") || p.startsWith("../") ? p : `./${p}`;
+}
+
+/** The working directory's path below the top of the repository, "" at
+ * the top. Git reports changed paths from the top; the CLI reads and
+ * lists them from the working directory. */
+function repoPrefix(): string {
+  const res = run(["git", "rev-parse", "--show-prefix"]);
+  return res.status === 0 ? res.stdout.trim() : "";
+}
+
+/** A path git gave from the top of the repository, as it is from the
+ * working directory. */
+function hereOf(prefix: string, p: string): string {
+  return prefix === "" ? p : path.posix.relative(prefix, p);
+}
+
+/** Every file that differs between `ref` and the working tree, as paths
+ * from the working directory - what `git ls-files` and the manifests'
+ * own paths are compared with. */
+export function changedSince(ref: string): string[] {
+  const prefix = repoPrefix();
+  return splitLines(git("diff", "--name-only", ref)).map((p) => hereOf(prefix, p));
 }
 
 /** Merge-base of base and HEAD, or null when the base ref doesn't exist
@@ -456,9 +489,10 @@ export function ruleTags(feature: string): string[] {
  * what was published of it, wherever that was kept. */
 export function renamedSince(ref: string): Map<string, string> {
   const moved = new Map<string, string>();
+  const prefix = repoPrefix();
   for (const line of gitLines("diff", "-M", "--name-status", "--diff-filter=R", ref)) {
     const [, from, to] = line.split("\t");
-    if (from && to) moved.set(to, from);
+    if (from && to) moved.set(hereOf(prefix, to), hereOf(prefix, from));
   }
   return moved;
 }

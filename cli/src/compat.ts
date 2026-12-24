@@ -24,8 +24,8 @@ import { behaviourChanges } from "./features.js";
 import { ASYNCAPI_CLI, DATACONTRACT_CLI } from "./pins.js";
 import {
   blob,
+  changedSince,
   explain,
-  git,
   majorOf,
   mergeBase,
   missingBase,
@@ -398,7 +398,7 @@ export function runGate(
 ): number {
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
 
   const failures: string[] = [];

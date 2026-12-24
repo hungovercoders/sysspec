@@ -12,6 +12,7 @@ import { parse } from "yaml";
 import { CLIENT_FILE, journeyVersions } from "./clients.js";
 import {
   blob,
+  changedSince,
   Exit,
   explain,
   git,
@@ -120,7 +121,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
   // the pre-commit hook, not only on committed CI state.
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
 
   const failures: string[] = [];
