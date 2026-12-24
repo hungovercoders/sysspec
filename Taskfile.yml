@@ -144,13 +144,13 @@ tasks:
           || { echo "the catalog's spec-tools.NOTICES.txt is stale - run 'npm run build' in mcp/ and commit"; exit 1; }
 
   check:branch:
-    desc: Branch name must be main, match the Linear convention (user/gri-123-slug), or be an agent branch (claude/slug)
+    desc: Branch name must be main, match the Linear convention (user/gri-123-slug), be an agent branch (claude/slug) or be Dependabot's (dependabot/...)
     cmds:
       - |
         branch="${GITHUB_HEAD_REF:-$(git branch --show-current)}"
         if [ -z "$branch" ]; then echo "detached HEAD - skipping branch check"; exit 0; fi
-        echo "$branch" | grep -qE '^main$|^[A-Za-z0-9._-]+/gri-[0-9]+(-[a-z0-9-]+)*$|^claude/[A-Za-z0-9._-]+$' \
-          || { echo "branch '$branch' does not match Linear convention <user>/gri-<number>-<slug> (or agent convention claude/<slug>)"; exit 1; }
+        echo "$branch" | grep -qE '^main$|^[A-Za-z0-9._-]+/gri-[0-9]+(-[a-z0-9-]+)*$|^claude/[A-Za-z0-9._-]+$|^dependabot/[A-Za-z0-9._/-]+$' \
+          || { echo "branch '$branch' does not match Linear convention <user>/gri-<number>-<slug> (or agent convention claude/<slug>, or Dependabot's dependabot/...)"; exit 1; }
         echo "branch ok: $branch"
 
   check:commit:
