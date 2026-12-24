@@ -80,7 +80,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
           [
             'Talk to',
             r.talk_to
-              .map((t: any) => `${t.title} (${t.service}): ${list((t.contacts ?? []).map((c: any) => c.address))}`)
+              .map((t: any) => `${t.team.title} (${t.service ?? t.client}): ${list((t.team.contacts ?? []).map((c: any) => c.address))}`)
               .join('; '),
           ],
         ]
@@ -108,8 +108,8 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
           'p',
           { class: `sc-explorer-verdict sc-explorer-verdict--${r.valid ? 'ok' : 'bad'}` },
           r.valid
-            ? `Meets ${r.message ?? `the ${r.checked} of ${r.operation_id}`} (${r.source} v${r.contract_version})`
-            : `Does not meet ${r.message ?? `the ${r.checked} of ${r.operation_id}`} (${r.source} v${r.contract_version}): ${r.error_count ?? r.errors.length} problem(s)`,
+            ? `Meets ${r.message ?? `the ${r.checked} of ${r.operation_id}`} (${r.source} v${r.version})`
+            : `Does not meet ${r.message ?? `the ${r.checked} of ${r.operation_id}`} (${r.source} v${r.version}): ${r.error_count ?? r.errors.length} problem(s)`,
         ),
       );
       if (!r.valid) {
@@ -132,10 +132,10 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
         ]),
       );
       if (r.note) box.append(el('p', {}, r.note));
-    } else if (tool === 'list_services' && Array.isArray(r)) {
-      box.append(rows(r.map((s: any) => [`${s.title} v${s.version}`, `${s.owner ?? ''} - ${s.summary ?? ''}`])));
+    } else if (tool === 'list_services' && Array.isArray(r.services)) {
+      box.append(rows(r.services.map((s: any) => [`${s.title} v${s.version}`, `${s.owner ?? ''} - ${s.summary ?? ''}`])));
       // A list cut short says so, and how to see the rest.
-      if (out.rest?.note) box.append(el('p', {}, String(out.rest.note)));
+      if (r.note) box.append(el('p', {}, String(r.note)));
     } else if (tool === 'list_teams' && Array.isArray(r.teams)) {
       if (r.teams.length) {
         box.append(
@@ -250,6 +250,10 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
         case 'operation': return svc.operations;
         case 'artifact': return svc.artifacts;
         case 'contract': return svc.contracts;
+        case 'client': return choices.clients ?? [];
+        case 'domain': return choices.domains ?? [];
+        case 'team': return choices.teams ?? [];
+        case 'concept': return choices.concepts ?? [];
         case 'choices': return arg.choices ?? [];
         default: return [];
       }

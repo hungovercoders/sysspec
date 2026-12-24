@@ -31,6 +31,7 @@ import {
   utf8Len,
 } from "./core.js";
 import { conceptImpact, conceptLabels, ruleImpact } from "./concepts.js";
+import { eventsNamed, eventsOf, identifiers, oneOf } from "./events.js";
 import { splitGherkin } from "./gherkin.js";
 import { resolvePointer } from "./pointer.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
@@ -105,7 +106,7 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
             kind: "http",
             operation_id: op.operationId ?? null,
             method: m.toUpperCase(),
-            path: p,
+            route: p,
             summary: summaryOf(op.summary),
           });
           continue;
@@ -119,11 +120,11 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
         const out: Dict = {
           service: svc.name,
           kind: "http",
-          artifact: a.path,
-          contract_version: a.version ?? null,
+          path: a.path,
+          version: a.version ?? null,
           authority: "contract of record",
           method: m.toUpperCase(),
-          path: p,
+          route: p,
           operation_id: op.operationId ?? null,
           summary: summaryOf(op.summary),
           operation: resolved,
@@ -161,7 +162,7 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
       const address = isRecord(channel) && typeof channel.address === "string" ? channel.address : null;
       const summary = summaryOf(op.summary ?? op.description);
       if (operation_id !== id) {
-        index.push({ kind: "event", operation_id: id, action: op.action ?? null, channel: address, summary });
+        index.push({ kind: "event", operation_id: id, action: op.action ?? null, address, summary });
         continue;
       }
       const refs: unknown[] = Array.isArray(op.messages)
@@ -192,12 +193,14 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
       const out: Dict = {
         service: svc.name,
         kind: "event",
-        artifact: a.path,
-        contract_version: a.version ?? null,
+        path: a.path,
+        version: a.version ?? null,
         authority: "contract of record",
         operation_id: id,
         action: op.action ?? null,
-        channel: address,
+        address,
+        // The other names its messages go by.
+        identifiers: identifiers((await eventsOf(source, svc)).filter((e) => e.operation_id === id)),
         summary,
         messages: carried(true),
         refs_resolved: true,
@@ -219,11 +222,19 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
   if (operation_id === null && method === null) {
     return { service: svc.name, operations: index };
   }
+  // Asked by one of an event's other names: its message, its channel's
+  // address or its CloudEvents type.
+  if (operation_id !== null) {
+    const id = oneOf(await eventsOf(source, svc), operation_id, "operation_id", pyRepr(svc.name));
+    if (id && id !== operation_id) {
+      return { asked_as: operation_id, ...(await getOperation(source, { ...args, operation_id: id })) };
+    }
+  }
   const wanted = operation_id !== null ? `operation_id ${pyRepr(operation_id)}` : `${method} ${route}`;
   const known = index.map((o) =>
     o.kind === "event"
-      ? `${o.action} ${o.channel} (${o.operation_id})`
-      : `${o.method} ${o.path} (${o.operation_id ?? "no operationId"})`,
+      ? `${o.action} ${o.address} (${o.operation_id})`
+      : `${o.method} ${o.route} (${o.operation_id ?? "no operationId"})`,
   );
   throw new Error(`No operation ${wanted} on ${pyRepr(svc.name)}. Operations: ${pyList(known)}`);
 }
@@ -308,7 +319,7 @@ export async function getDataContract(
           service: svc.name,
           path: a.path,
           contract: doc.id ?? null,
-          contract_version: a.version ?? null,
+          version: a.version ?? null,
           authority: "contract of record",
           table: t.name,
           physical_name: t.physicalName ?? null,
@@ -442,9 +453,9 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
             const talk = await talkTo(source, callers.services, callers.clients);
             found = {
               kind: "http",
-              declared_in: a.path,
+              path: a.path,
               method: method.toUpperCase(),
-              path: route,
+              route,
               responses: Object.keys((op.responses ?? {}) as Dict),
               ...(op.deprecated === true ? { deprecated: true } : {}),
               // Who says it calls this: services (calls in service.yaml) and clients.
@@ -452,7 +463,7 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
               called_by_clients: callers.clients,
               // The client journeys that take it: behaviour beyond this service that a change reaches.
               journeys: await journeysTaking(source, svc.name, operation),
-              ...(talk.length ? { talk_to: talk } : {}),
+              talk_to: talk,
             };
           }
         }
@@ -491,14 +502,15 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
           : await talkTo(source, consumers, readers);
         found = {
           kind: "event",
-          declared_in: a.path,
+          path: a.path,
           action: op.action,
-          channel: address ?? null,
+          address: address ?? null,
           messages,
+          identifiers: identifiers((await eventsOf(source, svc)).filter((e) => e.operation_id === operation)),
           produced_by: producers,
           consumed_by: consumers,
           consumed_by_clients: readers,
-          ...(talk.length ? { talk_to: talk } : {}),
+          talk_to: talk,
           ...(receives
             ? {
                 receive_note:
@@ -512,6 +524,8 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
     }
   }
   if (!found) {
+    const id = oneOf(await eventsOf(source, svc), operation, "operation_id", pyRepr(svc.name));
+    if (id && id !== operation) return { asked_as: operation, ...(await operationImpact(source, svc, id)) };
     throw new Error(
       `No operation ${pyRepr(operation)} on ${pyRepr(svc.name)}. Operations: ${pyList(pySorted(new Set(known)))}`,
     );
@@ -524,12 +538,12 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
   );
   return {
     service: svc.name,
-    operation,
+    operation_id: operation,
     ...found,
     // The same key as message=: scenarios are the ones tagged with the
     // operation; features, where a mode has it, is text that names a thing.
     scenarios: features,
-    ...(slos.length ? { slos } : {}),
+    slos,
     note:
       `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it ` +
       "must keep or deliberately restate. Changing or removing one is a behaviour change " +
@@ -591,17 +605,21 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
       }
     }
   }
+  const events = await eventsOf(source, svc);
   if (!known.includes(message)) {
+    const name = oneOf(events, message, "message", pyRepr(svc.name));
+    if (name && name !== message) return { asked_as: message, ...(await messageImpact(source, svc, name)) };
     throw new Error(
       `No message ${pyRepr(message)} on ${pyRepr(svc.name)}. Messages: ${pyList(pySorted(known))}`,
     );
   }
+  const named = identifiers(events.filter((e) => e.message === message));
   const services = await source.loadServices();
   const clientReaders = new Map<string, string[]>();
   for (const address of addresses) clientReaders.set(address, await clientsConsuming(source, address));
   const channels = pySorted(addresses).map((address) => ({
     address,
-    ...(clientReaders.get(address)!.length ? { consumed_by_clients: clientReaders.get(address)! } : {}),
+    consumed_by_clients: clientReaders.get(address)!,
     produced_by: pySorted(
       [...services.values()].filter((s) => (s.manifest.produces ?? []).includes(address)).map((s) => s.name),
     ),
@@ -639,9 +657,10 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
     return {
       service: svc.name,
       message,
+      identifiers: named,
       copy_of: owners.map((owner) => ({ service: owner, message })),
       channels,
-      ...(talk.length ? { talk_to: talk } : {}),
+      talk_to: talk,
       operations,
       scenarios: await taggedScenarios(source, svc, operations),
       note:
@@ -655,11 +674,12 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
   return {
     service: svc.name,
     message,
+    identifiers: named,
     channels,
     consumers,
-    ...(clients.length ? { clients } : {}),
+    clients,
     // The teams behind those consumers: who to agree a change with.
-    ...(talk.length ? { talk_to: talk } : {}),
+    talk_to: talk,
     operations,
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
@@ -767,10 +787,10 @@ async function columnImpact(source: SpecSource, svc: ServiceEntry, target: strin
   return {
     service: svc.name,
     column: target,
-    declared_in: found.file,
+    path: found.file,
     relationships,
     read_by_clients: readers,
-    ...(talk.length ? { talk_to: talk } : {}),
+    talk_to: talk,
     features,
     note:
       "Removing or retyping a column is breaking (check:compat asks for a major); every " +
@@ -974,6 +994,17 @@ export async function validatePayload(source: SpecSource, args: ValidatePayloadA
   }
   const chosen: Chosen<Found> | null = chooseContract(candidates, args.path, what);
   if (chosen === null) {
+    // Asked by one of an event's other names.
+    const events = await eventsOf(source, svc);
+    const asked = operationId ?? args.message ?? "";
+    const name = oneOf(events, asked, operationId === null ? "message" : "operation_id", pyRepr(svc.name));
+    if (name && name !== asked) {
+      const again = await validatePayload(
+        source,
+        operationId === null ? { ...args, message: name } : { ...args, operation_id: name },
+      );
+      return { asked_as: asked, ...again };
+    }
     throw new Error(
       operationId === null
         ? `No message or schema ${pyRepr(args.message ?? "")} on ${pyRepr(svc.name)}. ` +
@@ -1003,7 +1034,7 @@ export async function validatePayload(source: SpecSource, args: ValidatePayloadA
     ...(operationId === null ? { message: args.message } : { operation_id: operationId, checked: chosen.value.part }),
     source: origin,
     path: chosen.artifact.path,
-    contract_version: version,
+    version,
     valid: found.valid,
     errors: cut ? errors.slice(0, MAX_ERRORS) : errors,
     ...(cut

@@ -68,8 +68,12 @@ export const INSTRUCTIONS =
   "in a large suite) and get_service for one service's index. Fetch narrowly after that: get_message_schema, " +
   "get_operation, get_acceptance_criteria and get_data_contract each return one thing. Before changing a " +
   "contract ask impact or trace_channel who it reaches. An argument has one meaning everywhere: service is a " +
-  "service's name, path an artifact's path within its service, operation_id an operation's id. A name that is " +
-  "not found is an error that names the nearest that are. Gated artifacts are the record: where an " +
+  "service's name, path an artifact's path within its service, operation_id an operation's id. Every answer " +
+  "is one JSON object: a list is under a key of it with total, returned and truncated, and a key an answer can " +
+  "carry is always there, empty when there is nothing. A name that is not found is an error that names the " +
+  "nearest that are, or says what kind of thing the name is; one that differs only in case is the name meant. " +
+  "An event is found by any of its names - message, channel address, operation id, CloudEvents type - and an " +
+  "answer about one lists them (identifiers). Gated artifacts are the record: where an " +
   "implementation disagrees with one, the implementation is wrong.";
 
 export const TOOLS: ToolSpec[] = [
@@ -98,8 +102,8 @@ export const TOOLS: ToolSpec[] = [
       "deprecated (deprecation says what its consumers should do).\n\n" +
       "Start here. Returns no artifact contents — use get_service next.\n\n" +
       "Narrow with domain=, team= (the owner) or status=. A call returns at\n" +
-      "most 100 services (limit, up to 500); when there are more, a second\n" +
-      "block gives total and next_offset - pass it as offset= for the rest.\n" +
+      "most 100 services (limit, up to 500) under services, with total; when\n" +
+      "truncated, pass next_offset as offset= for the rest.\n" +
       "In a large suite, get_system and list_domains describe the whole in\n" +
       "less.",
     args: [
@@ -323,7 +327,7 @@ export const TOOLS: ToolSpec[] = [
       "message, or a reference to another domain's concept).",
     args: [
       { name: "service", type: "string", description: "The service that declares the message or schema.", required: true },
-      { name: "message", type: "string", description: "The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names." },
+      { name: "message", type: "string", description: "The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type." },
       { name: "path", type: "string", description: "The contract to read it from, where two live majors declare the name." },
     ],
     call: (source, a) => getMessageSchema(source, a.service, a.message, a.path),
@@ -364,11 +368,20 @@ export const TOOLS: ToolSpec[] = [
       "Find which services produce and consume a channel address, and\n" +
       "(talk_to) the team that owns each and how it is reached. A channel\n" +
       "that comes from outside the suite names the external system that\n" +
-      "sends it (sent_by_external).\n\n" +
+      "sends it (sent_by_external). identifiers is what the event is called\n" +
+      "where it is declared: its message, operation and CloudEvents type.\n\n" +
+      "An address no service, client or external system names is an error\n" +
+      "that lists the nearest that are.\n\n" +
       "Use before changing a message shape: the consumers listed are what\n" +
       "you will break.",
     args: [
-      { name: "address", type: "string", description: "The channel's address, such as 'orders.placed.v2'.", required: true },
+      {
+        name: "address",
+        type: "string",
+        description:
+          "The channel's address, such as 'orders.placed.v2'. A message's name, an operation's id or a CloudEvents type finds the channel it is on.",
+        required: true,
+      },
     ],
     call: (source, a) => traceChannel(source, a.address),
   },
@@ -426,7 +439,7 @@ export const TOOLS: ToolSpec[] = [
       "parameters and fields that mean one (pointer into operation).",
     args: [
       { name: "service", type: "string", description: "The service that declares the operation.", required: true },
-      { name: "operation_id", type: "string", description: "The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them." },
+      { name: "operation_id", type: "string", description: "The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them. An event operation may be named by its message, its channel's address or its CloudEvents type." },
       { name: "method", type: "string", description: "With route: the HTTP method, such as 'POST'." },
       { name: "route", type: "string", description: "With method: the HTTP path as the contract writes it, such as '/v5/orders/{order_id}'.", was: ["path"] },
       { name: "max_bytes", type: "integer", description: "The most to return, in bytes. Past it, $refs are left as pointers.", fallback: DEFAULT_MAX_BYTES, min: 1, max: 1000000 },
@@ -489,7 +502,7 @@ export const TOOLS: ToolSpec[] = [
       "Use before changing a contract: what is listed is what you break.",
     args: [
       { name: "service", type: "string", description: "The service that declares the thing. Needed with message, operation_id and column." },
-      { name: "message", type: "string", description: "An AsyncAPI message of that service." },
+      { name: "message", type: "string", description: "An AsyncAPI message of that service. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type." },
       { name: "column", type: "string", description: "A column of one of its data contracts, as '<table>.<column>'." },
       { name: "operation_id", type: "string", description: "An HTTP or event operation of that service.", was: ["operation"] },
       { name: "concept", type: "string", description: "A business concept, as '<domain>/<name>'." },
@@ -518,7 +531,7 @@ export const TOOLS: ToolSpec[] = [
       "against and, in also_in, which others declare the name.",
     args: [
       { name: "service", type: "string", description: "The service whose contract the payload should meet.", required: true },
-      { name: "message", type: "string", description: "A named AsyncAPI message or OpenAPI component schema. Give this or operation_id." },
+      { name: "message", type: "string", description: "A named AsyncAPI message or OpenAPI component schema. Give this or operation_id. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type." },
       { name: "operation_id", type: "string", description: "An operation: its request body, the response named by response, or the message an event operation carries." },
       { name: "response", type: "string", description: "With operation_id: the status of the response to check against, such as '201' or 'default'.", number: true },
       { name: "payload", type: "json", description: "The JSON value to validate, as a value or as a JSON string.", required: true },

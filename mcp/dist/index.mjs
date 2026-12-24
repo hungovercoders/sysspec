@@ -6572,7 +6572,7 @@ var require_discriminator = __commonJS({
       error: error2,
       code(cxt) {
         const { gen, data, schema, parentSchema, it } = cxt;
-        const { oneOf } = parentSchema;
+        const { oneOf: oneOf2 } = parentSchema;
         if (!it.opts.discriminator) {
           throw new Error("discriminator: requires discriminator option");
         }
@@ -6581,7 +6581,7 @@ var require_discriminator = __commonJS({
           throw new Error("discriminator: requires propertyName");
         if (schema.mapping)
           throw new Error("discriminator: mapping is not supported");
-        if (!oneOf)
+        if (!oneOf2)
           throw new Error("discriminator: requires oneOf keyword");
         const valid = gen.let("valid", false);
         const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
@@ -6609,8 +6609,8 @@ var require_discriminator = __commonJS({
           const oneOfMapping = {};
           const topRequired = hasRequired(parentSchema);
           let tagRequired = true;
-          for (let i = 0; i < oneOf.length; i++) {
-            let sch = oneOf[i];
+          for (let i = 0; i < oneOf2.length; i++) {
+            let sch = oneOf2[i];
             if ((sch === null || sch === void 0 ? void 0 : sch.$ref) && !(0, util_1.schemaHasRulesButRef)(sch, it.self.RULES)) {
               const ref = sch.$ref;
               sch = compile_1.resolveRef.call(it.self, it.schemaEnv.root, it.baseId, ref);
@@ -11042,8 +11042,8 @@ var require_resolve_props = __commonJS({
             hasSpace = false;
         }
       }
-      const last = tokens[tokens.length - 1];
-      const end = last ? last.offset + last.source.length : offset;
+      const last2 = tokens[tokens.length - 1];
+      const end = last2 ? last2.offset + last2.source.length : offset;
       if (reqSpace && next && next.type !== "space" && next.type !== "newline" && next.type !== "comma" && (next.type !== "scalar" || next.source !== "")) {
         onError(next.offset, "MISSING_CHAR", "Tags and anchors must be separated from the next token by white space");
       }
@@ -11890,9 +11890,9 @@ var require_resolve_flow_scalar = __commonJS({
         }
         pos = line.lastIndex;
       }
-      const last = /[ \t]*(.*)/sy;
-      last.lastIndex = pos;
-      match = last.exec(source);
+      const last2 = /[ \t]*(.*)/sy;
+      last2.lastIndex = pos;
+      match = last2.exec(source);
       return res + sep + (match?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
@@ -13799,12 +13799,12 @@ var require_parser = __commonJS({
               yield* this.pop(token);
           }
           if ((top.type === "document" || top.type === "block-map" || top.type === "block-seq") && (token.type === "block-map" || token.type === "block-seq")) {
-            const last = token.items[token.items.length - 1];
-            if (last && !last.sep && !last.value && last.start.length > 0 && findNonEmptyIndex(last.start) === -1 && (token.indent === 0 || last.start.every((st) => st.type !== "comment" || st.indent < token.indent))) {
+            const last2 = token.items[token.items.length - 1];
+            if (last2 && !last2.sep && !last2.value && last2.start.length > 0 && findNonEmptyIndex(last2.start) === -1 && (token.indent === 0 || last2.start.every((st) => st.type !== "comment" || st.indent < token.indent))) {
               if (top.type === "document")
-                top.end = last.start;
+                top.end = last2.start;
               else
-                top.items.push({ start: last.start });
+                top.items.push({ start: last2.start });
               token.items.splice(-1, 1);
             }
           }
@@ -13928,8 +13928,8 @@ var require_parser = __commonJS({
             this.onKeyLine = false;
             if (it.value) {
               const end = "end" in it.value ? it.value.end : void 0;
-              const last = Array.isArray(end) ? end[end.length - 1] : void 0;
-              if (last?.type === "comment")
+              const last2 = Array.isArray(end) ? end[end.length - 1] : void 0;
+              if (last2?.type === "comment")
                 end?.push(this.sourceToken);
               else
                 map.items.push({ start: [this.sourceToken] });
@@ -14121,8 +14121,8 @@ var require_parser = __commonJS({
           case "newline":
             if (it.value) {
               const end = "end" in it.value ? it.value.end : void 0;
-              const last = Array.isArray(end) ? end[end.length - 1] : void 0;
-              if (last?.type === "comment")
+              const last2 = Array.isArray(end) ? end[end.length - 1] : void 0;
+              if (last2?.type === "comment")
                 end?.push(this.sourceToken);
               else
                 seq.items.push({ start: [this.sourceToken] });
@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.16.0",
+  version: "2.0.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -28841,15 +28841,16 @@ __export(core_exports3, {
   nearest: () => nearest,
   noSuch: () => noSuch,
   normalizeForSearch: () => normalizeForSearch,
+  otherKind: () => otherKind,
   pointerAt: () => pointerAt,
   reach: () => reach,
   read: () => read,
   readYaml: () => readYaml,
-  restOf: () => restOf,
   searchSpecs: () => searchSpecs,
   service: () => service,
   serviceSlos: () => serviceSlos,
   skippable: () => skippable,
+  spelled: () => spelled,
   summaryOf: () => summaryOf,
   talkTo: () => talkTo,
   teamIndex: () => teamIndex,
@@ -28870,6 +28871,140 @@ function bounded(text, maxBytes) {
   const nl = cut.lastIndexOf("\n");
   if (nl !== -1) cut = cut.slice(0, nl);
   return { text: cut, truncated: true, totalBytes: total };
+}
+
+// src/pyformat.ts
+function pyRepr(s) {
+  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
+  let out = quote;
+  for (const ch of s) {
+    if (ch === "\\" || ch === quote) out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "	") out += "\\t";
+    else out += ch;
+  }
+  return out + quote;
+}
+function pyList(items) {
+  return "[" + items.map(pyRepr).join(", ") + "]";
+}
+function pySorted(items) {
+  return [...items].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+}
+
+// src/pointer.ts
+function resolvePointer(doc, pointer) {
+  if (!pointer.startsWith("/")) {
+    throw new Error(
+      `section must be a JSON pointer starting with '/': ${pyRepr(pointer)}`
+    );
+  }
+  let node = doc;
+  let resolved = "";
+  for (const rawToken of pointer.slice(1).split("/")) {
+    const token = rawToken.replaceAll("~1", "/").replaceAll("~0", "~");
+    if (isRecord(node) && Object.hasOwn(node, token)) {
+      node = node[token];
+    } else if (Array.isArray(node) && /^\d+$/.test(token) && Number(token) < node.length) {
+      node = node[Number(token)];
+    } else {
+      let available;
+      if (isRecord(node)) available = pySorted(Object.keys(node));
+      else if (Array.isArray(node)) available = [`indexes 0..${node.length - 1}`];
+      else available = [];
+      throw new Error(
+        `${pyRepr(token)} not found at ${pyRepr(resolved || "/")} in this artifact. Available there: ${pyList(available)}`
+      );
+    }
+    resolved += "/" + rawToken;
+  }
+  return node;
+}
+function isRecord(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+// src/events.ts
+var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var last = (ref) => String(isRecord2(ref) ? ref.$ref ?? "" : ref ?? "").split("/").pop() ?? "";
+function cloudEventsType(doc, message) {
+  let payload = message.payload;
+  for (let hops = 0; hops < 5 && isRecord2(payload) && typeof payload.$ref === "string" && payload.$ref.startsWith("#/"); hops++) {
+    try {
+      payload = resolvePointer(doc, payload.$ref.slice(1));
+    } catch {
+      return null;
+    }
+  }
+  const type = isRecord2(payload) && isRecord2(payload.properties) ? payload.properties.type : void 0;
+  if (!isRecord2(type)) return null;
+  if (typeof type.const === "string") return type.const;
+  return Array.isArray(type.enum) && type.enum.length === 1 && typeof type.enum[0] === "string" ? type.enum[0] : null;
+}
+async function eventsOf(source, svc) {
+  const out = /* @__PURE__ */ new Map();
+  for (const a of artifacts(svc).filter((x) => x.kind === "asyncapi")) {
+    const doc = await readYaml(source, svc, a.path) ?? {};
+    const messages = isRecord2(doc.components) && isRecord2(doc.components.messages) ? doc.components.messages : {};
+    const channels = isRecord2(doc.channels) ? doc.channels : {};
+    const on = /* @__PURE__ */ new Map();
+    for (const [key, channel] of Object.entries(channels)) {
+      if (!isRecord2(channel)) continue;
+      for (const [name, m] of Object.entries(isRecord2(channel.messages) ? channel.messages : {})) {
+        const message = isRecord2(m) && typeof m.$ref === "string" ? last(m) : name;
+        on.set(message, [...on.get(message) ?? [], key]);
+      }
+    }
+    const address = (key) => isRecord2(channels[key]) && typeof channels[key].address === "string" ? channels[key].address : null;
+    const add = (message, channel, operation, action) => {
+      if (!isRecord2(messages[message])) return;
+      const entry = {
+        service: svc.name,
+        message,
+        address: channel === null ? null : address(channel),
+        operation_id: operation,
+        action,
+        cloudevents_type: cloudEventsType(doc, messages[message])
+      };
+      out.set(`${entry.message}
+${entry.address}
+${entry.operation_id}`, entry);
+    };
+    const carried = /* @__PURE__ */ new Set();
+    for (const [id, op] of Object.entries(isRecord2(doc.operations) ? doc.operations : {})) {
+      if (!isRecord2(op)) continue;
+      const channel = last(op.channel);
+      const names = Array.isArray(op.messages) ? op.messages.map(last) : Object.keys(isRecord2(channels[channel]) && isRecord2(channels[channel].messages) ? channels[channel].messages : {});
+      for (const name of names) {
+        const at = isRecord2(channels[channel]) && isRecord2(channels[channel].messages) ? channels[channel].messages[name] : void 0;
+        const message = isRecord2(at) && typeof at.$ref === "string" ? last(at) : name;
+        carried.add(message);
+        add(message, channel, id, typeof op.action === "string" ? op.action : null);
+      }
+    }
+    for (const message of Object.keys(messages)) {
+      if (carried.has(message)) continue;
+      const keys = on.get(message) ?? [];
+      if (keys.length === 0) add(message, null, null, null);
+      for (const key of keys) add(message, key, null, null);
+    }
+  }
+  return [...out.values()];
+}
+function eventsNamed(events, name) {
+  return events.filter(
+    (e) => e.message === name || e.address === name || e.operation_id === name || e.cloudevents_type === name
+  );
+}
+function identifiers(events) {
+  return events.map(({ service: _s, ...rest }) => rest);
+}
+function oneOf(events, name, key, on) {
+  const values = pySorted(new Set(eventsNamed(events, name).flatMap((e) => e[key] === null ? [] : [e[key]])));
+  if (values.length <= 1) return values[0];
+  const what = key === "message" ? "messages" : key === "operation_id" ? "operations" : "channels";
+  throw new Error(`${pyRepr(name)} names ${values.length} ${what} on ${on}: ${pyList(values)}. Pass one of them.`);
 }
 
 // src/gherkin.ts
@@ -28922,8 +29057,8 @@ function splitGherkin(text) {
     return start;
   };
   const closeRunning = (at) => {
-    const last = spans[spans.length - 1];
-    if (last) last.end = Math.min(last.end, at);
+    const last2 = spans[spans.length - 1];
+    if (last2) last2.end = Math.min(last2.end, at);
   };
   const text_ = (from, to) => lines.slice(from, to).join("").replace(/\n+$/, "");
   const data = docstringLines(lines);
@@ -28969,26 +29104,6 @@ function splitGherkin(text) {
   };
 }
 
-// src/pyformat.ts
-function pyRepr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    if (ch === "\\" || ch === quote) out += "\\" + ch;
-    else if (ch === "\n") out += "\\n";
-    else if (ch === "\r") out += "\\r";
-    else if (ch === "	") out += "\\t";
-    else out += ch;
-  }
-  return out + quote;
-}
-function pyList(items) {
-  return "[" + items.map(pyRepr).join(", ") + "]";
-}
-function pySorted(items) {
-  return [...items].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
-}
-
 // src/source/types.ts
 var ArtifactMissingError = class extends Error {
 };
@@ -28997,368 +29112,6 @@ function withoutCredentials(remote) {
 }
 function pinnedNote(pin) {
   return `${pin.release} @ ${pin.commit.slice(0, 12)} only - the fetch of the release this repository is pinned to. It holds one service, not the suite: other services, who consumes what, teams and domains are not visible here.` + (pin.stale ? ` ${pin.stale}` : "");
-}
-
-// src/concepts.ts
-var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var CONTRACT_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract"]);
-function ruleTags(block) {
-  const ids = [];
-  for (const line of block.split("\n")) {
-    const stripped = line.trim();
-    if (!stripped.startsWith("@")) {
-      if (stripped && !stripped.startsWith("#")) break;
-      continue;
-    }
-    for (const m of stripped.matchAll(/@rule:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
-  }
-  return ids;
-}
-async function meanings(source) {
-  const concepts = await conceptList(source);
-  const byRef = new Map(concepts.map((c) => [`${c.domain}/${c.name}`, c]));
-  const services = [...(await source.loadServices()).values()];
-  const producerOf = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address));
-  const inDomain = (domain, property) => {
-    const own = concepts.find((c) => c.domain === domain && c.identified_by === property);
-    if (own) return { concept: own, via: "domain" };
-    for (const c of concepts.filter((x) => x.domain === domain)) {
-      for (const r of c.relationships) {
-        const target = byRef.get(r.to);
-        if (target && target.domain !== domain && target.identified_by === property) {
-          return { concept: target, via: "reference" };
-        }
-      }
-    }
-    return null;
-  };
-  const speaker = (svc, doc, pointer) => {
-    const own = { domain: String(svc.manifest.domain ?? ""), copyOf: null };
-    const m = /^\/components\/messages\/([^/]+)/.exec(pointer);
-    if (!m || !isRecord(doc.operations)) return own;
-    const message = m[1].replace(/~1/g, "/").replace(/~0/g, "~");
-    let received = null;
-    for (const op of Object.values(doc.operations)) {
-      if (!isRecord(op)) continue;
-      const carries = (Array.isArray(op.messages) ? op.messages : []).some(
-        (x) => String(x?.$ref ?? "").split("/").pop() === message
-      );
-      if (!carries) continue;
-      if (op.action !== "receive") return own;
-      const key = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
-      const address = doc.channels?.[key]?.address;
-      const producer2 = typeof address === "string" ? producerOf(address) : void 0;
-      if (producer2 && producer2.name !== svc.name) received = producer2.name;
-    }
-    if (received === null) return own;
-    const producer = services.find((s) => s.name === received);
-    return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
-  };
-  const meaningOf = (svc, doc, pointer, property) => {
-    const who = speaker(svc, doc, pointer);
-    const found = inDomain(who.domain, property);
-    if (!found) return null;
-    return who.copyOf ? { concept: found.concept, via: "copy", from: who.copyOf } : found;
-  };
-  return { concepts, inDomain, speaker, meaningOf };
-}
-function propertyPlaces(doc) {
-  const out = [];
-  const esc2 = (k) => k.replaceAll("~", "~0").replaceAll("/", "~1");
-  const walk = (node, at) => {
-    if (Array.isArray(node)) {
-      node.forEach((n, i) => walk(n, `${at}/${i}`));
-      return;
-    }
-    if (!isRecord(node)) return;
-    for (const [key, value] of Object.entries(node)) {
-      const here = `${at}/${esc2(key)}`;
-      if (key === "properties" && isRecord(value)) {
-        for (const name of Object.keys(value)) out.push({ name, pointer: `${here}/${esc2(name)}` });
-      } else if ((key === "properties" || key === "parameters") && Array.isArray(value)) {
-        value.forEach((p, i) => {
-          if (isRecord(p) && typeof p.name === "string") out.push({ name: p.name, pointer: `${here}/${i}` });
-        });
-      }
-      walk(value, here);
-    }
-  };
-  walk(doc, "");
-  return out;
-}
-async function conceptLabels(source, svc, doc, at, node) {
-  const index = await meanings(source);
-  if (index.concepts.length === 0) return [];
-  const out = [];
-  for (const place of propertyPlaces(node)) {
-    const meaning = index.meaningOf(svc, doc, at, place.name);
-    if (!meaning) continue;
-    out.push({
-      property: place.name,
-      pointer: place.pointer,
-      concept: `${meaning.concept.domain}/${meaning.concept.name}`,
-      // domain: this service's own domain says so; copy: the producer's
-      // does, of a message this service receives; reference: its domain
-      // declares a relationship to another domain's concept.
-      via: meaning.via,
-      ...meaning.from ? { copy_of: meaning.from } : {}
-    });
-  }
-  return out;
-}
-async function contractDocs(source) {
-  const out = [];
-  for (const svc of (await source.loadServices()).values()) {
-    for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
-      try {
-        const doc = await readYaml(source, svc, a.path);
-        if (isRecord(doc)) out.push({ svc, path: a.path, doc });
-      } catch (err) {
-        if (skippable(source, err)) continue;
-        throw err;
-      }
-    }
-  }
-  return out;
-}
-async function ruleHolders(source) {
-  const out = /* @__PURE__ */ new Map();
-  const take = (text, where) => {
-    const { header, scenarios } = splitGherkin(text);
-    const featureRules = ruleTags(header);
-    for (const s of scenarios) {
-      for (const id of /* @__PURE__ */ new Set([...featureRules, ...ruleTags(s.gherkin)])) {
-        out.set(id, [...out.get(id) ?? [], { ...where, scenario: s.name, operations: s.operations }]);
-      }
-    }
-  };
-  for (const svc of (await source.loadServices()).values()) {
-    for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
-      try {
-        take(await read(source, svc, a.path), { service: svc.name, path: a.path });
-      } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
-        throw err;
-      }
-    }
-  }
-  for (const client of (await clientIndex(source)).values()) {
-    for (const j of client.journeys) if (j.text !== null) take(j.text, { client: client.name, path: j.path });
-  }
-  return out;
-}
-var NO_CONCEPTS = "This suite declares no business concepts (specs/concepts/<domain>.yaml), so nothing says what a field means beyond its contract.";
-function find(concepts, ref) {
-  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
-  const known = pySorted(concepts.map((c) => `${c.domain}/${c.name}`));
-  const matches = ref.includes("/") ? concepts.filter((c) => `${c.domain}/${c.name}` === ref) : concepts.filter((c) => c.name === ref);
-  if (matches.length === 1) return matches[0];
-  if (matches.length > 1) {
-    throw new Error(
-      `${pyRepr(ref)} is a concept in more than one domain: name it <domain>/<name> (${matches.map((c) => `${c.domain}/${c.name}`).join(", ")})`
-    );
-  }
-  throw new Error(`No concept ${pyRepr(ref)}. Concepts: ${pyList(known)}`);
-}
-async function conceptImpact(source, ref) {
-  const index = await meanings(source);
-  const concept = find(index.concepts, ref);
-  const full = `${concept.domain}/${concept.name}`;
-  const groups = /* @__PURE__ */ new Map();
-  if (concept.identified_by) {
-    for (const { svc, path: path2, doc } of await contractDocs(source)) {
-      for (const place of propertyPlaces(doc)) {
-        if (place.name !== concept.identified_by) continue;
-        const meaning = index.meaningOf(svc, doc, place.pointer, place.name);
-        if (!meaning || meaning.concept !== concept) continue;
-        const key = `${svc.name}
-${path2}
-${meaning.via}
-${meaning.from ?? ""}`;
-        const group = groups.get(key) ?? {
-          service: svc.name,
-          path: path2,
-          // domain: a contract of its own domain; copy: a consumer's copy
-          // of a message that domain produces; reference: another domain
-          // that declares a relationship to it.
-          via: meaning.via,
-          ...meaning.from ? { copy_of: meaning.from } : {},
-          pointers: []
-        };
-        group.pointers.push(place.pointer);
-        const col = /^\/schema\/(\d+)\/properties\/\d+$/.exec(place.pointer);
-        const table = col ? doc.schema?.[Number(col[1])]?.name : void 0;
-        if (typeof table === "string") group.columns = [...group.columns ?? [], `${table}.${place.name}`];
-        groups.set(key, group);
-      }
-    }
-  }
-  const carriedBy = [...groups.values()];
-  const holders = await ruleHolders(source);
-  const rules = concept.rules.map((r) => ({
-    ...r,
-    scenarios: (holders.get(r.id) ?? []).map(({ operations: _ops, ...h }) => h)
-  }));
-  const relatedFrom = index.concepts.filter((c) => c !== concept).flatMap((c) => c.relationships.filter((r) => r.to === full).map((r) => ({ concept: `${c.domain}/${c.name}`, as: r.as })));
-  const carriers = pySorted(new Set(carriedBy.map((g) => g.service)));
-  const services = pySorted(/* @__PURE__ */ new Set([...concept.owner ? [concept.owner] : [], ...carriers]));
-  const talk = await talkTo(source, services);
-  return {
-    concept: full,
-    title: concept.title,
-    definition: concept.definition,
-    ...concept.external ? { external: true } : { owner: concept.owner },
-    ...concept.identified_by ? { identified_by: concept.identified_by } : {},
-    represented_by: concept.represented_by,
-    carried_by: carriedBy,
-    ...concept.relationships.length ? { relationships: concept.relationships } : {},
-    ...relatedFrom.length ? { related_from: relatedFrom } : {},
-    ...concept.terms.length ? { terms: concept.terms } : {},
-    rules,
-    services,
-    ...talk.length ? { talk_to: talk } : {},
-    note: (concept.identified_by ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, or to its identifier, reaches each of them.` : `${concept.title} has no identifier, so only what represents it is listed.`) + (rules.length ? " Each rule is held by the scenarios listed with it; impact(rule=<id>) says what a change to one reaches." : "")
-  };
-}
-async function ruleImpact(source, id, operationImpact2) {
-  const concepts = await conceptList(source);
-  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
-  const concept = concepts.find((c) => c.rules.some((r) => r.id === id));
-  if (!concept) {
-    throw new Error(
-      `No rule ${pyRepr(id)}. A rule is <domain>.<concept>.<rule>. Rules: ` + pyList(pySorted(concepts.flatMap((c) => c.rules.map((r) => r.id))))
-    );
-  }
-  const rule = concept.rules.find((r) => r.id === id);
-  const scenarios = (await ruleHolders(source)).get(id) ?? [];
-  const services = await source.loadServices();
-  const clients = await clientIndex(source);
-  const wanted = /* @__PURE__ */ new Map();
-  for (const s of scenarios) {
-    for (const operation of s.operations) {
-      const owners = s.service ? [s.service] : (clients.get(s.client)?.calls ?? []).filter((c) => c.operation === operation).map((c) => c.service);
-      for (const service2 of owners) wanted.set(`${service2}
-${operation}`, { service: service2, operation });
-    }
-  }
-  const operations = [];
-  const reached = /* @__PURE__ */ new Set();
-  const reachedClients = /* @__PURE__ */ new Set();
-  for (const { service: service2, operation } of wanted.values()) {
-    const svc = services.get(service2);
-    if (!svc) continue;
-    let found;
-    try {
-      found = await operationImpact2(svc, operation);
-    } catch {
-      continue;
-    }
-    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
-    operations.push(rest);
-    for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
-    for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
-    for (const j of found.journeys ?? []) if (typeof j?.client === "string") reachedClients.add(j.client);
-  }
-  const holders = pySorted(new Set(scenarios.flatMap((s) => s.service ? [s.service] : [])));
-  for (const s of scenarios) if (s.client) reachedClients.add(s.client);
-  const consumers = pySorted([...reached].filter((n) => !holders.includes(n)));
-  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...holders, ...consumers])), pySorted(reachedClients));
-  const team = concept.owner ? reach(await teamIndex(source), services.get(concept.owner)?.manifest.owner) : void 0;
-  return {
-    rule: id,
-    statement: rule.statement,
-    concept: `${concept.domain}/${concept.name}`,
-    ...concept.external ? { external: true } : { owner: concept.owner },
-    ...team ? { team } : {},
-    // The scenarios that hold it: change the rule and these change.
-    scenarios,
-    // The operations those scenarios are about, and who is on the far end.
-    operations,
-    consumers,
-    ...reachedClients.size ? { clients: pySorted(reachedClients) } : {},
-    ...talk.length ? { talk_to: talk } : {},
-    note: `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a minor on each feature file - and reaches whoever is listed against their operations.`
-  };
-}
-async function listConcepts(source, domain = null) {
-  const all = await conceptList(source);
-  if (all.length === 0) return { present: false, concepts: [], note: NO_CONCEPTS };
-  const domains = pySorted(new Set(all.map((c) => c.domain)));
-  if (domain !== null && !domains.includes(domain)) {
-    throw new Error(`No concepts are declared for the domain ${pyRepr(domain)}. Domains with concepts: ${pyList(domains)}`);
-  }
-  return {
-    present: true,
-    concepts: all.filter((c) => domain === null || c.domain === domain).map((c) => ({
-      concept: `${c.domain}/${c.name}`,
-      domain: c.domain,
-      name: c.name,
-      title: c.title,
-      // The first sentence says what it is; get_concept has the rest.
-      definition: /^.*?[.!?](?=\s|$)/s.exec(c.definition)?.[0] ?? c.definition,
-      ...c.external ? { external: true } : { owner: c.owner },
-      ...c.identified_by ? { identified_by: c.identified_by } : {},
-      rules: c.rules.length
-    }))
-  };
-}
-async function getConcept(source, ref) {
-  const all = await conceptList(source);
-  if (all.length === 0) throw new Error(NO_CONCEPTS);
-  const wanted = ref.trim();
-  const fold = (s) => s.toLowerCase();
-  let found = all.filter((c2) => `${c2.domain}/${c2.name}` === wanted);
-  if (found.length === 0) {
-    found = all.filter(
-      (c2) => fold(`${c2.domain}/${c2.name}`) === fold(wanted) || fold(c2.name) === fold(wanted) || fold(c2.title) === fold(wanted)
-    );
-  }
-  if (found.length > 1) {
-    throw new Error(
-      `${pyRepr(ref)} is declared by more than one domain, and each means its own thing by it: ${pyList(found.map((c2) => `${c2.domain}/${c2.name}`))}. Ask for one of those.`
-    );
-  }
-  if (found.length === 0) {
-    throw new Error(noSuch("concept", ref, all.map((c2) => `${c2.domain}/${c2.name}`), "Concepts", "list_concepts"));
-  }
-  const c = found[0];
-  return {
-    ...conceptEntry(c, await teamIndex(source), await source.loadServices()),
-    ...c.represented_by.length ? { represented_by: c.represented_by } : {},
-    next: `impact(concept='${c.domain}/${c.name}') lists every contract property that means it and the scenarios that hold its rules.`
-  };
-}
-
-// src/pointer.ts
-function resolvePointer(doc, pointer) {
-  if (!pointer.startsWith("/")) {
-    throw new Error(
-      `section must be a JSON pointer starting with '/': ${pyRepr(pointer)}`
-    );
-  }
-  let node = doc;
-  let resolved = "";
-  for (const rawToken of pointer.slice(1).split("/")) {
-    const token = rawToken.replaceAll("~1", "/").replaceAll("~0", "~");
-    if (isRecord2(node) && Object.hasOwn(node, token)) {
-      node = node[token];
-    } else if (Array.isArray(node) && /^\d+$/.test(token) && Number(token) < node.length) {
-      node = node[Number(token)];
-    } else {
-      let available;
-      if (isRecord2(node)) available = pySorted(Object.keys(node));
-      else if (Array.isArray(node)) available = [`indexes 0..${node.length - 1}`];
-      else available = [];
-      throw new Error(
-        `${pyRepr(token)} not found at ${pyRepr(resolved || "/")} in this artifact. Available there: ${pyList(available)}`
-      );
-    }
-    resolved += "/" + rawToken;
-  }
-  return node;
-}
-function isRecord2(v) {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 // src/unreadable.ts
@@ -29465,8 +29218,36 @@ function noSuch(what, wanted, names, label, lister) {
   if (all.length <= FEW) return `No ${what} ${pyRepr(wanted)}. ${label}: ${pyList(all)}`;
   return `No ${what} ${pyRepr(wanted)}. Nearest of ${all.length}: ${pyList(nearest(wanted, all))}. ${lister} names them all.`;
 }
-async function service(source, name) {
+function spelled(wanted, names) {
+  const all = [...names];
+  if (all.includes(wanted)) return wanted;
+  const same = all.filter((n) => n.toLowerCase() === wanted.toLowerCase());
+  return same.length === 1 ? same[0] : void 0;
+}
+var GETTER = {
+  service: "get_service(service=",
+  client: "get_client(client=",
+  domain: "get_domain(domain=",
+  team: "get_team(team="
+};
+async function otherKind(source, name, kind) {
+  const article = (k2) => k2 === "external system" ? "an" : "a";
+  const found = [];
+  const hit = (k2, names) => {
+    const as2 = k2 === kind ? void 0 : spelled(name, names);
+    if (as2) found.push([k2, as2, `${GETTER[k2]}${pyRepr(as2)}) describes it.`]);
+  };
+  hit("service", (await source.loadServices()).keys());
+  hit("client", (await clientIndex(source)).keys());
+  hit("domain", (await domainIndex(source))?.keys() ?? []);
+  hit("team", (await teamIndex(source))?.keys() ?? []);
+  if (found.length === 0) return void 0;
+  const [k, as, see] = found[0];
+  return `${pyRepr(as)} is ${article(k)} ${k}, not ${article(kind)} ${kind}: ${see}`;
+}
+async function service(source, wanted) {
   const services = await source.loadServices();
+  const name = spelled(wanted, services.keys()) ?? wanted;
   const svc = services.get(name);
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
@@ -29477,7 +29258,9 @@ async function service(source, name) {
         `'${name}' is an external system, not a service: the suite declares that it depends on ${outside.title} and holds no contract of record for it, so there is nothing here to read or change. get_system lists what the services use of it, and who here to talk to.`
       );
     }
-    throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
+    const other = await otherKind(source, name, "service");
+    if (other) throw new Error(other);
+    throw new Error(noSuch("service", name, services.keys(), "Services", "list_services"));
   }
   return svc;
 }
@@ -29516,10 +29299,6 @@ function lifecycle(m) {
 }
 var SERVICES_PAGE = 100;
 var SERVICES_PAGE_MAX = 500;
-var REST = /* @__PURE__ */ new WeakMap();
-function restOf(result) {
-  return result !== null && typeof result === "object" ? REST.get(result) : void 0;
-}
 async function listServices(source, args = {}) {
   const { domain = null, team = null, status = null } = args;
   const all = [...(await source.loadServices()).values()];
@@ -29551,19 +29330,19 @@ async function listServices(source, args = {}) {
       artifact_count: artifacts(svc).length
     });
   }
-  if (offset > 0 || offset + out.length < matching.length) {
-    const next = offset + out.length;
-    const more = next < matching.length;
-    REST.set(out, {
-      total: matching.length,
-      offset,
-      returned: out.length,
-      truncated: more,
-      ...more ? { next_offset: next } : {},
-      note: more ? `These are ${out.length} of ${matching.length} services. Pass offset=${next} for the next, or narrow with domain=, team= or status=. get_system and list_domains describe the whole in less.` : `These are the last ${out.length} of ${matching.length} services.`
-    });
-  }
-  return out;
+  const next = offset + out.length;
+  const more = next < matching.length;
+  return {
+    services: out,
+    total: matching.length,
+    returned: out.length,
+    truncated: more,
+    ...offset > 0 ? { offset } : {},
+    ...more ? {
+      next_offset: next,
+      note: `These are ${out.length} of ${matching.length} services. Pass offset=${next} for the next, or narrow with domain=, team= or status=. get_system and list_domains describe the whole in less.`
+    } : {}
+  };
 }
 async function serviceSlos(source, svc) {
   const out = [];
@@ -29619,16 +29398,16 @@ async function getService(source, name) {
     summary: summaryOf(m.summary),
     // Where the code is, when the manifest says.
     ...typeof m.implementationRepo === "string" && m.implementationRepo ? { implementation_repo: m.implementationRepo } : {},
-    ...team ? { team } : {},
-    ...declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {},
+    team: team ?? null,
+    in_domain: declared ? { name: declared.name, title: declared.title, owner: declared.owner } : null,
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     // The HTTP operations it uses of other services, and who uses it.
-    ...callsOf(m).length ? { calls: callsOf(m) } : {},
+    calls: callsOf(m),
     // What it takes from, and calls on, systems outside the suite.
-    ...outside.length ? { uses_external: outside } : {},
-    ...used.called_by.length ? { called_by: used.called_by } : {},
-    ...used.clients.length ? { clients: used.clients } : {},
+    uses_external: outside,
+    called_by: used.called_by,
+    clients: used.clients,
     artifacts: artifacts(svc).map((a) => ({
       kind: a.kind,
       path: a.path,
@@ -29636,7 +29415,7 @@ async function getService(source, name) {
       gated: isGated(a),
       summary: summaryOf(a.summary)
     })),
-    ...slos.length ? { slos } : {}
+    slos
   };
 }
 async function teamIndex(source) {
@@ -29670,7 +29449,7 @@ async function talkTo(source, names, clientNames = []) {
   const out = [];
   for (const name of names) {
     const team = reach(teams, services.get(name)?.manifest.owner);
-    if (team) out.push({ service: name, team: team.name, title: team.title, contacts: team.contacts });
+    if (team) out.push({ service: name, team });
   }
   if (clientNames.length) {
     const clients = await clientIndex(source);
@@ -29681,9 +29460,7 @@ async function talkTo(source, names, clientNames = []) {
         out.push({
           client: name,
           ...client.external ? { external: true } : {},
-          team: team.name,
-          title: team.title,
-          contacts: team.contacts
+          team
         });
       }
     }
@@ -29796,10 +29573,13 @@ async function listClients(source) {
     }
   };
 }
-async function getClient(source, name, journey = null) {
+async function getClient(source, wanted, journey = null) {
   const clients = await clientIndex(source);
+  const name = spelled(wanted, clients.keys()) ?? wanted;
   const client = clients.get(name);
   if (!client) {
+    const other = await otherKind(source, name, "client");
+    if (other) throw new Error(other);
     throw new Error(noSuch("client", name, clients.keys(), "Clients", "list_clients"));
   }
   if (journey !== null) {
@@ -29823,14 +29603,14 @@ async function getClient(source, name, journey = null) {
   }
   const team = reach(await teamIndex(source), client.owner);
   const services = [...(await source.loadServices()).values()];
-  const from = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address))?.name ?? null;
+  const from = (address) => pySorted(services.filter((s) => (s.manifest.produces ?? []).includes(address)).map((s) => s.name));
   const dependsOn = pySorted(
-    new Set(
+    /* @__PURE__ */ new Set(
       [
         ...client.calls.map((c) => c.service),
         ...client.reads.map((r) => r.service),
-        ...client.consumes.map(from)
-      ].filter((s) => s !== null)
+        ...client.consumes.flatMap(from)
+      ]
     )
   );
   const talk = await talkTo(source, dependsOn);
@@ -29842,22 +29622,20 @@ async function getClient(source, name, journey = null) {
     owner: client.owner,
     domain: client.domain,
     summary: client.summary,
-    ...team ? { team } : {},
+    team: team ?? null,
     calls: client.calls,
     consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
     reads: client.reads,
     // Its journeys, by scenario; get_client(client, journey=path) gives one in full.
-    ...client.journeys.length ? {
-      journeys: client.journeys.map((j) => ({
-        path: j.path,
-        version: j.version,
-        summary: j.summary,
-        scenarios: j.scenarios
-      }))
-    } : {},
+    journeys: client.journeys.map((j) => ({
+      path: j.path,
+      version: j.version,
+      summary: j.summary,
+      scenarios: j.scenarios
+    })),
     depends_on: dependsOn,
     // The teams behind what it uses: who it hears from when a contract changes.
-    ...talk.length ? { talk_to: talk } : {},
+    talk_to: talk,
     note: "A client publishes no contract. Everything it uses is listed here; a change to any of it reaches this client."
   };
 }
@@ -29880,11 +29658,14 @@ async function listTeams(source) {
   }
   return { present: true, teams: out };
 }
-async function getTeam(source, name) {
+async function getTeam(source, wanted) {
   const teams = await teamIndex(source);
   if (teams === null) throw new Error(NO_TEAMS);
+  const name = spelled(wanted, teams.keys()) ?? wanted;
   const team = teams.get(name);
   if (!team) {
+    const other = await otherKind(source, name, "team");
+    if (other) throw new Error(other);
     throw new Error(noSuch("team", name, teams.keys(), "Teams", "list_teams"));
   }
   const services = await source.loadServices();
@@ -29907,9 +29688,9 @@ async function getTeam(source, name) {
       version: s.manifest.version != null ? String(s.manifest.version) : null,
       ...lifecycle(s.manifest)
     })),
-    ...ownedClients.length ? { clients: ownedClients } : {},
+    clients: ownedClients,
     // The systems outside the suite whose relationship this team manages.
-    ...managed.length ? { externals: managed } : {},
+    externals: managed,
     produces,
     consumes,
     // Who reads what this team publishes, and whose events it reads.
@@ -29965,11 +29746,11 @@ function conceptEntry(c, teams, services) {
     title: c.title,
     definition: c.definition,
     ...c.external ? { external: true } : { owner: c.owner },
-    ...team ? { team } : {},
+    team: team ?? null,
     ...c.identified_by ? { identified_by: c.identified_by } : {},
-    ...c.relationships.length ? { relationships: c.relationships } : {},
-    ...c.terms.length ? { terms: c.terms } : {},
-    ...c.rules.length ? { rules: c.rules } : {},
+    relationships: c.relationships,
+    terms: c.terms,
+    rules: c.rules,
     path: `concepts/${c.domain}.yaml`
   };
 }
@@ -29986,11 +29767,14 @@ async function listDomains(source) {
     }))
   };
 }
-async function getDomain(source, name) {
+async function getDomain(source, wanted) {
   const domains = await domainIndex(source);
   if (domains === null) throw new Error(NO_DOMAINS);
+  const name = spelled(wanted, domains.keys()) ?? wanted;
   const domain = domains.get(name);
   if (!domain) {
+    const other = await otherKind(source, name, "domain");
+    if (other) throw new Error(other);
     throw new Error(noSuch("domain", name, domains.keys(), "Domains", "list_domains"));
   }
   const all = [...(await source.loadServices()).values()];
@@ -30008,7 +29792,7 @@ async function getDomain(source, name) {
   const concepts = (await conceptList(source)).filter((c) => c.domain === domain.name);
   return {
     ...domain,
-    ...team ? { team } : {},
+    team: team ?? null,
     services: inside.map((s) => ({
       name: s.name,
       title: s.manifest.title ?? s.name,
@@ -30016,10 +29800,10 @@ async function getDomain(source, name) {
       version: s.manifest.version != null ? String(s.manifest.version) : null,
       ...lifecycle(s.manifest)
     })),
-    ...domainClients.length ? { clients: domainClients } : {},
+    clients: domainClients,
     // The domain's own language, where it has a concepts file:
     // search_specs(kind="concept") gives each in full.
-    ...concepts.length ? { concepts: concepts.map((c) => ({ name: c.name, title: c.title })) } : {},
+    concepts: concepts.map((c) => ({ name: c.name, title: c.title })),
     produces,
     consumes,
     // Who reads what this domain publishes, and whose events it reads.
@@ -30041,14 +29825,14 @@ async function externalsInUse(source) {
       summary: e.summary,
       owner: e.owner,
       ...e.contact ? { contact: e.contact } : {},
-      ...team ? { team } : {},
+      team: team ?? null,
       sends: e.channels.map((c) => ({
         address: c.address,
         summary: c.summary,
         consumed_by: pySorted(services.filter((s) => (s.manifest.consumes ?? []).includes(c.address)).map((s) => s.name))
       })),
       offers: e.operations.map((o) => ({
-        operation: o.id,
+        operation_id: o.id,
         summary: o.summary,
         called_by: pySorted(
           services.filter((s) => externalCallsOf(s.manifest).some((c) => c.external === e.name && c.operation === o.id)).map((s) => s.name)
@@ -30069,7 +29853,8 @@ async function getSystem(source) {
       ...serving.view === "pin" ? { note: `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.` } : {},
       serving,
       service_count: services.size,
-      ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {},
+      externals,
+      ...externals.length ? { externals_note: EXTERNALS_NOTE } : {},
       ...serving.view === "pin" ? {} : { note: "This suite has no system.yaml. Use list_services for what it contains." }
     };
   }
@@ -30084,7 +29869,8 @@ async function getSystem(source) {
     // Where these specs are read from, and the commit or release they are at.
     serving,
     service_count: services.size,
-    ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}
+    externals,
+    ...externals.length ? { externals_note: EXTERNALS_NOTE } : {}
   };
 }
 async function getArtifact(source, args) {
@@ -30166,7 +29952,7 @@ function chooseContract(candidates, path2, what) {
 function alsoIn(chosen, explicit) {
   if (chosen.others.length === 0) return {};
   return {
-    also_in: chosen.others.map((a) => ({ path: a.path, contract_version: a.version ?? null })),
+    also_in: chosen.others.map((a) => ({ path: a.path, version: a.version ?? null })),
     ...explicit ? {} : {
       note: `This name is declared in ${chosen.others.length + 1} contracts of the service. This answer is from the newest, ${chosen.artifact.path}; pass path= for another.`
     }
@@ -30179,28 +29965,28 @@ async function getMessageSchema(source, serviceName, message, path2) {
   for (const a of artifacts(svc)) {
     if (a.kind === "asyncapi") {
       const doc = await readYaml(source, svc, a.path) ?? {};
-      for (const [name, body] of Object.entries(doc.components?.messages ?? {})) {
-        asyncapiMessages.push([a, name, body ?? {}]);
+      for (const [name2, body] of Object.entries(doc.components?.messages ?? {})) {
+        asyncapiMessages.push([a, name2, body ?? {}]);
       }
     } else if (a.kind === "openapi") {
       const doc = await readYaml(source, svc, a.path) ?? {};
-      for (const [name, body] of Object.entries(doc.components?.schemas ?? {})) {
-        openapiSchemas.push([a, name, body]);
+      for (const [name2, body] of Object.entries(doc.components?.schemas ?? {})) {
+        openapiSchemas.push([a, name2, body]);
       }
     }
   }
   if (message === null || message === void 0) {
     return {
       service: svc.name,
-      messages: asyncapiMessages.map(([a, name]) => ({
-        name,
+      messages: asyncapiMessages.map(([a, name2]) => ({
+        name: name2,
         path: a.path,
-        contract_version: a.version ?? null
+        version: a.version ?? null
       })),
-      schemas: openapiSchemas.map(([a, name]) => ({
-        name,
+      schemas: openapiSchemas.map(([a, name2]) => ({
+        name: name2,
         path: a.path,
-        contract_version: a.version ?? null
+        version: a.version ?? null
       }))
     };
   }
@@ -30212,8 +29998,8 @@ async function getMessageSchema(source, serviceName, message, path2) {
   const explicit = path2 !== null && path2 !== void 0;
   const chosen = chooseContract(
     [
-      ...asyncapiMessages.filter(([, name]) => name === message).map(([a, , body]) => [a, body.payload ?? {}]),
-      ...openapiSchemas.filter(([, name]) => name === message).map(([a, , body]) => [a, body])
+      ...asyncapiMessages.filter(([, name2]) => name2 === message).map(([a, , body]) => [a, body.payload ?? {}]),
+      ...openapiSchemas.filter(([, name2]) => name2 === message).map(([a, , body]) => [a, body])
     ],
     path2,
     `${pyRepr(message)} on service ${pyRepr(serviceName)}`
@@ -30226,11 +30012,17 @@ async function getMessageSchema(source, serviceName, message, path2) {
       message,
       source: a.kind,
       path: a.path,
-      contract_version: a.version ?? null,
+      version: a.version ?? null,
+      // The other names an event goes by: its channel, its operation, its CloudEvents type.
+      ...a.kind === "asyncapi" ? { identifiers: identifiers((await eventsOf(source, svc)).filter((e) => e.message === message)) } : {},
       payload: chosen.value,
       ...await labelled(a, `/components/${pool}/${message}`, chosen.value),
       ...alsoIn(chosen, explicit)
     };
+  }
+  const name = oneOf(await eventsOf(source, svc), message, "message", pyRepr(svc.name));
+  if (name && name !== message) {
+    return { asked_as: message, ...await getMessageSchema(source, serviceName, name, path2) };
   }
   throw new Error(
     `No message or schema ${pyRepr(message)} on service ${pyRepr(serviceName)}. Messages: ${pyList(pySorted(asyncapiMessages.map(([, n]) => n)))}. Schemas: ${pyList(pySorted(openapiSchemas.map(([, n]) => n)))}.`
@@ -30284,7 +30076,7 @@ async function getAcceptanceCriteria(source, args) {
       }
     };
     if (names_only) {
-      namesIndex({});
+      if (!byOperation || scenarios.length) namesIndex({});
       continue;
     }
     if (scenario !== null && scenario !== void 0) {
@@ -30342,7 +30134,7 @@ async function getAcceptanceCriteria(source, args) {
     budget -= utf8Len(text);
     out.features.push({ path: a.path, summary, gherkin: text });
   }
-  if (byOperation && !names_only && out.features.length === 0) {
+  if (byOperation && out.features.length === 0) {
     const tagged = /* @__PURE__ */ new Set();
     for (const a of features) {
       for (const x of splitGherkin(await read(source, svc, a.path)).scenarios) {
@@ -30366,16 +30158,51 @@ async function getAcceptanceCriteria(source, args) {
   }
   return out;
 }
+async function addresses(source) {
+  const out = /* @__PURE__ */ new Set();
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of [...svc.manifest.produces ?? [], ...svc.manifest.consumes ?? []]) out.add(a);
+  }
+  for (const client of (await clientIndex(source)).values()) for (const a of client.consumes) out.add(a);
+  for (const e of await externalList(source)) for (const c of e.channels) out.add(c.address);
+  return out;
+}
 async function traceChannel(source, address) {
+  const all = await source.loadServices();
+  const known = await addresses(source);
+  if (!known.has(address)) {
+    const found = /* @__PURE__ */ new Set();
+    for (const svc of all.values()) {
+      let events;
+      try {
+        events = await eventsOf(source, svc);
+      } catch (err) {
+        if (!skippable(source, err)) throw err;
+        continue;
+      }
+      for (const e of eventsNamed(events, address)) if (e.address !== null) found.add(e.address);
+    }
+    if (found.size === 1) return { asked_as: address, ...await traceChannel(source, [...found][0]) };
+    if (found.size > 1) {
+      throw new Error(`${pyRepr(address)} names ${found.size} channels: ${pyList(pySorted(found))}. Pass one of them.`);
+    }
+    throw new Error(noSuch("channel", address, known, "Channels", "list_channels"));
+  }
   const producers = [];
   const consumers = [];
-  for (const svc of (await source.loadServices()).values()) {
+  for (const svc of all.values()) {
     if ((svc.manifest.produces ?? []).includes(address)) producers.push(svc.name);
     if ((svc.manifest.consumes ?? []).includes(address)) consumers.push(svc.name);
   }
   let note = "Changing this payload breaks the consumers listed above.";
-  if (producers.length === 0 && consumers.length === 0) {
-    note = "No service produces or consumes this address. Check the spelling against get_service(...)['produces'/'consumes'] \u2014 addresses are dotted lowercase like 'orders.placed.v2'.";
+  const named = [];
+  for (const name of pySorted(producers)) {
+    try {
+      const events = (await eventsOf(source, all.get(name))).filter((e) => e.address === address);
+      named.push(...events.map((e) => ({ service: e.service, ...identifiers([e])[0] })));
+    } catch (err) {
+      if (!skippable(source, err)) throw err;
+    }
   }
   const clients = await clientsConsuming(source, address);
   if (clients.length && producers.length) note = "Changing this payload breaks the consumers and clients listed above.";
@@ -30398,13 +30225,15 @@ async function traceChannel(source, address) {
         title: sender.title,
         owner: sender.owner,
         summary: sender.channels.find((c) => c.address === address)?.summary ?? "",
-        ...senderTeam ? { team: senderTeam } : {}
+        team: senderTeam ?? null
       }
     } : {},
     consumed_by: pySorted(consumers),
-    ...clients.length ? { consumed_by_clients: clients } : {},
+    consumed_by_clients: clients,
+    // The message, operation and CloudEvents type it is declared under.
+    identifiers: named,
     // Who owns each end, and how they are reached.
-    ...talk.length ? { talk_to: talk } : {},
+    talk_to: talk,
     note
   };
 }
@@ -30624,6 +30453,336 @@ async function searchSpecs(source, args) {
     ...offset > 0 ? { offset } : {},
     ...truncated ? { next_offset: next } : {},
     ...asked !== limit ? { limit_note: `limit is 1 to 100: ${asked} was read as ${limit}.` } : {}
+  };
+}
+
+// src/concepts.ts
+var isRecord3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var CONTRACT_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract"]);
+function ruleTags(block) {
+  const ids = [];
+  for (const line of block.split("\n")) {
+    const stripped = line.trim();
+    if (!stripped.startsWith("@")) {
+      if (stripped && !stripped.startsWith("#")) break;
+      continue;
+    }
+    for (const m of stripped.matchAll(/@rule:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids;
+}
+async function meanings(source) {
+  const concepts = await conceptList(source);
+  const byRef = new Map(concepts.map((c) => [`${c.domain}/${c.name}`, c]));
+  const services = [...(await source.loadServices()).values()];
+  const producerOf = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address));
+  const inDomain = (domain, property) => {
+    const own = concepts.find((c) => c.domain === domain && c.identified_by === property);
+    if (own) return { concept: own, via: "domain" };
+    for (const c of concepts.filter((x) => x.domain === domain)) {
+      for (const r of c.relationships) {
+        const target = byRef.get(r.to);
+        if (target && target.domain !== domain && target.identified_by === property) {
+          return { concept: target, via: "reference" };
+        }
+      }
+    }
+    return null;
+  };
+  const speaker = (svc, doc, pointer) => {
+    const own = { domain: String(svc.manifest.domain ?? ""), copyOf: null };
+    const m = /^\/components\/messages\/([^/]+)/.exec(pointer);
+    if (!m || !isRecord3(doc.operations)) return own;
+    const message = m[1].replace(/~1/g, "/").replace(/~0/g, "~");
+    let received = null;
+    for (const op of Object.values(doc.operations)) {
+      if (!isRecord3(op)) continue;
+      const carries = (Array.isArray(op.messages) ? op.messages : []).some(
+        (x) => String(x?.$ref ?? "").split("/").pop() === message
+      );
+      if (!carries) continue;
+      if (op.action !== "receive") return own;
+      const key = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
+      const address = doc.channels?.[key]?.address;
+      const producer2 = typeof address === "string" ? producerOf(address) : void 0;
+      if (producer2 && producer2.name !== svc.name) received = producer2.name;
+    }
+    if (received === null) return own;
+    const producer = services.find((s) => s.name === received);
+    return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
+  };
+  const meaningOf = (svc, doc, pointer, property) => {
+    const who = speaker(svc, doc, pointer);
+    const found = inDomain(who.domain, property);
+    if (!found) return null;
+    return who.copyOf ? { concept: found.concept, via: "copy", from: who.copyOf } : found;
+  };
+  return { concepts, inDomain, speaker, meaningOf };
+}
+function propertyPlaces(doc) {
+  const out = [];
+  const esc2 = (k) => k.replaceAll("~", "~0").replaceAll("/", "~1");
+  const walk = (node, at) => {
+    if (Array.isArray(node)) {
+      node.forEach((n, i) => walk(n, `${at}/${i}`));
+      return;
+    }
+    if (!isRecord3(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = `${at}/${esc2(key)}`;
+      if (key === "properties" && isRecord3(value)) {
+        for (const name of Object.keys(value)) out.push({ name, pointer: `${here}/${esc2(name)}` });
+      } else if ((key === "properties" || key === "parameters") && Array.isArray(value)) {
+        value.forEach((p, i) => {
+          if (isRecord3(p) && typeof p.name === "string") out.push({ name: p.name, pointer: `${here}/${i}` });
+        });
+      }
+      walk(value, here);
+    }
+  };
+  walk(doc, "");
+  return out;
+}
+async function conceptLabels(source, svc, doc, at, node) {
+  const index = await meanings(source);
+  if (index.concepts.length === 0) return [];
+  const out = [];
+  for (const place of propertyPlaces(node)) {
+    const meaning = index.meaningOf(svc, doc, at, place.name);
+    if (!meaning) continue;
+    out.push({
+      property: place.name,
+      pointer: place.pointer,
+      concept: `${meaning.concept.domain}/${meaning.concept.name}`,
+      // domain: this service's own domain says so; copy: the producer's
+      // does, of a message this service receives; reference: its domain
+      // declares a relationship to another domain's concept.
+      via: meaning.via,
+      ...meaning.from ? { copy_of: meaning.from } : {}
+    });
+  }
+  return out;
+}
+async function contractDocs(source) {
+  const out = [];
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
+      try {
+        const doc = await readYaml(source, svc, a.path);
+        if (isRecord3(doc)) out.push({ svc, path: a.path, doc });
+      } catch (err) {
+        if (skippable(source, err)) continue;
+        throw err;
+      }
+    }
+  }
+  return out;
+}
+async function ruleHolders(source) {
+  const out = /* @__PURE__ */ new Map();
+  const take = (text, where) => {
+    const { header, scenarios } = splitGherkin(text);
+    const featureRules = ruleTags(header);
+    for (const s of scenarios) {
+      for (const id of /* @__PURE__ */ new Set([...featureRules, ...ruleTags(s.gherkin)])) {
+        out.set(id, [...out.get(id) ?? [], { ...where, scenario: s.name, operations: s.operations }]);
+      }
+    }
+  };
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
+      try {
+        take(await read(source, svc, a.path), { service: svc.name, path: a.path });
+      } catch (err) {
+        if (err instanceof ArtifactMissingError) continue;
+        throw err;
+      }
+    }
+  }
+  for (const client of (await clientIndex(source)).values()) {
+    for (const j of client.journeys) if (j.text !== null) take(j.text, { client: client.name, path: j.path });
+  }
+  return out;
+}
+var NO_CONCEPTS = "This suite declares no business concepts (specs/concepts/<domain>.yaml), so nothing says what a field means beyond its contract.";
+function find(concepts, ref) {
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const known = pySorted(concepts.map((c) => `${c.domain}/${c.name}`));
+  const matches = ref.includes("/") ? concepts.filter((c) => `${c.domain}/${c.name}` === ref) : concepts.filter((c) => c.name === ref);
+  if (matches.length === 1) return matches[0];
+  if (matches.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is a concept in more than one domain: name it <domain>/<name> (${matches.map((c) => `${c.domain}/${c.name}`).join(", ")})`
+    );
+  }
+  throw new Error(`No concept ${pyRepr(ref)}. Concepts: ${pyList(known)}`);
+}
+async function conceptImpact(source, ref) {
+  const index = await meanings(source);
+  const concept = find(index.concepts, ref);
+  const full = `${concept.domain}/${concept.name}`;
+  const groups = /* @__PURE__ */ new Map();
+  if (concept.identified_by) {
+    for (const { svc, path: path2, doc } of await contractDocs(source)) {
+      for (const place of propertyPlaces(doc)) {
+        if (place.name !== concept.identified_by) continue;
+        const meaning = index.meaningOf(svc, doc, place.pointer, place.name);
+        if (!meaning || meaning.concept !== concept) continue;
+        const key = `${svc.name}
+${path2}
+${meaning.via}
+${meaning.from ?? ""}`;
+        const group = groups.get(key) ?? {
+          service: svc.name,
+          path: path2,
+          // domain: a contract of its own domain; copy: a consumer's copy
+          // of a message that domain produces; reference: another domain
+          // that declares a relationship to it.
+          via: meaning.via,
+          ...meaning.from ? { copy_of: meaning.from } : {},
+          pointers: []
+        };
+        group.pointers.push(place.pointer);
+        const col = /^\/schema\/(\d+)\/properties\/\d+$/.exec(place.pointer);
+        const table = col ? doc.schema?.[Number(col[1])]?.name : void 0;
+        if (typeof table === "string") group.columns = [...group.columns ?? [], `${table}.${place.name}`];
+        groups.set(key, group);
+      }
+    }
+  }
+  const carriedBy = [...groups.values()];
+  const holders = await ruleHolders(source);
+  const rules = concept.rules.map((r) => ({
+    ...r,
+    scenarios: (holders.get(r.id) ?? []).map(({ operations: _ops, ...h }) => h)
+  }));
+  const relatedFrom = index.concepts.filter((c) => c !== concept).flatMap((c) => c.relationships.filter((r) => r.to === full).map((r) => ({ concept: `${c.domain}/${c.name}`, as: r.as })));
+  const carriers = pySorted(new Set(carriedBy.map((g) => g.service)));
+  const services = pySorted(/* @__PURE__ */ new Set([...concept.owner ? [concept.owner] : [], ...carriers]));
+  const talk = await talkTo(source, services);
+  return {
+    concept: full,
+    title: concept.title,
+    definition: concept.definition,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    ...concept.identified_by ? { identified_by: concept.identified_by } : {},
+    represented_by: concept.represented_by,
+    carried_by: carriedBy,
+    relationships: concept.relationships,
+    related_from: relatedFrom,
+    terms: concept.terms,
+    rules,
+    services,
+    talk_to: talk,
+    note: (concept.identified_by ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, or to its identifier, reaches each of them.` : `${concept.title} has no identifier, so only what represents it is listed.`) + (rules.length ? " Each rule is held by the scenarios listed with it; impact(rule=<id>) says what a change to one reaches." : "")
+  };
+}
+async function ruleImpact(source, id, operationImpact2) {
+  const concepts = await conceptList(source);
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const concept = concepts.find((c) => c.rules.some((r) => r.id === id));
+  if (!concept) {
+    throw new Error(
+      `No rule ${pyRepr(id)}. A rule is <domain>.<concept>.<rule>. Rules: ` + pyList(pySorted(concepts.flatMap((c) => c.rules.map((r) => r.id))))
+    );
+  }
+  const rule = concept.rules.find((r) => r.id === id);
+  const scenarios = (await ruleHolders(source)).get(id) ?? [];
+  const services = await source.loadServices();
+  const clients = await clientIndex(source);
+  const wanted = /* @__PURE__ */ new Map();
+  for (const s of scenarios) {
+    for (const operation of s.operations) {
+      const owners = s.service ? [s.service] : (clients.get(s.client)?.calls ?? []).filter((c) => c.operation === operation).map((c) => c.service);
+      for (const service2 of owners) wanted.set(`${service2}
+${operation}`, { service: service2, operation });
+    }
+  }
+  const operations = [];
+  const reached = /* @__PURE__ */ new Set();
+  const reachedClients = /* @__PURE__ */ new Set();
+  for (const { service: service2, operation } of wanted.values()) {
+    const svc = services.get(service2);
+    if (!svc) continue;
+    let found;
+    try {
+      found = await operationImpact2(svc, operation);
+    } catch {
+      continue;
+    }
+    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
+    operations.push(rest);
+    for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
+    for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
+    for (const j of found.journeys ?? []) if (typeof j?.client === "string") reachedClients.add(j.client);
+  }
+  const holders = pySorted(new Set(scenarios.flatMap((s) => s.service ? [s.service] : [])));
+  for (const s of scenarios) if (s.client) reachedClients.add(s.client);
+  const consumers = pySorted([...reached].filter((n) => !holders.includes(n)));
+  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...holders, ...consumers])), pySorted(reachedClients));
+  const team = concept.owner ? reach(await teamIndex(source), services.get(concept.owner)?.manifest.owner) : void 0;
+  return {
+    rule: id,
+    statement: rule.statement,
+    concept: `${concept.domain}/${concept.name}`,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    team: team ?? null,
+    // The scenarios that hold it: change the rule and these change.
+    scenarios,
+    // The operations those scenarios are about, and who is on the far end.
+    operations,
+    consumers,
+    clients: pySorted(reachedClients),
+    talk_to: talk,
+    note: `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a minor on each feature file - and reaches whoever is listed against their operations.`
+  };
+}
+async function listConcepts(source, domain = null) {
+  const all = await conceptList(source);
+  if (all.length === 0) return { present: false, concepts: [], note: NO_CONCEPTS };
+  const domains = pySorted(new Set(all.map((c) => c.domain)));
+  if (domain !== null && !domains.includes(domain)) {
+    throw new Error(`No concepts are declared for the domain ${pyRepr(domain)}. Domains with concepts: ${pyList(domains)}`);
+  }
+  return {
+    present: true,
+    concepts: all.filter((c) => domain === null || c.domain === domain).map((c) => ({
+      concept: `${c.domain}/${c.name}`,
+      domain: c.domain,
+      name: c.name,
+      title: c.title,
+      // The first sentence says what it is; get_concept has the rest.
+      definition: /^.*?[.!?](?=\s|$)/s.exec(c.definition)?.[0] ?? c.definition,
+      ...c.external ? { external: true } : { owner: c.owner },
+      ...c.identified_by ? { identified_by: c.identified_by } : {},
+      rules: c.rules.length
+    }))
+  };
+}
+async function getConcept(source, ref) {
+  const all = await conceptList(source);
+  if (all.length === 0) throw new Error(NO_CONCEPTS);
+  const wanted = ref.trim();
+  const fold = (s) => s.toLowerCase();
+  let found = all.filter((c2) => `${c2.domain}/${c2.name}` === wanted);
+  if (found.length === 0) {
+    found = all.filter(
+      (c2) => fold(`${c2.domain}/${c2.name}`) === fold(wanted) || fold(c2.name) === fold(wanted) || fold(c2.title) === fold(wanted)
+    );
+  }
+  if (found.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is declared by more than one domain, and each means its own thing by it: ${pyList(found.map((c2) => `${c2.domain}/${c2.name}`))}. Ask for one of those.`
+    );
+  }
+  if (found.length === 0) {
+    throw new Error(noSuch("concept", ref, all.map((c2) => `${c2.domain}/${c2.name}`), "Concepts", "list_concepts"));
+  }
+  const c = found[0];
+  return {
+    ...conceptEntry(c, await teamIndex(source), await source.loadServices()),
+    represented_by: c.represented_by,
+    next: `impact(concept='${c.domain}/${c.name}') lists every contract property that means it and the scenarios that hold its rules.`
   };
 }
 
@@ -31700,7 +31859,7 @@ var Validator = class {
 
 // src/contracts.ts
 var HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
-function isRecord3(v) {
+function isRecord4(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 async function yamlDoc(source, svc, a) {
@@ -31708,7 +31867,7 @@ async function yamlDoc(source, svc, a) {
 }
 function resolveRefs(node, doc, stack = []) {
   if (Array.isArray(node)) return node.map((n) => resolveRefs(n, doc, stack));
-  if (!isRecord3(node)) return node;
+  if (!isRecord4(node)) return node;
   const ref = node.$ref;
   if (typeof ref === "string" && ref.startsWith("#/")) {
     if (stack.includes(ref)) return { $ref: ref, circular: true };
@@ -31733,17 +31892,17 @@ async function getOperation(source, args) {
   for (const a of specs) {
     const doc = await yamlDoc(source, svc, a);
     for (const [p, item] of Object.entries(doc.paths ?? {})) {
-      if (!isRecord3(item)) continue;
+      if (!isRecord4(item)) continue;
       for (const m of HTTP_METHODS) {
         const op = item[m];
-        if (!isRecord3(op)) continue;
+        if (!isRecord4(op)) continue;
         const hit = operation_id !== null && op.operationId === operation_id || method !== null && m === method.toLowerCase() && p === route;
         if (!hit) {
           index.push({
             kind: "http",
             operation_id: op.operationId ?? null,
             method: m.toUpperCase(),
-            path: p,
+            route: p,
             summary: summaryOf(op.summary)
           });
           continue;
@@ -31757,11 +31916,11 @@ async function getOperation(source, args) {
         const out = {
           service: svc.name,
           kind: "http",
-          artifact: a.path,
-          contract_version: a.version ?? null,
+          path: a.path,
+          version: a.version ?? null,
           authority: "contract of record",
           method: m.toUpperCase(),
-          path: p,
+          route: p,
           operation_id: op.operationId ?? null,
           summary: summaryOf(op.summary),
           operation: resolved,
@@ -31788,15 +31947,15 @@ async function getOperation(source, args) {
   for (const a of events) {
     const doc = await yamlDoc(source, svc, a);
     for (const [id, op] of Object.entries(doc.operations ?? {})) {
-      if (!isRecord3(op)) continue;
+      if (!isRecord4(op)) continue;
       const channel = doc.channels?.[refName(op.channel)];
-      const address = isRecord3(channel) && typeof channel.address === "string" ? channel.address : null;
+      const address = isRecord4(channel) && typeof channel.address === "string" ? channel.address : null;
       const summary = summaryOf(op.summary ?? op.description);
       if (operation_id !== id) {
-        index.push({ kind: "event", operation_id: id, action: op.action ?? null, channel: address, summary });
+        index.push({ kind: "event", operation_id: id, action: op.action ?? null, address, summary });
         continue;
       }
-      const refs = Array.isArray(op.messages) ? op.messages : Object.keys(isRecord3(channel) && isRecord3(channel.messages) ? channel.messages : {}).map((name) => ({
+      const refs = Array.isArray(op.messages) ? op.messages : Object.keys(isRecord4(channel) && isRecord4(channel.messages) ? channel.messages : {}).map((name) => ({
         $ref: `#/components/messages/${name}`
       }));
       const carried = (resolve) => refs.map((ref) => {
@@ -31816,12 +31975,14 @@ async function getOperation(source, args) {
       const out = {
         service: svc.name,
         kind: "event",
-        artifact: a.path,
-        contract_version: a.version ?? null,
+        path: a.path,
+        version: a.version ?? null,
         authority: "contract of record",
         operation_id: id,
         action: op.action ?? null,
-        channel: address,
+        address,
+        // The other names its messages go by.
+        identifiers: identifiers((await eventsOf(source, svc)).filter((e) => e.operation_id === id)),
         summary,
         messages: carried(true),
         refs_resolved: true,
@@ -31841,9 +32002,15 @@ async function getOperation(source, args) {
   if (operation_id === null && method === null) {
     return { service: svc.name, operations: index };
   }
+  if (operation_id !== null) {
+    const id = oneOf(await eventsOf(source, svc), operation_id, "operation_id", pyRepr(svc.name));
+    if (id && id !== operation_id) {
+      return { asked_as: operation_id, ...await getOperation(source, { ...args, operation_id: id }) };
+    }
+  }
   const wanted = operation_id !== null ? `operation_id ${pyRepr(operation_id)}` : `${method} ${route}`;
   const known = index.map(
-    (o) => o.kind === "event" ? `${o.action} ${o.channel} (${o.operation_id})` : `${o.method} ${o.path} (${o.operation_id ?? "no operationId"})`
+    (o) => o.kind === "event" ? `${o.action} ${o.address} (${o.operation_id})` : `${o.method} ${o.route} (${o.operation_id ?? "no operationId"})`
   );
   throw new Error(`No operation ${wanted} on ${pyRepr(svc.name)}. Operations: ${pyList(known)}`);
 }
@@ -31906,7 +32073,7 @@ async function getDataContract(source, args) {
           service: svc.name,
           path: a2.path,
           contract: doc2.id ?? null,
-          contract_version: a2.version ?? null,
+          version: a2.version ?? null,
           authority: "contract of record",
           table: t.name,
           physical_name: t.physicalName ?? null,
@@ -31996,7 +32163,7 @@ async function operationImpact(source, svc, operation) {
     if (a.kind === "openapi") {
       const doc = await yamlDoc(source, svc, a);
       for (const [route, item] of Object.entries(doc.paths ?? {})) {
-        for (const method of HTTP_METHODS.filter((m) => isRecord3(item) && isRecord3(item[m]))) {
+        for (const method of HTTP_METHODS.filter((m) => isRecord4(item) && isRecord4(item[m]))) {
           const op = item[method];
           if (typeof op.operationId !== "string") continue;
           known.push(op.operationId);
@@ -32005,9 +32172,9 @@ async function operationImpact(source, svc, operation) {
             const talk = await talkTo(source, callers.services, callers.clients);
             found = {
               kind: "http",
-              declared_in: a.path,
+              path: a.path,
               method: method.toUpperCase(),
-              path: route,
+              route,
               responses: Object.keys(op.responses ?? {}),
               ...op.deprecated === true ? { deprecated: true } : {},
               // Who says it calls this: services (calls in service.yaml) and clients.
@@ -32015,7 +32182,7 @@ async function operationImpact(source, svc, operation) {
               called_by_clients: callers.clients,
               // The client journeys that take it: behaviour beyond this service that a change reaches.
               journeys: await journeysTaking(source, svc.name, operation),
-              ...talk.length ? { talk_to: talk } : {}
+              talk_to: talk
             };
           }
         }
@@ -32025,7 +32192,7 @@ async function operationImpact(source, svc, operation) {
       const doc = await yamlDoc(source, svc, a);
       for (const [id, op] of Object.entries(doc.operations ?? {})) {
         known.push(id);
-        if (id !== operation || found || !isRecord3(op)) continue;
+        if (id !== operation || found || !isRecord4(op)) continue;
         const channelKey = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
         const address = doc.channels?.[channelKey]?.address;
         const messages = (Array.isArray(op.messages) ? op.messages : []).map((m) => String(m?.$ref ?? "").split("/").pop()).filter(Boolean);
@@ -32039,14 +32206,15 @@ async function operationImpact(source, svc, operation) {
         const talk = receives ? await talkTo(source, producers.filter((p) => p !== svc.name)) : await talkTo(source, consumers, readers);
         found = {
           kind: "event",
-          declared_in: a.path,
+          path: a.path,
           action: op.action,
-          channel: address ?? null,
+          address: address ?? null,
           messages,
+          identifiers: identifiers((await eventsOf(source, svc)).filter((e) => e.operation_id === operation)),
           produced_by: producers,
           consumed_by: consumers,
           consumed_by_clients: readers,
-          ...talk.length ? { talk_to: talk } : {},
+          talk_to: talk,
           ...receives ? {
             receive_note: `${svc.name} receives this: the message is ${producers.filter((p) => p !== svc.name).join(", ") || "its producer"}'s to change, and what ${svc.name} does with it is what the scenarios below state. consumed_by is who else listens.`
           } : {}
@@ -32055,6 +32223,8 @@ async function operationImpact(source, svc, operation) {
     }
   }
   if (!found) {
+    const id = oneOf(await eventsOf(source, svc), operation, "operation_id", pyRepr(svc.name));
+    if (id && id !== operation) return { asked_as: operation, ...await operationImpact(source, svc, id) };
     throw new Error(
       `No operation ${pyRepr(operation)} on ${pyRepr(svc.name)}. Operations: ${pyList(pySorted(new Set(known)))}`
     );
@@ -32066,12 +32236,12 @@ async function operationImpact(source, svc, operation) {
   );
   return {
     service: svc.name,
-    operation,
+    operation_id: operation,
     ...found,
     // The same key as message=: scenarios are the ones tagged with the
     // operation; features, where a mode has it, is text that names a thing.
     scenarios: features,
-    ...slos.length ? { slos } : {},
+    slos,
     note: `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it must keep or deliberately restate. Changing or removing one is a behaviour change (check:compat lists it and asks for at least a minor).`
   };
 }
@@ -32097,37 +32267,41 @@ function namesWord(text, word) {
   return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`).test(text);
 }
 async function messageImpact(source, svc, message) {
-  const addresses = /* @__PURE__ */ new Set();
+  const addresses2 = /* @__PURE__ */ new Set();
   const known = [];
   const operations = [];
   for (const a of artifacts(svc).filter((x) => x.kind === "asyncapi")) {
     const doc = await yamlDoc(source, svc, a);
     known.push(...Object.keys(doc.components?.messages ?? {}));
     for (const [id, op] of Object.entries(doc.operations ?? {})) {
-      const carried = (isRecord3(op) && Array.isArray(op.messages) ? op.messages : []).map(
+      const carried = (isRecord4(op) && Array.isArray(op.messages) ? op.messages : []).map(
         (m) => String(m?.$ref ?? "").split("/").pop()
       );
       if (carried.includes(message) && !operations.includes(id)) operations.push(id);
     }
     for (const channel of Object.values(doc.channels ?? {})) {
-      if (!isRecord3(channel) || !channel.address) continue;
+      if (!isRecord4(channel) || !channel.address) continue;
       for (const [key, m] of Object.entries(channel.messages ?? {})) {
-        const ref = isRecord3(m) && typeof m.$ref === "string" ? m.$ref.split("/").pop() : null;
-        if (key === message || ref === message) addresses.add(String(channel.address));
+        const ref = isRecord4(m) && typeof m.$ref === "string" ? m.$ref.split("/").pop() : null;
+        if (key === message || ref === message) addresses2.add(String(channel.address));
       }
     }
   }
+  const events = await eventsOf(source, svc);
   if (!known.includes(message)) {
+    const name = oneOf(events, message, "message", pyRepr(svc.name));
+    if (name && name !== message) return { asked_as: message, ...await messageImpact(source, svc, name) };
     throw new Error(
       `No message ${pyRepr(message)} on ${pyRepr(svc.name)}. Messages: ${pyList(pySorted(known))}`
     );
   }
+  const named = identifiers(events.filter((e) => e.message === message));
   const services = await source.loadServices();
   const clientReaders = /* @__PURE__ */ new Map();
-  for (const address of addresses) clientReaders.set(address, await clientsConsuming(source, address));
-  const channels = pySorted(addresses).map((address) => ({
+  for (const address of addresses2) clientReaders.set(address, await clientsConsuming(source, address));
+  const channels = pySorted(addresses2).map((address) => ({
     address,
-    ...clientReaders.get(address).length ? { consumed_by_clients: clientReaders.get(address) } : {},
+    consumed_by_clients: clientReaders.get(address),
     produced_by: pySorted(
       [...services.values()].filter((s) => (s.manifest.produces ?? []).includes(address)).map((s) => s.name)
     ),
@@ -32145,7 +32319,7 @@ async function messageImpact(source, svc, message) {
         if (err instanceof ArtifactMissingError) continue;
         throw err;
       }
-      const hits = [...addresses].filter((addr) => text.includes(addr));
+      const hits = [...addresses2].filter((addr) => text.includes(addr));
       if (hits.length) records.push({ service: s.name, path: a.path, mentions: pySorted(hits) });
     }
   }
@@ -32158,9 +32332,10 @@ async function messageImpact(source, svc, message) {
     return {
       service: svc.name,
       message,
+      identifiers: named,
       copy_of: owners.map((owner) => ({ service: owner, message })),
       channels,
-      ...talk2.length ? { talk_to: talk2 } : {},
+      talk_to: talk2,
       operations,
       scenarios: await taggedScenarios(source, svc, operations),
       note: `${svc.name} receives ${message}: this is its copy of what ${owners.join(", ")} publishes, and it is ${owners.join(", ")}'s to change. For who a change reaches, ask impact(service=${pyRepr(owners[0])}, message=${pyRepr(message)}). What ${svc.name} does with the message is what the scenarios above state.`
@@ -32170,14 +32345,15 @@ async function messageImpact(source, svc, message) {
   return {
     service: svc.name,
     message,
+    identifiers: named,
     channels,
     consumers,
-    ...clients.length ? { clients } : {},
+    clients,
     // The teams behind those consumers: who to agree a change with.
-    ...talk.length ? { talk_to: talk } : {},
+    talk_to: talk,
     operations,
     scenarios: await taggedScenarios(source, svc, operations),
-    features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
+    features: await featureMentions(source, [`"${message}"`, ...[...addresses2].map((a) => `"${a}"`)]),
     data_contracts: records,
     note: await source.pinned() ? "Only this service is visible here, so who consumes this message's channels cannot be said: ask the suite itself (its hosted endpoint, or its repository) who a change reaches. A change still takes the version gates." : consumers.length + clients.length === 0 ? "No service or declared client consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
   };
@@ -32251,10 +32427,10 @@ async function columnImpact(source, svc, target) {
   return {
     service: svc.name,
     column: target,
-    declared_in: found.file,
+    path: found.file,
     relationships,
     read_by_clients: readers,
-    ...talk.length ? { talk_to: talk } : {},
+    talk_to: talk,
     features,
     note: "Removing or retyping a column is breaking (check:compat asks for a major); every relationship listed above stops resolving if it goes" + (readers.length ? `, and ${readers.join(", ")} read${readers.length === 1 ? "s" : ""} this data contract.` : ".")
   };
@@ -32295,7 +32471,7 @@ async function impact(source, args) {
 }
 function nullableToUnion(node) {
   if (Array.isArray(node)) return node.map(nullableToUnion);
-  if (!isRecord3(node)) return node;
+  if (!isRecord4(node)) return node;
   const out = {};
   for (const [k, v] of Object.entries(node)) out[k] = nullableToUnion(v);
   if (out.nullable === true && typeof out.type === "string") out.type = [out.type, "null"];
@@ -32304,7 +32480,7 @@ function nullableToUnion(node) {
 }
 var MAX_ERRORS = 50;
 function jsonBody(content) {
-  if (!isRecord3(content)) return void 0;
+  if (!isRecord4(content)) return void 0;
   const type = Object.keys(content).find((t) => /(^|[/+])json\b/.test(t));
   return type ? content[type]?.schema : void 0;
 }
@@ -32341,7 +32517,7 @@ async function validatePayload(source, args) {
       if (operationId === null) {
         const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
         known.push(...Object.keys(pool));
-        if (!isRecord3(pool[args.message])) continue;
+        if (!isRecord4(pool[args.message])) continue;
         const body = pool[args.message];
         let schema2 = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
         if (kind === "openapi") schema2 = nullableToUnion(schema2);
@@ -32351,12 +32527,12 @@ async function validatePayload(source, args) {
       if (kind === "asyncapi") {
         known.push(...Object.keys(doc.operations ?? {}));
         const op = doc.operations?.[operationId];
-        if (!isRecord3(op)) continue;
+        if (!isRecord4(op)) continue;
         if (response !== null) {
           throw new Error(`${pyRepr(operationId)} is an event operation: it has messages, not responses. Leave response= out.`);
         }
         const channel = doc.channels?.[refName(op.channel)];
-        const names = Array.isArray(op.messages) ? op.messages.map(refName) : Object.keys(isRecord3(channel) && isRecord3(channel.messages) ? channel.messages : {});
+        const names = Array.isArray(op.messages) ? op.messages.map(refName) : Object.keys(isRecord4(channel) && isRecord4(channel.messages) ? channel.messages : {});
         if (names.length !== 1) {
           throw new Error(
             `${pyRepr(operationId)} carries ${names.length} messages (${pyList(names)}), so which one to check against is not said. Pass message= instead.`
@@ -32365,12 +32541,12 @@ async function validatePayload(source, args) {
         const body = doc.components?.messages?.[names[0]];
         candidates.push([
           a,
-          { kind, schema: resolveRefs(isRecord3(body) ? body.payload ?? {} : {}, doc), part: `message ${names[0]}` }
+          { kind, schema: resolveRefs(isRecord4(body) ? body.payload ?? {} : {}, doc), part: `message ${names[0]}` }
         ]);
         continue;
       }
       for (const item of Object.values(doc.paths ?? {})) {
-        for (const m of HTTP_METHODS.filter((x) => isRecord3(item) && isRecord3(item[x]))) {
+        for (const m of HTTP_METHODS.filter((x) => isRecord4(item) && isRecord4(item[x]))) {
           const op = item[m];
           if (typeof op.operationId === "string") known.push(op.operationId);
           if (op.operationId !== operationId) continue;
@@ -32404,6 +32580,16 @@ async function validatePayload(source, args) {
   }
   const chosen = chooseContract(candidates, args.path, what);
   if (chosen === null) {
+    const events = await eventsOf(source, svc);
+    const asked = operationId ?? args.message ?? "";
+    const name = oneOf(events, asked, operationId === null ? "message" : "operation_id", pyRepr(svc.name));
+    if (name && name !== asked) {
+      const again = await validatePayload(
+        source,
+        operationId === null ? { ...args, message: name } : { ...args, operation_id: name }
+      );
+      return { asked_as: asked, ...again };
+    }
     throw new Error(
       operationId === null ? `No message or schema ${pyRepr(args.message ?? "")} on ${pyRepr(svc.name)}. Known: ${pyList(pySorted(new Set(known)))}` : `No operation ${pyRepr(operationId)} on ${pyRepr(svc.name)}. Operations: ${pyList(pySorted(new Set(known)))}`
     );
@@ -32427,7 +32613,7 @@ async function validatePayload(source, args) {
     ...operationId === null ? { message: args.message } : { operation_id: operationId, checked: chosen.value.part },
     source: origin,
     path: chosen.artifact.path,
-    contract_version: version2,
+    version: version2,
     valid: found.valid,
     errors: cut ? errors.slice(0, MAX_ERRORS) : errors,
     ...cut ? {
@@ -32460,7 +32646,7 @@ function leafErrors(errors, schema) {
       } catch {
         parent = null;
       }
-      if (isRecord3(parent) && isRecord3(parent.properties) && name in parent.properties) continue;
+      if (isRecord4(parent) && isRecord4(parent.properties) && name in parent.properties) continue;
       path2 = `${path2 === "/" ? "" : path2}/${name}`;
       message = `unexpected property "${name}" - the schema does not allow additional properties`;
     }
@@ -32473,7 +32659,7 @@ function leafErrors(errors, schema) {
 }
 
 // src/indexes.ts
-var isRecord4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isRecord5 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var HTTP_METHODS2 = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 var INDEX_PAGE = 100;
 var INDEX_PAGE_MAX = 500;
@@ -32569,14 +32755,14 @@ async function listOperations(source, args = {}) {
       if (a.kind === "openapi") {
         for (const [route, item] of Object.entries(doc.paths ?? {})) {
           for (const method of HTTP_METHODS2) {
-            const op = isRecord4(item) ? item[method] : void 0;
-            if (!isRecord4(op)) continue;
+            const op = isRecord5(item) ? item[method] : void 0;
+            if (!isRecord5(op)) continue;
             out.push({
               service: svc.name,
               kind: "http",
               operation_id: op.operationId ?? null,
               method: method.toUpperCase(),
-              path: route,
+              route,
               summary: brief(op),
               ...op.deprecated === true ? { deprecated: true } : {}
             });
@@ -32585,14 +32771,14 @@ async function listOperations(source, args = {}) {
         continue;
       }
       for (const [id, op] of Object.entries(doc.operations ?? {})) {
-        if (!isRecord4(op)) continue;
+        if (!isRecord5(op)) continue;
         const channel = doc.channels?.[String(op.channel?.$ref ?? "").split("/").pop() ?? ""];
         out.push({
           service: svc.name,
           kind: "event",
           operation_id: id,
           action: op.action ?? null,
-          channel: isRecord4(channel) && typeof channel.address === "string" ? channel.address : null,
+          address: isRecord5(channel) && typeof channel.address === "string" ? channel.address : null,
           summary: brief(op)
         });
       }
@@ -32602,7 +32788,7 @@ async function listOperations(source, args = {}) {
 }
 
 // src/tools.ts
-var INSTRUCTIONS = "Read-only access to the specifications of a system: its services, the contracts each publishes (OpenAPI, AsyncAPI, data contracts), the behaviour each guarantees (Gherkin scenarios), and who owns what. Start with get_system for what the system is and what is being served, then list_services (or list_domains in a large suite) and get_service for one service's index. Fetch narrowly after that: get_message_schema, get_operation, get_acceptance_criteria and get_data_contract each return one thing. Before changing a contract ask impact or trace_channel who it reaches. An argument has one meaning everywhere: service is a service's name, path an artifact's path within its service, operation_id an operation's id. A name that is not found is an error that names the nearest that are. Gated artifacts are the record: where an implementation disagrees with one, the implementation is wrong.";
+var INSTRUCTIONS = "Read-only access to the specifications of a system: its services, the contracts each publishes (OpenAPI, AsyncAPI, data contracts), the behaviour each guarantees (Gherkin scenarios), and who owns what. Start with get_system for what the system is and what is being served, then list_services (or list_domains in a large suite) and get_service for one service's index. Fetch narrowly after that: get_message_schema, get_operation, get_acceptance_criteria and get_data_contract each return one thing. Before changing a contract ask impact or trace_channel who it reaches. An argument has one meaning everywhere: service is a service's name, path an artifact's path within its service, operation_id an operation's id. Every answer is one JSON object: a list is under a key of it with total, returned and truncated, and a key an answer can carry is always there, empty when there is nothing. A name that is not found is an error that names the nearest that are, or says what kind of thing the name is; one that differs only in case is the name meant. An event is found by any of its names - message, channel address, operation id, CloudEvents type - and an answer about one lists them (identifiers). Gated artifacts are the record: where an implementation disagrees with one, the implementation is wrong.";
 var TOOLS = [
   {
     name: "get_system",
@@ -32612,7 +32798,7 @@ var TOOLS = [
   },
   {
     name: "list_services",
-    description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.\n\nNarrow with domain=, team= (the owner) or status=. A call returns at\nmost 100 services (limit, up to 500); when there are more, a second\nblock gives total and next_offset - pass it as offset= for the rest.\nIn a large suite, get_system and list_domains describe the whole in\nless.",
+    description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.\n\nNarrow with domain=, team= (the owner) or status=. A call returns at\nmost 100 services (limit, up to 500) under services, with total; when\ntruncated, pass next_offset as offset= for the rest.\nIn a large suite, get_system and list_domains describe the whole in\nless.",
     args: [
       { name: "domain", type: "string", description: "Only the services of this domain, by its name as list_domains gives it." },
       { name: "team", type: "string", description: "Only the services this team owns, by its name as list_teams gives it." },
@@ -32728,7 +32914,7 @@ var TOOLS = [
     description: "Return one named payload schema \u2014 an AsyncAPI message or, failing\nthat, an OpenAPI component schema.\n\nA service with two live majors can declare the same name in both\nfiles. Without path the newest major answers, and also_in names the\nother files; pass path (as the listing gives it) to choose. The\nanswer always says which file it came from.\n\nCall with no message first to list the names available on a service \u2014\nthe response carries names only, no schema bodies. This is the\ncheapest schema accessor for the caller; prefer it over get_artifact\nwhenever you only need a shape.\n\nWhere the suite declares business concepts, concepts lists the fields\nof the payload that mean one (pointer into payload, the concept as\n<domain>/<name>, and how: its own domain, a copy of the producer's\nmessage, or a reference to another domain's concept).",
     args: [
       { name: "service", type: "string", description: "The service that declares the message or schema.", required: true },
-      { name: "message", type: "string", description: "The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names." },
+      { name: "message", type: "string", description: "The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type." },
       { name: "path", type: "string", description: "The contract to read it from, where two live majors declare the name." }
     ],
     call: (source, a) => getMessageSchema(source, a.service, a.message, a.path)
@@ -32768,9 +32954,14 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   },
   {
     name: "trace_channel",
-    description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached. A channel\nthat comes from outside the suite names the external system that\nsends it (sent_by_external).\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
+    description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached. A channel\nthat comes from outside the suite names the external system that\nsends it (sent_by_external). identifiers is what the event is called\nwhere it is declared: its message, operation and CloudEvents type.\n\nAn address no service, client or external system names is an error\nthat lists the nearest that are.\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
     args: [
-      { name: "address", type: "string", description: "The channel's address, such as 'orders.placed.v2'.", required: true }
+      {
+        name: "address",
+        type: "string",
+        description: "The channel's address, such as 'orders.placed.v2'. A message's name, an operation's id or a CloudEvents type finds the channel it is on.",
+        required: true
+      }
     ],
     call: (source, a) => traceChannel(source, a.address)
   },
@@ -32791,7 +32982,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
     description: "Return one operation with its $refs resolved. An HTTP operation\n(kind http, from the OpenAPI contract): parameters (path-level\nincluded), request body and every response, inline. An event\noperation (kind event, from the AsyncAPI contract): whether the\nservice sends or receives, the channel, each message it carries with\nits payload, and who is on the other end of the channel.\n\nAddress it by operation_id, or an HTTP one by method + route ('POST',\n'/orders'). Call with neither to list the service's operations of\nboth kinds. Cheaper and more complete than get_artifact on the paths\nsection.\n\nWhere the suite declares business concepts, concepts lists the\nparameters and fields that mean one (pointer into operation).",
     args: [
       { name: "service", type: "string", description: "The service that declares the operation.", required: true },
-      { name: "operation_id", type: "string", description: "The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them." },
+      { name: "operation_id", type: "string", description: "The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them. An event operation may be named by its message, its channel's address or its CloudEvents type." },
       { name: "method", type: "string", description: "With route: the HTTP method, such as 'POST'." },
       { name: "route", type: "string", description: "With method: the HTTP path as the contract writes it, such as '/v5/orders/{order_id}'.", was: ["path"] },
       { name: "max_bytes", type: "integer", description: "The most to return, in bytes. Past it, $refs are left as pointers.", fallback: DEFAULT_MAX_BYTES, min: 1, max: 1e6 }
@@ -32813,7 +33004,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
     description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the\n  stream. Asked of a service that only receives the message, the\n  answer says whose it is (copy_of) and to ask there;\n- operation_id= an operationId or AsyncAPI operation: where it is\n  declared, exactly the scenarios tagged @operation:<it> (scenarios),\n  for an HTTP operation its callers and the client journeys that take\n  it (journeys), for an event operation who produces the channel and\n  who listens, and in each case who to talk to;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, the clients that declare\n  they read the contract (read_by_clients), and the scenarios that\n  name it (features): the service's own naming the column, and any\n  other naming it with its table;\n- concept= '<domain>/<name>', a business concept a domain declares:\n  what represents it, every contract property that means it\n  (carried_by: in its own domain, in consumers' copies of its\n  messages, and in domains that refer to it), its rules with the\n  scenarios holding each, and the teams to talk to;\n- rule= '<domain>.<concept>.<rule>', one of a concept's rules: the\n  scenarios tagged @rule:<it>, the operations they are about, and who\n  consumes or calls those.\n\nservice= is required with message, operation_id and column, and not\nused with concept and rule (list_concepts names the concepts).\n\nEverywhere, scenarios are the ones tagged with an operation and\nfeatures are scenarios whose text names the thing. The answer is\nkept to max_bytes: lists cut short are named in truncated, each with\nhow many of how many it kept.\n\nUse before changing a contract: what is listed is what you break.",
     args: [
       { name: "service", type: "string", description: "The service that declares the thing. Needed with message, operation_id and column." },
-      { name: "message", type: "string", description: "An AsyncAPI message of that service." },
+      { name: "message", type: "string", description: "An AsyncAPI message of that service. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type." },
       { name: "column", type: "string", description: "A column of one of its data contracts, as '<table>.<column>'." },
       { name: "operation_id", type: "string", description: "An HTTP or event operation of that service.", was: ["operation"] },
       { name: "concept", type: "string", description: "A business concept, as '<domain>/<name>'." },
@@ -32827,7 +33018,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
     description: "Validate a JSON payload against the contract, with $refs resolved.\nName what it should meet one of two ways:\n- message= a named schema: an AsyncAPI message's payload or, failing\n  that, an OpenAPI component schema;\n- operation_id= an operation: the request body of an HTTP operation,\n  or with response=<status> ('201', 'default') that response's body,\n  or the message an event operation carries. checked says which.\n\nReturns valid plus leaf errors (instance path and message), at most\n50 of them: error_count and errors_truncated say when there were\nmore. Use it to check an example, a fixture, a request or a captured\nevent against the contract of record; a failure is a finding about\nthe payload, not the schema.\n\nWhere two live majors declare the name, the newest answers unless\npath names the contract; the result says which file it validated\nagainst and, in also_in, which others declare the name.",
     args: [
       { name: "service", type: "string", description: "The service whose contract the payload should meet.", required: true },
-      { name: "message", type: "string", description: "A named AsyncAPI message or OpenAPI component schema. Give this or operation_id." },
+      { name: "message", type: "string", description: "A named AsyncAPI message or OpenAPI component schema. Give this or operation_id. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type." },
       { name: "operation_id", type: "string", description: "An operation: its request body, the response named by response, or the message an event operation carries." },
       { name: "response", type: "string", description: "With operation_id: the status of the response to check against, such as '201' or 'default'.", number: true },
       { name: "payload", type: "json", description: "The JSON value to validate, as a value or as a JSON string.", required: true },
@@ -32892,20 +33083,9 @@ async function callTool(source, name, raw) {
 
 // src/server.ts
 function ok(result, unreadable) {
-  const rest = restOf(result);
-  const after = rest ? [{ type: "text", text: JSON.stringify(rest) }] : [];
-  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }, ...after] };
+  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }] };
   const note = "These files could not be read or used, so this answer is without them. Fix them, or run `sysspec lint manifest`, which reports each.";
-  if (result !== null && typeof result === "object" && !Array.isArray(result)) {
-    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
-  }
-  return {
-    content: [
-      { type: "text", text: JSON.stringify(result) },
-      ...after,
-      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }) }
-    ]
-  };
+  return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
 }
 function fail(err) {
   const text = err instanceof Error ? err.message : String(err);
@@ -32921,12 +33101,8 @@ async function run(source, fn) {
   try {
     source.unreadable.begin();
     const result = await fn();
-    const plain = result !== null && typeof result === "object" && !Array.isArray(result);
-    if (!pin || plain && "serving" in result) return ok(result, source.unreadable.list());
-    if (plain) return ok({ pinned_view: pinnedNote(pin), ...result }, source.unreadable.list());
-    const answer = ok(result, source.unreadable.list());
-    answer.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });
-    return answer;
+    if (!pin || "serving" in result) return ok(result, source.unreadable.list());
+    return ok({ pinned_view: pinnedNote(pin), ...result }, source.unreadable.list());
   } catch (err) {
     const failed = fail(err);
     if (pin) failed.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });

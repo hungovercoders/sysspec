@@ -50,8 +50,9 @@ describe("a file that is not YAML", () => {
 
     const list = await call("list_services");
     expect(list.isError).toBe(false);
-    expect(list.json![0].map((s: any) => s.name)).toEqual(["fulfilment", "orders", "payments"]);
-    expect(list.json![1].unreadable.map((u: any) => u.path)).toEqual(["notifications/service.yaml"]);
+    expect(list.json).toHaveLength(1);
+    expect(list.json![0].services.map((s: any) => s.name)).toEqual(["fulfilment", "orders", "payments"]);
+    expect(list.json![0].unreadable.map((u: any) => u.path)).toEqual(["notifications/service.yaml"]);
 
     const orders = await call("get_service", { name: "orders" });
     expect(orders.isError).toBe(false);
@@ -71,11 +72,11 @@ describe("a file that is not YAML", () => {
 
   test("a mended manifest is no longer reported", async () => {
     breakFile("notifications/service.yaml");
-    expect((await call("list_services")).json).toHaveLength(2);
+    expect((await call("list_services")).json![0]).toHaveProperty("unreadable");
     cpSync(path.join(demo, "notifications", "service.yaml"), path.join(dir, "notifications", "service.yaml"));
     const list = await call("list_services");
-    expect(list.json).toHaveLength(1);
-    expect(list.json![0].map((s: any) => s.name)).toContain("notifications");
+    expect(list.json![0]).not.toHaveProperty("unreadable");
+    expect(list.json![0].services.map((s: any) => s.name)).toContain("notifications");
   });
 
   test("a malformed teams.yaml: the tools answer without teams, and name it", async () => {

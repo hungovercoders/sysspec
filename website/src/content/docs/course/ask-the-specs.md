@@ -21,17 +21,25 @@ the tools**, run `trace_channel` with the address `greeter.greeted.v1`:
   "address": "greeter.greeted.v1",
   "produced_by": ["greeter"],
   "consumed_by": ["badges"],
+  "consumed_by_clients": [],
+  "identifiers": [
+    { "service": "greeter", "message": "greeter_greeted_v1",
+      "address": "greeter.greeted.v1", "operation_id": "publish_greeter_greeted_v1",
+      "action": "send", "cloudevents_type": "com.acme.greeter.greeted.v1" }
+  ],
   "talk_to": [
-    { "service": "badges", "team": "team-badges", "title": "Badges",
-      "contacts": [{ "kind": "email", "address": "team-badges@example.com" }] },
-    { "service": "greeter", "team": "team-greeter", "title": "Greeter",
-      "contacts": [{ "kind": "email", "address": "team-greeter@example.com" }] }
+    { "service": "badges", "team": { "name": "team-badges", "title": "Badges",
+      "contacts": [{ "kind": "email", "address": "team-badges@example.com" }] } },
+    { "service": "greeter", "team": { "name": "team-greeter", "title": "Greeter",
+      "contacts": [{ "kind": "email", "address": "team-greeter@example.com" }] } }
   ],
   "note": "Changing this payload breaks the consumers listed above."
 }
 ```
 
-(laid out more compactly here than the tool prints it). Run it again with
+(laid out more compactly here than the tool prints it). `identifiers` is
+the event's other names: asked for by its message, its operation or its
+CloudEvents type, the tool finds the same channel. Run it again with
 `greeter.greeted.v2`: `consumed_by` is empty. That is the
 whole migration state of lesson 3, in two answers.
 

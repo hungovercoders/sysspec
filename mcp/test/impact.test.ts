@@ -34,9 +34,9 @@ describe("impact", () => {
 
   test("a column's readers are the clients that declare they read its contract", async () => {
     const out: any = await impact(source, { service: "orders", column: "order_placed_events.order_id" });
-    expect(out.declared_in).toBe("contracts/datacontract.v1.yaml");
+    expect(out.path).toBe("contracts/datacontract.v1.yaml");
     expect(out.read_by_clients).toEqual(["storefront"]);
-    expect(out.talk_to.map((t: any) => t.team)).toContain("team-commerce");
+    expect(out.talk_to.map((t: any) => t.team.name)).toContain("team-commerce");
     expect(out.note).toContain("storefront reads this data contract");
     const none: any = await impact(new FsSpecSource(demo), { service: "orders", column: "order_placed_events.order_id" });
     expect(none.read_by_clients).toEqual([]);
@@ -56,7 +56,7 @@ describe("impact", () => {
     expect(out.note).toContain("impact(service='orders', message='order_placed_v2')");
     expect(out.note).not.toContain("breaks");
     expect(out).not.toHaveProperty("consumers");
-    expect(out.talk_to.map((t: any) => t.team)).toContain("team-commerce");
+    expect(out.talk_to.map((t: any) => t.team.name)).toContain("team-commerce");
     // The producer's answer is unchanged.
     const owner: any = await impact(source, { service: "orders", message: "order_placed_v2" });
     expect(owner).not.toHaveProperty("copy_of");
@@ -70,7 +70,7 @@ describe("impact", () => {
     expect(out.produced_by).toEqual(["payments"]);
     expect(out.consumed_by).not.toContain("orders");
     expect(out.consumed_by).toContain("notifications");
-    expect(out.talk_to.map((t: any) => t.team)).toEqual(["team-payments"]);
+    expect(out.talk_to.map((t: any) => t.team.name)).toEqual(["team-payments"]);
     expect(out.receive_note).toContain("payments's to change");
   });
 

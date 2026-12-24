@@ -94,8 +94,8 @@ describe.each(sources)("external systems, %s source", (_label, makeSource) => {
         },
       ],
       offers: [
-        { operation: "create_charge", summary: "Charge a card.", called_by: ["payments"] },
-        { operation: "refund_charge", summary: "Give a charge back.", called_by: [] },
+        { operation_id: "create_charge", summary: "Charge a card.", called_by: ["payments"] },
+        { operation_id: "refund_charge", summary: "Give a charge back.", called_by: [] },
       ],
     });
     expect(out.externals_note).toMatch(/declared, not specified/);
@@ -112,8 +112,8 @@ describe.each(sources)("external systems, %s source", (_label, makeSource) => {
       },
     ]);
     // A call on an external system is not a call on a service.
-    expect(payments.calls).toBeUndefined();
-    expect(((await getService(source, "orders")) as any).uses_external).toBeUndefined();
+    expect(payments.calls).toEqual([]);
+    expect(((await getService(source, "orders")) as any).uses_external).toEqual([]);
   });
 
   test("trace_channel names the external system that sends a channel no service produces", async () => {
@@ -136,7 +136,7 @@ describe.each(sources)("external systems, %s source", (_label, makeSource) => {
 
   test("a team names the external systems it manages", async () => {
     expect(((await getTeam(source, "team-payments")) as any).externals).toEqual(["card-provider"]);
-    expect(((await getTeam(source, "team-commerce")) as any).externals).toBeUndefined();
+    expect(((await getTeam(source, "team-commerce")) as any).externals).toEqual([]);
   });
 
   test("asked about as a service, an external system says what it is and where it is listed", async () => {
@@ -148,6 +148,6 @@ describe.each(sources)("external systems, %s source", (_label, makeSource) => {
 
 test("a suite that declares none answers as it did", async () => {
   const out = (await getSystem(new FsSpecSource(demo))) as any;
-  expect(out.externals).toBeUndefined();
+  expect(out.externals).toEqual([]);
   expect(out.externals_note).toBeUndefined();
 });

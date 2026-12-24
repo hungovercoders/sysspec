@@ -154,15 +154,15 @@ await (async () => {
     ["get_system", {}],
     ["list_teams", {}],
     ["list_domains", {}],
-    ["get_domain", { name: first.domain }],
-    ["get_service", { name: first.name }],
+    ["get_domain", { domain: first.domain }],
+    ["get_service", { service: first.name }],
     ["get_acceptance_criteria", { service: first.name, names_only: true }],
     ["trace_channel", { address: `${first.name}.greeted.v1` }],
     ["impact", { service: first.name, message: `${first.name}_greeted_v1` }],
     ["search_specs", { query: "greeting" }],
     ["search_specs", { query: "what is a greeting?", limit: 100 }],
     // A name that is not there: the refusal is the answer measured.
-    ["get_service", { name: "no-such-service" }, "refused"],
+    ["get_service", { service: "no-such-service" }, "refused"],
   ];
   let slowest = ["", 0];
   let largest = ["", 0];

@@ -156,7 +156,7 @@ export async function listOperations(source: SpecSource, args: ListOperationsArg
               kind: "http",
               operation_id: op.operationId ?? null,
               method: method.toUpperCase(),
-              path: route,
+              route,
               summary: brief(op),
               ...(op.deprecated === true ? { deprecated: true } : {}),
             });
@@ -172,7 +172,7 @@ export async function listOperations(source: SpecSource, args: ListOperationsArg
           kind: "event",
           operation_id: id,
           action: op.action ?? null,
-          channel: isRecord(channel) && typeof channel.address === "string" ? channel.address : null,
+          address: isRecord(channel) && typeof channel.address === "string" ? channel.address : null,
           summary: brief(op),
         });
       }

@@ -65,7 +65,7 @@ connects where to start (its `instructions`).
 | `get_artifact(service, path, section?, max_bytes?)` | Fetch one declared artifact, or one section of it. |
 | `get_message_schema(service, message?, path?)` | Return one named payload schema — an AsyncAPI message or, failing that, an OpenAPI component schema. |
 | `get_acceptance_criteria(service, path?, scenario?, operation_id?, names_only?, max_bytes?)` | Return Gherkin acceptance criteria for a service — narrowly. |
-| `trace_channel(address)` | Find which services produce and consume a channel address, and (talk_to) the team that owns each and how it is reached. A channel that comes from outside the suite names the external system that sends it (sent_by_external). |
+| `trace_channel(address)` | Find which services produce and consume a channel address, and (talk_to) the team that owns each and how it is reached. A channel that comes from outside the suite names the external system that sends it (sent_by_external). identifiers is what the event is called where it is declared: its message, operation and CloudEvents type. |
 | `search_specs(query, kind?, service?, limit?, offset?)` | Search the specs: artifact contents, service manifests and clients' journeys, line by line, and the clients, teams, domains and external systems the query names. |
 | `get_operation(service, operation_id?, method?, route?, max_bytes?)` | Return one operation with its $refs resolved. An HTTP operation (kind http, from the OpenAPI contract): parameters (path-level included), request body and every response, inline. An event operation (kind event, from the AsyncAPI contract): whether the service sends or receives, the channel, each message it carries with its payload, and who is on the other end of the channel. |
 | `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
@@ -77,6 +77,59 @@ connects where to start (its `instructions`).
 Responses are bounded and narrowly addressable. Any response that had to
 cut content says so with a `truncated` flag; raise `limit`/`max_bytes`
 only then.
+
+### What an answer looks like
+
+Every answer is one JSON object in one block.
+
+- **A list is under a key**, with how many there are: `list_services`
+  returns `{ services, total, returned, truncated }`, and `next_offset`
+  when there is more. `list_channels` and `list_operations` are the same.
+- **A key an answer can carry is always there.** A service that calls
+  nothing has `calls: []`, one with no team declared has `team: null`.
+  A client can read `.clients.length` without asking whether there is one.
+- **One thing has one name.** A contract's version is `version`. The
+  file a thing is declared in is `path`. An HTTP route is `route`, a
+  channel's address is `address`, an operation's id is `operation_id`.
+  A team is the same `{ name, title, contacts }` object wherever an
+  answer names one, `talk_to` included.
+- **A name that is not there is an error**, never an empty answer. It
+  lists the names that are (the nearest, in a large suite). A name that
+  differs only in case is taken as the one meant. A name of another kind
+  says so: `'storefront' is a client, not a service:
+  get_client(client='storefront') describes it.`
+- **An event is found by any of its names.** A message has four: its
+  name in the AsyncAPI contract, its channel's address, its operation's
+  id and its CloudEvents `type`. `trace_channel`, `get_message_schema`,
+  `get_operation`, `impact` and `validate_payload` take any of them, say
+  which was asked (`asked_as`) and list the others (`identifiers`).
+
+A manifest's own lists are returned as the manifest writes them: a
+service's `calls` entries are `{ service, operation }`, because that is
+the key in `service.yaml`.
+
+### Coming from version 1
+
+Version 2 changed what answers look like, and nothing about what they
+say. A client that reads them by key needs these:
+
+| Was | Is |
+| --- | --- |
+| `list_services` returned a bare list, and a second block when cut | `{ services, total, returned, truncated, next_offset? }` in one block |
+| `contract_version` | `version` |
+| `artifact`, `declared_in` | `path` |
+| `path` for an HTTP route (`get_operation`, `list_operations`, `impact`) | `route` |
+| `channel` for an address (`get_operation`, `list_operations`, `impact`) | `address` |
+| `operation` in `impact`'s answers and an external system's `offers` | `operation_id` |
+| `talk_to[].team` a name, with `title` and `contacts` beside it | `talk_to[].team` is `{ name, title, contacts }` |
+| `get_client`: `consumes[].produced_by` a name or `null` | a list |
+| keys left out when empty (`calls`, `clients`, `slos`, `talk_to`, ...) | always there: `[]` or `null` |
+| `trace_channel` on an unknown address answered with empty lists | an error naming the channels there are |
+| `get_acceptance_criteria(operation_id=, names_only=true)` for an untagged operation answered with empty lists | an error naming the operations that have scenarios |
+| `No service 'x'. Available: [...]` | `No service 'x'. Services: [...]` |
+
+The arguments renamed in 1.16 (`name`, `operation`, and `path` for a
+route) are still read in 2.0.
 
 A `get_acceptance_criteria` scenario match carries `rule_index` when the
 scenario sits inside a Rule. `rules[rule_index]` is that Rule's block
@@ -121,8 +174,8 @@ deprecated (deprecation says what its consumers should do).
 Start here. Returns no artifact contents — use get_service next.
 
 Narrow with domain=, team= (the owner) or status=. A call returns at
-most 100 services (limit, up to 500); when there are more, a second
-block gives total and next_offset - pass it as offset= for the rest.
+most 100 services (limit, up to 500) under services, with total; when
+truncated, pass next_offset as offset= for the rest.
 In a large suite, get_system and list_domains describe the whole in
 less.
 ```
@@ -351,7 +404,7 @@ message, or a reference to another domain's concept).
 ```
 
 - `service` (required): The service that declares the message or schema.
-- `message`: The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names.
+- `message`: The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type.
 - `path`: The contract to read it from, where two live majors declare the name.
 
 ### get_acceptance_criteria
@@ -393,13 +446,17 @@ scenario looks wrong, say so and stop rather than adjusting it.
 Find which services produce and consume a channel address, and
 (talk_to) the team that owns each and how it is reached. A channel
 that comes from outside the suite names the external system that
-sends it (sent_by_external).
+sends it (sent_by_external). identifiers is what the event is called
+where it is declared: its message, operation and CloudEvents type.
+
+An address no service, client or external system names is an error
+that lists the nearest that are.
 
 Use before changing a message shape: the consumers listed are what
 you will break.
 ```
 
-- `address` (required): The channel's address, such as 'orders.placed.v2'.
+- `address` (required): The channel's address, such as 'orders.placed.v2'. A message's name, an operation's id or a CloudEvents type finds the channel it is on.
 
 ### search_specs
 
@@ -460,7 +517,7 @@ parameters and fields that mean one (pointer into operation).
 ```
 
 - `service` (required): The service that declares the operation.
-- `operation_id`: The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them.
+- `operation_id`: The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them. An event operation may be named by its message, its channel's address or its CloudEvents type.
 - `method`: With route: the HTTP method, such as 'POST'.
 - `route`: With method: the HTTP path as the contract writes it, such as '/v5/orders/&#123;order_id}'.
 - `max_bytes`: The most to return, in bytes. Past it, $refs are left as pointers. Default 50000.
@@ -525,7 +582,7 @@ Use before changing a contract: what is listed is what you break.
 ```
 
 - `service`: The service that declares the thing. Needed with message, operation_id and column.
-- `message`: An AsyncAPI message of that service.
+- `message`: An AsyncAPI message of that service. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type.
 - `column`: A column of one of its data contracts, as '&lt;table>.&lt;column>'.
 - `operation_id`: An HTTP or event operation of that service.
 - `concept`: A business concept, as '&lt;domain>/&lt;name>'.
@@ -555,7 +612,7 @@ against and, in also_in, which others declare the name.
 ```
 
 - `service` (required): The service whose contract the payload should meet.
-- `message`: A named AsyncAPI message or OpenAPI component schema. Give this or operation_id.
+- `message`: A named AsyncAPI message or OpenAPI component schema. Give this or operation_id. An event may be named by any of its names: its message, its channel's address, its operation's id or its CloudEvents type.
 - `operation_id`: An operation: its request body, the response named by response, or the message an event operation carries.
 - `response`: With operation_id: the status of the response to check against, such as '201' or 'default'.
 - `payload` (required): The JSON value to validate, as a value or as a JSON string.

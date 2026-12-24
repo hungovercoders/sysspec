@@ -64,7 +64,7 @@ describe("cloudflare adapter", () => {
     );
     expect(called.status).toBe(200);
     const payload = (await called.json()) as any;
-    const services = JSON.parse(payload.result.content[0].text);
+    const { services } = JSON.parse(payload.result.content[0].text);
     expect(services.map((s: any) => s.name)).toContain("orders");
   });
 

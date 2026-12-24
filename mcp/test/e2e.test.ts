@@ -66,7 +66,7 @@ describe("dist/stdio.mjs end to end", () => {
         expect(tool.annotations?.readOnlyHint, `${tool.name} is read-only`).toBe(true);
       }
       const result: any = await client.callTool({ name: "list_services", arguments: {} });
-      const services = JSON.parse(result.content[0].text);
+      const { services } = JSON.parse(result.content[0].text);
       expect(services.map((s: any) => s.name)).toContain("orders");
       const miss: any = await client.callTool({
         name: "get_service",

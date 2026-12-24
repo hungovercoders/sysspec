@@ -178,10 +178,13 @@ describe("the pinned view", () => {
     expect(later.isError).toBe(true);
   });
 
-  test("a list keeps its shape and is followed by the same line", async () => {
+  test("a list leads with the same line", async () => {
     const { texts } = await mcp.call("list_services");
-    expect(JSON.parse(texts[0]).map((s: any) => s.name)).toEqual(["orders"]);
-    expect(JSON.parse(texts.at(-1)!).pinned_view).toContain("not the suite");
+    expect(texts).toHaveLength(1);
+    const out = JSON.parse(texts[0]);
+    expect(Object.keys(out)[0]).toBe("pinned_view");
+    expect(out.pinned_view).toContain("not the suite");
+    expect(out.services.map((s: any) => s.name)).toEqual(["orders"]);
   });
 
   test("who uses a channel is not answered from one service's fetch", async () => {

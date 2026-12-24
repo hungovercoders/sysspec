@@ -13,7 +13,19 @@ export const tools = createTools(bundle as SpecsBundle);
  * choices); without it the reader types. */
 export interface ArgSpec {
   name: string;
-  from?: 'service' | 'message' | 'operation' | 'channel' | 'artifact' | 'contract' | 'kind' | 'choices';
+  from?:
+    | 'service'
+    | 'message'
+    | 'operation'
+    | 'channel'
+    | 'artifact'
+    | 'contract'
+    | 'kind'
+    | 'client'
+    | 'domain'
+    | 'team'
+    | 'concept'
+    | 'choices';
   choices?: string[];
   input?: 'text' | 'json' | 'bool';
   optional?: boolean;
@@ -58,6 +70,10 @@ const LISTS: Record<string, ArgSpec['from']> = {
   message: 'message',
   operation_id: 'operation',
   address: 'channel',
+  client: 'client',
+  domain: 'domain',
+  team: 'team',
+  concept: 'concept',
   'get_artifact path': 'artifact',
   'get_data_contract path': 'contract',
   'search_specs kind': 'kind',
@@ -159,7 +175,18 @@ export async function choices() {
   const kinds = [...new Set(services.flatMap((s) => s.artifacts.map((a) => a.kind)))].sort();
   // Concepts are searched by kind too, where the suite declares any.
   if (Object.keys((bundle as { conceptsYaml?: Record<string, string> }).conceptsYaml ?? {}).length) kinds.push('concept');
-  return { services: perService, channels, kinds };
+  // What the suite names beyond its services, where it declares any.
+  const named = async (tool: string, key: string, of: (x: any) => string): Promise<string[]> =>
+    (((await result(tool))?.[key] ?? []) as any[]).map(of);
+  return {
+    services: perService,
+    channels,
+    kinds,
+    clients: await named('list_clients', 'clients', (c) => c.name),
+    domains: await named('list_domains', 'domains', (d) => d.name),
+    teams: await named('list_teams', 'teams', (t) => t.name),
+    concepts: await named('list_concepts', 'concepts', (c) => c.concept),
+  };
 }
 
 /** More services than this and the worked answer lists the first of them. */
@@ -215,8 +242,8 @@ export async function workedAnswers(): Promise<Worked[]> {
     `Which services make up ${system.name ? system.title : 'this system'}, and who owns each one?`,
     [['list_services', { limit: many ? WORKED_SERVICES : 500 }]],
     ([r]) => [
-      ...r.map((s: any) => `${s.title} (v${s.version}) is owned by ${s.owner ?? 'nobody named'}: ${s.summary ?? ''}`),
-      many ? `And ${services.length - r.length} more: list_services returns them a page at a time, or one domain's or one team's alone.` : '',
+      ...r.services.map((s: any) => `${s.title} (v${s.version}) is owned by ${s.owner ?? 'nobody named'}: ${s.summary ?? ''}`),
+      many ? `And ${r.total - r.returned} more: list_services returns them a page at a time, or one domain's or one team's alone.` : '',
     ],
   );
   if (channel && message) {
@@ -233,7 +260,7 @@ export async function workedAnswers(): Promise<Worked[]> {
           required.length === fields.length
             ? 'Every one of them is required.'
             : `Required: ${list(required)}.`,
-          `From the ${r.source} contract at v${r.contract_version}.`,
+          `From the ${r.source} contract at v${r.version}.`,
         ];
       },
     );

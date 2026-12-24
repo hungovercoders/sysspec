@@ -9,7 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { createTools } from "../src/browser.js";
-import { getDomain, getService, getTeam, listServices, nearest, noSuch, pointerAt, restOf, searchSpecs } from "../src/core.js";
+import { getDomain, getService, getTeam, listServices, nearest, noSuch, pointerAt, searchSpecs } from "../src/core.js";
 import { createServer } from "../src/server.js";
 import { FsSpecSource } from "../src/source/fs.js";
 
@@ -88,33 +88,38 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 afterEach(() => vi.restoreAllMocks());
 
 describe("list_services on many services", () => {
-  test("returns a page, and beside it how many there are and where the next starts", async () => {
-    const first: any[] = await listServices(source);
-    expect(first).toHaveLength(100);
-    expect(restOf(first)).toMatchObject({ total: COUNT, offset: 0, returned: 100, truncated: true, next_offset: 100 });
-    const second: any[] = await listServices(source, { offset: 100 });
-    expect(second).toHaveLength(20);
-    expect(restOf(second)).toMatchObject({ total: COUNT, offset: 100, returned: 20, truncated: false });
-    expect(restOf(second)).not.toHaveProperty("next_offset");
-    expect([...first, ...second].map((s) => s.name)).toEqual(Array.from({ length: COUNT }, (_, i) => name(i)));
+  test("returns a page, with how many there are and where the next starts", async () => {
+    const first: any = await listServices(source);
+    expect(first.services).toHaveLength(100);
+    expect(first).toMatchObject({ total: COUNT, returned: 100, truncated: true, next_offset: 100 });
+    expect(first.note).toContain("offset=100");
+    const second: any = await listServices(source, { offset: 100 });
+    expect(second.services).toHaveLength(20);
+    expect(second).toMatchObject({ total: COUNT, offset: 100, returned: 20, truncated: false });
+    expect(second).not.toHaveProperty("next_offset");
+    expect([...first.services, ...second.services].map((s: any) => s.name)).toEqual(
+      Array.from({ length: COUNT }, (_, i) => name(i)),
+    );
   });
 
-  test("a list that is whole carries nothing beside it", async () => {
-    const all: any[] = await listServices(source, { limit: 500 });
-    expect(all).toHaveLength(COUNT);
-    expect(restOf(all)).toBeUndefined();
+  test("a list that is whole says so the same way", async () => {
+    const all: any = await listServices(source, { limit: 500 });
+    expect(all.services).toHaveLength(COUNT);
+    expect(all).toMatchObject({ total: COUNT, returned: COUNT, truncated: false });
+    expect(all).not.toHaveProperty("note");
   });
 
   test("narrows by domain, by owner and by status, together", async () => {
-    const shipping: any[] = await listServices(source, { domain: "shipping" });
+    const list = async (args: object): Promise<any[]> => ((await listServices(source, args)) as any).services;
+    const shipping = await list({ domain: "shipping" });
     expect(shipping).toHaveLength(40);
     expect(new Set(shipping.map((s) => s.domain))).toEqual(new Set(["shipping"]));
-    const mine: any[] = await listServices(source, { team: "team-3" });
+    const mine = await list({ team: "team-3" });
     expect(mine).toHaveLength(30);
     expect(new Set(mine.map((s) => s.owner))).toEqual(new Set(["team-3"]));
-    const drafts: any[] = await listServices(source, { status: "draft" });
+    const drafts = await list({ status: "draft" });
     expect(drafts.map((s) => s.name)).toEqual(Array.from({ length: 12 }, (_, i) => name(i * 10)));
-    const both: any[] = await listServices(source, { domain: "billing", team: "team-0", status: "published" });
+    const both = await list({ domain: "billing", team: "team-0", status: "published" });
     // Every twelfth service is in billing and team-0's; those that are a
     // multiple of ten as well (0 and 60) are drafts.
     expect(both.map((s) => s.name)).toEqual([12, 24, 36, 48, 72, 84, 96, 108].map(name));
@@ -129,10 +134,11 @@ describe("list_services on many services", () => {
   });
 
   test("the limit is held between 1 and 500", async () => {
-    expect(await listServices(source, { limit: 0 })).toHaveLength(1);
-    expect(await listServices(source, { limit: 100000 })).toHaveLength(COUNT);
-    expect(await listServices(source, { offset: -5, limit: 2 })).toHaveLength(2);
-    expect(await listServices(source, { offset: 5000 })).toHaveLength(0);
+    const count = async (args: object) => ((await listServices(source, args)) as any).returned;
+    expect(await count({ limit: 0 })).toBe(1);
+    expect(await count({ limit: 100000 })).toBe(COUNT);
+    expect(await count({ offset: -5, limit: 2 })).toBe(2);
+    expect(await count({ offset: 5000 })).toBe(0);
   });
 });
 
@@ -223,23 +229,33 @@ describe("the server on many services", () => {
   });
   afterAll(() => client.close());
 
-  test("list_services answers with the list, then a block that says it was cut and how to go on", async () => {
+  test("list_services answers in one block: the page, that it was cut, and how to go on", async () => {
     const { texts } = await call("list_services");
-    expect(texts).toHaveLength(2);
-    expect(JSON.parse(texts[0])).toHaveLength(100);
-    const rest = JSON.parse(texts[1]);
-    expect(rest).toMatchObject({ total: COUNT, returned: 100, truncated: true, next_offset: 100 });
-    expect(rest.note).toContain("offset=100");
-    expect(rest.note).toContain("domain=");
-    const next = await call("list_services", { offset: rest.next_offset });
-    expect(JSON.parse(next.texts[0])).toHaveLength(20);
-    expect(JSON.parse(next.texts[1]).truncated).toBe(false);
+    expect(texts).toHaveLength(1);
+    const page = JSON.parse(texts[0]);
+    expect(page.services).toHaveLength(100);
+    expect(page).toMatchObject({ total: COUNT, returned: 100, truncated: true, next_offset: 100 });
+    expect(page.note).toContain("offset=100");
+    expect(page.note).toContain("domain=");
+    const next = await call("list_services", { offset: page.next_offset });
+    expect(next.texts).toHaveLength(1);
+    expect(JSON.parse(next.texts[0])).toMatchObject({ returned: 20, truncated: false });
   });
 
-  test("a list that fits is one block", async () => {
-    const { texts } = await call("list_services", { domain: "billing" });
-    expect(texts).toHaveLength(1);
-    expect(JSON.parse(texts[0])).toHaveLength(40);
+  test("every answer is one block holding one object", async () => {
+    for (const [tool, args] of [
+      ["list_services", { domain: "billing" }],
+      ["list_channels", {}],
+      ["list_operations", {}],
+      ["list_domains", {}],
+      ["get_system", {}],
+    ] as [string, Record<string, unknown>][]) {
+      const { texts } = await call(tool, args);
+      expect(texts, tool).toHaveLength(1);
+      const answer = JSON.parse(texts[0]);
+      expect(Array.isArray(answer), tool).toBe(false);
+      expect(typeof answer, tool).toBe("object");
+    }
   });
 
   test("an answer is JSON on one line", async () => {
@@ -337,7 +353,7 @@ describe("the server on many services", () => {
 });
 
 describe("the tools in a browser", () => {
-  test("a list cut short comes with what it left out", async () => {
+  test("a list cut short says what it left out, in the answer", async () => {
     const bundle = {
       services: await Promise.all(
         Array.from({ length: COUNT }, async (_, i) => ({
@@ -350,10 +366,11 @@ describe("the tools in a browser", () => {
     const tools = createTools(bundle);
     const cut: any = await tools.call("list_services");
     expect(cut.ok).toBe(true);
-    expect(cut.result).toHaveLength(100);
-    expect(cut.rest).toMatchObject({ total: COUNT, next_offset: 100 });
+    expect(cut.result.services).toHaveLength(100);
+    expect(cut.result).toMatchObject({ total: COUNT, next_offset: 100 });
+    expect(cut).not.toHaveProperty("rest");
     const whole: any = await tools.call("list_services", { status: "draft" });
-    expect(whole.result).toHaveLength(12);
+    expect(whole.result.services).toHaveLength(12);
     expect(whole).not.toHaveProperty("rest");
   });
 });
