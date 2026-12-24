@@ -610,5 +610,16 @@ export function normalise(spec: ToolSpec, raw: Record<string, unknown> | undefin
 export async function callTool(source: SpecSource, name: string, raw?: Record<string, unknown> | null): Promise<unknown> {
   const spec = byName.get(name);
   if (!spec) throw new Error(`No tool ${pyRepr(name)}. Tools: ${pyList(TOOL_NAMES)}`);
-  return spec.call(source, normalise(spec, raw));
+  const answer = await spec.call(source, normalise(spec, raw));
+  return name.startsWith("list_") ? counted(answer, name.slice("list_".length)) : answer;
+}
+
+/** Every list says how many there are, how many of them are here and
+ * whether it was cut: a caller reads any list the same way. A list that
+ * pages carries the counts already; one that answers whole gets them here. */
+function counted(answer: unknown, key: string): unknown {
+  if (answer === null || typeof answer !== "object" || "total" in answer) return answer;
+  const items = (answer as Record<string, unknown>)[key];
+  if (!Array.isArray(items)) return answer;
+  return { ...answer, total: items.length, returned: items.length, truncated: false };
 }

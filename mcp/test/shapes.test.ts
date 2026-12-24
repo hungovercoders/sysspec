@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { BundledSpecSource, SpecsBundle } from "../src/source/bundle.js";
 import { FsSpecSource } from "../src/source/fs.js";
 import { SpecSource } from "../src/source/types.js";
-import { callTool, TOOLS } from "../src/tools.js";
+import { callTool, TOOL_NAMES, TOOLS } from "../src/tools.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const specs = path.resolve(here, "..", "..", "specs");
@@ -69,6 +69,24 @@ const CALLS: [string, Record<string, unknown>][] = [
   ["impact", { rule: "commerce.order.at-least-one-line" }],
   ["validate_payload", { service: "orders", message: "order_placed_v2", payload: {} }],
 ];
+
+describe.each(["fs", "bundle"] as const)("every list is read the same way (%s)", (kind) => {
+  const lists = TOOL_NAMES.filter((name) => name.startsWith("list_"));
+
+  test("there are lists to hold", () => {
+    expect(lists).toEqual(expect.arrayContaining(["list_services", "list_clients", "list_domains", "list_teams", "list_concepts"]));
+  });
+
+  test.each(lists)("%s is under its own key, with how many there are", async (name) => {
+    const answer = (await callTool(sources[kind], name, {})) as Record<string, unknown>;
+    const items = answer[name.slice("list_".length)] as unknown[];
+    expect(Array.isArray(items)).toBe(true);
+    expect(items.length).toBeGreaterThan(0);
+    expect(answer.returned).toBe(items.length);
+    expect(answer.total).toBeGreaterThanOrEqual(items.length);
+    expect(answer.truncated).toBe((answer.total as number) > items.length);
+  });
+});
 
 /** Every key in an answer, at any depth, outside the contracts' own text. */
 function keysOf(value: unknown, into = new Set<string>()): Set<string> {

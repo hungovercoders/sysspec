@@ -1,6 +1,6 @@
 {
   "name": "sysspec-mcp",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   "license": "MIT",
   "repository": {
