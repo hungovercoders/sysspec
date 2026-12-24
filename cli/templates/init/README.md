@@ -6,12 +6,12 @@ system intent as versioned, gated artifacts. Built on
 [sysspec](https://sysspec.dev).
 
 - `task ci` is the definition of green - the same gates run locally and in
-  CI. The git hooks run the tiers below it: the lints over what changed
-  and the diff gates before each commit (`task check:fast`), then every
-  lint, the gates and the catalog before each push (`task check`).
-  `task setup` installs the pinned toolchain (mise) and the hooks; the mock
-  checks (`contract:test`, `mocks:test`) additionally need a running
-  Docker daemon.
+  CI, and none of them needs Docker. The git hooks run the lints over
+  what changed and the diff gates before each commit (`task check:fast`),
+  and all of it before each push (`task check`). `task setup` installs
+  the pinned toolchain (mise) and the hooks. `task ci:microcks` runs the
+  mocks on the Microcks stack as well, for a suite that wants a second
+  engine's word on them; that one needs a running Docker daemon.
 - Gated artifacts are never edited to make an implementation pass. Run
   `task bump` after every change: it writes the artifact and service
   versions the change owes to `service.yaml`; merges

@@ -5,6 +5,7 @@
  * example files - nothing here knows any service by name.
  */
 
+import { notAsTheContract } from "./examples-contract.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -266,7 +267,7 @@ function findings(failures: string[], rule: (message: string) => string): Found[
 /** What kind of failure a mock check's line is, from how it is said. */
 function mockRule(message: string): string {
   if (message.includes("no event mock on") || message.includes("no message within")) return "event-without-example";
-  if (message.includes("does not validate")) return "example-not-as-the-contract";
+  if (message.includes("does not validate") || message.includes("the contract")) return "example-not-as-the-contract";
   return "mock-not-as-the-example";
 }
 
@@ -564,6 +565,7 @@ export async function test(
   gate = MOCKS_TEST,
 ): Promise<number> {
   const smokes: (() => Promise<void>)[] = [];
+  const held: (() => Promise<void>)[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     const service = path.basename(d);
     for (const [, doc] of specDocs(d, "openapi")) {
@@ -573,7 +575,13 @@ export async function test(
         continue;
       }
       const [title, version] = info(doc);
-      smokes.push(() => forService(service, examplesPath, () => restSmoke(service, title, version, (loadYaml(examplesPath) ?? {}) as Dict, microcksUrl)));
+      const examples = (loadYaml(examplesPath) ?? {}) as Dict;
+      // The examples against the contract, then the mock against the
+      // examples: a mock serves a wrong example as faithfully as a right one.
+      for (const problem of await notAsTheContract(doc, examples)) {
+        held.push(() => forService(service, examplesPath, async () => { throw new Exit(problem); }));
+      }
+      smokes.push(() => forService(service, examplesPath, () => restSmoke(service, title, version, examples, microcksUrl)));
     }
     for (const [file, doc] of specDocs(d, "asyncapi")) {
       const examples = eventExamples(mocksDir, service, file, doc);
@@ -581,11 +589,11 @@ export async function test(
     }
   }
   if (smokes.length === 0) throw new Exit(`${gate} validated nothing - no specs found`);
-  const failures = await gathered(smokes);
+  const failures = await gathered([...held, ...smokes]);
   if (failures.length) {
     return refuse(gate, findings(failures, mockRule), { specsDir });
   }
-  return pass(gate, `${smokes.length} contract(s): every mock answers as its examples say`);
+  return pass(gate, `${smokes.length} contract(s): every example is as its contract says, and every mock answers as its examples say`);
 }
 
 export async function watch(channel: string, minionUrl: string): Promise<number> {

@@ -11,10 +11,12 @@ tasks:
       - mise install
       - git config core.hooksPath .githooks
 
-  # Three tiers, each holding everything the one before it does:
+  # Two tiers:
   #   check:fast  seconds  - the lints over what changed, and the diff gates
-  #   check       minutes  - every lint, the diff gates, CODEOWNERS, the catalog
-  #   ci          the lot  - check, and the mocks (Docker)
+  #   ci          minutes  - every lint, the diff gates, CODEOWNERS, the
+  #                          catalog and the mocks. No Docker.
+  # (task check, which the pre-push hook runs, is the same checks as ci.)
+  # task ci:microcks runs the mocks on the Microcks stack as well (Docker).
   # A task that wraps one command passes on what follows `--`:
   # task lint:specs -- --service orders.
   # What each tier and group runs is the pinned sysspec's to say, so a
@@ -42,9 +44,16 @@ tasks:
       - npx -y {{.SYSSPEC}} ci catalog {{if .ALL}}--all-pages{{end}} {{.CLI_ARGS}}
 
   ci:mocks:
-    desc: CI group - the mocks, on Microcks and served by sysspec (needs Docker)
+    desc: CI group - the mock example files answer as the contracts say, served by sysspec (no Docker)
     cmds:
       - npx -y {{.SYSSPEC}} ci mocks {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
+
+  # Not part of `task ci`. To run it in CI as well, add microcks to the
+  # matrix in .github/workflows/ci.yml.
+  ci:microcks:
+    desc: The same examples on the Microcks stack, and Microcks' own contract test of them (needs Docker)
+    cmds:
+      - npx -y {{.SYSSPEC}} ci microcks {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:fast:
     desc: Pre-commit tier - the lints over what changed, and the diff gates
@@ -53,7 +62,7 @@ tasks:
       - npx -y {{.SYSSPEC}} ci --before commit {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:
-    desc: Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks)
+    desc: Pre-push tier - the checks ci runs
     deps: [base]
     cmds:
       - npx -y {{.SYSSPEC}} ci --before push {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
@@ -241,7 +250,7 @@ tasks:
       - npx -y {{.SYSSPEC}} mocks bundle --out {{.OUT | default "mocks-bundle.json"}} --source "$(git rev-parse HEAD)" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
   mocks:parity:
-    desc: The served mocks must answer the example suite exactly as the Microcks stack does
+    desc: The mock example files answer as the contracts say, served by sysspec - the example suite the Microcks stack is held to (no Docker)
     cmds:
       - npx -y {{.SYSSPEC}} mocks test --serve {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 

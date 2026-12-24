@@ -369,7 +369,7 @@ event mock ok: greeter: Greeter/publish_greeter_greeted_v2 - envelope validates 
 rest mock ok: greeter: POST /v1/greetings [greeted] -> 201
 rest mock ok: greeter: GET /v1/greetings/{greeting_id} [greeted] -> 200
 rest mock ok: greeter: GET /v1/greetings/{greeting_id} [not_found] -> 404
-sysspec mocks parity: ok - 5 contract(s): every mock answers as its examples say
+sysspec mocks parity: ok - 5 contract(s): every example is as its contract says, and every mock answers as its examples say
 ```
 
 Every contract in the suite now has an example, and the note lesson 7

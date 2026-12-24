@@ -48,18 +48,25 @@ function groups(opts: CiOptions): Record<string, Step[]> {
       { args: ["catalog", "diagrams"], specs: true },
       { args: ["site", "check", "--dir", "site", "--base-path", sitePath(), ...(opts.allPages ? [] : ["--sample"])] },
     ],
-    mocks: [
+    // The example files answer as the contracts say, served by sysspec
+    // itself: no Docker, so the whole of `sysspec ci` runs anywhere.
+    mocks: [{ args: ["mocks", "test", "--serve"], scoped: true, specs: true }],
+    // The same examples on the Microcks stack, and Microcks' own contract
+    // test of them. Docker; a group a suite opts into, not part of green.
+    microcks: [
       { args: ["mocks", "load"], scoped: true, specs: true },
       { args: ["contract", "test"], scoped: true, specs: true },
       { args: ["mocks", "test"], scoped: true, specs: true },
-      { args: ["mocks", "test", "--serve"], scoped: true, specs: true },
       // The stack is stopped however the checks ended.
       { args: ["mocks", "down"], always: true },
     ],
   };
 }
 
+/** The groups that together are `sysspec ci`: none needs Docker. */
 export const CI_GROUPS = ["gates", "catalog", "mocks"];
+/** Groups a suite can run as well, that green does not wait for. */
+export const CI_EXTRA = ["microcks"];
 export const CI_BEFORE = ["commit", "push"];
 
 /** What runs: a group, the tier a git hook runs, or all three groups. */
@@ -74,12 +81,13 @@ function plan(group: string | undefined, before: string | null, opts: CiOptions)
         { args: ["check"], scoped: true, specs: true },
       ];
     }
-    // Before a push: minutes - everything but the mocks, which need Docker.
-    if (before === "push") return [...all.gates, ...all.catalog];
+    // Before a push: minutes - all of it. (The mocks were left out when
+    // they needed Docker; served by sysspec they take a second.)
+    if (before === "push") return CI_GROUPS.flatMap((g) => all[g]);
     throw new Usage(`sysspec ci: --before is ${CI_BEFORE.join(" or ")}, got '${before}'`);
   }
-  if (group === undefined) return [...all.gates, ...all.catalog, ...all.mocks];
-  if (!all[group]) throw new Usage(`sysspec ci: the groups are ${CI_GROUPS.join(", ")}; got '${group}'`);
+  if (group === undefined) return CI_GROUPS.flatMap((g) => all[g]);
+  if (!all[group]) throw new Usage(`sysspec ci: the groups are ${[...CI_GROUPS, ...CI_EXTRA].join(", ")}; got '${group}'`);
   return all[group];
 }
 
