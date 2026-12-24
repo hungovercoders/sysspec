@@ -29,6 +29,7 @@ import { runSiteCheck } from "./site-check.js";
 import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
 import { runTeamsCheck } from "./team-members.js";
+import { runCodeowners } from "./codeowners.js";
 import { defaultBase, envFlag, Exit, scopedService } from "./util.js";
 import { CHANGED_FLAGS, nothingInScope, SCOPE_FLAGS, scopeFrom } from "./scope.js";
 import { judged } from "./verdicts.js";
@@ -39,6 +40,7 @@ const USAGE = `usage: sysspec <command> <subcommand> [flags]
 commands:
   check version|compat|intent|surface   diff-based gates against a base ref
   check teams                           declared team members against GitHub's
+  codeowners [--check]                  CODEOWNERS, written from who owns what
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
   lint manifest|specs|features|datacontracts
@@ -87,6 +89,28 @@ flags:
   --allow-missing-base     skip, even in CI, when the base ref does not exist
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
                            else https://api.github.com)`,
+  codeowners: `usage: sysspec codeowners [flags]
+
+  Write GitHub's CODEOWNERS from the manifests: each service's folder and
+  mock examples to its owner, each client's folder to its owner, each
+  domain's concepts file to the domain's owner, and the rest of the specs
+  root to the owner system.yaml names. An owner is a team in teams.yaml,
+  and is written as the GitHub team it names (github: <org>/<team-slug>).
+
+  It writes a marked block and leaves every other line of the file as it
+  is. With "require review from Code Owners" on the branch, a change to a
+  contract then needs its owner's approval.
+
+  An owner that names no GitHub team is left out with a warning; where
+  domains.yaml sets strict_ownership, it is refused.
+
+flags:
+  --check                  fail when the committed block is not what the
+                           manifests say; a file with no such block passes
+  --out <file>             the file (default: the CODEOWNERS the repository
+                           has, else .github/CODEOWNERS)
+  --specs-dir <dir>        specs root (default specs)
+  --mocks-dir <dir>        mock examples (default mocks)`,
   change: `usage: sysspec change [flags]
 
   What the working tree would do if it merged, against the base:
@@ -429,6 +453,16 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         allowMissing,
       );
     }
+  }
+  if (command === "codeowners") {
+    if (sub) extra.unshift(sub);
+    if (extra.length) throw new Exit(`sysspec codeowners: unexpected argument '${extra[0]}'`);
+    args.only("specs-dir", "mocks-dir", "out", "check");
+    return runCodeowners(args.get("specs-dir", "specs")!, {
+      out: args.get("out") ?? null,
+      check: args.bool("check"),
+      mocksDir: args.get("mocks-dir", "mocks")!,
+    });
   }
   if (command === "change") {
     if (sub) extra.unshift(sub);

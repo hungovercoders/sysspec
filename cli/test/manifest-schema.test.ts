@@ -101,7 +101,7 @@ describe("unknown keys", () => {
 
   test("a key near nothing is answered with the keys there are", () => {
     const [problem] = unknownKeys({ name: "x", colour: "red" }, "system", "specs/system.yaml");
-    expect(problem).toContain("unknown key 'colour' - the keys there are apiVersion, kind, name, title, domain, org, mcp, summary");
+    expect(problem).toContain("unknown key 'colour' - the keys there are apiVersion, kind, name, title, domain, org, mcp, owner, summary");
   });
 
   test("x- keys are the suite's own, at any depth", () => {

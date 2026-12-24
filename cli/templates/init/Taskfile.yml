@@ -27,6 +27,7 @@ tasks:
       - task: check:version
       - task: check:compat
       - task: check:intent
+      - task: check:codeowners
 
   ci:docs:
     desc: CI group - the docs site, its diagrams and the site check
@@ -58,6 +59,7 @@ tasks:
       - task: check:version
       - task: check:compat
       - task: check:intent
+      - task: check:codeowners
       - task: docs:build
       - task: docs:diagrams
       - task: docs:check
@@ -100,6 +102,16 @@ tasks:
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
         git fetch -q origin "${base#origin/}" 2>/dev/null || true
         npx -y {{.SYSSPEC}} check intent --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+
+  codeowners:
+    desc: Write CODEOWNERS from who owns what in the manifests - each owner as the GitHub team specs/teams.yaml names for it
+    cmds:
+      - npx -y {{.SYSSPEC}} codeowners {{.CLI_ARGS}}
+
+  check:codeowners:
+    desc: CODEOWNERS is what the manifests say (passes until task codeowners has written one)
+    cmds:
+      - npx -y {{.SYSSPEC}} codeowners --check
 
   check:teams:
     desc: Members declared in specs/teams.yaml are the members of the GitHub teams it names (needs GH_TOKEN; not in ci - run it on a schedule)

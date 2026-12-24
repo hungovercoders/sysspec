@@ -44,6 +44,11 @@
       "pattern": "^https?://\\S+$",
       "description": "The http(s) address of the MCP endpoint that answers for these specs."
     },
+    "owner": {
+      "type": "string",
+      "description": "The team that owns the suite itself - system.yaml, teams.yaml, domains.yaml and the rulesets: a name in teams.yaml. Optional; sysspec codeowners gives it the specs root.",
+      "minLength": 1
+    },
     "summary": {
       "type": "string",
       "description": "What the system is, in a sentence or two."

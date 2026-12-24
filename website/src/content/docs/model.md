@@ -197,6 +197,11 @@ file. Both keys are optional, and so is the file: a suite without one is
 not held to it. Members are not shown in the catalog or returned by the
 MCP tools.
 
+The GitHub team is also who must approve a change to what the team
+owns: `task codeowners` writes GitHub's `CODEOWNERS` from the owners the
+manifests name, and `task check` holds it to them. See
+[One spec repo, many teams](/repositories/#one-spec-repo-many-teams).
+
 ## Clients
 
 A service serves; a client only uses. A UI, a mobile app, a partner's
@@ -342,6 +347,10 @@ org: com.acme
 summary: >
   What this system is for, in a sentence or two.
 ```
+
+An optional `owner` names the team that owns the suite itself - this
+file, `teams.yaml`, `domains.yaml` and the rulesets - and is who
+`task codeowners` gives the rest of `specs/` to.
 
 It is ungated, with no versioned change ceremony, but `lint:manifest` holds
 it to being complete when present. The generated catalog reads it for its

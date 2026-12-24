@@ -701,6 +701,12 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
   // every run.
   const teams = readTeams(specsDir);
   if (full) problems.push(...teams.problems);
+  // The suite's own owner, where it names one, is one of them.
+  if (full) {
+    const system = path.join(specsDir, "system.yaml");
+    const owner = isFile(system) ? readYaml(system).owner : undefined;
+    if (owner !== undefined) problems.push(...ownerProblems(system, owner, teams.names ?? new Set()));
+  }
   // Likewise the domains file: a domain's owner is one of those teams.
   const domains = readDomains(specsDir, teams.names);
   if (full) {
