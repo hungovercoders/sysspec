@@ -116,17 +116,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path33) {
-      const ctrl = callVisitor(key, node, visitor, path33);
+    function visit_(key, node, visitor, path34) {
+      const ctrl = callVisitor(key, node, visitor, path34);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path33, ctrl);
-        return visit_(key, ctrl, visitor, path33);
+        replaceNode(key, path34, ctrl);
+        return visit_(key, ctrl, visitor, path34);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path33 = Object.freeze(path33.concat(node));
+          path34 = Object.freeze(path34.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path33);
+            const ci = visit_(i, node.items[i], visitor, path34);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -137,13 +137,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path33 = Object.freeze(path33.concat(node));
-          const ck = visit_("key", node.key, visitor, path33);
+          path34 = Object.freeze(path34.concat(node));
+          const ck = visit_("key", node.key, visitor, path34);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path33);
+          const cv = visit_("value", node.value, visitor, path34);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -164,17 +164,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path33) {
-      const ctrl = await callVisitor(key, node, visitor, path33);
+    async function visitAsync_(key, node, visitor, path34) {
+      const ctrl = await callVisitor(key, node, visitor, path34);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path33, ctrl);
-        return visitAsync_(key, ctrl, visitor, path33);
+        replaceNode(key, path34, ctrl);
+        return visitAsync_(key, ctrl, visitor, path34);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path33 = Object.freeze(path33.concat(node));
+          path34 = Object.freeze(path34.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path33);
+            const ci = await visitAsync_(i, node.items[i], visitor, path34);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -185,13 +185,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path33 = Object.freeze(path33.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path33);
+          path34 = Object.freeze(path34.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path34);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path33);
+          const cv = await visitAsync_("value", node.value, visitor, path34);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -218,23 +218,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path33) {
+    function callVisitor(key, node, visitor, path34) {
       if (typeof visitor === "function")
-        return visitor(key, node, path33);
+        return visitor(key, node, path34);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path33);
+        return visitor.Map?.(key, node, path34);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path33);
+        return visitor.Seq?.(key, node, path34);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path33);
+        return visitor.Pair?.(key, node, path34);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path33);
+        return visitor.Scalar?.(key, node, path34);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path33);
+        return visitor.Alias?.(key, node, path34);
       return void 0;
     }
-    function replaceNode(key, path33, node) {
-      const parent = path33[path33.length - 1];
+    function replaceNode(key, path34, node) {
+      const parent = path34[path34.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -844,10 +844,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path33, value) {
+    function collectionFromPath(schema, path34, value) {
       let v = value;
-      for (let i = path33.length - 1; i >= 0; --i) {
-        const k = path33[i];
+      for (let i = path34.length - 1; i >= 0; --i) {
+        const k = path34[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -866,7 +866,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path33) => path33 == null || typeof path33 === "object" && !!path33[Symbol.iterator]().next().done;
+    var isEmptyPath = (path34) => path34 == null || typeof path34 === "object" && !!path34[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -896,11 +896,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path33, value) {
-        if (isEmptyPath(path33))
+      addIn(path34, value) {
+        if (isEmptyPath(path34))
           this.add(value);
         else {
-          const [key, ...rest] = path33;
+          const [key, ...rest] = path34;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -914,8 +914,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path33) {
-        const [key, ...rest] = path33;
+      deleteIn(path34) {
+        const [key, ...rest] = path34;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -929,8 +929,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path33, keepScalar) {
-        const [key, ...rest] = path33;
+      getIn(path34, keepScalar) {
+        const [key, ...rest] = path34;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -948,8 +948,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path33) {
-        const [key, ...rest] = path33;
+      hasIn(path34) {
+        const [key, ...rest] = path34;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -959,8 +959,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path33, value) {
-        const [key, ...rest] = path33;
+      setIn(path34, value) {
+        const [key, ...rest] = path34;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3475,9 +3475,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path33, value) {
+      addIn(path34, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path33, value);
+          this.contents.addIn(path34, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3552,14 +3552,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path33) {
-        if (Collection.isEmptyPath(path33)) {
+      deleteIn(path34) {
+        if (Collection.isEmptyPath(path34)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path33) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path34) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3574,10 +3574,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path33, keepScalar) {
-        if (Collection.isEmptyPath(path33))
+      getIn(path34, keepScalar) {
+        if (Collection.isEmptyPath(path34))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path33, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path34, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path33) {
-        if (Collection.isEmptyPath(path33))
+      hasIn(path34) {
+        if (Collection.isEmptyPath(path34))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path33) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path34) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3608,13 +3608,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path33, value) {
-        if (Collection.isEmptyPath(path33)) {
+      setIn(path34, value) {
+        if (Collection.isEmptyPath(path34)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path33), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path34), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path33, value);
+          this.contents.setIn(path34, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path33) => {
+    visit.itemAtPath = (cst, path34) => {
       let item = cst;
-      for (const [field, index] of path33) {
+      for (const [field, index] of path34) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path33) => {
-      const parent = visit.itemAtPath(cst, path33.slice(0, -1));
-      const field = path33[path33.length - 1][0];
+    visit.parentCollection = (cst, path34) => {
+      const parent = visit.itemAtPath(cst, path34.slice(0, -1));
+      const field = path34[path34.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path33, item, visitor) {
-      let ctrl = visitor(item, path33);
+    function _visit(path34, item, visitor) {
+      let ctrl = visitor(item, path34);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path33.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path34.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path33);
+            ctrl = ctrl(item, path34);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path33) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path34) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7796,8 +7796,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path33) {
-  const res = run(["git", "show", `${ref}:${fromHere(path33)}`]);
+function blob(ref, path34) {
+  const res = run(["git", "show", `${ref}:${fromHere(path34)}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function jobs() {
@@ -9564,10 +9564,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line2)) continue;
     const cells = line2.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path33 = cells[severity + 2];
+    const path34 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path33) continue;
-    const detail = oldValue ? `${path33} (was ${oldValue})` : path33;
+    if (!path34) continue;
+    const detail = oldValue ? `${path34} (was ${oldValue})` : path34;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -10591,6 +10591,7 @@ var init_git_history = __esm({
 var docs_data_exports = {};
 __export(docs_data_exports, {
   BUNDLE_PART: () => BUNDLE_PART,
+  CATALOG_SCHEMA: () => CATALOG_SCHEMA,
   buildData: () => buildData,
   bundleParts: () => bundleParts,
   collectMermaid: () => collectMermaid,
@@ -11264,7 +11265,7 @@ function runData(specsDir, siteDir, mocksDir = "mocks", base = null) {
   if (manifests.length === 0) {
     throw new Exit(`no service manifests found under ${specsDir}/*/service.yaml`);
   }
-  const data = buildData(manifests, specsDir, mocksDir);
+  const data = { schema: CATALOG_SCHEMA, ...buildData(manifests, specsDir, mocksDir) };
   const change = changeAgainst(base, specsDir);
   if (change) data.change = change;
   const dataFile = path12.join(siteDir, "src", "data", "specs.json");
@@ -11306,7 +11307,7 @@ function runData(specsDir, siteDir, mocksDir = "mocks", base = null) {
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;
 }
-var import_yaml7, stem, securityNames, BUNDLE_PART;
+var import_yaml7, stem, securityNames, CATALOG_SCHEMA, BUNDLE_PART;
 var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
@@ -11326,6 +11327,7 @@ var init_docs_data = __esm({
     import_yaml7 = __toESM(require_dist(), 1);
     stem = (p) => path12.basename(p).replace(/\.[^.]*$/, "");
     securityNames = (requirements) => Array.isArray(requirements) ? [...new Set(requirements.flatMap((r) => Object.keys(r ?? {})))] : [];
+    CATALOG_SCHEMA = 1;
     BUNDLE_PART = 20;
   }
 });
@@ -14801,7 +14803,7 @@ var require_websocket = __commonJS({
     var http3 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes, createHash: createHash4 } = __require("crypto");
+    var { randomBytes, createHash: createHash5 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -15469,7 +15471,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash4("sha1").update(key + GUID).digest("base64");
+        const digest = createHash5("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -15838,7 +15840,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http3 = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash4 } = __require("crypto");
+    var { createHash: createHash5 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -16145,7 +16147,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash4("sha1").update(key + GUID).digest("base64");
+        const digest = createHash5("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -19490,8 +19492,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path33) {
-      let input = path33;
+    function removeDotSegments(path34) {
+      let input = path34;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -19900,8 +19902,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path33 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path33 && path33 !== "/" ? path33 : void 0;
+        const path34 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path34 && path34 !== "/" ? path34 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -24391,7 +24393,7 @@ var require__2 = __commonJS({
 
 // src/cli.ts
 import { realpathSync as realpathSync2 } from "fs";
-import { fileURLToPath as fileURLToPath8 } from "url";
+import { fileURLToPath as fileURLToPath9 } from "url";
 
 // src/args.ts
 init_util();
@@ -28615,7 +28617,7 @@ it up - replace them with what the service does.`,
     __SYSSPEC_REPO_SLUG__: sysspecRepo
   };
   const ordered = Object.fromEntries(Object.entries(subs).sort(([a], [b]) => b.length - a.length));
-  const leave = (rel) => starter.service !== null && STARTER_FILES.test(rel);
+  const leave = (rel) => rel === "docs-site" || rel.startsWith("docs-site/") || starter.service !== null && STARTER_FILES.test(rel);
   const written = copy(templatesRoot(), target, ordered, leave);
   if (starter.service !== null) {
     written.push(...starterService(target, starter.service, thing, org, titled(starter.service)));
@@ -28939,6 +28941,137 @@ async function runTool(name, args, specsDir) {
   return 0;
 }
 
+// src/catalog.ts
+init_docs_data();
+init_util();
+import { spawnSync as spawnSync5 } from "child_process";
+import { createHash as createHash3 } from "crypto";
+import { cpSync as cpSync2, existsSync as existsSync6, mkdirSync as mkdirSync9, readdirSync as readdirSync14, readFileSync as readFileSync26, renameSync, rmSync as rmSync7, statSync as statSync6, writeFileSync as writeFileSync13 } from "fs";
+import path29 from "path";
+import { fileURLToPath as fileURLToPath7 } from "url";
+var OWN_DIR = "docs-site";
+var MANAGED_DIR = path29.join(".sysspec", "catalog");
+var NOT_SOURCE = /* @__PURE__ */ new Set(["node_modules", ".astro", path29.join("src", "data"), path29.join("public", "specs")]);
+function shippedSource() {
+  return path29.join(path29.dirname(fileURLToPath7(import.meta.url)), "..", "templates", "init", "docs-site");
+}
+function catalogDir(named) {
+  if (named !== null) return { dir: named, managed: path29.normalize(named) === MANAGED_DIR };
+  if (isFile(path29.join(OWN_DIR, "package.json"))) return { dir: OWN_DIR, managed: false };
+  return { dir: MANAGED_DIR, managed: true };
+}
+function sourceFiles(root, rel = "") {
+  const files = [];
+  for (const entry of readdirSync14(path29.join(root, rel), { withFileTypes: true })) {
+    const at = path29.join(rel, entry.name);
+    if (NOT_SOURCE.has(at)) continue;
+    if (entry.isDirectory()) files.push(...sourceFiles(root, at));
+    else files.push(at);
+  }
+  return files.sort();
+}
+function sourceStamp(root) {
+  const hash = createHash3("sha256");
+  for (const file of sourceFiles(root)) {
+    hash.update(file);
+    hash.update("\0");
+    hash.update(readFileSync26(path29.join(root, file)));
+    hash.update("\0");
+  }
+  return hash.digest("hex");
+}
+function copySource(from, to) {
+  for (const file of sourceFiles(from)) {
+    const out = path29.join(to, path29.dirname(file), path29.basename(file) === "gitignore" ? ".gitignore" : path29.basename(file));
+    mkdirSync9(path29.dirname(out), { recursive: true });
+    cpSync2(path29.join(from, file), out);
+  }
+}
+function sync(dir) {
+  const from = shippedSource();
+  if (!isFile(path29.join(from, "package.json"))) {
+    throw new Exit(`sysspec catalog: the catalog's source is not in this installation (${from})`, 2);
+  }
+  const stamp = sourceStamp(from);
+  const stampFile = path29.join(dir, ".sysspec-source");
+  if (isFile(stampFile) && readFileSync26(stampFile, "utf-8").trim() === stamp) return;
+  if (existsSync6(dir)) {
+    for (const entry of readdirSync14(dir)) {
+      if (entry !== "node_modules") rmSync7(path29.join(dir, entry), { recursive: true, force: true });
+    }
+  }
+  mkdirSync9(dir, { recursive: true });
+  copySource(from, dir);
+  writeFileSync13(stampFile, stamp + "\n");
+}
+function npm(dir, args, usage, env = process.env) {
+  run(["npm", "--version"]);
+  const res = spawnSync5("npm", args, { cwd: dir, stdio: ["inherit", 2, "inherit"], env });
+  if (res.status !== 0) {
+    throw new Exit(`${usage}: 'npm ${args.join(" ")}' in ${dir} failed${res.status === null ? "" : ` (exit ${res.status})`}`, 2);
+  }
+}
+function install(dir, managed, usage) {
+  if (!managed) {
+    npm(dir, [process.env.CI ? "ci" : "install", "--no-audit", "--no-fund"], usage);
+    return;
+  }
+  const lock = createHash3("sha256").update(readFileSync26(path29.join(dir, "package-lock.json"))).digest("hex");
+  const stampFile = path29.join(dir, "node_modules", ".sysspec-lock");
+  if (isFile(stampFile) && readFileSync26(stampFile, "utf-8").trim() === lock) return;
+  console.error(`${usage}: installing the catalog's packages into ${dir} (once for each sysspec version)`);
+  npm(dir, ["ci", "--no-audit", "--no-fund"], usage);
+  writeFileSync13(stampFile, lock + "\n");
+}
+function prepare(specsDir, opts, usage) {
+  const { dir, managed } = catalogDir(opts.catalogDir);
+  if (managed) sync(dir);
+  else if (!isFile(path29.join(dir, "package.json"))) {
+    throw new Usage(`${usage}: ${dir} is not a catalog's source - there is no package.json in it`);
+  }
+  install(dir, managed, usage);
+  const code = runData(specsDir, dir, opts.mocksDir, opts.base);
+  if (code !== 0) throw new Exit(`${usage}: the catalog's data could not be written`, code);
+  return dir;
+}
+var siteEnv = (opts) => ({
+  // A build of someone's specs tells nobody else that it ran.
+  ASTRO_TELEMETRY_DISABLED: "1",
+  ...process.env,
+  DOCS_SITE_OUT: path29.resolve(opts.out),
+  ...opts.basePath !== null ? { DOCS_SITE_BASE: opts.basePath } : {}
+});
+function runCatalogBuild(specsDir, opts) {
+  const usage = "sysspec catalog build";
+  const dir = prepare(specsDir, opts, usage);
+  npm(dir, ["run", "build"], usage, siteEnv(opts));
+  const out = path29.relative(process.cwd(), path29.resolve(opts.out)) || ".";
+  if (!isFile(path29.join(out, "index.html"))) throw new Exit(`${usage}: the build wrote no ${path29.join(out, "index.html")}`, 2);
+  console.log(`built the catalog into ${out}/ from ${dir === OWN_DIR ? "this suite's own docs-site/" : dir === MANAGED_DIR ? "the source that ships with this sysspec" : dir}`);
+  return 0;
+}
+function runCatalogServe(specsDir, opts) {
+  const usage = "sysspec catalog serve";
+  const dir = prepare(specsDir, opts, usage);
+  run(["npm", "--version"]);
+  const res = spawnSync5("npm", ["run", "dev"], { cwd: dir, stdio: "inherit", env: siteEnv(opts) });
+  return res.status === null || res.status === 130 ? 0 : res.status;
+}
+function runCatalogEject(named) {
+  const usage = "sysspec catalog eject";
+  const to = named ?? OWN_DIR;
+  if (existsSync6(to) && (!statSync6(to).isDirectory() || readdirSync14(to).length)) {
+    throw new Usage(`${usage}: ${to} is already there - it is this suite's own copy; remove it to take a new one`);
+  }
+  copySource(shippedSource(), to);
+  if (existsSync6(path29.join(to, "gitignore"))) renameSync(path29.join(to, "gitignore"), path29.join(to, ".gitignore"));
+  console.log(`copied the catalog's source into ${to}/ (${sourceFiles(to).length} files).`);
+  console.log(
+    to === OWN_DIR ? "From now on 'sysspec catalog build' builds from it, and it no longer changes with the sysspec version:\nit is yours to keep in step. Remove it to go back to the source that ships with sysspec." : `Build from it with 'sysspec catalog build --catalog-dir ${to}'.`
+  );
+  return 0;
+}
+
 // src/release.ts
 var import_yaml13 = __toESM(require_dist(), 1);
 init_util();
@@ -29039,11 +29172,11 @@ function runRelease(specsDir, opts) {
 init_pins();
 init_util();
 init_findings();
-import { createHash as createHash3 } from "crypto";
-import { existsSync as existsSync6, readFileSync as readFileSync26, readdirSync as readdirSync14, realpathSync, statSync as statSync6 } from "fs";
+import { createHash as createHash4 } from "crypto";
+import { existsSync as existsSync7, readFileSync as readFileSync27, readdirSync as readdirSync15, realpathSync, statSync as statSync7 } from "fs";
 import http2 from "http";
 import { createRequire } from "module";
-import path29 from "path";
+import path30 from "path";
 var WIDTHS = [390, 768, 1440];
 var THEMES = ["light", "dark"];
 var CHILD = "SYSSPEC_SITE_CHECK_CHILD";
@@ -29071,16 +29204,16 @@ function normalBase(base) {
   return trimmed ? `/${trimmed}/` : "/";
 }
 function walk3(dir, out = []) {
-  for (const name of readdirSync14(dir).sort()) {
-    const full = path29.join(dir, name);
-    if (statSync6(full).isDirectory()) walk3(full, out);
+  for (const name of readdirSync15(dir).sort()) {
+    const full = path30.join(dir, name);
+    if (statSync7(full).isDirectory()) walk3(full, out);
     else out.push(full);
   }
   return out;
 }
 function sitePages(dir, base = "/") {
-  return walk3(dir).filter((f) => f.endsWith(".html") && path29.basename(f) !== "404.html").map((f) => {
-    const rel = path29.relative(dir, f).split(path29.sep).join("/");
+  return walk3(dir).filter((f) => f.endsWith(".html") && path30.basename(f) !== "404.html").map((f) => {
+    const rel = path30.relative(dir, f).split(path30.sep).join("/");
     return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
   });
 }
@@ -29090,12 +29223,12 @@ function pageKind(html) {
   const classes = new Set(
     [...html.matchAll(/\sclass\s*=\s*["']([^"']*)["']/g)].flatMap((m) => m[1].split(/\s+/).filter(Boolean))
   );
-  return createHash3("sha256").update([...tags].sort().join(" ")).update("|").update([...classes].sort().join(" ")).digest("hex").slice(0, 16);
+  return createHash4("sha256").update([...tags].sort().join(" ")).update("|").update([...classes].sort().join(" ")).digest("hex").slice(0, 16);
 }
 function samplePages(dir, base = "/") {
   const kinds = /* @__PURE__ */ new Map();
   for (const page of sitePages(dir, base)) {
-    const html = readFileSync26(resolveFile(dir, base, page), "utf-8");
+    const html = readFileSync27(resolveFile(dir, base, page), "utf-8");
     const kind = pageKind(html);
     if (!kinds.has(kind)) kinds.set(kind, []);
     kinds.get(kind).push({ page, size: html.length });
@@ -29122,11 +29255,11 @@ function resolveFile(dir, base, urlPath) {
     p = base;
   }
   const rel = p.slice(base.length);
-  const full = path29.join(dir, rel);
+  const full = path30.join(dir, rel);
   if (!full.startsWith(dir)) return null;
-  const candidates = rel === "" || rel.endsWith("/") ? [path29.join(full, "index.html")] : [full, path29.join(full, "index.html")];
+  const candidates = rel === "" || rel.endsWith("/") ? [path30.join(full, "index.html")] : [full, path30.join(full, "index.html")];
   for (const c of candidates) {
-    if (existsSync6(c) && statSync6(c).isFile()) return c;
+    if (existsSync7(c) && statSync7(c).isFile()) return c;
   }
   return null;
 }
@@ -29135,12 +29268,12 @@ function brokenLinks(dir, base = "/") {
   const problems = [];
   const ids = /* @__PURE__ */ new Map();
   const idsFor = (file) => {
-    if (!ids.has(file)) ids.set(file, idsOf(readFileSync26(file, "utf-8")));
+    if (!ids.has(file)) ids.set(file, idsOf(readFileSync27(file, "utf-8")));
     return ids.get(file);
   };
   for (const page of sitePages(dir, base)) {
     const file = resolveFile(dir, base, page);
-    const html = readFileSync26(file, "utf-8");
+    const html = readFileSync27(file, "utf-8");
     const seen = /* @__PURE__ */ new Set();
     for (const m of html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']*)["']/g)) {
       const href = m[1].replace(/&amp;/g, "&");
@@ -29168,9 +29301,9 @@ function serve3(dir, base) {
       res.writeHead(404, { "content-type": "text/plain" }).end("not found");
       return;
     }
-    const body = readFileSync26(file);
+    const body = readFileSync27(file);
     res.writeHead(200, {
-      "content-type": MIME[path29.extname(file)] ?? "application/octet-stream",
+      "content-type": MIME[path30.extname(file)] ?? "application/octet-stream",
       // Stated, so a page's weight can be added up from what it fetched.
       "content-length": body.length
     });
@@ -29179,10 +29312,10 @@ function serve3(dir, base) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 function moduleRoots() {
-  const roots = [path29.join(process.cwd(), "noop.js")];
-  for (const dir of (process.env.PATH ?? "").split(path29.delimiter)) {
-    const bin = path29.join(dir, "playwright");
-    if (existsSync6(bin)) roots.push(realpathSync(bin));
+  const roots = [path30.join(process.cwd(), "noop.js")];
+  for (const dir of (process.env.PATH ?? "").split(path30.delimiter)) {
+    const bin = path30.join(dir, "playwright");
+    if (existsSync7(bin)) roots.push(realpathSync(bin));
   }
   return roots;
 }
@@ -29199,7 +29332,7 @@ function loadTools() {
   const pw = resolveModule("playwright");
   const axe = resolveModule("axe-core/axe.min.js");
   if (!pw || !axe) return null;
-  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync26(axe, "utf-8") };
+  return { chromium: createRequire(pw)(pw).chromium, axeSource: readFileSync27(axe, "utf-8") };
 }
 var DEFAULT_BUDGET_KB = 1500;
 function siteCheckJobs() {
@@ -29321,8 +29454,8 @@ ${String(e).split("\n")[0]}`
 }
 async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB, sample2 = false) {
   const weights = /* @__PURE__ */ new Map();
-  const dir = path29.resolve(dirArg);
-  if (!existsSync6(dir) || !statSync6(dir).isDirectory()) {
+  const dir = path30.resolve(dirArg);
+  if (!existsSync7(dir) || !statSync7(dir).isDirectory()) {
     throw new Usage(`site check: ${dirArg} is not a built site - build it first`);
   }
   const base = normalBase(baseArg);
@@ -29336,8 +29469,8 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
       if (process.env[CHILD]) {
         throw new Usage("site check: playwright and axe-core did not resolve under npx");
       }
-      const install = run(["npx", "-y", PLAYWRIGHT, "install", "chromium"], { inherit: isJson() ? "stderr" : true });
-      if (install.status !== 0) throw new Usage("site check: could not install Chromium for Playwright");
+      const install2 = run(["npx", "-y", PLAYWRIGHT, "install", "chromium"], { inherit: isJson() ? "stderr" : true });
+      if (install2.status !== 0) throw new Usage("site check: could not install Chromium for Playwright");
       const again = run(
         ["npx", "-y", "-p", PLAYWRIGHT, "-p", AXE_CORE, "node", process.argv[1], ...process.argv.slice(2)],
         { inherit: true, env: { ...process.env, [CHILD]: "1" } }
@@ -29377,21 +29510,21 @@ function ruleOf(message) {
 
 // src/template-check.ts
 init_util();
-import { existsSync as existsSync7, readFileSync as readFileSync27 } from "fs";
-import path30 from "path";
-import { fileURLToPath as fileURLToPath7 } from "url";
+import { existsSync as existsSync8, readFileSync as readFileSync28 } from "fs";
+import path31 from "path";
+import { fileURLToPath as fileURLToPath8 } from "url";
 function protocolFile() {
-  return path30.join(path30.dirname(fileURLToPath7(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
+  return path31.join(path31.dirname(fileURLToPath8(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
 }
-var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync27(file, "utf-8"));
+var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync28(file, "utf-8"));
 function templateProblems(opts) {
   const protocol = opts.protocol ?? readProtocol();
   const problems = [];
-  const at = (rel) => path30.join(opts.dir, rel);
+  const at = (rel) => path31.join(opts.dir, rel);
   for (const [rel, why] of Object.entries(protocol.layout)) {
-    if (!existsSync7(at(rel))) problems.push(`${rel} is missing - ${why}`);
+    if (!existsSync8(at(rel))) problems.push(`${rel} is missing - ${why}`);
   }
-  if (existsSync7(at("Taskfile.yml"))) {
+  if (existsSync8(at("Taskfile.yml"))) {
     let tasks = {};
     try {
       tasks = loadYaml(at("Taskfile.yml"))?.tasks ?? {};
@@ -29404,9 +29537,9 @@ function templateProblems(opts) {
     }
   }
   const componentsFile = at(protocol.components.file);
-  if (existsSync7(componentsFile)) {
+  if (existsSync8(componentsFile)) {
     try {
-      const components = JSON.parse(readFileSync27(componentsFile, "utf-8")).components;
+      const components = JSON.parse(readFileSync28(componentsFile, "utf-8")).components;
       if (!components || typeof components !== "object" || Array.isArray(components)) {
         problems.push(`${protocol.components.file} has no 'components' object`);
       } else {
@@ -29426,9 +29559,9 @@ function templateProblems(opts) {
     }
   }
   const recordFile = at(protocol.runRecord.file);
-  if (existsSync7(recordFile)) {
+  if (existsSync8(recordFile)) {
     try {
-      const record = JSON.parse(readFileSync27(recordFile, "utf-8"));
+      const record = JSON.parse(readFileSync28(recordFile, "utf-8"));
       const pattern2 = new RegExp(protocol.runRecord.pattern);
       if (!Array.isArray(record)) problems.push(`${protocol.runRecord.file} is not ${protocol.runRecord.format}`);
       else {
@@ -29446,22 +29579,22 @@ function templateProblems(opts) {
     problems.push(`${protocol.runRecord.file} is missing - a full feature run writes it`);
   }
   if (opts.peer) {
-    if (!existsSync7(opts.peer)) throw new Usage(`sysspec template check: no such peer directory ${opts.peer}`);
+    if (!existsSync8(opts.peer)) throw new Usage(`sysspec template check: no such peer directory ${opts.peer}`);
     for (const rel of protocol.shared.files) {
       const mine = at(rel);
-      const theirs = path30.join(opts.peer, rel);
-      if (!existsSync7(mine) && !existsSync7(theirs)) continue;
-      if (!existsSync7(mine) || !existsSync7(theirs)) {
-        problems.push(`${rel} is stack-neutral, and only ${existsSync7(mine) ? opts.dir : opts.peer} has it`);
-      } else if (!readFileSync27(mine).equals(readFileSync27(theirs))) {
-        problems.push(`${rel} is stack-neutral, and differs from ${path30.join(opts.peer, rel)}`);
+      const theirs = path31.join(opts.peer, rel);
+      if (!existsSync8(mine) && !existsSync8(theirs)) continue;
+      if (!existsSync8(mine) || !existsSync8(theirs)) {
+        problems.push(`${rel} is stack-neutral, and only ${existsSync8(mine) ? opts.dir : opts.peer} has it`);
+      } else if (!readFileSync28(mine).equals(readFileSync28(theirs))) {
+        problems.push(`${rel} is stack-neutral, and differs from ${path31.join(opts.peer, rel)}`);
       }
     }
   }
   return problems;
 }
 function runTemplateCheck(opts) {
-  if (!existsSync7(opts.dir)) throw new Usage(`sysspec template check: no such directory ${opts.dir}`);
+  if (!existsSync8(opts.dir)) throw new Usage(`sysspec template check: no such directory ${opts.dir}`);
   const protocol = opts.protocol ?? readProtocol();
   const problems = templateProblems({ ...opts, protocol });
   if (problems.length) {
@@ -29476,7 +29609,7 @@ function runTemplateCheck(opts) {
 }
 
 // src/surface.ts
-import { readFileSync as readFileSync28 } from "fs";
+import { readFileSync as readFileSync29 } from "fs";
 
 // node_modules/smol-toml/dist/date.js
 var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[T ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|[-+]\d{2}:\d{2})?$/i;
@@ -30145,7 +30278,7 @@ function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   }
   const baseText = blob(mb, versionFile);
   const before = versionOf(baseText, versionFile, jsonKey);
-  const nowText = readFileSync28(versionFile, "utf-8");
+  const nowText = readFileSync29(versionFile, "utf-8");
   const now = versionOf(nowText, versionFile, jsonKey);
   if (now === null) {
     return refuse(GATE6, [{ message: `${versionFile} has no version string at '${jsonKey}'`, file: versionFile, rule: "no-version" }]);
@@ -30188,8 +30321,8 @@ function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
 init_teams();
 init_findings();
 init_util();
-import { readFileSync as readFileSync29 } from "fs";
-import path31 from "path";
+import { readFileSync as readFileSync30 } from "fs";
+import path32 from "path";
 var GATE7 = "check teams";
 var ApiError = class extends Error {
 };
@@ -30227,7 +30360,7 @@ async function githubMembers(apiUrl, token, team) {
   }
 }
 async function runTeamsCheck(specsDir, opts) {
-  const where = path31.join(specsDir, TEAMS_FILE);
+  const where = path32.join(specsDir, TEAMS_FILE);
   const read3 = readTeams(specsDir);
   if (read3.names === null) {
     return pass(GATE7, `no ${where} - no teams to check`);
@@ -30263,7 +30396,7 @@ async function runTeamsCheck(specsDir, opts) {
       `${held.length} team(s) to check against GitHub, and no token: set GH_TOKEN or GITHUB_TOKEN to one that can read the organisation's teams. https://sysspec.dev/gates/check-teams/`
     );
   }
-  const text6 = readFileSync29(where, "utf-8");
+  const text6 = readFileSync30(where, "utf-8");
   const lineIn = (team, needle) => {
     const lines = text6.split("\n");
     const from = lines.findIndex((l) => new RegExp(`name:\\s*['"]?${team}['"]?\\s*$`).test(l));
@@ -30322,8 +30455,8 @@ init_externals();
 init_teams();
 init_findings();
 init_util();
-import { existsSync as existsSync8, mkdirSync as mkdirSync9, readFileSync as readFileSync30, writeFileSync as writeFileSync13 } from "fs";
-import path32 from "path";
+import { existsSync as existsSync9, mkdirSync as mkdirSync10, readFileSync as readFileSync31, writeFileSync as writeFileSync14 } from "fs";
+import path33 from "path";
 var GATE8 = "codeowners";
 var START = "# sysspec:codeowners:start";
 var END = "# sysspec:codeowners:end";
@@ -30345,14 +30478,14 @@ function read2(file) {
   }
 }
 function pattern(top, target, directory) {
-  const rel = path32.relative(top, path32.resolve(target)).split(path32.sep).join("/");
+  const rel = path33.relative(top, path33.resolve(target)).split(path33.sep).join("/");
   return "/" + rel.replace(/ /g, "\\ ") + (directory ? "/" : "");
 }
 function codeowners(specsDir, mocksDir, top) {
-  const teams = read2(path32.join(specsDir, TEAMS_FILE));
+  const teams = read2(path33.join(specsDir, TEAMS_FILE));
   if (!Array.isArray(teams.teams)) {
     throw new Exit(
-      `sysspec codeowners: ${path32.join(specsDir, TEAMS_FILE)} declares no teams - an owner is a team there, with its GitHub team as github: <org>/<team-slug>`
+      `sysspec codeowners: ${path33.join(specsDir, TEAMS_FILE)} declares no teams - an owner is a team there, with its GitHub team as github: <org>/<team-slug>`
     );
   }
   const handle = /* @__PURE__ */ new Map();
@@ -30378,33 +30511,33 @@ function codeowners(specsDir, mocksDir, top) {
     }
     for (const p of patterns) rules.push({ pattern: p, owner: at, what });
   };
-  const system = read2(path32.join(specsDir, "system.yaml"));
+  const system = read2(path33.join(specsDir, "system.yaml"));
   if (system.owner !== void 0) {
-    add("suite", `the suite (${path32.join(specsDir, "system.yaml")})`, system.owner, [pattern(top, specsDir, true)]);
+    add("suite", `the suite (${path33.join(specsDir, "system.yaml")})`, system.owner, [pattern(top, specsDir, true)]);
   }
-  const domains = read2(path32.join(specsDir, DOMAINS_FILE));
+  const domains = read2(path33.join(specsDir, DOMAINS_FILE));
   const domainOwner = new Map(
     (Array.isArray(domains.domains) ? domains.domains : []).filter((d) => typeof d?.name === "string").map((d) => [d.name, d.owner])
   );
   for (const [domain, file] of [...conceptFiles(specsDir)].sort(([a], [b]) => a < b ? -1 : 1)) {
     if (!domainOwner.has(domain)) {
-      warnings.push(`${path32.join(CONCEPTS_DIR, path32.basename(file))} is for '${domain}', which is not a domain in ${DOMAINS_FILE} - left out`);
+      warnings.push(`${path33.join(CONCEPTS_DIR, path33.basename(file))} is for '${domain}', which is not a domain in ${DOMAINS_FILE} - left out`);
       continue;
     }
     add("concepts", `the concepts of domain '${domain}'`, domainOwner.get(domain), [pattern(top, file, false)]);
   }
-  const hasMocks = existsSync8(mocksDir);
+  const hasMocks = existsSync9(mocksDir);
   for (const dir of serviceDirs(specsDir)) {
-    const name = path32.basename(dir);
+    const name = path33.basename(dir);
     const patterns = [pattern(top, dir, true)];
-    if (hasMocks) patterns.push(pattern(top, path32.join(mocksDir, name), false) + ".*");
-    add("service", `service '${name}'`, read2(path32.join(dir, "service.yaml")).owner, patterns);
+    if (hasMocks) patterns.push(pattern(top, path33.join(mocksDir, name), false) + ".*");
+    add("service", `service '${name}'`, read2(path33.join(dir, "service.yaml")).owner, patterns);
   }
   for (const dir of clientDirs(specsDir)) {
-    add("client", `client '${path32.basename(dir)}'`, read2(path32.join(dir, CLIENT_FILE)).owner, [pattern(top, dir, true)]);
+    add("client", `client '${path33.basename(dir)}'`, read2(path33.join(dir, CLIENT_FILE)).owner, [pattern(top, dir, true)]);
   }
   for (const dir of externalDirs(specsDir)) {
-    add("external", `external system '${path32.basename(dir)}'`, read2(path32.join(dir, EXTERNAL_FILE)).owner, [pattern(top, dir, true)]);
+    add("external", `external system '${path33.basename(dir)}'`, read2(path33.join(dir, EXTERNAL_FILE)).owner, [pattern(top, dir, true)]);
   }
   return { rules, warnings, strict: domains.strict_ownership === true };
 }
@@ -30433,7 +30566,7 @@ function blockIn(text6) {
   return from === -1 || to < from ? null : text6.slice(from, to + END.length);
 }
 function defaultFile(top) {
-  const places = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"].map((p) => path32.join(top, p));
+  const places = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"].map((p) => path33.join(top, p));
   return places.find((p) => isFile(p)) ?? places[0];
 }
 function repositoryTop() {
@@ -30445,9 +30578,9 @@ function repositoryTop() {
 }
 function runCodeowners(specsDir, opts) {
   const top = repositoryTop();
-  const file = opts.out ? path32.resolve(opts.out) : defaultFile(top);
-  const shown = path32.relative(process.cwd(), file) || file;
-  const held = isFile(file) ? blockIn(readFileSync30(file, "utf-8")) : null;
+  const file = opts.out ? path33.resolve(opts.out) : defaultFile(top);
+  const shown = path33.relative(process.cwd(), file) || file;
+  const held = isFile(file) ? blockIn(readFileSync31(file, "utf-8")) : null;
   if (opts.check && held === null) {
     return pass(GATE8, `${shown} has no block written by sysspec - nothing to hold. \`sysspec codeowners\` writes one`);
   }
@@ -30458,14 +30591,14 @@ function runCodeowners(specsDir, opts) {
       warnings.map((w) => ({ message: w.replace(/ - left out$/, ""), rule: "owner-without-github-team" })),
       {
         specsDir,
-        advice: `${path32.join(specsDir, DOMAINS_FILE)} sets strict_ownership: every owner names a GitHub team, so that every contract has someone who must approve a change to it.`
+        advice: `${path33.join(specsDir, DOMAINS_FILE)} sets strict_ownership: every owner names a GitHub team, so that every contract has someone who must approve a change to it.`
       }
     );
   }
   for (const w of warnings) console.error(`warning: ${w}`);
   if (!rules.length) {
     throw new Exit(
-      `sysspec codeowners: no owner names a GitHub team - add github: <org>/<team-slug> to a team in ${path32.join(specsDir, TEAMS_FILE)}`
+      `sysspec codeowners: no owner names a GitHub team - add github: <org>/<team-slug> to a team in ${path33.join(specsDir, TEAMS_FILE)}`
     );
   }
   const wanted = block(rules);
@@ -30477,7 +30610,7 @@ function runCodeowners(specsDir, opts) {
         {
           message: "is not what the manifests say: an owner, a service, a client or a domain has changed since it was written",
           file: shown,
-          line: lineHolding(readFileSync30(file, "utf-8"), "sysspec"),
+          line: lineHolding(readFileSync31(file, "utf-8"), "sysspec"),
           rule: "codeowners-out-of-date"
         }
       ],
@@ -30486,19 +30619,19 @@ function runCodeowners(specsDir, opts) {
   }
   let text6;
   if (held !== null) {
-    text6 = readFileSync30(file, "utf-8").replace(held, () => wanted);
+    text6 = readFileSync31(file, "utf-8").replace(held, () => wanted);
   } else if (isFile(file)) {
-    const was = readFileSync30(file, "utf-8");
+    const was = readFileSync31(file, "utf-8");
     text6 = was + (was.endsWith("\n") || was === "" ? "" : "\n") + (was.trim() ? "\n" : "") + wanted + "\n";
   } else {
-    mkdirSync9(path32.dirname(file), { recursive: true });
+    mkdirSync10(path33.dirname(file), { recursive: true });
     text6 = wanted + "\n";
   }
-  if (isFile(file) && readFileSync30(file, "utf-8") === text6) {
+  if (isFile(file) && readFileSync31(file, "utf-8") === text6) {
     console.log(`${shown}: ${rules.length} line(s), already as the manifests say.`);
     return 0;
   }
-  writeFileSync13(file, text6);
+  writeFileSync14(file, text6);
   console.log(`${shown}: ${rules.length} line(s) written from the manifests.`);
   return 0;
 }
@@ -30517,7 +30650,7 @@ commands:
   codeowners [--check]                  CODEOWNERS, written from who owns what
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
-  catalog data|diagrams                  the data the catalog renders, and its diagrams
+  catalog build|serve|data|diagrams|eject   the catalog: the site generated from the specs
   site check --dir <built site>          links, phones, accessibility, outside requests
   doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>] [--service <name>]
@@ -30705,24 +30838,40 @@ flags:
 
 flags:
   --format <text|json>   json for a script (default text)`,
-  catalog: `usage: sysspec catalog data|diagrams [flags]
+  catalog: `usage: sysspec catalog build|serve|data|diagrams|eject [flags]
 
+  The catalog is the site generated from the specs. Its source ships with
+  sysspec: a build takes it at this version into .sysspec/catalog, so a
+  suite keeps no copy and has nothing to upgrade. A suite with a
+  docs-site/ of its own is built from that.
+
+  build      build the site into --out: the source, the packages its
+             lockfile names (installed once for each sysspec version),
+             the data, then the build
+  serve      the same, served on this machine with live reload
   data       write the spec data the catalog renders; when the specs
              differ from the base it carries that change too (sysspec
              change), and the catalog gains a "This change" page
   diagrams   parse every mermaid diagram the catalog draws
+  eject      copy the catalog's source into docs-site/, to change it;
+             from then on it is the suite's own and does not change with
+             the sysspec version
 
   The built catalog is checked by 'sysspec site check'.
 
 flags:
   --specs-dir <dir>     specs root (default specs)
-  --catalog-dir <dir>   the catalog's source (default docs-site)
-  --mocks-dir <dir>     data: mock examples (default mocks)
-  --base <ref>          data: base the change is read against (default as
-                        for check)
-  --allow-missing-base  data: leave the change out, rather than fail, when
-                        a base that was named does not exist
-  --no-change           data: leave the change out
+  --catalog-dir <dir>   the catalog's source (default docs-site when the
+                        suite has one, else .sysspec/catalog)
+  --out <dir>           build: where the site goes (default site)
+  --base-path <path>    build, serve: the path the site is served under
+                        (default: /<repository> in GitHub Actions, else /)
+  --mocks-dir <dir>     build, serve, data: mock examples (default mocks)
+  --base <ref>          build, serve, data: base the change is read
+                        against (default as for check)
+  --allow-missing-base  build, serve, data: leave the change out, rather
+                        than fail, when a base that was named does not exist
+  --no-change           build, serve, data: leave the change out
   --docs-dir <dir>      diagrams: extra markdown docs (default docs)
   --format <text|json>  diagrams: json is one document on stdout, as for
                         check (default text)
@@ -31331,12 +31480,31 @@ async function dispatch2(argv) {
       if (base !== null) {
         requireNamedBase(base, args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"), usage);
       }
-      return runData(specsDir, args.get("catalog-dir", "docs-site"), args.get("mocks-dir", "mocks"), base);
+      return runData(specsDir, catalogDir(args.get("catalog-dir")).dir, args.get("mocks-dir", "mocks"), base);
     }
     if (sub === "diagrams") {
       args.only("specs-dir", "docs-dir", "catalog-dir", "format");
       verdictFormat(args, "sysspec catalog diagrams");
-      return checkDiagrams(specsDir, args.get("docs-dir", "docs"), args.get("catalog-dir", "docs-site"));
+      return checkDiagrams(specsDir, args.get("docs-dir", "docs"), catalogDir(args.get("catalog-dir")).dir);
+    }
+    if (sub === "build" || sub === "serve") {
+      args.only("specs-dir", "catalog-dir", "mocks-dir", "base", "no-change", "allow-missing-base", "base-path", ...sub === "build" ? ["out"] : []);
+      const base = args.bool("no-change") ? null : args.get("base", defaultBase());
+      if (base !== null) {
+        requireNamedBase(base, args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"), usage);
+      }
+      const opts = {
+        catalogDir: args.get("catalog-dir"),
+        mocksDir: args.get("mocks-dir", "mocks"),
+        base,
+        out: args.get("out", "site"),
+        basePath: args.get("base-path")
+      };
+      return sub === "build" ? runCatalogBuild(specsDir, opts) : runCatalogServe(specsDir, opts);
+    }
+    if (sub === "eject") {
+      args.only("catalog-dir");
+      return runCatalogEject(args.get("catalog-dir"));
     }
   }
   if (command === "site" && sub === "check") {
@@ -31587,7 +31755,7 @@ function isEntry() {
   const entry = process.argv[1];
   if (!entry) return false;
   try {
-    return realpathSync2(entry) === realpathSync2(fileURLToPath8(import.meta.url));
+    return realpathSync2(entry) === realpathSync2(fileURLToPath9(import.meta.url));
   } catch {
     return false;
   }

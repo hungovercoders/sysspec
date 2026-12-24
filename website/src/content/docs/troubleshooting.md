@@ -111,7 +111,7 @@ In a checkout of sysspec, `docs-site` is a symlink into the CLI's
 templates. Git on Windows creates it as a text file unless symlinks are
 enabled (`git config core.symlinks true`, with Developer Mode on), and
 the docs build then fails to find the site. A scaffolded suite is not
-affected: its `docs-site` is a real directory.
+affected: its catalog is built from a real directory, `.sysspec/catalog`.
 
 ## "is not readable YAML"
 

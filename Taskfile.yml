@@ -421,11 +421,13 @@ tasks:
         git init -q . && git add -A && git -c user.email=ci@example.com -c user.name=ci commit -qm "chore: scaffold"
         $sysspec lint
         $sysspec check --allow-missing-base
-        $sysspec catalog data
-        $sysspec catalog diagrams
-        # The scaffolded catalog must build and carry its third-party notices
+        # The scaffold keeps no copy of the catalog: it is built from the
+        # source in the package, and must carry its third-party notices
         # where the footer links them (the site's compliance boundary).
-        (cd docs-site && npm ci --no-audit --no-fund && npm run build)
+        test ! -e docs-site || { echo "check:init: the scaffold has a docs-site/ - the catalog's source ships with the CLI"; exit 1; }
+        $sysspec catalog build
+        $sysspec catalog diagrams
+        test -z "$(git status --porcelain)" || { echo "check:init: the catalog build left files git does not ignore:"; git status --porcelain; exit 1; }
         test -s site/third-party-notices.txt || { echo "check:init: the scaffolded catalog wrote no third-party-notices.txt"; exit 1; }
         grep -q 'third-party-notices.txt' site/index.html || { echo "check:init: the scaffolded catalog's footer does not link the notices"; exit 1; }
         cd / && rm -rf "$tmp"

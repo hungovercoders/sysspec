@@ -30,6 +30,9 @@ system intent as versioned, gated artifacts. Built on
   services, clients and teams it reaches. A pull request gets the same
   report as a comment (`.github/workflows/change.yml`), and a catalog
   built from changed specs has a **This change** page.
+- The catalog's source is not in this repository: `task catalog:build`
+  builds it from the pinned sysspec, into `site/`, so a new sysspec is a
+  new catalog. `task catalog:serve` serves it on this machine.
 - The catalog build writes `third-party-notices.txt` next to the site (the
   licenses of everything it bundles), so publishing it is compliant as-is.
 - `task mocks:load` stands up Microcks mocks of every service so UIs and

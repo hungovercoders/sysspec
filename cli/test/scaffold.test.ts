@@ -38,8 +38,10 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   // The commit tier stays fast: no docs build before every commit.
   expect(readFileSync(path.join(target, ".githooks", "pre-commit"), "utf-8")).toContain("task check:fast");
   expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).toContain("core.hooksPath .githooks");
-  // npm's always-ignore list must not have eaten the docs-site lockfile.
-  expect(existsSync(path.join(target, "docs-site", "package-lock.json"))).toBe(true);
+  // The catalog's source is not copied: it is built from the package.
+  expect(existsSync(path.join(target, "docs-site"))).toBe(false);
+  expect(readFileSync(path.join(target, ".gitignore"), "utf-8")).toMatch(/^\.sysspec\/$/m);
+  expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).not.toContain("docs-site");
 
   const ownVersion = JSON.parse(
     readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "..", "package.json"), "utf-8"),

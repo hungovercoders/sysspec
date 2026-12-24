@@ -63,7 +63,7 @@ describe("exit codes", () => {
       expect(res.out).toContain("usage: sysspec check [version|compat|intent]");
     }
     // The catalog's commands answer to their old name, in help too.
-    expect(sysspec(["help", "docs"]).out).toContain("usage: sysspec catalog data|diagrams");
+    expect(sysspec(["help", "docs"]).out).toContain("usage: sysspec catalog build|serve|data|diagrams|eject");
   });
 
   test("a check that refuses what it found is 1", () => {

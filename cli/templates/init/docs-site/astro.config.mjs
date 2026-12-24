@@ -12,6 +12,21 @@ const specs = existsSync(dataFile)
   ? JSON.parse(readFileSync(dataFile, 'utf8'))
   : { system: null, services: [], edges: [], unconsumed: [] };
 
+// The shape of specs.json this source reads (CATALOG_SCHEMA in sysspec).
+// The data and this source normally arrive together, in one sysspec. A
+// suite that keeps its own copy of the source can fall behind the sysspec
+// that writes the data, and is told so here, before a page is built.
+const SCHEMA = 1;
+if (existsSync(dataFile) && specs.schema !== undefined && specs.schema !== SCHEMA) {
+  throw new Error(
+    `This catalog's source reads specs.json at schema ${SCHEMA}; the data was written at schema ${specs.schema}, ` +
+      'by a different version of sysspec than this source came from.\n' +
+      "If this directory is the suite's own copy (docs-site/): remove it, and 'sysspec catalog build' builds from the " +
+      "source that ships with the pinned sysspec; or take that source afresh with 'sysspec catalog eject' and " +
+      'carry your changes over.',
+  );
+}
+
 // specs/system.yaml names the system these specs describe; without one
 // the catalog falls back to the generic title it has always used.
 const system = specs.system ?? {};

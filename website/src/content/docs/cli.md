@@ -19,7 +19,7 @@ commands:
   codeowners [--check]                  CODEOWNERS, written from who owns what
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
-  catalog data|diagrams                  the data the catalog renders, and its diagrams
+  catalog build|serve|data|diagrams|eject   the catalog: the site generated from the specs
   site check --dir <built site>          links, phones, accessibility, outside requests
   doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>] [--service <name>]
@@ -353,10 +353,26 @@ list of what to fix.
 
 ### `catalog`
 
+The catalog is the site generated from the specs. Its source ships in
+the `sysspec` package, so a suite keeps no copy of it.
+
+- `catalog build` builds it into `--out` (default `site`). It takes the
+  source at this version into `.sysspec/catalog`, which git ignores;
+  installs the packages its lockfile names, once for each sysspec
+  version; writes the suite's data; and builds. A suite with a
+  `docs-site/` of its own is built from that instead
+  ([Upgrading](/upgrading/#a-suite-with-a-docs-site)). `--base-path` is
+  the path the site is served under. Astro's telemetry is off.
+- `catalog serve` is the same, served on this machine with live reload.
+  The data is written when it starts: run it again after a spec changes.
+- `catalog eject` copies the source into `docs-site/`, for a suite that
+  wants to change the catalog. From then on the copy is the suite's, and
+  does not change with the sysspec version.
 - `catalog data` writes the spec data the catalog renders from, and
   with it the change the branch makes against `--base` (the catalog's
-  "This change" page). Flags: `--specs-dir`, `--catalog-dir` (the
-  catalog's source, default `docs-site`), `--mocks-dir` (default
+  "This change" page). `catalog build` runs it. Flags: `--specs-dir`,
+  `--catalog-dir` (the catalog's source: `docs-site` when the suite has
+  one, else `.sysspec/catalog`), `--mocks-dir` (default
   `mocks`), `--base`, `--allow-missing-base`, `--no-change`.
   A service's release history comes from its `<service>/v<version>` tags
   and the commits under `--specs-dir`, read in a handful of git calls
@@ -729,24 +745,40 @@ flags:
 ### sysspec catalog
 
 ```text
-usage: sysspec catalog data|diagrams [flags]
+usage: sysspec catalog build|serve|data|diagrams|eject [flags]
 
+  The catalog is the site generated from the specs. Its source ships with
+  sysspec: a build takes it at this version into .sysspec/catalog, so a
+  suite keeps no copy and has nothing to upgrade. A suite with a
+  docs-site/ of its own is built from that.
+
+  build      build the site into --out: the source, the packages its
+             lockfile names (installed once for each sysspec version),
+             the data, then the build
+  serve      the same, served on this machine with live reload
   data       write the spec data the catalog renders; when the specs
              differ from the base it carries that change too (sysspec
              change), and the catalog gains a "This change" page
   diagrams   parse every mermaid diagram the catalog draws
+  eject      copy the catalog's source into docs-site/, to change it;
+             from then on it is the suite's own and does not change with
+             the sysspec version
 
   The built catalog is checked by 'sysspec site check'.
 
 flags:
   --specs-dir <dir>     specs root (default specs)
-  --catalog-dir <dir>   the catalog's source (default docs-site)
-  --mocks-dir <dir>     data: mock examples (default mocks)
-  --base <ref>          data: base the change is read against (default as
-                        for check)
-  --allow-missing-base  data: leave the change out, rather than fail, when
-                        a base that was named does not exist
-  --no-change           data: leave the change out
+  --catalog-dir <dir>   the catalog's source (default docs-site when the
+                        suite has one, else .sysspec/catalog)
+  --out <dir>           build: where the site goes (default site)
+  --base-path <path>    build, serve: the path the site is served under
+                        (default: /<repository> in GitHub Actions, else /)
+  --mocks-dir <dir>     build, serve, data: mock examples (default mocks)
+  --base <ref>          build, serve, data: base the change is read
+                        against (default as for check)
+  --allow-missing-base  build, serve, data: leave the change out, rather
+                        than fail, when a base that was named does not exist
+  --no-change           build, serve, data: leave the change out
   --docs-dir <dir>      diagrams: extra markdown docs (default docs)
   --format <text|json>  diagrams: json is one document on stdout, as for
                         check (default text)

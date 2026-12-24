@@ -60,15 +60,20 @@ task ci                      # gates + mock checks, green from the first commit
 stages additionally need a running Docker daemon (they run the Microcks
 stack). Without Docker, `task check` runs every other gate.
 
-The scaffold owns only its specs. Everything substantive arrives by
-reference and stays current without you copying anything:
+The scaffold owns its specs, and a thin layer that says how sysspec is
+run on them: a `Taskfile.yml` whose tasks each call the CLI, five short
+workflows that call sysspec's, two git hooks and the lint rules. What
+does the work arrives by reference and stays current without you copying
+anything:
 
 | Piece | Reference | Updates via |
 | --- | --- | --- |
-| Gates, mocks, docs | `sysspec@X` pin in `Taskfile.yml` | Renovate (npm), minor/patch automerge |
+| Gates, mocks, the catalog | `sysspec@X` pin in `Taskfile.yml` | Renovate (npm), minor/patch automerge |
 | MCP server | `sysspec-mcp@X` pin in `.mcp.json` | Renovate (npm), minor/patch automerge |
 | CI / Pages / release tagging | `uses: hungovercoders/sysspec/.github/workflows/sysspec-*.yml@v<major>` | floating major tag |
 | Agent skills | Claude Code plugin | `/plugin marketplace update` |
+
+[Upgrading](https://sysspec.dev/upgrading/) says what a new version brings and what a suite keeps.
 
 Merges to main publish each changed service as a `<service>/v<version>`
 git tag, which is the release hook the implement/consume journey below
