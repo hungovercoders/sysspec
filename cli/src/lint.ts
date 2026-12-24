@@ -1,6 +1,7 @@
 /** Static linters over the specs's specs, features and data contracts. */
 
-import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2019.js";
@@ -115,7 +116,73 @@ export function features(only: string | null, specsDir: string): number {
     console.log(`no feature directories for '${only || "*"}'`);
     return 0;
   }
-  return run(["npx", "-y", GHERKIN_LINT, ...dirs], { inherit: true }).status;
+  // gherkin-lint holds a feature's name unique across everything it is
+  // given: across the whole suite on a full run, within one service on a
+  // scoped one. A name belongs to the team that owns the service, so the
+  // rule is held here, per service and per client, and the two runs agree.
+  const rc = perServiceNames();
+  try {
+    const status = run(["npx", "-y", GHERKIN_LINT, ...(rc.config ? ["-c", rc.config] : []), ...dirs], { inherit: true }).status;
+    const dupes = rc.held ? dupeFeatureNames(dirs) : [];
+    for (const line of dupes) console.error(line);
+    return status !== 0 ? status : dupes.length ? 1 : 0;
+  } finally {
+    if (rc.config) rmSync(path.dirname(rc.config), { recursive: true, force: true });
+  }
+}
+
+const NAMES_RULE = "no-dupe-feature-names";
+const GHERKIN_RC = ".gherkin-lintrc";
+
+/** The repository's gherkin-lint config with the suite-wide name rule
+ * taken out, when it has the rule on - `held` says this lint then holds
+ * it per service. A config that is absent, unreadable or without the
+ * rule is left for gherkin-lint to read as it is. */
+function perServiceNames(): { config: string | null; held: boolean } {
+  if (!isFile(GHERKIN_RC)) return { config: null, held: false };
+  let rules: Record<string, unknown>;
+  try {
+    rules = JSON.parse(readFileSync(GHERKIN_RC, "utf-8"));
+  } catch {
+    return { config: null, held: false };
+  }
+  const rule = rules?.[NAMES_RULE];
+  const on = rule === "on" || (Array.isArray(rule) && rule[0] === "on");
+  if (!on) return { config: null, held: false };
+  const { [NAMES_RULE]: _dropped, ...rest } = rules;
+  const dir = mkdtempSync(path.join(tmpdir(), "sysspec-gherkin-"));
+  const config = path.join(dir, GHERKIN_RC);
+  writeFileSync(config, JSON.stringify(rest, null, 2));
+  return { config, held: true };
+}
+
+/** Feature names used twice within one service's (or client's) features
+ * directory, as lines to print. */
+export function dupeFeatureNames(featureDirs: string[]): string[] {
+  const problems: string[] = [];
+  for (const dir of featureDirs) {
+    const seen = new Map<string, string>();
+    for (const file of featureFiles(dir)) {
+      const name = /^\s*Feature:\s*(.+?)\s*$/m.exec(readFileSync(file, "utf-8"))?.[1];
+      if (!name) continue;
+      const first = seen.get(name);
+      if (first) {
+        problems.push(
+          `${file}: feature name '${name}' is already used in ${first} - a feature's name is unique within its service (${NAMES_RULE})`,
+        );
+      } else {
+        seen.set(name, file);
+      }
+    }
+  }
+  return problems;
+}
+
+function featureFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: "utf-8" })
+    .filter((f) => f.endsWith(".feature"))
+    .sort()
+    .map((f) => path.join(dir, f));
 }
 
 /** Validate one parsed ODCS document against the vendored JSON Schema.

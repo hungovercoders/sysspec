@@ -141,7 +141,11 @@ is a report and exits 0 whether the change is allowed or refused; see
 
 - `lint specs` runs Spectral over the OpenAPI/AsyncAPI contracts, house
   naming rules included.
-- `lint features` runs gherkin-lint over the acceptance criteria.
+- `lint features` runs gherkin-lint over the acceptance criteria. A
+  feature's name is unique within its service (or client), not across the
+  suite: where `.gherkin-lintrc` turns `no-dupe-feature-names` on, the
+  lint holds it per service, so two teams may each have a "Cancellation"
+  and a run scoped with `--service` agrees with a full one.
 - `lint datacontracts` runs the vendored ODCS 3.2 JSON Schema and
   datacontract-cli over the ODCS files, plus a Spectral ruleset for the
   naming rules.
