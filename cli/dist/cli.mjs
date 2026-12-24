@@ -7641,6 +7641,29 @@ function serviceDirs(specsDir) {
   if (!isDir(specsDir)) return [];
   return readdirSync(specsDir).sort().map((d) => path.join(specsDir, d)).filter((d) => isFile(path.join(d, "service.yaml")));
 }
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+function nearest(name, known) {
+  const limit = Math.max(2, Math.floor(name.length / 3));
+  return known.map((k) => [k, distance(name.toLowerCase(), k.toLowerCase())]).filter(([, d]) => d <= limit).sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1)).slice(0, 3).map(([k]) => k);
+}
+function scopedService(specsDir, only) {
+  if (only === null || only === void 0) return null;
+  const names = serviceDirs(specsDir).map((d) => path.basename(d));
+  if (names.includes(only)) return only;
+  const near = nearest(only, names);
+  const hint = near.length ? ` - did you mean ${near.join(" or ")}?` : names.length ? ` (${names.length} service${names.length === 1 ? "" : "s"} there)` : " (no service.yaml found there - wrong --specs-dir?)";
+  throw new Exit(`no such service: '${only}' under ${specsDir}/${hint}`);
+}
 function contractName(kind, rel) {
   const prefix = CONTRACT_PREFIX[kind];
   if (!prefix) return null;
@@ -27851,11 +27874,11 @@ async function main(argv = process.argv.slice(2)) {
     }
     if (sub === "compat") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
-      return runGate2(base, args.get("service"), specsDir, allowMissing);
+      return runGate2(base, scopedService(args.get("specs-dir", "specs"), args.get("service")), specsDir, allowMissing);
     }
     if (sub === "intent") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
-      return runGate3(base, args.get("service"), specsDir, allowMissing);
+      return runGate3(base, scopedService(args.get("specs-dir", "specs"), args.get("service")), specsDir, allowMissing);
     }
     if (sub === "teams") {
       args.only("specs-dir", "team", "api-url");
@@ -27890,7 +27913,7 @@ async function main(argv = process.argv.slice(2)) {
     args.only("level", "base", "specs-dir", "mocks-dir", "service", "allow-missing-base");
     return runBump(
       args.get("base", defaultBase()),
-      args.get("service"),
+      scopedService(args.get("specs-dir", "specs"), args.get("service")),
       args.get("specs-dir", "specs"),
       args.get("mocks-dir", "mocks"),
       args.get("level", "minor"),
@@ -27900,7 +27923,7 @@ async function main(argv = process.argv.slice(2)) {
   if (command === "lint") {
     args.only("specs-dir", "service");
     const specsDir = args.get("specs-dir", "specs");
-    const service = args.get("service");
+    const service = scopedService(args.get("specs-dir", "specs"), args.get("service"));
     if (sub === "manifest") return runLint(service, specsDir);
     if (sub === "specs") return specs(service, specsDir);
     if (sub === "features") return features(service, specsDir);
@@ -27951,7 +27974,7 @@ async function main(argv = process.argv.slice(2)) {
     if (sub === "serve") {
       args.only("service", "specs-dir", "mocks-dir", "port", "host");
       return runServe(
-        args.get("service"),
+        scopedService(args.get("specs-dir", "specs"), args.get("service")),
         args.get("specs-dir", "specs"),
         args.get("mocks-dir", "mocks"),
         args.int("port", 8686),
@@ -27961,7 +27984,7 @@ async function main(argv = process.argv.slice(2)) {
     if (sub === "bundle") {
       args.only("service", "specs-dir", "mocks-dir", "out", "source");
       return runBundle(
-        args.get("service"),
+        scopedService(args.get("specs-dir", "specs"), args.get("service")),
         args.get("specs-dir", "specs"),
         args.get("mocks-dir", "mocks"),
         args.require("out"),
@@ -27971,7 +27994,7 @@ async function main(argv = process.argv.slice(2)) {
     if (sub === "test" && args.has("serve")) {
       args.only("serve", "service", "specs-dir", "mocks-dir", "port");
       return runParity(
-        args.get("service"),
+        scopedService(args.get("specs-dir", "specs"), args.get("service")),
         args.get("specs-dir", "specs"),
         args.get("mocks-dir", "mocks"),
         args.int("port", 0)
@@ -27990,7 +28013,7 @@ async function main(argv = process.argv.slice(2)) {
       return sub === "up" ? up(compose) : down(compose);
     }
     if (sub === "load" || sub === "test") {
-      const service = args.get("service");
+      const service = scopedService(args.get("specs-dir", "specs"), args.get("service"));
       const specsDir = args.get("specs-dir", "specs");
       const mocksDir = args.get("mocks-dir", "mocks");
       const microcksUrl = args.get("microcks-url", "http://localhost:8585");
@@ -28007,7 +28030,7 @@ async function main(argv = process.argv.slice(2)) {
   if (command === "contract" && sub === "test") {
     args.only("service", "specs-dir", "microcks-url", "rest-endpoint", "async-endpoint");
     return contract(
-      args.get("service"),
+      scopedService(args.get("specs-dir", "specs"), args.get("service")),
       args.get("specs-dir", "specs"),
       args.get("microcks-url", "http://localhost:8585"),
       args.get("rest-endpoint"),

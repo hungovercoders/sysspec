@@ -29,7 +29,7 @@ import { runSiteCheck } from "./site-check.js";
 import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
 import { runTeamsCheck } from "./team-members.js";
-import { defaultBase, envFlag, Exit } from "./util.js";
+import { defaultBase, envFlag, Exit, scopedService } from "./util.js";
 import * as versioning from "./versioning.js";
 
 const USAGE = `usage: sysspec <command> <subcommand> [flags]
@@ -382,11 +382,11 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     }
     if (sub === "compat") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
-      return compat.runGate(base, args.get("service"), specsDir, allowMissing);
+      return compat.runGate(base, scopedService(args.get("specs-dir", "specs")!, args.get("service")), specsDir, allowMissing);
     }
     if (sub === "intent") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
-      return intent.runGate(base, args.get("service"), specsDir, allowMissing);
+      return intent.runGate(base, scopedService(args.get("specs-dir", "specs")!, args.get("service")), specsDir, allowMissing);
     }
     if (sub === "teams") {
       args.only("specs-dir", "team", "api-url");
@@ -421,7 +421,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     args.only("level", "base", "specs-dir", "mocks-dir", "service", "allow-missing-base");
     return runBump(
       args.get("base", defaultBase())!,
-      args.get("service"),
+      scopedService(args.get("specs-dir", "specs")!, args.get("service")),
       args.get("specs-dir", "specs")!,
       args.get("mocks-dir", "mocks")!,
       args.get("level", "minor")!,
@@ -431,7 +431,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "lint") {
     args.only("specs-dir", "service");
     const specsDir = args.get("specs-dir", "specs")!;
-    const service = args.get("service");
+    const service = scopedService(args.get("specs-dir", "specs")!, args.get("service"));
     if (sub === "manifest") return manifestLint(service, specsDir);
     if (sub === "specs") return linters.specs(service, specsDir);
     if (sub === "features") return linters.features(service, specsDir);
@@ -486,7 +486,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (sub === "serve") {
       args.only("service", "specs-dir", "mocks-dir", "port", "host");
       return runServe(
-        args.get("service"),
+        scopedService(args.get("specs-dir", "specs")!, args.get("service")),
         args.get("specs-dir", "specs")!,
         args.get("mocks-dir", "mocks")!,
         args.int("port", 8686),
@@ -496,7 +496,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (sub === "bundle") {
       args.only("service", "specs-dir", "mocks-dir", "out", "source");
       return runBundle(
-        args.get("service"),
+        scopedService(args.get("specs-dir", "specs")!, args.get("service")),
         args.get("specs-dir", "specs")!,
         args.get("mocks-dir", "mocks")!,
         args.require("out"),
@@ -508,7 +508,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (sub === "test" && args.has("serve")) {
       args.only("serve", "service", "specs-dir", "mocks-dir", "port");
       return runParity(
-        args.get("service"),
+        scopedService(args.get("specs-dir", "specs")!, args.get("service")),
         args.get("specs-dir", "specs")!,
         args.get("mocks-dir", "mocks")!,
         args.int("port", 0),
@@ -529,7 +529,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       return sub === "up" ? mocks.up(compose) : mocks.down(compose);
     }
     if (sub === "load" || sub === "test") {
-      const service = args.get("service");
+      const service = scopedService(args.get("specs-dir", "specs")!, args.get("service"));
       const specsDir = args.get("specs-dir", "specs")!;
       const mocksDir = args.get("mocks-dir", "mocks")!;
       const microcksUrl = args.get("microcks-url", "http://localhost:8585")!;
@@ -546,7 +546,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "contract" && sub === "test") {
     args.only("service", "specs-dir", "microcks-url", "rest-endpoint", "async-endpoint");
     return mocks.contract(
-      args.get("service"),
+      scopedService(args.get("specs-dir", "specs")!, args.get("service")),
       args.get("specs-dir", "specs")!,
       args.get("microcks-url", "http://localhost:8585")!,
       args.get("rest-endpoint"),

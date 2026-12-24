@@ -108,3 +108,38 @@ describe("a file that is not YAML", () => {
     expect(out.text).toContain("orders/contracts/openapi.v5.yaml is not readable YAML");
   });
 });
+
+describe("a specs directory that is not one", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "sysspec-specsdir-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("a directory holding no service says so, and where the services look to be", async () => {
+    cpSync(demo, path.join(dir, "specs"), { recursive: true });
+    await expect(new FsSpecSource(dir).loadServices()).rejects.toThrow(
+      new RegExp(`No service found in .*SPECS_DIR names the directory.*looks like ${path.join(dir, "specs")}`),
+    );
+    expect((await new FsSpecSource(path.join(dir, "specs")).loadServices()).size).toBe(4);
+  });
+
+  test("an empty directory says so", async () => {
+    await expect(new FsSpecSource(dir).loadServices()).rejects.toThrow(/No service found in .*each with a service\.yaml\.$/);
+  });
+
+  test("two directories with one name: the first keeps it, the second is named", async () => {
+    cpSync(demo, dir, { recursive: true });
+    cpSync(path.join(dir, "orders"), path.join(dir, "orders-copy"), { recursive: true });
+    const source = new FsSpecSource(dir);
+    const services = await source.loadServices();
+    expect(services.get("orders")!.dir).toBe("orders");
+    expect(services.size).toBe(4);
+    expect(source.unreadable.list()).toEqual([
+      {
+        path: "orders-copy/service.yaml",
+        error: 'declares the name "orders", which orders/service.yaml already has - a service\'s name is its own',
+      },
+    ]);
+  });
+});

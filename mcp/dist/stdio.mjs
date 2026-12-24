@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.3",
+  version: "1.15.4",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -32018,7 +32018,7 @@ function leafErrors(errors, schema) {
 // src/server.ts
 function ok(result, unreadable) {
   if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
-  const note = "These files are not readable YAML, so this answer is without them. Fix them, or run `sysspec lint manifest`, which reports each.";
+  const note = "These files could not be read or used, so this answer is without them. Fix them, or run `sysspec lint manifest`, which reports each.";
   if (result !== null && typeof result === "object" && !Array.isArray(result)) {
     return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }, null, 2) }] };
   }
@@ -34407,7 +34407,21 @@ var FsSpecSource = class {
         this.manifestCache.set(manifestPath, { mtimeMs: stat.mtimeMs, size: stat.size, manifest });
       }
       const name = manifest.name || dir;
+      const taken = services.get(name);
+      if (taken) {
+        this.unreadable.set(
+          `${dir}/service.yaml`,
+          `declares the name ${JSON.stringify(name)}, which ${taken.dir}/service.yaml already has - a service's name is its own`
+        );
+        continue;
+      }
       services.set(name, { name, dir, manifest });
+    }
+    if (services.size === 0 && this.unreadable.list().length === 0) {
+      const nested = await fs.stat(path.join(root, "specs")).catch(() => null);
+      throw new Error(
+        `No service found in ${root}: SPECS_DIR names the directory that holds one folder per service, each with a service.yaml` + (nested?.isDirectory() ? ` - here that looks like ${path.join(root, "specs")}.` : ".")
+      );
     }
     return services;
   }

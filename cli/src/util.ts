@@ -453,6 +453,47 @@ export function serviceDirs(specsDir: string): string[] {
     .filter((d) => isFile(path.join(d, "service.yaml")));
 }
 
+/** Edit distance, for "did you mean". */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** The names nearest a mistyped one: close enough to be a slip, nearest
+ * first, three at most. */
+export function nearest(name: string, known: string[]): string[] {
+  const limit = Math.max(2, Math.floor(name.length / 3));
+  return known
+    .map((k) => [k, distance(name.toLowerCase(), k.toLowerCase())] as [string, number])
+    .filter(([, d]) => d <= limit)
+    .sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1))
+    .slice(0, 3)
+    .map(([k]) => k);
+}
+
+/** The service a command was scoped to with --service, once it is known
+ * to be one. A name that is no service is refused by every command the
+ * same way: a gate scoped to nothing checks nothing, and says green. */
+export function scopedService(specsDir: string, only: string | null | undefined): string | null {
+  if (only === null || only === undefined) return null;
+  const names = serviceDirs(specsDir).map((d) => path.basename(d));
+  if (names.includes(only)) return only;
+  const near = nearest(only, names);
+  const hint = near.length
+    ? ` - did you mean ${near.join(" or ")}?`
+    : names.length
+      ? ` (${names.length} service${names.length === 1 ? "" : "s"} there)`
+      : " (no service.yaml found there - wrong --specs-dir?)";
+  throw new Exit(`no such service: '${only}' under ${specsDir}/${hint}`);
+}
+
 /** The dialect: a service keeps a file per live major of each contract,
  * `contracts/<prefix>[.<name>].v<N>.yaml`, where N is the major of the
  * version the file declares. The optional name tells apart two contracts

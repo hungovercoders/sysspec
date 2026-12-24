@@ -108,3 +108,46 @@ test("SYSSPEC_ALLOW_MISSING_BASE opts the diff gates out when the command line c
   expect(await main(["check", "version"])).toBe(1);
   expect(out.join("\n")).toContain("base ref 'origin/elsewhere' not found");
 });
+
+// A gate scoped to a service that does not exist checked nothing and said
+// green: `check compat --service ordres` passed. Every command that takes
+// --service refuses a name that is no service, the same way.
+const scopedCommands: [string, string[]][] = [
+  ["check compat", ["check", "compat", "--base", "main"]],
+  ["check intent", ["check", "intent", "--base", "main"]],
+  ["bump", ["bump", "--base", "main"]],
+  ["lint manifest", ["lint", "manifest"]],
+  ["lint specs", ["lint", "specs"]],
+  ["lint features", ["lint", "features"]],
+  ["lint datacontracts", ["lint", "datacontracts"]],
+  ["mocks serve", ["mocks", "serve"]],
+  ["mocks bundle", ["mocks", "bundle", "--out", "bundle.json"]],
+  ["mocks test --serve", ["mocks", "test", "--serve"]],
+  ["mocks test", ["mocks", "test"]],
+  ["mocks load", ["mocks", "load"]],
+  ["contract test", ["contract", "test"]],
+];
+
+test.each(scopedCommands)("%s refuses a --service that is no service", async (_name, argv) => {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  for (const name of ["orders", "payments"]) {
+    mkdirSync(path.join(tmp, "specs", name), { recursive: true });
+    writeFileSync(path.join(tmp, "specs", name, "service.yaml"), `name: ${name}\nversion: 1.0.0\nartifacts: []\n`);
+  }
+  await expect(main([...argv, "--service", "ordres"])).rejects.toThrow(
+    "no such service: 'ordres' under specs/ - did you mean orders?",
+  );
+});
+
+test("--service is checked against --specs-dir, and says when nothing is there", async () => {
+  await expect(main(["lint", "manifest", "--specs-dir", "elsewhere", "--service", "orders"])).rejects.toThrow(
+    "no such service: 'orders' under elsewhere/ (no service.yaml found there - wrong --specs-dir?)",
+  );
+});
+
+test("nearest offers only names close enough to be a slip", async () => {
+  const { nearest } = await import("../src/util.js");
+  expect(nearest("ordres", ["orders", "payments", "order-history"])).toEqual(["orders"]);
+  expect(nearest("svc01", ["svc010", "svc011", "svc001", "svc100", "billing"])).toEqual(["svc001", "svc010", "svc011"]);
+  expect(nearest("zzz", ["orders", "payments"])).toEqual([]);
+});
