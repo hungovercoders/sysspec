@@ -5,7 +5,8 @@ description: What a new version of sysspec brings by itself, what a suite wrote 
 
 A suite takes a new sysspec by moving a version number. Renovate opens
 that pull request, and merges it when the change is a minor or a patch
-and CI is green.
+and CI is green. [Releases and versions](/releases/) says which versions
+go together, what a new one may change and where its notes are.
 
 ## What moves with the pin
 

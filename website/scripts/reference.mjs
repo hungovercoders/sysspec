@@ -194,7 +194,22 @@ async function generated() {
     ),
   ];
 
+  // Which versions go together: read from the packages, never typed.
+  const versionOf = (...rel) => JSON.parse(readFileSync(path.join(repo, ...rel), 'utf8')).version;
+  const cliVersion = versionOf('cli', 'package.json');
+  const mcpVersion = versionOf('mcp', 'package.json');
+  const versions = [
+    '| Piece | Version | How a suite or a repository takes it |',
+    '| --- | --- | --- |',
+    `| \`sysspec\`: the CLI, the catalog's source and \`sysspec mcp\` | ${cliVersion} | \`sysspec@${cliVersion}\` in \`Taskfile.yml\` and \`.mcp.json\` |`,
+    `| The MCP server inside it | ${mcpVersion} | with the CLI; the server names it to a client that connects |`,
+    `| \`sysspec-mcp\`: the same server, by itself | ${mcpVersion} | \`npx -y sysspec-mcp@${mcpVersion}\`, or the container image |`,
+    `| The skills (the Claude Code plugin) | ${versionOf('plugin', '.claude-plugin', 'plugin.json')} | \`/plugin marketplace update\` |`,
+    `| The reusable workflows | \`v${cliVersion.split('.')[0]}\` | \`@v${cliVersion.split('.')[0]}\`, a tag that moves with each release of the CLI |`,
+  ];
+
   return {
+    'releases.md': { 'release-versions': versions.join('\n') },
     'manifests.md': manifestRegions(),
     'model.md': { 'model-service-example': manifestExample('orders/service.yaml') },
     'scale.md': { 'scale-budgets': budgets.join('\n') },

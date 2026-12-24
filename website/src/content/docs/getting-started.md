@@ -114,6 +114,12 @@ Three settings on the repository, once, and none of them is in a file:
 - **Enable Renovate** on the repository. It moves the sysspec pins, and
   merges the minors and patches that are green.
 
+From then on every pull request that touches `specs/` gets one comment,
+kept up to date: what the change does, whether the gates allow it, and
+which services, clients and teams it reaches. `task change` prints the
+same report before you push
+([what a change reaches](/gates-and-ci/#what-a-change-reaches-before-it-merges)).
+
 Merges to `main` publish each changed service as a `<service>/v<version>`
 git tag, which is the release an
 [implementation or a consumer](/implement-and-consume/) pins.
@@ -154,7 +160,7 @@ anything:
   service's `domain` has to be a domain in this file.
 - A `specs/teams.yaml` declaring the team that owns the starter service
   and how to reach it. A service's `owner` has to be a team in this file.
-- A catalog (Astro/Starlight) rendering your services, contracts
+- A [catalog](/catalog/) (Astro/Starlight) rendering your services, contracts
   and system graph, deployable to GitHub Pages out of the box. Its
   source is not in your repository: `task catalog:build` builds it from
   the pinned sysspec, so a new version is a new catalog. It carries

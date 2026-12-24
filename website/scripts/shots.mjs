@@ -2,6 +2,9 @@
 // The landing page's pictures of the catalog, taken from the catalog
 // itself: `task site:shots` builds the demo catalog into ../site and runs
 // this. Run it when the catalog's look changes, and commit the result.
+// Take them of the trunk (on main, or with SYSSPEC_BASE=HEAD): a catalog
+// built from a branch that changes the specs has a "This change" page in
+// its sidebar, which the published demo does not.
 // Playwright is not a dependency of the website: it is resolved from
 // NODE_PATH, as `sysspec site check` resolves it.
 import { createServer } from 'node:http';

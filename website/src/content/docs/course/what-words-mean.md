@@ -13,7 +13,7 @@ team to own the file. It is optional, and nothing in it copies a schema:
 it points at them.
 
 ```bash title="in the spec repo"
-git checkout -b claude/concepts
+git checkout -b concepts
 export SYSSPEC_BASE=main
 ```
 
@@ -163,7 +163,7 @@ linter against the contracts, and the contracts are what is versioned.
 
 ```bash title="in the spec repo"
 git add -A && git commit -m "feat: what a greeting and a badge are, and the rule each holds"
-git checkout main && git merge --ff-only claude/concepts
+git checkout main && git merge --ff-only concepts
 git tag greeter/v1.4.0
 git tag badges/v1.2.0
 ```

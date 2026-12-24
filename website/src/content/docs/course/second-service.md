@@ -15,9 +15,9 @@ CI would do this on merge. Without a remote, do it by hand:
 
 ```bash title="in the spec repo"
 git checkout main
-git merge --ff-only claude/greeting-language
+git merge --ff-only greeting-language
 git tag greeter/v1.1.0
-git checkout -b claude/badges
+git checkout -b badges
 export SYSSPEC_BASE=main
 ```
 
@@ -218,7 +218,7 @@ Commit, and release it as CI would:
 
 ```bash title="in the spec repo"
 git add -A && git commit -m "feat(badges): a first greeting earns a badge"
-git checkout main && git merge --ff-only claude/badges
+git checkout main && git merge --ff-only badges
 git tag badges/v1.0.0
 ```
 

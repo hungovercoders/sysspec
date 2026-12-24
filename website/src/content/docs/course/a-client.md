@@ -16,7 +16,7 @@ This lesson adds a kiosk: the screen at the door that greets a visitor
 and shows the badge they earned.
 
 ```bash title="in the spec repo"
-git checkout -b claude/kiosk
+git checkout -b kiosk
 export SYSSPEC_BASE=main
 ```
 
@@ -141,7 +141,7 @@ version: nobody pins a client.
 
 ```bash title="in the spec repo"
 git commit -m "feat(kiosk): the screen at the door, and what a visitor does with it"
-git checkout main && git merge --ff-only claude/kiosk
+git checkout main && git merge --ff-only kiosk
 ```
 
 ## 4. Ask the services' side

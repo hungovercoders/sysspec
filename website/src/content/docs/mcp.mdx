@@ -708,7 +708,10 @@ Every flag has a container-friendly env equivalent: `SYSSPEC_MCP_TRANSPORT`,
 and `SYSSPEC_MCP_ALLOWED_HOSTS`, `SYSSPEC_MCP_RATE_LIMIT` and
 `SYSSPEC_MCP_CLIENT_ADDRESS_HEADER` (see [Hardening](#hardening)).
 
-Register it with a client:
+### Register it with a client
+
+A suite from `sysspec init` has this already, in its `.mcp.json`. For a
+checkout anywhere else:
 
 ```bash
 claude mcp add sysspec --scope project \

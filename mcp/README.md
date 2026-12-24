@@ -1,5 +1,10 @@
 # sysspec-mcp
 
+**Documentation: <https://sysspec.dev/mcp/>.** The same server ships in
+the [`sysspec`](https://www.npmjs.com/package/sysspec) CLI as
+`sysspec mcp`, which is what a suite's `.mcp.json` runs; this package is
+the server by itself.
+
 Read-only MCP access to a sysspec suite: AsyncAPI, OpenAPI, ODCS data
 contracts and Gherkin acceptance criteria, served as twenty-two narrow tools
 (`get_system`, `list_services`, `get_service`, `list_clients`, `get_client`,
