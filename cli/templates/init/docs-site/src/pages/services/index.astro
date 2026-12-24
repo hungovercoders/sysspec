@@ -1,0 +1,52 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import RowFilter from '../../components/RowFilter.astro';
+import { domainHref, services, servicesByDomain, system, teamByName, teamHref, withBase } from '../../lib/specs';
+
+const headings = servicesByDomain.map((d) => ({ depth: 2, slug: d.id, text: d.label }));
+---
+<StarlightPage
+  frontmatter={{
+    title: 'Services',
+    description: `Every service in ${system.title}, by domain: what it is, who owns it and the version to pin.`,
+  }}
+  headings={headings}
+>
+  <p>
+    {services.length} service{services.length === 1 ? '' : 's'} in {servicesByDomain.length} domain{servicesByDomain.length === 1 ? '' : 's'}.
+    The version is the one a consumer pins.
+  </p>
+  <RowFilter
+    id="sc-service-filter"
+    placeholder="a name, a domain, a team, a word of the summary"
+    rows="tr[data-row]"
+    groups="section[data-domain]"
+  />
+  {servicesByDomain.map((d) => (
+    <section data-domain={d.label}>
+      <h2 id={d.id}>{d.name ? <a href={domainHref(d.name)}>{d.label}</a> : d.label}</h2>
+      <div class="sc-table-wrap"><table class="sc-table">
+        <thead>
+          <tr><th>Service</th><th>Owned by</th><th>Version</th></tr>
+        </thead>
+        <tbody>
+          {d.services.map((s) => (
+            <tr data-row={`${s.name} ${s.title} ${d.label} ${s.owner ?? ''} ${teamByName[s.owner]?.title ?? ''} ${s.status} ${s.summary ?? ''}`.toLowerCase()}>
+              <td>
+                <a href={withBase(`/services/${s.name}/`)}>{s.title}</a>
+                {s.status === 'draft' && <>{' '}<span class="sc-chip">draft</span></>}
+                {s.status === 'deprecated' && <>{' '}<span class="sc-chip sc-chip--warn">deprecated</span></>}
+                {s.summary && <div class="sc-opt">{s.summary}</div>}
+              </td>
+              <td>
+                {teamByName[s.owner] ? <a href={teamHref(s.owner)}>{teamByName[s.owner].title}</a> : <code>{s.owner}</code>}
+              </td>
+              <td><span class="sc-version">v{s.version ?? '—'}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </section>
+  ))}
+</StarlightPage>
+

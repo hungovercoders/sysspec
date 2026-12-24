@@ -1,8 +1,10 @@
 {
-  "about": "What each step of the scale job (cli/test/scale/scale.mjs, task scale) may cost on the generated suite of that many services. A time budget is about three times the measurement it was set from, a size budget a quarter above it: they catch a step that has become several times slower or larger, not a slow runner. 'measured' is the run the budgets were set from, on a four-core machine.",
+  "about": "What each step of the scale job (cli/test/scale/scale.mjs, task scale) may cost on the generated suite of that many services. A time budget is about three times the measurement it was set from, a size budget a quarter above it: they catch a step that has become several times slower or larger, not a slow runner. A page of the catalog is held to 100 KB whatever it measures: a page's weight is the site's, times its pages. 'measured' is the run the budgets were set from, on a four-core machine.",
   "units": {
     "catalog size": "MB",
-    "mcp largest response": "KB"
+    "mcp largest response": "KB",
+    "catalog service page": "KB",
+    "catalog overview": "KB"
   },
   "what": {
     "lint manifest": "`lint manifest`",
@@ -17,6 +19,8 @@
     "docs data": "`docs data`, five release tags a service",
     "catalog build": "the catalog build",
     "catalog size": "the catalog on disk",
+    "catalog service page": "a service's page in the catalog",
+    "catalog overview": "the catalog's overview page",
     "mcp start": "the MCP server, until it answers",
     "mcp slowest call": "the slowest MCP tool call",
     "mcp largest response": "the largest MCP response"
@@ -33,8 +37,10 @@
       "check intent": 0.2,
       "change": 0.7,
       "docs data": 2.6,
-      "catalog build": 19.6,
-      "catalog size": 171,
+      "catalog build": 10.7,
+      "catalog size": 42,
+      "catalog service page": 45,
+      "catalog overview": 36,
       "mcp start": 0.1,
       "mcp slowest call": 0.2,
       "mcp largest response": 41
@@ -50,8 +56,10 @@
       "check intent": 0.3,
       "change": 1.1,
       "docs data": 6,
-      "catalog build": 86.4,
-      "catalog size": 1291,
+      "catalog build": 27.3,
+      "catalog size": 124,
+      "catalog service page": 49,
+      "catalog overview": 48,
       "mcp start": 0.1,
       "mcp slowest call": 0.4,
       "mcp largest response": 41
@@ -69,8 +77,10 @@
       "check intent": 5,
       "change": 5,
       "docs data": 10,
-      "catalog build": 55,
-      "catalog size": 215,
+      "catalog build": 35,
+      "catalog size": 55,
+      "catalog service page": 100,
+      "catalog overview": 100,
       "mcp start": 3,
       "mcp slowest call": 1,
       "mcp largest response": 50
@@ -86,8 +96,10 @@
       "check intent": 5,
       "change": 5,
       "docs data": 20,
-      "catalog build": 315,
-      "catalog size": 1615,
+      "catalog build": 85,
+      "catalog size": 150,
+      "catalog service page": 100,
+      "catalog overview": 100,
       "mcp start": 3,
       "mcp slowest call": 2,
       "mcp largest response": 50

@@ -102,6 +102,12 @@ if (!argv.includes("--no-catalog")) {
   walk(out);
   record("catalog size", "MB", Math.round(bytes / 1e6));
   record("catalog pages", "pages", pages);
+  // One page of each kind a reader opens most: what a page weighs is
+  // what the whole site weighs, times its pages.
+  const kb = (...parts) => Math.round(statSync(path.join(out, ...parts)).size / 1000);
+  const first = readdirSync(path.join(out, "services")).filter((e) => statSync(path.join(out, "services", e)).isDirectory()).sort()[0];
+  record("catalog service page", "KB", kb("services", first, "index.html"));
+  record("catalog overview", "KB", kb("index.html"));
 }
 
 // The MCP server: how long until it answers, then each kind of question.

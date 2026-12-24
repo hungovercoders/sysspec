@@ -1,6 +1,20 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import { fieldIndex, slug, system } from '../lib/specs';
+import { fieldIndex, fieldPages, fieldsHref, slug, system } from '../../lib/specs';
+
+// The index is one page until its rows are too many for one: /fields/,
+// then /fields/2/ and on.
+export function getStaticPaths() {
+  return fieldPages.map((fields, i) => ({
+    params: { page: i === 0 ? undefined : String(i + 1) },
+    props: { fields, number: i + 1 },
+  }));
+}
+
+const { fields, number } = Astro.props;
+const paged = fieldPages.length > 1;
+const span = (page: { name: string }[]) =>
+  page.length > 1 ? `${page[0].name} – ${page.at(-1)!.name}` : (page[0]?.name ?? '');
 
 const KIND: Record<string, string> = {
   request: 'request',
@@ -12,7 +26,7 @@ const types = (uses: { type: string }[]) => [...new Set(uses.map((u) => u.type).
 ---
 <StarlightPage
   frontmatter={{
-    title: 'Fields',
+    title: paged && number > 1 ? `Fields, page ${number}` : 'Fields',
     description: `Every attribute in ${system.title}, its type, and every contract that carries it.`,
   }}
 >
@@ -21,13 +35,26 @@ const types = (uses: { type: string }[]) => [...new Set(uses.map((u) => u.type).
     a request, a response, an event or a table. A nested field is listed
     by its own name, and envelope attributes are left out.
   </p>
-  <p><strong>{fieldIndex.length}</strong> field{fieldIndex.length === 1 ? '' : 's'}.</p>
+  <p><strong>{fieldIndex.length}</strong> field{fieldIndex.length === 1 ? '' : 's'}{paged && `, on ${fieldPages.length} pages by name`}.</p>
+  {paged && (
+    <nav class="sc-pages" aria-label="Pages of the fields index">
+      <ol>
+        {fieldPages.map((page, i) => (
+          <li>
+            {i + 1 === number
+              ? <span aria-current="page"><code>{span(page)}</code></span>
+              : <a href={fieldsHref(i + 1)}><code>{span(page)}</code></a>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )}
   <div class="sc-table-wrap"><table class="sc-table sc-fields">
     <thead>
       <tr><th>Field</th><th>Type</th><th>Carried by</th></tr>
     </thead>
     <tbody>
-      {fieldIndex.map((f) => (
+      {fields.map((f) => (
         <tr id={slug(f.name)}>
           <td><code>{f.name}</code></td>
           <td>
@@ -48,4 +75,10 @@ const types = (uses: { type: string }[]) => [...new Set(uses.map((u) => u.type).
       ))}
     </tbody>
   </table></div>
+  {paged && (
+    <p class="sc-pages-step">
+      {number > 1 && <a href={fieldsHref(number - 1)} rel="prev">← {span(fieldPages[number - 2])}</a>}
+      {number < fieldPages.length && <a href={fieldsHref(number + 1)} rel="next">{span(fieldPages[number])} →</a>}
+    </p>
+  )}
 </StarlightPage>

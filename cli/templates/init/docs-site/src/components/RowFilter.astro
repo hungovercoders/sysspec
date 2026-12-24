@@ -1,0 +1,53 @@
+---
+// A filter above a long table: rows that hold every word typed stay, and
+// a group with none left goes. What a row is searched by is its
+// `data-row` text, or its own text.
+interface Props {
+  id: string;
+  placeholder: string;
+  /** Selector of the rows. */
+  rows: string;
+  /** Selector of sections to hide when none of their rows is left. */
+  groups?: string;
+}
+const { id, placeholder, rows, groups } = Astro.props;
+---
+<p class="sc-filter">
+  <label for={id}>Filter</label>
+  <input
+    id={id}
+    type="search"
+    autocomplete="off"
+    placeholder={placeholder}
+    data-filter-rows={rows}
+    data-filter-groups={groups}
+    data-filter-count={`${id}-count`}
+  />
+  <span id={`${id}-count`} class="sc-opt" role="status" aria-live="polite"></span>
+</p>
+
+<script>
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[data-filter-rows]')) {
+    const selector = input.dataset.filterRows!;
+    const rows = [...document.querySelectorAll<HTMLElement>(selector)];
+    const groups = input.dataset.filterGroups ? [...document.querySelectorAll<HTMLElement>(input.dataset.filterGroups)] : [];
+    const count = document.getElementById(input.dataset.filterCount ?? '');
+    const text = new Map(rows.map((row) => [row, (row.dataset.row ?? row.textContent ?? '').toLowerCase()]));
+    const apply = () => {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const row of rows) {
+        const keep = words.every((w) => text.get(row)!.includes(w));
+        row.hidden = !keep;
+        if (keep) shown += 1;
+      }
+      for (const g of groups) g.hidden = !g.querySelector(`${selector}:not([hidden])`);
+      if (count) count.textContent = words.length ? `${shown} of ${rows.length}` : '';
+    };
+    input.addEventListener('input', apply);
+    // A filter in the address can be sent to somebody: ?q=billing
+    const q = new URLSearchParams(location.search).get('q');
+    if (q) input.value = q;
+    apply();
+  }
+</script>

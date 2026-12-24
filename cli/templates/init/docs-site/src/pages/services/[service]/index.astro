@@ -11,11 +11,7 @@ import {
   artifactUrl,
   channelHref,
   channelProducers,
-  edges,
-  graphChannels,
-  graphCalls,
-  graphClients,
-  graphServices,
+  graphAround,
   serviceByName,
   services,
   sortedArtifacts,
@@ -26,6 +22,7 @@ import {
   teamByName,
   teamHref,
   unconsumed,
+  serviceSidebar,
   withBase,
 } from '../../../lib/specs';
 import type { Artifact } from '../../../lib/specs';
@@ -101,6 +98,7 @@ const headings = [
 <StarlightPage
   frontmatter={{ title: service.title, description: service.summary }}
   headings={headings}
+  sidebar={serviceSidebar(service.name)}
 >
   <Breadcrumbs trail={[...(service.domain ? [{ label: service.domain, ...(service.domain_name ? { href: `/domains/${service.domain_name}/` } : {}) }] : []), { label: service.title }]} kind="Service" name={service.title} />
   <p class="sc-page-meta">
@@ -160,13 +158,7 @@ const headings = [
       />
       <div class="sc-graph"><SystemGraph
         client:only="react"
-        services={graphServices}
-        clients={graphClients}
-        calls={graphCalls}
-        channels={graphChannels}
-    channels={graphChannels}
-        edges={edges}
-        unconsumed={unconsumed}
+        {...graphAround(service.name)}
         base={base}
         focus={service.name}
         height={380}
