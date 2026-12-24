@@ -13,6 +13,7 @@ directly, because every command is wrapped in a `task`, but the surface is:
 usage: sysspec <command> <subcommand> [flags]
 
 commands:
+  ci [gates|catalog|mocks]              every check of a suite, or one group; --before commit|push for a tier
   check [version|compat|intent]         the diff gates against a base ref: all three, or one
   check surface|teams                   a version bump for changed paths; team members against GitHub's
   lint [manifest|specs|features|datacontracts]   the lints: all four, or one
@@ -425,6 +426,28 @@ ships it and brings it up on `mocks up`.
 rather than a generic "System specs"; both land in `specs/system.yaml` and
 can be edited there afterwards. See [Getting started](/getting-started/).
 
+### `ci`
+
+`sysspec ci` runs the checks of a suite, in the groups CI runs as
+parallel jobs. Each check is the command named, run as you would run it
+alone. After one fails the rest are not run, and the last lines say
+which passed.
+
+| Command | What it runs |
+| --- | --- |
+| `sysspec ci gates` | `sysspec lint`, `sysspec check`, `sysspec codeowners --check` |
+| `sysspec ci catalog` | `sysspec catalog build`, `sysspec catalog diagrams`, `sysspec site check --dir site --sample` |
+| `sysspec ci mocks` | `sysspec mocks load`, `sysspec contract test`, `sysspec mocks test`, `sysspec mocks test --serve`, then `sysspec mocks down` (needs Docker) |
+| `sysspec ci` | all three: the definition of green |
+| `sysspec ci --before commit` | what the pre-commit hook runs, in seconds: `sysspec lint --changed`, `sysspec check` |
+| `sysspec ci --before push` | what the pre-push hook runs, in minutes: `gates` and `catalog` |
+
+`--service <name,...>` scopes the lints, the diff gates and the mocks;
+`--all-pages` has the site check load every page; `--dry-run` prints the
+commands and runs none. A scaffolded suite's `task ci`, `task ci:gates`,
+`task check` and the rest are these commands, so what they run is the
+pinned version's to say.
+
 ### `add`
 
 `sysspec add service|client|team|domain|concepts <name>` writes one more
@@ -584,7 +607,10 @@ repository at hand installs the missing ones: `mise install` where its
 `mise.toml` pins the tool, the tool's own instructions where it does
 not. `--format json` is the same answer for a script; exit 1 means a
 tool the gates need is missing. A command that finds one missing says
-the same, and exits 2. See
+the same, and exits 2. In a scaffolded suite it also says where the
+suite's own `Taskfile.yml`, workflows and Renovate config have not kept
+up with what this version scaffolds, as notes that change no exit code
+([Upgrading](/upgrading/#what-the-suite-keeps)). See
 [`cli/README.md`](https://github.com/hungovercoders/sysspec/blob/main/cli/README.md)
 for the development loop.
 
@@ -593,6 +619,37 @@ for the development loop.
 What each command prints for `--help`, written here from the CLI itself.
 
 <!-- generated:cli-flags:start - task site:reference -->
+
+### sysspec ci
+
+```text
+usage: sysspec ci [gates|catalog|mocks] [flags]
+       sysspec ci --before commit|push
+
+  The checks of a suite, in the groups CI runs as parallel jobs. Each is
+  the command named, run as you would run it; after one fails the rest
+  are not run, and the last lines say which passed.
+
+  gates      sysspec lint, sysspec check, sysspec codeowners --check
+  catalog    sysspec catalog build, sysspec catalog diagrams,
+             sysspec site check --dir site --sample
+  mocks      sysspec mocks load, sysspec contract test, sysspec mocks test,
+             sysspec mocks test --serve, then sysspec mocks down (needs
+             Docker)
+  (none)     all three: the definition of green
+
+  --before commit     what a pre-commit hook runs, in seconds:
+                      sysspec lint --changed, sysspec check
+  --before push       what a pre-push hook runs, in minutes: gates and
+                      catalog - everything but the mocks
+  --service <name,...>  the lints, the diff gates and the mocks of these
+  --all-pages         the site check loads every page, not one of each kind
+  --specs-dir <dir>   default $SPECS_DIR, else specs
+  --dry-run           print the commands, and run none
+
+  What a group runs is this version's: a check a later sysspec gains is
+  run by a suite when its pin moves.
+```
 
 ### sysspec check
 
@@ -836,6 +893,10 @@ usage: sysspec doctor [--format text|json]
   Exit 1 when a tool the gates need is missing. Docker and Task are
   reported and do not fail it: every gate but the Microcks stack's runs
   without Docker, and every task has a command behind it.
+
+  In a suite sysspec init scaffolded, it also says where the suite's own
+  Taskfile, workflows and Renovate config have not kept up with what
+  this version scaffolds. Those are notes: they change no exit code.
 
 flags:
   --format <text|json>   json for a script (default text)

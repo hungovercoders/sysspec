@@ -7,6 +7,7 @@
 
 import { spawnSync } from "node:child_process";
 import { which } from "./docs-gen.js";
+import { type Behind, behind } from "./scaffold-drift.js";
 import { howToInstall, misePins, Tool, TOOLS } from "./tools.js";
 
 export interface ToolReport {
@@ -33,6 +34,10 @@ export interface DoctorReport {
   optional_missing: string[];
   mise_file: string | null;
   tools: ToolReport[];
+  /** Where this suite's own Taskfile, workflows and Renovate config have
+   * not kept up with what this sysspec scaffolds: notes, never a
+   * failure. null when the directory is not a scaffolded suite. */
+  behind: Behind[] | null;
 }
 
 /** Node's own minimum, as cli/package.json's engines says it. */
@@ -111,6 +116,7 @@ export function examine(dir = "."): DoctorReport {
     optional_missing: gone(false),
     mise_file: misePins(dir)?.file ?? null,
     tools,
+    behind: behind(dir),
   };
 }
 
@@ -133,6 +139,15 @@ export function runDoctor(format: "text" | "json"): number {
       ? `\nThis repository pins its toolchain in ${report.mise_file}: 'mise install' installs what it lists.`
       : "\nThis repository has no mise.toml: each tool is installed its own way, as above.",
   );
+  if (report.behind?.length) {
+    console.log("\nThis suite's own files, against what this sysspec scaffolds (notes: nothing here stops a gate):");
+    for (const b of report.behind) {
+      console.log(`  ${b.where}: ${b.what}`);
+      console.log(`    -> ${b.fix}`);
+    }
+  } else if (report.behind) {
+    console.log("\nThis suite's Taskfile, workflows and Renovate config are what this sysspec scaffolds.");
+  }
   if (report.missing.length) {
     console.error(`\nsysspec doctor: MISSING ${report.missing.join(", ")} - the gates cannot all run without ${report.missing.length === 1 ? "it" : "them"}`);
     return 1;

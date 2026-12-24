@@ -419,8 +419,9 @@ tasks:
         $sysspec init "$tmp" --org com.example
         cd "$tmp"
         git init -q . && git add -A && git -c user.email=ci@example.com -c user.name=ci commit -qm "chore: scaffold"
-        $sysspec lint
-        $sysspec check --allow-missing-base
+        # As the scaffold's own `task ci:gates` runs them; the base is the
+        # commit just made, there being no origin to compare against.
+        SYSSPEC_BASE=HEAD $sysspec ci gates
         # The scaffold keeps no copy of the catalog: it is built from the
         # source in the package, and must carry its third-party notices
         # where the footer links them (the site's compliance boundary).

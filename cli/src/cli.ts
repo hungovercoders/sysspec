@@ -30,6 +30,7 @@ import { ownVersion, runInit } from "./scaffold.js";
 import { runAdd } from "./add.js";
 import { runImpact, runList, runTool, runTrace } from "./ask.js";
 import { catalogDir, runCatalogBuild, runCatalogEject, runCatalogServe } from "./catalog.js";
+import { runCi } from "./ci.js";
 import { runRelease } from "./release.js";
 import { runSiteCheck } from "./site-check.js";
 import { readProtocol, runTemplateCheck } from "./template-check.js";
@@ -44,6 +45,7 @@ import * as versioning from "./versioning.js";
 const USAGE = `usage: sysspec <command> <subcommand> [flags]
 
 commands:
+  ci [gates|catalog|mocks]              every check of a suite, or one group; --before commit|push for a tier
   check [version|compat|intent]         the diff gates against a base ref: all three, or one
   check surface|teams                   a version bump for changed paths; team members against GitHub's
   lint [manifest|specs|features|datacontracts]   the lints: all four, or one
@@ -237,6 +239,10 @@ flags:
   reported and do not fail it: every gate but the Microcks stack's runs
   without Docker, and every task has a command behind it.
 
+  In a suite sysspec init scaffolded, it also says where the suite's own
+  Taskfile, workflows and Renovate config have not kept up with what
+  this version scaffolds. Those are notes: they change no exit code.
+
 flags:
   --format <text|json>   json for a script (default text)`,
   catalog: `usage: sysspec catalog build|serve|data|diagrams|eject [flags]
@@ -374,6 +380,32 @@ flags:
   --definition <text>      concepts: what it is (required)
   --specs-dir <dir>        specs root (default specs)
   --mocks-dir <dir>        mock examples (default mocks)`,
+  ci: `usage: sysspec ci [gates|catalog|mocks] [flags]
+       sysspec ci --before commit|push
+
+  The checks of a suite, in the groups CI runs as parallel jobs. Each is
+  the command named, run as you would run it; after one fails the rest
+  are not run, and the last lines say which passed.
+
+  gates      sysspec lint, sysspec check, sysspec codeowners --check
+  catalog    sysspec catalog build, sysspec catalog diagrams,
+             sysspec site check --dir site --sample
+  mocks      sysspec mocks load, sysspec contract test, sysspec mocks test,
+             sysspec mocks test --serve, then sysspec mocks down (needs
+             Docker)
+  (none)     all three: the definition of green
+
+  --before commit     what a pre-commit hook runs, in seconds:
+                      sysspec lint --changed, sysspec check
+  --before push       what a pre-push hook runs, in minutes: gates and
+                      catalog - everything but the mocks
+  --service <name,...>  the lints, the diff gates and the mocks of these
+  --all-pages         the site check loads every page, not one of each kind
+  --specs-dir <dir>   default $SPECS_DIR, else specs
+  --dry-run           print the commands, and run none
+
+  What a group runs is this version's: a check a later sysspec gains is
+  run by a suite when its pin moves.`,
   list: `usage: sysspec list [services|clients|domains|teams|channels|operations|concepts] [flags]
 
   What the suite in this directory has, as a table: services with their
@@ -770,6 +802,15 @@ async function dispatch(argv: string[]): Promise<number> {
   if (command === "impact") {
     if (sub) throw new Usage(`sysspec impact: unexpected argument '${sub}' - what is asked about is a flag: --message, --operation-id, --column or --concept`);
     return runImpact(args, args.get("specs-dir", specsDefault())!);
+  }
+  if (command === "ci") {
+    args.only("before", "service", "all-pages", "specs-dir", "dry-run");
+    return runCi(sub, args.get("before"), {
+      service: args.get("service"),
+      allPages: args.bool("all-pages"),
+      specsDir: args.get("specs-dir"),
+      dryRun: args.bool("dry-run"),
+    });
   }
   if (command === "release") {
     if (sub) throw new Usage(`sysspec release: unexpected argument '${sub}'`);

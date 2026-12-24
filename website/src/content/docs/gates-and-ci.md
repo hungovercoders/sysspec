@@ -14,10 +14,14 @@ does:
 | `task check` | before each push (the pre-push hook) | every lint, the diff gates, `CODEOWNERS`, and the catalog built and checked |
 | `task ci` | in CI, and whenever you want the whole answer | `check`, and the mocks (which need Docker) |
 
-Behind the first two lines of each tier are two commands, so the tiers
-mean the same without Task: `sysspec lint` is every lint and
-`sysspec check` is the three diff gates, each running all of its parts
-whatever the first finds.
+What a tier runs is said by the CLI, not by the Taskfile: `task check:fast`
+is `sysspec ci --before commit`, `task check` is
+`sysspec ci --before push` and `task ci` is `sysspec ci`. A check that a
+later sysspec gains is therefore run by a suite when its version pin
+moves, with nothing to copy. `task ci -- --dry-run` prints the commands
+a tier runs, and they mean the same without Task: `sysspec lint` is
+every lint and `sysspec check` is the three diff gates, each running all
+of its parts whatever the first finds.
 
 ```bash
 task ci
@@ -67,8 +71,8 @@ own Taskfile.
 | --- | --- |
 | `task setup` | One-shot onboarding - install the pinned toolchain and the git hooks (pre-commit, pre-push) |
 | `task ci` | Full verification - identical locally and in CI |
-| `task ci:gates` | CI group - the lints and the diff gates |
-| `task ci:catalog` | CI group - the catalog, its diagrams and the site check |
+| `task ci:gates` | CI group - the lints, the diff gates and CODEOWNERS |
+| `task ci:catalog` | CI group - the catalog, its diagrams and the site check (ALL=1 loads every page, not one of each kind) |
 | `task ci:mocks` | CI group - the mocks, on Microcks and served by sysspec (needs Docker) |
 | `task check:fast` | Pre-commit tier - the lints over what changed, and the diff gates |
 | `task check` | Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks) |

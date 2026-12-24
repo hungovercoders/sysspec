@@ -23,12 +23,18 @@ and a new version does not touch them.
 
 | File | What it is |
 | --- | --- |
-| `Taskfile.yml` | Names for the commands. Each task is a line that calls the pinned CLI, so what a task does moves with the pin; a task that did not exist when the suite was scaffolded is not there until you add it. |
+| `Taskfile.yml` | Names for the commands. Each task is a line that calls the pinned CLI, so what a task does moves with the pin. That includes the tiers: `task ci`, `task check` and `task check:fast` are `sysspec ci`, so a check a later version gains is run when the pin moves. A task that did not exist when the suite was scaffolded is not there until you add it; the command behind it is (`npx -y sysspec@<version> <command>`). |
 | `.github/workflows/*.yml` | Five short callers of the reusable workflows: when each runs, and with what permissions. |
 | `.githooks/` | The pre-commit and pre-push hooks, each one `task` line. |
 | `.spectral.yaml`, `.gherkin-lintrc` | The suite's own lint rules. |
 | `mise.toml`, `renovate.json` | The tool versions, and how they are kept current. |
 | `AGENTS.md`, `CLAUDE.md`, `README.md` | What the repository tells the people and agents who open it. |
+
+`sysspec doctor`, run in the suite, says where these files have not kept
+up with what the pinned version scaffolds: a tier that still lists its
+checks, a task or a workflow today's scaffold has and the suite does
+not, a copy of the catalog's source, a pin Renovate does not see. They
+are notes, with what to do about each; none of them stops a gate.
 
 To see what today's scaffold would write, make one beside the suite and
 compare:
@@ -80,6 +86,69 @@ the lockfile ships in the package and the build installs from it.
 If you changed the copy, keep it: it is yours, and nothing takes it
 away. `sysspec catalog eject` makes a fresh one from the pinned version,
 to carry your changes onto.
+
+## A suite whose Taskfile lists its checks
+
+Before sysspec 0.65.36, the scaffold's tiers and CI groups each listed
+their checks as tasks. Such a suite runs the checks it was scaffolded
+with, and no others. To have the pinned version say what runs, replace
+those six tasks:
+
+```yaml
+ci:
+  desc: Full verification - identical locally and in CI
+  deps: [base]
+  cmds:
+    - npx -y {{.SYSSPEC}} ci {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
+
+ci:gates:
+  desc: CI group - the lints, the diff gates and CODEOWNERS
+  deps: [base]
+  cmds:
+    - npx -y {{.SYSSPEC}} ci gates {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
+
+ci:catalog:
+  aliases: [ci:docs]
+  desc: CI group - the catalog, its diagrams and the site check
+  deps: [base]
+  cmds:
+    - npx -y {{.SYSSPEC}} ci catalog {{if .ALL}}--all-pages{{end}} {{.CLI_ARGS}}
+
+ci:mocks:
+  desc: CI group - the mocks (needs Docker)
+  cmds:
+    - npx -y {{.SYSSPEC}} ci mocks {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
+
+check:fast:
+  desc: Pre-commit tier - the lints over what changed, and the diff gates
+  deps: [base]
+  cmds:
+    - npx -y {{.SYSSPEC}} ci --before commit {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
+
+check:
+  desc: Pre-push tier - everything in ci but the mocks
+  deps: [base]
+  cmds:
+    - npx -y {{.SYSSPEC}} ci --before push {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
+```
+
+A suite scaffolded before the CI groups has one job running `task ci`;
+it keeps working, and `.github/workflows/ci.yml` from a fresh scaffold
+is what runs the three groups in parallel.
+
+## A pin Renovate does not move
+
+`.github/workflows/teams.yml` runs `npx -y sysspec@<version> check teams`.
+A `renovate.json` scaffolded before sysspec 0.65.36 looks for the pin in
+`Taskfile.yml` only, so that one stays where it was. Add the workflows
+to the same manager:
+
+```json
+"managerFilePatterns": [
+  "/^Taskfile\\.yml$/",
+  "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+],
+```
 
 ## "reads specs.json at schema"
 

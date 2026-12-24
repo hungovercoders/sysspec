@@ -17,54 +17,46 @@ tasks:
   #   ci          the lot  - check, and the mocks (Docker)
   # A task that wraps one command passes on what follows `--`:
   # task lint:specs -- --service orders.
+  # What each tier and group runs is the pinned sysspec's to say, so a
+  # check a later version gains is run here when the pin moves:
+  # task ci -- --dry-run prints the commands.
   ci:
     desc: Full verification - identical locally and in CI
+    deps: [base]
     cmds:
-      - task: ci:gates
-      - task: ci:catalog
-      - task: ci:mocks
+      - npx -y {{.SYSSPEC}} ci {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   # The groups CI runs as parallel jobs (.github/workflows/ci.yml). Every
   # check is in exactly one group, so the jobs together are `task ci`.
   ci:gates:
-    desc: CI group - the lints and the diff gates
+    desc: CI group - the lints, the diff gates and CODEOWNERS
+    deps: [base]
     cmds:
-      - task: lint
-      - task: check:gates
-      - task: check:codeowners
+      - npx -y {{.SYSSPEC}} ci gates {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   ci:catalog:
     aliases: [ci:docs]
-    desc: CI group - the catalog, its diagrams and the site check
+    desc: CI group - the catalog, its diagrams and the site check (ALL=1 loads every page, not one of each kind)
+    deps: [base]
     cmds:
-      - task: catalog:build
-      - task: catalog:diagrams
-      - task: catalog:check
+      - npx -y {{.SYSSPEC}} ci catalog {{if .ALL}}--all-pages{{end}} {{.CLI_ARGS}}
 
   ci:mocks:
     desc: CI group - the mocks, on Microcks and served by sysspec (needs Docker)
     cmds:
-      - defer: { task: mocks:down }
-      - task: contract:test
-      - task: mocks:test
-      - task: mocks:parity
+      - npx -y {{.SYSSPEC}} ci mocks {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:fast:
     desc: Pre-commit tier - the lints over what changed, and the diff gates
+    deps: [base]
     cmds:
-      - task: lint
-        vars: { CHANGED: "true" }
-      - task: check:gates
+      - npx -y {{.SYSSPEC}} ci --before commit {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:
     desc: Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks)
+    deps: [base]
     cmds:
-      - task: lint
-      - task: check:gates
-      - task: check:codeowners
-      - task: catalog:build
-      - task: catalog:diagrams
-      - task: catalog:check
+      - npx -y {{.SYSSPEC}} ci --before push {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   base:
     desc: Fetch the base the diff gates compare against - once, however many gates run

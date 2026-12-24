@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { CI_GROUPS } from "../src/ci.js";
 import { SYSSPEC_MCP } from "../src/pins.js";
 import { runLint } from "../src/manifest-lint.js";
 import { runInit } from "../src/scaffold.js";
@@ -59,20 +60,13 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   expect(workflows).toContain(`@v${ownVersion.split(".")[0]}`);
 
   // CI runs `task ci` as its groups, in parallel: the groups the workflow
-  // names are the ones `ci` is made of, and every check is in one of them.
+  // names are the ones `sysspec ci` has, each with a task that runs it
+  // (what each runs is the CLI's to say: test/ci.test.ts).
   const tasks = (parseYaml(taskfile) as { tasks: Record<string, { cmds: unknown[] }> }).tasks;
-  const called = (name: string): string[] =>
-    tasks[name].cmds.map((c) => (c as { task?: string }).task).filter((t): t is string => typeof t === "string");
-  const groups = called("ci");
-  expect(groups).toEqual(["ci:gates", "ci:catalog", "ci:mocks"]);
   const matrix = (parseYaml(workflows) as any).jobs.ci.strategy.matrix.group as string[];
-  expect(matrix.map((g) => `ci:${g}`)).toEqual(groups);
+  expect(matrix).toEqual(CI_GROUPS);
+  for (const group of matrix) expect(tasks[`ci:${group}`].cmds).toEqual([expect.stringContaining(`{{.SYSSPEC}} ci ${group} `)]);
   expect((parseYaml(workflows) as any).jobs["ci-green"]).toMatchObject({ name: "ci green", needs: "ci", if: "always()" });
-  const inGroups = groups.flatMap(called);
-  expect(new Set(inGroups).size).toBe(inGroups.length);
-  // What the hooks run is in CI too: the lints and the three diff gates.
-  for (const check of called("check:fast")) expect(inGroups).toContain(check);
-  for (const check of called("check")) expect(inGroups).toContain(check);
   // The scheduled members check runs the same pinned CLI, with its token from a secret.
   const teams = readFileSync(path.join(target, ".github", "workflows", "teams.yml"), "utf-8");
   expect(teams).toContain(`npx -y sysspec@${ownVersion} check teams`);
