@@ -19,7 +19,17 @@ export SYSSPEC_BASE=main
 
 ## 1. A concept
 
-`specs/concepts/welcome.yaml`:
+A concepts file starts with one concept: its name, what it means in the
+domain's own words, and the service that is the source of truth for it.
+
+```bash title="in the spec repo"
+task add -- concepts welcome --concept greeting --owner greeter \
+  --definition "One act of greeting one person, by name."
+```
+
+That writes `specs/concepts/welcome.yaml`: a comment, then the first
+seven lines here. Add the last six, which say where the concept is in
+the contracts and what is always true of it:
 
 ```yaml
 apiVersion: sysspec/v1

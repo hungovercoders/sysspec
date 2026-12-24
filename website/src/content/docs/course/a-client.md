@@ -22,7 +22,16 @@ export SYSSPEC_BASE=main
 
 ## 1. Declare it
 
-`specs/kiosk/client.yaml`:
+A client is what it is and what it uses, so the command asks for both:
+
+```bash title="in the spec repo"
+task add -- client kiosk --type ui --domain welcome --owner team-greeter \
+  --summary "The screen at the door. It greets a visitor by name and shows the badge they earned." \
+  --calls greeter:greet_v1,badges:get_badges_v1 \
+  --consumes badges.awarded.v1
+```
+
+It writes `specs/kiosk/client.yaml`:
 
 ```yaml
 apiVersion: sysspec/v1
@@ -32,9 +41,7 @@ title: Kiosk
 type: ui
 domain: welcome
 owner: team-greeter
-summary: >
-  The screen at the door. It greets a visitor by name and shows the
-  badge they earned.
+summary: The screen at the door. It greets a visitor by name and shows the badge they earned.
 
 calls:
   - service: greeter
@@ -44,16 +51,12 @@ calls:
 
 consumes:
   - badges.awarded.v1
-
-journeys:
-  - path: features/arrive.feature
-    version: 1.0.0
-    summary: A visitor is greeted and shown their badge.
 ```
 
 `type` is `ui`, `partner`, `report` or `job`. `calls` lists HTTP
 operations, `consumes` lists channels, and a report would list the data
-contracts it `reads`.
+contracts it `reads`. The file ends with a comment about journeys, which
+is the next step.
 
 ## 2. A journey
 
@@ -83,12 +86,22 @@ It is written in the visitor's words. Status codes and field names stay
 in the services' own features; the tags say which operations each
 scenario takes.
 
+Declare it: in `specs/kiosk/client.yaml`, put this in place of the
+comment at the end.
+
+```yaml
+journeys:
+  - path: features/arrive.feature
+    version: 1.0.0
+    summary: A visitor is greeted and shown their badge.
+```
+
 ```bash title="in the spec repo"
 task lint:manifest
 ```
 
 ```text
-  specs/kiosk/client.yaml:16: kiosk: calls badges operation 'get_badges_v1', which its OpenAPI contracts do not define (get_badge_v1)  [lint-manifest]
+  specs/kiosk/client.yaml:14: kiosk: calls badges operation 'get_badges_v1', which its OpenAPI contracts do not define (get_badge_v1)  [lint-manifest]
   specs/kiosk/features/arrive.feature: kiosk: features/arrive.feature is tagged @operation:get_badge_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)  [lint-manifest]
   specs/kiosk/features/arrive.feature: kiosk: features/arrive.feature is tagged @operation:get_greeting_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)  [lint-manifest]
 

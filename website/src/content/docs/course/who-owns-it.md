@@ -69,34 +69,39 @@ so it is not in the same domain.
 
 ## 4. A second domain
 
-Add it to the end of `specs/domains.yaml`:
+A domain is a name, the team that owns it, and the business problem it
+is, in a sentence. The sentence is yours to write, so the command asks
+for it:
+
+```bash title="in the spec repo"
+task add -- domain recognition --owner team-badge \
+  --summary "Noticing that someone took part, and marking it."
+```
+
+```text
+sysspec add domain: 'team-badge' is not a team in specs/teams.yaml - did you mean team-badges? To declare it: sysspec add team team-badge --contact <kind>:<address>
+```
+
+A name that points at nothing is a mistake, and it is found before
+anything is written, with the name that was meant. The linter finds the
+same mistake in a file written by hand. Run it again with
+`--owner team-badges`, and it adds the domain to the end of
+`specs/domains.yaml`:
 
 ```yaml
 
   - name: recognition
     title: Recognition
     summary: Noticing that someone took part, and marking it.
-    owner: team-badge
+    owner: team-badges
 ```
 
-and in `specs/badges/service.yaml` change `domain: examples` to
-`domain: recognition`.
+Then move the service: in `specs/badges/service.yaml` change
+`domain: examples` to `domain: recognition`.
 
 ```bash title="in the spec repo"
 task lint:manifest
 ```
-
-```text
-  specs/domains.yaml:16: domain 'recognition' owner 'team-badge' is not a team declared in teams.yaml (team-badges, team-greeter)  [lint-manifest]
-  specs/badges/service.yaml:7: badges: owner 'team-badges' is not the owner of its domain 'recognition' ('team-badge') - domains.yaml sets strict_ownership; change the owner, or list 'badges' under the domain's exceptions  [lint-manifest]
-
-What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
-
-sysspec lint manifest: REFUSED - 2 findings
-```
-
-A name that points at nothing is a mistake the linter finds, and it
-lists the names that exist. Make it `team-badges`.
 
 ```text
 sysspec lint manifest: ok - 2 manifest(s) consistent with contracts and specs graph
