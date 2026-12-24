@@ -49,7 +49,7 @@ become several times slower or larger, not a slow day.
 - **The diff gates and `bump`** run on a branch that adds one scenario to
   one service, against the suite's `main`.
 - **`docs data`** reads the specs and every release tag for the
-  catalog's change history. **The catalog build** is the site it makes,
+  catalog's change history, and carries the change report. **The catalog build** is the site it makes,
   with its size on disk.
 - **The MCP server** is started on the suite and asked one question of
   each kind: the slowest answer and the largest are what is held.

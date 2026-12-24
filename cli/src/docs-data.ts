@@ -26,7 +26,6 @@ import {
   deref,
   Dict,
   docLabel,
-  gitLines,
   jsonBodySchema,
   loadExamples,
   loadManifests,
@@ -47,7 +46,8 @@ import { buildChange, type ChangeReport } from "./change.js";
 import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
-import { Exit, fromHere, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
+import { GitHistory } from "./git-history.js";
+import { Exit, pyJson, pyRepr, pySorted, splitLines } from "./util.js";
 
 /** A fenced ```mermaid block from docs-gen as a bare chart string. */
 function unfence(lines: string[]): string {
@@ -352,62 +352,46 @@ export function featureData(a: Dict, source: string): Dict {
   };
 }
 
-/** [version, tag] for the service's release tags, oldest first. */
-export function releaseTags(name: string): [string, string][] {
-  const releases: [number[], string, string][] = [];
-  for (const tag of gitLines("tag", "-l", `${name}/v*`)) {
-    const version = tag.startsWith(`${name}/v`) ? tag.slice(`${name}/v`.length) : tag;
-    const parts = version.split(".");
-    if (parts.every((p) => /^\d+$/.test(p))) {
-      releases.push([parts.map((p) => parseInt(p, 10)), version, tag]);
-    }
-  }
-  releases.sort((a, b) => {
-    for (let i = 0; i < Math.min(a[0].length, b[0].length); i++) {
-      if (a[0][i] !== b[0][i]) return a[0][i] - b[0][i];
-    }
-    return a[0].length - b[0].length;
-  });
-  return releases.map(([, version, tag]) => [version, tag]);
+/** The roots a service's specs have lived under: the suite's own, and
+ * for the default the tree's name before it was `specs/`. */
+function historyRoots(specs: string): string[] {
+  const root = path.posix.normalize(specs.split(path.sep).join("/")).replace(/\/$/, "");
+  return root === "specs" ? ["specs", "catalog"] : [root];
 }
 
 /** Release history from <name>/v<version> tags, newest first; [] in a
  * checkout without tags (fresh scaffold, shallow clone). */
-function changelogData(m: Dict): Dict[] {
+function changelogData(m: Dict, history: GitHistory, specs: string): Dict[] {
   const name = m.name;
-  const releases = [...releaseTags(name)].reverse();
+  const { releases: oldestFirst, unreleased } = history.service(name);
+  const releases = [...oldestFirst].reverse();
   if (releases.length === 0) return [];
 
-  const commits = (revRange: string): string[] => {
-    const subjects = gitLines(
-      "log", "--no-merges", "--format=%s", revRange, "--", `specs/${name}`,
-    );
-    return subjects.length ? subjects : [`no commits under specs/${name}/ in this release`];
-  };
+  const root = historyRoots(specs)[0];
+  const commits = (subjects: string[]): string[] =>
+    subjects.length ? subjects : [`no commits under ${root}/${name}/ in this release`];
 
   const out: Dict[] = [];
-  if (m.version && m.version !== releases[0][0]) {
+  if (m.version && m.version !== releases[0].version) {
     out.push({
       version: m.version,
       date: null,
       unreleased: true,
-      commits: commits(`${releases[0][1]}..HEAD`),
+      commits: commits(unreleased),
     });
   }
   for (let i = 0; i < releases.length; i++) {
-    const [version, tag] = releases[i];
-    const date = gitLines("log", "-1", "--format=%cs", tag)[0] ?? null;
-    const sha = gitLines("rev-parse", `${tag}^{commit}`)[0] ?? null;
-    const older = i + 1 < releases.length ? releases[i + 1][1] : null;
+    const { version, tag, date, sha } = releases[i];
+    const older = i + 1 < releases.length ? releases[i + 1] : null;
     out.push({
       version,
       date,
       unreleased: false,
       tag,
       sha,
-      level: levelOfChange(i + 1 < releases.length ? releases[i + 1][0] : null, version),
-      changes: releaseChanges(name, older, tag),
-      commits: commits(older ? `${older}..${tag}` : tag),
+      level: levelOfChange(older ? older.version : null, version),
+      changes: releaseChanges(name, older ? older.tag : null, tag, history, specs),
+      commits: commits(releases[i].commits),
     });
   }
   return out;
@@ -415,42 +399,79 @@ function changelogData(m: Dict): Dict[] {
 
 /** The manifest of a service as a ref held it, under either root the
  * specs have lived in. */
-function manifestAt(ref: string, name: string): [string, Dict] | null {
-  for (const root of ["specs", "catalog"]) {
-    const out = gitLines("show", `${ref}:${fromHere(`${root}/${name}/service.yaml`)}`);
-    if (out.length) return [root, (parseYamlLines(out) ?? {}) as Dict];
+function manifestAt(ref: string, name: string, history: GitHistory, specs: string): [string, Dict] | null {
+  for (const root of historyRoots(specs)) {
+    const text = history.text(ref, `${root}/${name}/service.yaml`);
+    if (text !== null && text.trim()) return [root, (yamlParse(text) ?? {}) as Dict];
   }
   return null;
+}
+
+/** The artifact a release's artifact replaced: the one at its path, or
+ * for a file that moved the one artifact of its kind that is no longer
+ * where it was. */
+function replacedBy(a: Dict, beforeArtifacts: Dict[], nowArtifacts: Dict[]): Dict | undefined {
+  const was = beforeArtifacts.find((b) => b.path === a.path);
+  if (was) return was;
+  const gone = beforeArtifacts.filter(
+    (b) => b.kind === a.kind && !nowArtifacts.some((n) => n.path === b.path),
+  );
+  const arrived = nowArtifacts.filter(
+    (n) => n.kind === a.kind && !beforeArtifacts.some((b) => b.path === n.path),
+  );
+  return gone.length === 1 && arrived.length === 1 ? gone[0] : undefined;
+}
+
+/** Read from git, in a few processes, everything the history of these
+ * services is built from: each one's manifest at each release tag, then
+ * each artifact as it stood wherever a release changed its version. */
+function readHistory(history: GitHistory, names: string[], specs: string): void {
+  history.forget();
+  const roots = historyRoots(specs);
+  const tagsOf = new Map(names.map((name) => [name, history.releaseTags(name).map(([, tag]) => tag)]));
+  history.prefetch(
+    names.flatMap((name) =>
+      tagsOf.get(name)!.flatMap((tag) => roots.map((root) => history.name(tag, `${root}/${name}/service.yaml`))),
+    ),
+  );
+  const files: string[] = [];
+  for (const name of names) {
+    let before: [string, Dict] | null = null;
+    let older: string | null = null;
+    for (const tag of tagsOf.get(name)!) {
+      const now = manifestAt(tag, name, history, specs);
+      if (!now) continue;
+      const nowArtifacts: Dict[] = now[1].artifacts ?? [];
+      const beforeArtifacts: Dict[] = before?.[1].artifacts ?? [];
+      for (const a of nowArtifacts) {
+        if (a.kind === "doc" || !a.version || typeof a.path !== "string") continue;
+        const was = replacedBy(a, beforeArtifacts, nowArtifacts);
+        if (was && String(was.version) === String(a.version)) continue;
+        files.push(history.name(tag, `${now[0]}/${name}/${a.path}`));
+        if (was && before && older) files.push(history.name(older, `${before[0]}/${name}/${was.path}`));
+      }
+      before = now;
+      older = tag;
+    }
+  }
+  history.prefetch(files);
 }
 
 /** What a release changed, artifact by artifact: the version step and
  * the elements that came, went or changed. An artifact that moved is
  * compared with the one of its kind it replaced. */
-function releaseChanges(name: string, older: string | null, tag: string): Dict[] {
-  const now = manifestAt(tag, name);
+function releaseChanges(name: string, older: string | null, tag: string, history: GitHistory, specs: string): Dict[] {
+  const now = manifestAt(tag, name, history, specs);
   if (!now) return [];
-  const before = older ? manifestAt(older, name) : null;
-  const text = (ref: string, root: string, rel: string): string | null => {
-    const res = run(["git", "show", `${ref}:${fromHere(`${root}/${name}/${rel}`)}`]);
-    return res.status === 0 ? res.stdout : null;
-  };
+  const before = older ? manifestAt(older, name, history, specs) : null;
+  const text = (ref: string, root: string, rel: string): string | null => history.text(ref, `${root}/${name}/${rel}`);
   const beforeArtifacts: Dict[] = before?.[1].artifacts ?? [];
   const nowArtifacts: Dict[] = now[1].artifacts ?? [];
   const out: Dict[] = [];
   const replaced = new Set<string>();
   for (const a of nowArtifacts) {
     if (a.kind === "doc" || !a.version) continue;
-    let was = beforeArtifacts.find((b) => b.path === a.path);
-    if (!was) {
-      // Moved: the one artifact of its kind that is no longer where it was.
-      const gone = beforeArtifacts.filter(
-        (b) => b.kind === a.kind && !nowArtifacts.some((n) => n.path === b.path),
-      );
-      const arrived = nowArtifacts.filter(
-        (n) => n.kind === a.kind && !beforeArtifacts.some((b) => b.path === n.path),
-      );
-      if (gone.length === 1 && arrived.length === 1) was = gone[0];
-    }
+    const was = replacedBy(a, beforeArtifacts, nowArtifacts);
     if (was) replaced.add(was.path);
     if (was && String(was.version) === String(a.version)) continue;
     const nowText = text(tag, now[0], a.path);
@@ -497,23 +518,14 @@ export function snapshot(kind: string, text: string): Dict {
  * manifest as it stood at each tag, recording when each artifact version
  * first shipped. Pre-rename tags carry the old catalog/ tree, hence the
  * path fallback. Empty in a checkout without tags. */
-function artifactHistories(m: Dict): Map<string, Dict[]> {
+function artifactHistories(m: Dict, history: GitHistory, specs: string): Map<string, Dict[]> {
   const name = m.name;
   const histories = new Map<string, Dict[]>();
   let previous: Dict[] = [];
-  for (const [serviceVersion, tag] of releaseTags(name)) {
-    let manifest: Dict | null = null;
-    let root = "specs";
-    for (const candidate of ["specs", "catalog"]) {
-      const out = gitLines("show", `${tag}:${fromHere(`${candidate}/${name}/service.yaml`)}`);
-      if (out.length) {
-        manifest = (parseYamlLines(out) ?? {}) as Dict;
-        root = candidate;
-        break;
-      }
-    }
-    if (!manifest || Object.keys(manifest).length === 0) continue;
-    const date = gitLines("log", "-1", "--format=%cs", tag)[0] ?? null;
+  for (const { version: serviceVersion, tag, date } of history.service(name).releases) {
+    const at = manifestAt(tag, name, history, specs);
+    if (!at || Object.keys(at[1]).length === 0) continue;
+    const [root, manifest] = at;
     // A file that moved keeps its history: the one artifact of its kind
     // that left in the release where one arrived is the same artifact.
     const nowArtifacts: Dict[] = manifest.artifacts ?? [];
@@ -530,13 +542,13 @@ function artifactHistories(m: Dict): Map<string, Dict[]> {
       if (!a.version) continue;
       const entries = histories.get(a.path) ?? [];
       if (!entries.length || entries[entries.length - 1].version !== a.version) {
-        const res = a.kind === "doc" ? null : run(["git", "show", `${tag}:${fromHere(`${root}/${name}/${a.path}`)}`]);
+        const text = a.kind === "doc" ? null : history.text(tag, `${root}/${name}/${a.path}`);
         entries.push({
           version: a.version,
           date,
           service_version: serviceVersion,
           // What this version held, so any two can be compared in the page.
-          ...(res && res.status === 0 ? snapshot(a.kind, res.stdout) : {}),
+          ...(text !== null ? snapshot(a.kind, text) : {}),
         });
       }
       histories.set(a.path, entries);
@@ -546,10 +558,6 @@ function artifactHistories(m: Dict): Map<string, Dict[]> {
 }
 
 import { parse as yamlParse } from "yaml";
-function parseYamlLines(lines: string[]): unknown {
-  return yamlParse(lines.join("\n"));
-}
-
 /** The suite's own annotation: who this catalog belongs to.
  *
  * `<specs>/system.yaml` is optional, so every field degrades to a
@@ -592,12 +600,18 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
   const domains = loadDomains(specs);
   const domainTitles = new Map(domains.map((d) => [d.name, d.title]));
 
+  // The release history, read a batch of services at a time so that
+  // what git holds of them is in memory only while they are built.
+  const history = new GitHistory(specs);
+  const BATCH = 25;
+
   const services: Dict[] = [];
-  for (const m of manifests) {
+  for (const [at, m] of manifests.entries()) {
     const name = m.name;
+    if (at % BATCH === 0) readHistory(history, manifests.slice(at, at + BATCH).map((x) => x.name), specs);
     const examples = loadExamples(mocks, name);
     const restExamples = loadRestExamples(mocks, name);
-    const histories = artifactHistories(m);
+    const histories = artifactHistories(m, history, specs);
     const artifacts: Dict[] = [];
     for (const a of m.artifacts ?? []) {
       const entry: Dict = {
@@ -644,7 +658,7 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
 
     const ops = httpOperations(m, specs, restExamples);
     const surface = surfaces.get(name) ?? { ops: [], data: [] };
-    const changelog = changelogData(m);
+    const changelog = changelogData(m, history, specs);
     const released = changelog.filter((r) => !r.unreleased);
     services.push({
       name,

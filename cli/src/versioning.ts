@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { CLIENT_FILE, journeyVersions } from "./clients.js";
 import {
+  baseReader,
   blob,
   changedSince,
   Exit,
@@ -127,6 +128,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
+  const atBase = baseReader(mb, specsDir);
 
   const failures: string[] = [];
   let checked = 0;
@@ -138,7 +140,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
     const manifestText = readFileSync(manifestPath, "utf-8");
     // Baseline from the merge-base, matching the diff scope above — the
     // base ref's head may have moved past it.
-    const baseText = blob(mb, manifestPath);
+    const baseText = atBase(manifestPath);
     const statusNow = serviceStatus(manifestText);
     const statusBefore = serviceStatus(baseText);
     if (statusNow === "draft") {
@@ -257,7 +259,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
   for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
     const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const now = journeyVersions(readFileSync(manifestPath, "utf-8"));
-    const before = journeyVersions(blob(mb, manifestPath));
+    const before = journeyVersions(atBase(manifestPath));
     for (const [rel, versionNow] of now) {
       const full = `${clientDir}/${rel}`;
       const was = (moved.get(full) ?? full).slice(clientDir.length + 1);

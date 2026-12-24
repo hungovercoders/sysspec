@@ -2,11 +2,12 @@
  * who it reaches, in a scratch git repo. */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { buildChange, MARKER, renderMarkdown } from "../src/change.js";
+import { main } from "../src/cli.js";
 import { runData } from "../src/docs-data.js";
 
 const openapi = (version: string, extra = "", total = true) =>
@@ -153,6 +154,81 @@ describe("sysspec change", () => {
 
   const shop = (report: ReturnType<typeof buildChange>) => report.services!.find((s) => s.name === "shop")!;
   const user = (report: ReturnType<typeof buildChange>, name: string) => shop(report).reaches.find((u) => u.name === name)!;
+
+  describe("the gates' verdicts, kept", () => {
+    const kept = (gate: string) => path.join(repo, ".git", "sysspec", `${gate}.json`);
+    const breaking = () => put("specs/shop/contracts/openapi.v1.yaml", openapi("1.0.0", "", false));
+    const runGates = async () => {
+      for (const gate of ["version", "compat", "intent"]) await main(["check", gate, "--base", "main"]);
+    };
+    /** Mark each kept verdict, so a report that used it says so. */
+    const mark = () => {
+      for (const gate of ["check-version", "check-compat", "check-intent"]) {
+        const verdict = JSON.parse(readFileSync(kept(gate), "utf-8"));
+        writeFileSync(kept(gate), JSON.stringify({ ...verdict, ok: false, lines: [`kept by ${gate}`] }));
+      }
+    };
+    const said = (report: ReturnType<typeof buildChange>) => report.gates!.map((x) => x.lines.join(" "));
+
+    test("the report shows the verdict a gate just left, and is the report it would have made", async () => {
+      breaking();
+      const fresh = buildChange("main", "specs");
+      expect(fresh.allowed).toBe(false);
+      await runGates();
+      expect(buildChange("main", "specs")).toEqual(fresh);
+
+      mark();
+      expect(said(buildChange("main", "specs"))).toEqual(["kept by check-version", "kept by check-compat", "kept by check-intent"]);
+      // The contract's own verdict comes with it.
+      expect(shop(buildChange("main", "specs")).artifacts.find((x) => x.kind === "openapi")!.compat).toBe(
+        shop(fresh).artifacts.find((x) => x.kind === "openapi")!.compat,
+      );
+    });
+
+    test("a change to the specs since - tracked, or a file git does not know - runs the gates again", async () => {
+      breaking();
+      await runGates();
+      mark();
+      put("specs/shop/features/orders.feature", feature("Then the order_id is returned"));
+      expect(said(buildChange("main", "specs")).join(" ")).not.toContain("kept by");
+
+      await runGates();
+      mark();
+      expect(said(buildChange("main", "specs")).join(" ")).toContain("kept by");
+      put("specs/shop/notes.md", "A note.\n");
+      expect(said(buildChange("main", "specs")).join(" ")).not.toContain("kept by");
+      await runGates();
+      mark();
+      put("specs/shop/notes.md", "Another note.\n");
+      expect(said(buildChange("main", "specs")).join(" ")).not.toContain("kept by");
+
+      // A file outside the specs is not the gates' business.
+      await runGates();
+      mark();
+      put("README.md", "Hello.\n");
+      expect(said(buildChange("main", "specs")).join(" ")).toContain("kept by");
+    });
+
+    test("a base that has moved runs the gates again; one service's verdict is not the suite's", async () => {
+      g("checkout", "-q", "-b", "work");
+      breaking();
+      await main(["check", "compat", "--base", "main", "--service", "shop"]);
+      await main(["check", "intent", "--base", "main", "--service", "shop"]);
+      expect(existsSync(kept("check-compat"))).toBe(false);
+      expect(existsSync(kept("check-intent"))).toBe(false);
+
+      await runGates();
+      mark();
+      // A commit of the branch's own, outside the specs: the same change against the same base.
+      put("README.md", "On the branch.\n");
+      g("add", "README.md");
+      g("-c", "user.email=t@e.c", "-c", "user.name=t", "commit", "-qm", "a readme");
+      expect(said(buildChange("main", "specs")).join(" ")).toContain("kept by");
+      // The base catches up: the change is now against another commit.
+      g("branch", "-f", "main", "HEAD");
+      expect(said(buildChange("main", "specs")).join(" ")).not.toContain("kept by");
+    });
+  });
 
   test("nothing changed: there is no report, and that is not an error", () => {
     const report = buildChange("main", "specs");

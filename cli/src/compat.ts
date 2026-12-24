@@ -23,6 +23,7 @@ import { parse, stringify } from "yaml";
 import { behaviourChanges } from "./features.js";
 import { ASYNCAPI_CLI, DATACONTRACT_CLI } from "./pins.js";
 import {
+  baseReader,
   blob,
   changedSince,
   explain,
@@ -401,6 +402,7 @@ export function runGate(
   if (mb === null) return missingBase(base, allowMissingBase);
   const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
+  const atBase = baseReader(mb, specsDir);
 
   const failures: string[] = [];
   let checked = 0;
@@ -410,7 +412,7 @@ export function runGate(
     if (only && serviceDir.split("/").pop() !== only) continue;
 
     const manifestText = readFileSync(manifestPath, "utf-8");
-    const baseManifestText = blob(mb, manifestPath);
+    const baseManifestText = atBase(manifestPath);
     if (serviceStatus(manifestText) === "draft" || serviceStatus(baseManifestText) === "draft") {
       console.log(`draft until this change, nothing published to break: ${serviceDir}`);
       continue;

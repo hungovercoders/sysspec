@@ -102,6 +102,29 @@ export function blob(ref: string, path: string): string | null {
   return res.status === 0 ? res.stdout : null;
 }
 
+/** blob() for the files of a specs tree at the merge base, without a
+ * git process for a file that has not changed: a tracked file that
+ * does not differ from `ref` is the same text in the working tree. A
+ * gate reads the base manifest of every service, so at a few hundred
+ * services that is a few hundred processes saved, a gate. */
+export function baseReader(ref: string, specsDir: string): (file: string) => string | null {
+  let same: Set<string> | null = null;
+  return (file) => {
+    if (same === null) {
+      const changed = new Set(changedSince(ref));
+      same = new Set(splitLines(git("ls-files", "--", specsDir)).filter((f) => !changed.has(f)));
+    }
+    if (same.has(file)) {
+      try {
+        return readFileSync(file, "utf-8");
+      } catch {
+        // Not readable here after all: git has it.
+      }
+    }
+    return blob(ref, file);
+  };
+}
+
 /** `<ref>:<path>` reads a path from the top of the repository unless it
  * starts ./ or ../ - so a path the CLI holds from the working directory
  * is given that start. */
