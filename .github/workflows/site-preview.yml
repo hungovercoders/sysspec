@@ -27,8 +27,8 @@ concurrency:
 
 jobs:
   preview:
-    # Fork PRs have no secrets; skip rather than fail.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Fork PRs and Dependabot's have no secrets; skip rather than fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
