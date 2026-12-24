@@ -6,7 +6,7 @@ description: How an implementation or consumer pins a released contract surface 
 Implementation and consumer repos never vendor specs. They pin one
 released surface and fetch it read-only on every run. The
 [implement/consume journeys](/implement-and-consume/) are built on two
-pieces of machinery.
+things.
 
 <div style="overflow-x:auto" tabindex="0" role="group" aria-label="The loop from a spec change to a verified implementation">
 <svg class="ss-flow" viewBox="0 0 830 225" role="img" aria-label="A gated change merges in the spec repo; CI tags the release; a repository pins the tag and its commit in contracts.lock, fetches the specs and mocks read-only into .contracts, and verify runs its suite against them." xmlns="http://www.w3.org/2000/svg" font-family="inherit" font-size="14" fill="currentColor" style="width:100%;height:auto;min-width:640px"><rect x="10" y="30" width="150" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="85.0" y="54" text-anchor="middle" font-weight="600">Spec repo</text><text x="85.0" y="74" text-anchor="middle" font-size="12" opacity="0.8">a change merges, gated</text><rect x="230" y="30" width="150" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="305.0" y="54" text-anchor="middle" font-weight="600">Release tag</text><text x="305.0" y="74" text-anchor="middle" font-size="12" opacity="0.8">orders/v5.0.0</text><rect x="450" y="30" width="150" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="525.0" y="54" text-anchor="middle" font-weight="600">contracts.lock</text><text x="525.0" y="74" text-anchor="middle" font-size="12" opacity="0.8">tag and its commit</text><rect x="670" y="30" width="150" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="745.0" y="54" text-anchor="middle" font-weight="600">.contracts/</text><text x="745.0" y="74" text-anchor="middle" font-size="12" opacity="0.8">read-only specs, mocks</text><line x1="160" y1="60" x2="223" y2="60" stroke="currentColor" stroke-width="1.5"/><path d="M222,55 L230,60 L222,65 z" fill="currentColor"/><text x="195.0" y="52" text-anchor="middle" font-size="12">CI tags</text><line x1="380" y1="60" x2="443" y2="60" stroke="currentColor" stroke-width="1.5"/><path d="M442,55 L450,60 L442,65 z" fill="currentColor"/><text x="415.0" y="52" text-anchor="middle" font-size="12">pin</text><line x1="600" y1="60" x2="663" y2="60" stroke="currentColor" stroke-width="1.5"/><path d="M662,55 L670,60 L662,65 z" fill="currentColor"/><text x="635.0" y="52" text-anchor="middle" font-size="12">fetch</text><rect x="670" y="150" width="150" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="745.0" y="174" text-anchor="middle" font-weight="600">verify</text><text x="745.0" y="194" text-anchor="middle" font-size="12" opacity="0.8">the definition of done</text><line x1="745.0" y1="90" x2="745.0" y2="143" stroke="currentColor" stroke-width="1.5"/><path d="M740.0,142 L745.0,150 L750.0,142 z" fill="currentColor"/><rect x="230" y="150" width="370" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="415.0" y="174" text-anchor="middle" font-weight="600">Your implementation or consumer</text><text x="415.0" y="194" text-anchor="middle" font-size="12" opacity="0.8">suite through the proxy, the null service, the mocks</text><line x1="670" y1="180" x2="607" y2="180" stroke="currentColor" stroke-width="1.5"/><path d="M608,175 L600,180 L608,185 z" fill="currentColor"/><text x="635.0" y="172" text-anchor="middle" font-size="12">runs</text></svg>
@@ -18,7 +18,7 @@ and each is one command.
 ## The lock
 
 Merges to the spec repo's main publish each changed service as a
-lightweight git tag `<service>/v<version>`. A consuming repo records one
+lightweight git tag `<service>/v<version>`. A consumer repo records one
 of those in a `contracts.lock` at its root, written by the CLI:
 
 ```bash title="in the implementation or consumer repo"
@@ -76,13 +76,13 @@ sysspec verify --base-url http://localhost:3000 \
    documents returned to a scenario, every event it says is published
    seen, and every message it says is received delivered. A scenario that
    names a response without reaching it fails here.
-3. **The negative control.** The same command replayed against the CLI's
+3. **The null service.** The same command replayed against the CLI's
    null service (`200 {}` to everything, no events) must fail entirely,
    because a suite that stays green against nothing verifies nothing.
 4. **Schema fuzz.** For services with an OpenAPI surface, schemathesis
    checks declared-but-unexampled paths still honour the schemas.
 
-With `--rest-endpoint` and `--async-endpoint` (how the mock stack's
+With `--rest-endpoint` and `--async-endpoint` (how the Microcks stack's
 containers reach the implementation), Microcks also replays the mock
 examples against it. That needs the implementation to hold the examples'
 state, so it is optional: the proxy already holds the suite's own

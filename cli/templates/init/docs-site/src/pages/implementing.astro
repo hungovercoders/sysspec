@@ -115,7 +115,7 @@ sha: <commit sha of that tag>`}</code></pre>
     is mandatory, because an unbound or pending scenario fails the build and
     an unbound scenario is a spec obligation silently dropped. Strict mode
     has one blind spot, a bound-but-empty step that passes, which is exactly
-    what the negative control in the next section exists to catch.
+    what the null service in the next section exists to catch.
   </p>
 
   <h2 id="5-verify-the-definition-of-done">5. Verify (the definition of done)</h2>
@@ -144,7 +144,7 @@ sha: <commit sha of that tag>`}</code></pre>
       response no scenario reaches is a gap in the spec, and it fails here.
     </li>
     <li>
-      <strong>The negative control.</strong>
+      <strong>The null service.</strong>
       The same suite is replayed against a null service the CLI serves, answering <code>200 {'{}'}</code>
       to every request and emitting no events; red unless zero scenarios
       pass. Strict mode catches unbound steps, this catches bound-but-empty

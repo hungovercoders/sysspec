@@ -289,7 +289,7 @@ test("verify --against-mocks serves the pinned mocks itself, with no stack to st
   expect(logs.at(-1)).toBe("verify ok: this repository satisfies orders/v3.3.0");
 
   // A suite that checks nothing passes against the mocks and against the
-  // null service alike, and that is what the negative control is for.
+  // null service alike, and that is what the null service is for.
   logs.length = 0;
   expect(await verify({ ...base, suite: [process.execPath, "-e", "0"] })).toBe(1);
   expect(logs.some((l) => /it checks nothing/.test(l))).toBe(true);

@@ -71,7 +71,7 @@ verify: greeter/v1.2.0
   not run contract tests - the mock examples replayed against the implementation - no --rest-endpoint or --async-endpoint; the proxy holds the suite's exchanges to the contract
   FAIL    the bound feature suite, through the recording proxy
   FAIL    evidence - every exchange valid, every documented response, event and message reached
-  pass    negative control - the suite against a service that answers 200 {}
+  pass    null service - the suite against a service that answers 200 {}
   pass    schema fuzz
 verify: 2 of 5 checks failed
 ```
@@ -94,7 +94,7 @@ evidence: the run does not show what the contract says
 
 The two checks that passed are worth a look as well:
 
-- **Negative control.** The same suite was run against a service that
+- **Null service.** The same suite was run against a service that
   answers `200 {}` to everything, and not one of the eight scenarios
   passed there.
   A suite that passes against nothing proves nothing.
@@ -257,7 +257,7 @@ verify: greeter/v1.3.0
   not run contract tests - the mock examples replayed against the implementation - no --rest-endpoint or --async-endpoint; the proxy holds the suite's exchanges to the contract
   pass    the bound feature suite, through the recording proxy
   pass    evidence - every exchange valid, every documented response, event and message reached
-  pass    negative control - the suite against a service that answers 200 {}
+  pass    null service - the suite against a service that answers 200 {}
   pass    schema fuzz
 verify ok: this repository satisfies greeter/v1.3.0
 ```

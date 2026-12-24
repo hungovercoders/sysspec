@@ -11,7 +11,7 @@
 #
 # Assumes the repo carries `task contracts:fetch` (sysspec fetch) and
 # `task contracts:verify` (sysspec verify: contract tests + strict features
-# + null-service negative control + schemathesis, resolved against
+# + the null service + schemathesis, resolved against
 # .contracts/) as defined in the skill's step 2. contracts:verify holds the RUNNING implementation
 # to the contracts, so the gates step below must start your service first -
 # replace its start/wait lines with your stack's equivalents (mirror your

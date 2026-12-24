@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "2.0.1",
+  version: "2.0.2",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -35345,7 +35345,7 @@ var FsSpecSource = class {
   async specsDir() {
     if (!this.rawSpecsDir) {
       throw new Error(
-        "SPECS_DIR is not set. Set it to the spec tree to serve: a repository's .mcp.json does, as `specs` in a spec repo."
+        "SPECS_DIR is not set. Set it to the suite to serve: a repository's .mcp.json does, as `specs` in a spec repo."
       );
     }
     const root = path.resolve(this.rawSpecsDir);
@@ -35636,7 +35636,7 @@ Serve the sysspec read-only MCP tools over stdio or HTTP.
                    e.g. mcp.example.com \u2014 requests carrying any other Host
                    are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS)
 
-SPECS_DIR must point at the spec tree to serve. Pointed at the fetch of a
+SPECS_DIR must point at the suite to serve. Pointed at the fetch of a
 pinned release (.contracts/specs, as \`sysspec pin\` wires it), the tools
 answer for that one service at that release and say so; SYSSPEC_LOCK
 names the lock where it is not the contracts.lock beside .contracts/.`;

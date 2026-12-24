@@ -1,4 +1,4 @@
-/** The falsifiability gate: hollow passes go red, honest failures go
+/** The null service check: hollow passes go red, honest failures go
  * green, and the end-to-end run serves 200 {} while the suite runs.
  */
 

@@ -1,12 +1,12 @@
 ---
 name: consume-service
-description: Build a consumer of a spec suite service, meaning a UI, client app, or downstream system that calls its API or subscribes to its events, against mocks and before or without the real service existing. Use when asked to build a frontend or client against one of the suite's services, integrate with a service's API or events from outside, generate a client from the contracts, or develop against mock data.
+description: Build a consumer of a service in a sysspec suite, meaning a UI, client app, or downstream system that calls its API or subscribes to its events, against mocks and before or without the real service existing. Use when asked to build a frontend or client against one of the suite's services, integrate with a service's API or events from outside, generate a client from the contracts, or develop against mock data.
 ---
 
-# Consume a spec suite service
+# Consume a service
 
 You are building something that *uses* a service. You implement none of its
-contracts; you rely on them. The mock stack stands in for the real service,
+contracts; you rely on them. The Microcks stack stands in for the real service,
 so the consumer can be built and verified end-to-end before an
 implementation exists. Every path below is parameterized by the consumed
 service's name; a consumer may pin more than one.
@@ -70,8 +70,8 @@ to edit here. Pin with `--client <name>` and `fetch` brings them to
 ## Ground rules
 
 - The contracts bind the *service*; you inherit them read-only. Never edit
-  anything under `.contracts/`. If a contract blocks you, that is a spec
-  suite change to propose, not a local fix.
+  anything under `.contracts/`. If a contract blocks you, that is a
+  change to the suite to propose, not a local fix.
 - The feature files are the behavioural contract to **rely on**, not
   scenarios to bind, because the service's implementers own the step
   definitions.
@@ -153,7 +153,7 @@ served mocks refuse an example. What the suite must cover:
 3. **Idempotence.** Replaying the same envelope `id` must not double-apply.
    The features promise at-least-once delivery, so this is contract rather
    than hygiene.
-4. **Falsifiability.** A verify suite whose checks are empty shells
+4. **The null service.** A verify suite whose checks are empty shells
    passes forever and verifies nothing, so `sysspec verify` replays it
    against the null service, which answers `200 {}` to every request and
    emits no events. With cucumber JSON written to `$SYSSPEC_RESULTS`,
@@ -174,7 +174,7 @@ surface the lock names.
 
 ## Phase 5. Stay current
 
-Identical machinery to implementations: the specs publishes
+The same as for an implementation: the spec repo publishes
 `<service>/v<version>` tags, Renovate bumps `contracts.lock`, and the
 templates in `skills/implement-service/templates/` (`renovate.json`,
 `contract-converge.yml`) drive the loop. Copy them in and substitute the

@@ -3,10 +3,10 @@ title: 'Tutorial: your first gated change'
 description: Scaffold a suite, add a field, watch a gate refuse it, state the behaviour, go green, then ask the specs about it. Ten minutes.
 ---
 
-This walks one change through a spec suite from nothing: a new field on
+This walks one change through a suite from nothing: a new field on
 an event. You will see a gate go red, fix it the way the gate asks, and
 then ask the specs about what you wrote. Every command is run in the
-spec repository unless it says otherwise, and every output shown is what
+spec repo unless it says otherwise, and every output shown is what
 the command prints.
 
 You need Node 20 or later, git and [mise](https://mise.jdx.dev). Docker

@@ -6,7 +6,7 @@ description: Add a service that consumes another's event, as a draft, and let li
 [Lesson 1](/tutorial/) left you with one service, `greeter`, on a branch
 with a new field. This lesson adds `badges`: it awards a badge the first
 time someone is greeted. A service that reads another's event is where a
-spec suite starts to earn its keep, because the link between the two is
+suite starts to earn its keep, because the link between the two is
 now written down and checked.
 
 ## 1. Release what lesson 1 made

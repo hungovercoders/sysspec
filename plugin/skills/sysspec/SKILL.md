@@ -167,8 +167,9 @@ and the scenario wins on behaviour. Raise the conflict either way.
 - Every event is a CloudEvents 1.0 **structured** envelope
   (`application/cloudevents+json`): `specversion` `"1.0"`, `id` (uuid),
   `source` (`/<service>`), `type`
-  (`com.<org>.<service>.<event>.v<major>`, a reverse-DNS org matching the
-  channel major; the suite's existing events show which org to use), `subject` (the aggregate id), `time`, `datacontenttype`, and the
+  (`<org>.<service>.<event>.v<major>`: `org` is the reverse-DNS name in
+  `system.yaml`, such as `com.acme`, and the major matches the channel's;
+  the suite's existing events show which org to use), `subject` (the aggregate id), `time`, `datacontenttype`, and the
   domain payload under `data`. Envelope and `data` both set
   `additionalProperties: false` and an explicit `required`.
 - Money is an integer in minor units, suffixed `_pence`. Never a float.

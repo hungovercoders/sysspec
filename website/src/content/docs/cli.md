@@ -86,7 +86,7 @@ Stray arguments are errors: `sysspec lint specs orders` says to use
 | --- | --- | --- |
 | 0 | the command did what it was asked | a gate that allows the change; `--help`, `--version` |
 | 1 | a check ran and refused what it found | a missing version bump, a lint finding, a failed verify |
-| 2 | the command could not run | an unknown flag or command, a service that does not exist, a tool missing from `PATH` (oasdiff, uvx, docker), a mock stack that is not running, a base ref that was named and is not there, a diff gate in CI with nothing to diff against |
+| 2 | the command could not run | an unknown flag or command, a service that does not exist, a tool missing from `PATH` (oasdiff, uvx, docker), a Microcks stack that is not running, a base ref that was named and is not there, a diff gate in CI with nothing to diff against |
 
 A script can tell "the change is refused" from "the check is broken" by
 the code alone. `sysspec check` and `sysspec lint` answer with the worst
@@ -294,7 +294,7 @@ The built catalog is held by `site check`, below.
   A page's kind is the elements and classes it is made of, so the pages
   one template made are one kind whatever they say, and a kind of eight
   pages or fewer is loaded whole. Every link of every page is checked
-  either way. It is for a generated site, the catalog: 2,242 pages of a
+  either way. It is for a site made from templates, as the catalog is: 2,242 pages of a
   300-service catalog are 32 in the browser, and under two minutes
   where every page is hours. A site written by hand has a kind a page
   or nearly, and is better checked whole.
@@ -305,7 +305,7 @@ The built catalog is held by `site check`, below.
 
 `sysspec init <dir> --org <reverse-dns>` scaffolds a complete spec repo:
 starter service with its mock examples, `specs/system.yaml`, Taskfile,
-mise toolchain, docs site, GitHub workflows and Renovate wiring, green
+mise toolchain, catalog, GitHub workflows and Renovate wiring, green
 from the first commit. The Microcks stack is not scaffolded: the CLI
 ships it and brings it up on `mocks up`.
 
@@ -338,7 +338,7 @@ beside the old one, which the message names. Flags: `--level`,
 
 ### `mocks` and `contract test`
 
-`mocks up|down|load|test|watch` orchestrate the Microcks mock stack from
+`mocks up|down|load|test|watch` orchestrate the Microcks stack from
 your contracts; `contract test` holds a real implementation (or, with no
 endpoint overrides, the mocks themselves) to the contracts.
 
@@ -356,7 +356,7 @@ Every flag is under [sysspec mocks](#sysspec-mocks) and
 own help. Without `--rest-endpoint` or `--async-endpoint`, `contract test`
 replays the examples against the mocks themselves.
 
-### The falsifiability gate (`null run`)
+### The null service check (`null run`)
 
 Runs a bound feature suite against a *null service* that proves nothing; the
 gate is red unless zero scenarios pass. A suite that goes green against
@@ -599,8 +599,8 @@ flags:
                     hundreds of services is a handful of templates.
                     Every link of every page is still checked. A
                     page's kind is the elements and classes it is made
-                    of, so use it on a generated site, not one written
-                    by hand
+                    of, so use it on a site made from templates, as
+                    the catalog is, not one written by hand
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.
@@ -792,7 +792,7 @@ flags:
                            socket per send operation at <url>/<operation>
   --proxy-port <n>         the recording proxy (default 9098)
   --record <file>          the run record (default .sysspec/run-record.json)
-  --rest-endpoint <url>    replay the mock examples too: how the mock
+  --rest-endpoint <url>    replay the mock examples too: how the Microcks
                            stack's containers reach the implementation
   --async-endpoint <url>   and where they hear its events (ws://, kafka://, ...)
   --against-mocks          verify a consumer
@@ -809,7 +809,7 @@ flags:
                            that lives beside its specs
   --mocks-dir <dir>        with --service-dir: its mock examples (default
                            mocks, beside the specs root)
-  --compose-file <file>    the mock stack (default: bundled)
+  --compose-file <file>    the Microcks stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
   --async-minion-url <url> default http://localhost:8081
 ```

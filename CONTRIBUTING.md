@@ -6,10 +6,10 @@ tiers of the same tasks: `task check:fast` before each commit (lint, the
 version gates, dist freshness) and `task check` before each push (plus
 both test suites and the site builds).
 
-This repo is both the `sysspec` toolkit and its living example
+This repo is both sysspec (the CLI, the MCP server, the plugin and the workflows) and its living example
 (the commerce suite under `specs/`). Contributions here change the product. Adopters running
-their own spec suites never edit this repo; they pin the CLI, the reusable
-workflows and the plugin, per the README's "Start your own spec suite".
+their own suites never edit this repo; they pin the CLI, the reusable
+workflows and the plugin, per the README's "Start your own suite".
 
 ## Setup
 
@@ -50,6 +50,7 @@ in order:
 | `catalog:diagrams` | every mermaid diagram the catalog draws parses (mermaid-cli, headless Chromium) |
 | `site:build` | the sysspec website (`website/`, the tool's own docs) builds |
 | `site:check` | both built sites hold up in a browser: every internal link and anchor resolves, no page scrolls sideways at 390, 768 or 1440 wide, no console error, no request to a host other than the site's own, no page fetching more than its weight budget (1500 KB as served, `--budget-kb`), and no serious accessibility violation (axe, WCAG 2 A and AA) in either theme. Its browser passes run three at a time (`SYSSPEC_SITE_CHECK_JOBS`) |
+| `check:terms` | one word for one thing: the names the [glossary](https://sysspec.dev/glossary/) retired (`website/scripts/terms.mjs` lists them) are in no page, message, task or skill |
 | `check:loop` | the landing page's loop (change a contract, red `check:intent`, a scenario, green) is run against a fresh scaffold and must print what `website/src/data/loop.json` holds; `task site:loop` writes it again |
 | `scale` | a generated suite of 100 services, then of 300 (`cli/test/fixtures/scale-suite.mjs`: every contract kind, teams, domains, clients, concepts, release tags), with the lints, the diff gates, `catalog data`, the catalog build and the MCP server each held to a budget (`cli/test/scale/budgets.json`, shown on the website's "How big a suite can get"). A change that costs more raises its budget in the same pull request and says why |
 | `catalog:big` | the catalog built from a generated suite of 24 services across five domains (`cli/test/fixtures/big-suite.mjs`) builds with every link resolving (`FULL=1` runs the whole site check over it, which takes minutes): what the graph, the indexes and the sidebar are held to beyond the four-service demo. `node cli/test/fixtures/big-suite.mjs <dir> [n]` writes the suite to design against |
@@ -61,7 +62,7 @@ in order:
 | `check:rules` | the house rules about values each fail on a violation: an identifier that is not a uuid, money that is not an integer |
 | `check:example` | the reference implementation (`examples/greeter-service`) satisfies a fresh scaffold: pinned, fetched and held by `verify`, as an implementation repo runs it |
 | `check:reference` | the website's generated reference (CLI, MCP tools, scaffold tasks) is what the tool prints today (`task site:reference` writes it again); and every `sysspec` command and flag, `task` and MCP tool or argument that the skills and the scaffold's own docs show in code exists |
-| `check:null` | the falsifiability gate self-test: a hollow suite goes red, an honest all-failing one green |
+| `check:null` | the null service check's self-test: a hollow suite goes red, an honest all-failing one green |
 | `check:verify` | `fetch` and `verify` self-test, as a consumer repo runs them: this commit pinned and fetched, a suite that passes against the mocks `verify` serves and fails against the null service, and a suite that checks nothing flagged |
 | `check:verify:microcks` | the same self-test with `--microcks`, against the Microcks stack (in the mocks group: needs Docker) |
 | `mocks:load` / `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green |

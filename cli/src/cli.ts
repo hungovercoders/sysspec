@@ -235,8 +235,8 @@ flags:
                     hundreds of services is a handful of templates.
                     Every link of every page is still checked. A
                     page's kind is the elements and classes it is made
-                    of, so use it on a generated site, not one written
-                    by hand
+                    of, so use it on a site made from templates, as
+                    the catalog is, not one written by hand
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
@@ -342,7 +342,7 @@ flags:
                            socket per send operation at <url>/<operation>
   --proxy-port <n>         the recording proxy (default 9098)
   --record <file>          the run record (default .sysspec/run-record.json)
-  --rest-endpoint <url>    replay the mock examples too: how the mock
+  --rest-endpoint <url>    replay the mock examples too: how the Microcks
                            stack's containers reach the implementation
   --async-endpoint <url>   and where they hear its events (ws://, kafka://, ...)
   --against-mocks          verify a consumer
@@ -359,7 +359,7 @@ flags:
                            that lives beside its specs
   --mocks-dir <dir>        with --service-dir: its mock examples (default
                            mocks, beside the specs root)
-  --compose-file <file>    the mock stack (default: bundled)
+  --compose-file <file>    the Microcks stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
   --async-minion-url <url> default http://localhost:8081`,
   proxy: `usage: sysspec proxy --base-url <url> [flags]

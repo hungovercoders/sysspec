@@ -1,9 +1,10 @@
 ---
 title: Getting started
-description: Scaffold a spec suite that is green from the first commit.
+description: Scaffold a suite that is green from the first commit.
 ---
 
-Start a spec suite of your own:
+Start a suite of your own (a suite is all the specs of one system; the
+[glossary](/glossary/) has every term, a line each):
 
 ```bash
 npx -y sysspec init my-specs --org com.acme \
@@ -12,10 +13,10 @@ cd my-specs
 git init
 mise install && task setup   # pinned toolchain + the git hooks
 git add -A && git commit -m "chore: scaffold specs"   # runs the hook
-task ci                      # gates + mock cycle, green from the first commit
+task ci                      # gates + mock checks, green from the first commit
 ```
 
-`mise install` covers the toolchain; the mock cycle (`contract:test`,
+`mise install` covers the toolchain; the mock checks (`contract:test`,
 `mocks:test`) additionally needs a running Docker daemon. Without Docker,
 `task check` runs every other gate.
 
@@ -49,15 +50,15 @@ tag, which is the release hook the
   be a domain in this file.
 - A `specs/teams.yaml` declaring the team that owns the starter service
   and how to reach it. A service's `owner` has to be a team in this file.
-- A generated docs site (Astro/Starlight) rendering your services, contracts
+- A catalog (Astro/Starlight) rendering your services, contracts
   and system graph, deployable to GitHub Pages out of the box. It carries
   an **Ask these specs** page: questions about your own services answered
   when the site is built, the tools to try in the page with no client, a
   payload checker, and how to connect an MCP client, so colleagues who
   will never open the repo can still [interrogate it](/ask-the-specs/).
-- The Microcks mock stack, loaded from your contracts, so consumers can build
+- The Microcks stack, loaded from your contracts, so consumers can build
   against mocks before any implementation exists.
-- Renovate wiring, so toolkit updates arrive as pin-bump PRs and green minors
+- Renovate wiring, so sysspec updates arrive as pin-bump PRs and green minors
   auto-merge.
 - An `AGENTS.md` (and a `CLAUDE.md` that imports it), so a coding agent
   opening the repository knows the specs are gated, that requirements are

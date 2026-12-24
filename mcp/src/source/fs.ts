@@ -62,7 +62,7 @@ export class FsSpecSource implements SpecSource {
   private async specsDir(): Promise<string> {
     if (!this.rawSpecsDir) {
       throw new Error(
-        "SPECS_DIR is not set. Set it to the spec tree to serve: a " +
+        "SPECS_DIR is not set. Set it to the suite to serve: a " +
           "repository's .mcp.json does, as `specs` in a spec repo.",
       );
     }

@@ -24,7 +24,7 @@ Four things hold adoption back, and the plan removes them:
 - **Processes written as prose.** `implement-service` tells an agent to
   hand-write a Taskfile; every implementation is built from nothing.
 - **House opinions in the tool.** CloudEvents, `lower_snake_case`, `_pence`
-  and `com.<org>` naming are rules of this suite, enforced as if they were
+  and reverse-DNS `<org>` naming are rules of this suite, enforced as if they were
   rules of every suite.
 - **Two dialects.** sysspec and the templates describe the same things
   differently, so a template cannot build from a sysspec release.

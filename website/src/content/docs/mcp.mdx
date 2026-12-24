@@ -1,12 +1,12 @@
 ---
 title: MCP server (sysspec-mcp)
-description: Twenty-two read-only tools over any spec tree, stdio locally and streamable HTTP behind a URL.
+description: Twenty-two read-only tools over any suite, stdio locally and streamable HTTP behind a URL.
 ---
 
 import { DEMO_MCP_URL } from '../../lib/links';
 
 The [`sysspec-mcp` package](https://www.npmjs.com/package/sysspec-mcp) gives
-read-only MCP access to a spec tree, both to agents building against it and
+read-only MCP access to a suite, both to agents building against it and
 to anyone who would rather ask the system a question than go looking for
 the file. One TypeScript implementation sits behind every route in,
 whether that is stdio for a local client or stateless streamable HTTP for a
@@ -18,7 +18,7 @@ The server is a generic engine. The specs are per-repo data, pointed at
 with `SPECS_DIR`.
 
 :::tip[Useful before you build anything]
-Connected to a client, these tools let anyone question a spec suite in
+Connected to a client, these tools let anyone question a suite in
 plain language. Who consumes this event? What does a customer have to
 supply? What would this change break?
 [Ask the specs](/ask-the-specs/) covers that use, which is most people's

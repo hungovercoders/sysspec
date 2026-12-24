@@ -30,13 +30,13 @@ failed to connect to the docker API at unix:///var/run/docker.sock
 docker compose pull failed (exit 1) after 3 attempts
 ```
 
-Only the mock cycle needs Docker: `mocks:up`, `mocks:load`,
+Only the mock checks need Docker: `mocks:up`, `mocks:load`,
 `contract:test`, `mocks:test`, and so `task ci`. Start Docker, or run
 `task check`, which covers every other gate without it.
 
 ## Ports 8585 or 8081 are already in use
 
-The mock stack publishes Microcks on host port 8585 and its async minion
+The Microcks stack publishes Microcks on host port 8585 and its async minion
 on 8081. If either is taken, `mocks:up` fails to bind. Stop whatever
 holds the port (`task mocks:down` if it is an earlier stack of your own),
 or change the host side of the mapping. A scaffolded suite has no
@@ -57,10 +57,10 @@ Three things download once and are cached after:
 
 ## `host.docker.internal` does not resolve on Linux
 
-`contract:test` against a real implementation has the mock stack's
+`contract:test` against a real implementation has the Microcks stack's
 containers call your service. On Docker Desktop they reach the host as
 `host.docker.internal`; on native Linux Docker, GitHub runners included,
-that name exists only when the compose file maps it. The mock stack the
+that name exists only when the compose file maps it. The Microcks stack the
 CLI ships maps it, from sysspec 0.29.0. A suite that keeps its own
 `mocks/docker-compose.yml` (one scaffolded before that, or one copied to
 change a port) needs it added to both services
@@ -73,7 +73,7 @@ change a port) needs it added to both services
 or pass the host's address on the Docker bridge in `REST_ENDPOINT` and
 `ASYNC_ENDPOINT`.
 
-## The docs site on Windows (in the sysspec repository itself)
+## The catalog on Windows (in the sysspec repository itself)
 
 In a checkout of sysspec, `docs-site` is a symlink into the CLI's
 templates. Git on Windows creates it as a text file unless symlinks are
@@ -104,7 +104,7 @@ where in it; fix that line.
 Read the specs through the tools when they are there. When they are not
 (no client, the server not installed), an implementation still has the
 pinned copy that `sysspec fetch` wrote to `.contracts/`: that is the
-record for its pin, read-only. In a spec repository, the catalog's
+record for its pin, read-only. In a spec repo, the catalog's
 **Ask these specs** page runs the same tools in a browser.
 
 ## An agent answers about orders and payments

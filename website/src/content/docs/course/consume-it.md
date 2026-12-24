@@ -176,7 +176,7 @@ mocks: served from the pin at http://127.0.0.1:46857 (no Docker; --microcks for 
   note: .contracts/specs/greeter/contracts/asyncapi.v2.yaml: no event examples for Greeter 2.0.0
 check: one greeting, delivered twice, one badge
 
-verify: negative control - the suite against a service that answers 200 {}
+verify: null service - the suite against a service that answers 200 {}
 null service answering 200 {} on http://127.0.0.1:9099 - every scenario must fail
 check: nothing to listen to
 null run: suite exited 1 (non-zero expected here)
@@ -184,7 +184,7 @@ null run: no cucumber JSON at .null-results.json, but the suite failed against t
 
 verify: greeter/v1.3.0
   pass    the suite against the pinned mocks
-  pass    negative control - the suite against a service that answers 200 {}
+  pass    null service - the suite against a service that answers 200 {}
 verify ok: this repository satisfies greeter/v1.3.0
 ```
 
@@ -192,7 +192,7 @@ Two checks, and both have to hold:
 
 - **The suite against the pinned mocks.** `verify` served them itself, on
   a port of its choosing, for as long as the test ran.
-- **Negative control.** The same test against a service that answers
+- **Null service.** The same test against a service that answers
   `200 {}` to everything and publishes nothing. It failed there, which is
   the proof that it checks something.
 
@@ -204,7 +204,7 @@ command again.
 check: 2 badges for one greeting delivered twice
 ...
   FAIL    the suite against the pinned mocks
-  pass    negative control - the suite against a service that answers 200 {}
+  pass    null service - the suite against a service that answers 200 {}
 verify: 1 of 2 checks failed
 ```
 

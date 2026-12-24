@@ -10,7 +10,7 @@ system intent as versioned, gated artifacts. Built on
   and the diff gates before each commit (`task check:fast`), then every
   lint, the gates and the catalog before each push (`task check`).
   `task setup` installs the pinned toolchain (mise) and the hooks; the mock
-  cycle (`contract:test`, `mocks:test`) additionally needs a running
+  checks (`contract:test`, `mocks:test`) additionally need a running
   Docker daemon.
 - Gated artifacts are never edited to make an implementation pass. Run
   `task bump` after every change: it writes the artifact and service
@@ -26,7 +26,7 @@ system intent as versioned, gated artifacts. Built on
   licenses of everything it bundles), so publishing it is compliant as-is.
 - `task mocks:load` stands up Microcks mocks of every service so UIs and
   consumers can build before implementations exist.
-- The machinery arrives by reference and stays current via Renovate: the
+- sysspec arrives by reference and stays current via Renovate: the
   `sysspec@` pin in `Taskfile.yml`, the `sysspec-mcp@` pin in
   `.mcp.json` (both npm), and the reusable workflows under `.github/workflows/`.
 - Anyone can ask these specs questions over MCP. The catalog's **Ask

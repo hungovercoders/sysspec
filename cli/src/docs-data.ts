@@ -1,4 +1,4 @@
-/** Emit the normalized specs data the docs site renders from.
+/** Emit the normalized specs data the catalog renders from.
  *
  * Reads every <specs>/*\/service.yaml and writes one specs.json - the
  * manifests, the produces/consumes graph, the whole message surface
@@ -12,7 +12,7 @@
  * only input; a new service appears on the site with no config edits.
  *
  * specs.json is written with a stable format (two-space indent,
- * non-ASCII escaped) pinned by a golden test, so the generated site
+ * non-ASCII escaped) pinned by a golden test, so the catalog
  * data never churns.
  */
 
@@ -770,7 +770,7 @@ export function collectMermaid(data: Dict): [string, string][] {
   return charts;
 }
 
-/** The spec tree in the shape sysspec-mcp's bundled source reads: each
+/** The suite in the shape sysspec-mcp's bundled source reads: each
  * service's manifest and declared artifacts as raw text, system.yaml,
  * teams.yaml and domains.yaml. */
 export function specsBundle(manifests: Dict[], specsDir: string): Dict {

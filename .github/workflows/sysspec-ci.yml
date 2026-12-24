@@ -18,7 +18,7 @@ on:
         type: string
         default: ci
       timeout-minutes:
-        description: Job timeout; a hung mock stack must not burn the runner for six hours
+        description: Job timeout; a hung Microcks stack must not burn the runner for six hours
         type: number
         default: 45
       allow-missing-base:

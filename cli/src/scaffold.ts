@@ -1,4 +1,4 @@
-/** Scaffold a new specs repository.
+/** Scaffold a new spec repo.
  *
  * The generated repo owns only its specs: everything substantive sits
  * behind versioned references - the sysspec npm pin (Renovate bumps
@@ -145,7 +145,7 @@ export function runInit(
       "  git init\n" +
       "  mise install && task setup  # pinned toolchain + the pre-commit hook\n" +
       "  git add -A && git commit -m 'chore: scaffold specs'   # through the hook\n" +
-      "  task ci                     # gates + mock cycle, green from the start\n" +
+      "  task ci                     # gates + mock checks, green from the start\n" +
       "  Replace the greeter starter service with your first real one.\n" +
       "  Fill in specs/system.yaml - it annotates every catalog page.\n" +
       "  Enable Renovate and GitHub Pages on the repository.",

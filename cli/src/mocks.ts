@@ -60,7 +60,7 @@ async function http(
     // the endpoint and the likely fix instead.
     const cause = (err as { cause?: { code?: string } }).cause?.code ?? (err as Error).name;
     throw new Usage(
-      `cannot reach ${new URL(url).origin} (${cause}) - is the mock stack running? ` +
+      `cannot reach ${new URL(url).origin} (${cause}) - is the Microcks stack running? ` +
         "Start it with 'task mocks:up' (or 'sysspec mocks up'), or pass the right URL flag.",
     );
   }
