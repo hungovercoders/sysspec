@@ -25,3 +25,5 @@ jobs:
     uses: ./.github/workflows/sysspec-release-tags.yml
     with:
       ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # This repository's own CLI, as the commit has it.
+      sysspec: node cli/dist/cli.mjs

@@ -74,6 +74,11 @@ own Taskfile.
 | `task check` | Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks) |
 | `task base` | Fetch the base the diff gates compare against - once, however many gates run |
 | `task add` | One more service, client, team, domain or concepts file - task add -- service orders --http --events (task add -- --help lists the flags) |
+| `task list` | What the suite has, as a table - task list, or task list -- channels (also clients, domains, teams, operations, concepts) |
+| `task impact` | Who and what a change to one thing would reach - task impact -- --service orders --message order_placed_v2 (task change asks it of the change in front of you) |
+| `task trace` | Who produces a channel, who listens and who to talk to - task trace -- orders.placed.v2 |
+| `task tool` | Any tool of the MCP server, at a terminal - task tool lists them, task tool -- get_service --service orders runs one |
+| `task release:plan` | What merging this commit would release - a &lt;service>/v&lt;version> tag for each service whose version no tag names yet (the release-tags workflow makes them; task release:plan -- --remote origin asks the remote) |
 | `task bump` | Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file |
 | `task change` | What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json) |
 | `task check:gates` | The diff gates together - version, compat and intent (scope with SERVICE=&lt;name,...>) |
@@ -167,7 +172,7 @@ uses: hungovercoders/sysspec/.github/workflows/sysspec-ci.yml@v0
 | --- | --- |
 | `sysspec-ci.yml` | checkout, pinned toolchain via mise, npm cache, `task ci` (or any `task-command`), with a `timeout-minutes` input |
 | `sysspec-pages.yml` | build the catalog and deploy it to GitHub Pages |
-| `sysspec-release-tags.yml` | tag each changed service `<service>/v<version>` at the commit given as `ref` |
+| `sysspec-release-tags.yml` | tag each changed service `<service>/v<version>` at the commit given as `ref`. One job asks `sysspec release --dry-run`, at the version your Taskfile pins, what is owed, and holds no write token; a second makes the tags, and runs nothing of the suite's |
 | `sysspec-change.yml` | on a pull request, `task change` into the job summary and one comment on the pull request, kept up to date; it reports and never fails a change |
 | `sysspec-mcp-image.yml` | build and push a Docker image of the MCP server with your specs: the published `sysspec-mcp` at your `.mcp.json` pin by default, or your own `dockerfile` |
 

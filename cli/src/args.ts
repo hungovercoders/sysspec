@@ -23,6 +23,8 @@ export const PRESENCE_FLAGS = new Set([
   "data",
   "published",
   "external",
+  "dry-run",
+  "push",
 ]);
 
 export class Args {

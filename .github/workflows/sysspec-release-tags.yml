@@ -5,6 +5,11 @@
 # Renovate digest pinning has nothing to peel. Consumers pull these tags
 # via Renovate against their contracts.lock.
 #
+# What is owed is decided by `sysspec release --dry-run`, at the version
+# the suite pins, in a job that holds no write token; the tags are made
+# by a second job that runs nothing of the suite's. A suite pinned to a
+# sysspec from before that command is read the way it always was.
+#
 # Call it only for a commit CI passed - a tag is a promise consumers pin
 # to. The scaffolded caller runs on the CI workflow's completion and hands
 # over the commit that went green:
@@ -31,12 +36,70 @@ on:
         description: The commit to tag (the one CI passed); defaults to the triggering commit
         type: string
         default: ""
+      sysspec:
+        description: The command that runs the sysspec CLI; by default npx with the version the suite's Taskfile.yml pins (its SYSSPEC variable)
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tags: ${{ steps.plan.outputs.tags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: The tags this commit owes
+        id: plan
+        env:
+          SPECS_PATH: ${{ inputs.specs-path }}
+          SYSSPEC: ${{ inputs.sysspec }}
+        run: |
+          cmd="$SYSSPEC"
+          if [ -z "$cmd" ] && [ -f Taskfile.yml ]; then
+            pin=$(awk '$1 == "SYSSPEC:" { print $2; exit }' Taskfile.yml)
+            [ -z "$pin" ] || cmd="npx -y $pin"
+          fi
+          plan=$(mktemp)
+          if [ -n "$cmd" ] && $cmd release --help 2>/dev/null | grep -q '^usage: sysspec release'; then
+            # Exit 1 is a service that could not be released: the others still are.
+            $cmd release --dry-run --specs-dir "$SPECS_PATH" --format json > "$plan" || [ $? -eq 1 ]
+            jq -r '.tags[] | select(.state == "exists") | "exists, skipping: \(.tag)"' "$plan"
+            jq -r '.drafts[] | "draft, not tagged: \(.)"' "$plan"
+            jq -r '.problems[] | "::warning::\(.service) is not tagged: \(.message)"' "$plan"
+            owed=$(jq -r '.tags[] | select(.state == "owed") | .tag' "$plan")
+          else
+            # A suite pinned to a sysspec from before `sysspec release`.
+            owed=""
+            for manifest in "$SPECS_PATH"/*/service.yaml; do
+              service=$(basename "$(dirname "$manifest")")
+              status=$(awk '/^status:/{print $2; exit}' "$manifest")
+              # A draft is not yet anyone's dependency: it is not released.
+              [ "$status" != "draft" ] || { echo "draft, not tagged: $service"; continue; }
+              version=$(awk '/^version:/{print $2; exit}' "$manifest" | tr -d "\"'")
+              [ -n "$version" ] || { echo "::warning::$service has no top-level version - not tagged"; continue; }
+              tag="$service/v$version"
+              if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+                echo "exists, skipping: $tag"
+              else
+                owed=$(printf '%s\n%s' "$owed" "$tag")
+              fi
+            done
+          fi
+          [ -z "$owed" ] || printf '%s\n' "$owed" | sed '/^$/d; s/^/owed: /'
+          echo "tags=$(printf '%s\n' "$owed" | jq -Rsc 'split("\n") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
   tag:
+    needs: plan
+    if: needs.plan.outputs.tags != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,16 +112,14 @@ jobs:
           fetch-tags: true
       - name: Tag each service at its manifest version
         env:
-          SPECS_PATH: ${{ inputs.specs-path }}
+          TAGS: ${{ needs.plan.outputs.tags }}
         run: |
-          for manifest in "$SPECS_PATH"/*/service.yaml; do
-            service=$(basename "$(dirname "$manifest")")
-            status=$(awk '/^status:/{print $2; exit}' "$manifest")
-            # A draft is not yet anyone's dependency: it is not released.
-            [ "$status" != "draft" ] || { echo "draft, not tagged: $service"; continue; }
-            version=$(awk '/^version:/{print $2; exit}' "$manifest")
-            [ -n "$version" ] || { echo "::warning::$service has no top-level version - not tagged"; continue; }
-            tag="$service/v$version"
+          printf '%s' "$TAGS" | jq -r '.[]' | while read -r tag; do
+            # Nothing but a release tag's name is taken from the plan.
+            if ! printf '%s' "$tag" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*/v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$'; then
+              echo "::error::not a release tag, not created: $tag"
+              exit 1
+            fi
             if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
               echo "exists, skipping: $tag"
             else

@@ -24,6 +24,11 @@ commands:
   doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>] [--service <name>]
   add service|client|team|domain|concepts <name>   one more of them, in a suite that exists
+  list [services|clients|domains|teams|channels|operations|concepts]   what the suite has
+  impact --service <name> --message|--operation-id|--column <it>   who and what a change would reach
+  trace <channel address>                who produces a channel, who listens, who to talk to
+  tool [<name>]                          any of the MCP server's tools, at a terminal
+  release [--dry-run] [--push]           the release tags a commit owes
   mocks up|down|load|test|watch|serve|bundle
   contract test
   null run --results <file> -- <suite command>
@@ -396,11 +401,84 @@ ships it and brings it up on `mocks up`.
 | `--org <reverse-dns>` | required | The event-type namespace (`com.acme.greeter.greeted.v1`), recorded in `specs/system.yaml`. |
 | `--system <title>` | the org's last label, title-cased | The system's name, used for the generated catalog's title, header and footer. |
 | `--domain <name>` | `Examples` | The first domain in `domains.yaml`, by its title: the one the starter service is in. |
+| `--service <name>` | `greeter` | The starter service's name. With it the scaffold has that service and `team-<name>`, and no `greeter`. |
+| `--thing <name>` | the service's name | With `--service`: what the service is about, in lower_snake_case (`order`). The starter's operations, schemas and event are named for it. |
 | `--sysspec-repo <owner/repo>` | `hungovercoders/sysspec` | Points the scaffold's reusable-workflow references at a fork. |
 
 `--system` and `--domain` are what make one catalog recognisably its own
 rather than a generic "System specs"; both land in `specs/system.yaml` and
 can be edited there afterwards. See [Getting started](/getting-started/).
+
+### `add`
+
+`sysspec add service|client|team|domain|concepts <name>` writes one more
+of them into a suite that exists, as the manifest lint asks for it, and
+prints the files it wrote. [Getting started](/getting-started/#add-to-it)
+has an example of each.
+
+- **A service** is its manifest, as a draft (`--published` for one that
+  is not). `--http`, `--events` and `--data` each add a starter contract
+  of that kind, a feature file with a tagged scenario for every
+  operation, and the mock examples; `--thing <name>` names what the
+  service is about. The starters pass every lint, the diff gates and the
+  mock checks as written, and are there to be replaced.
+- **A team** needs `--contact <kind>:<address>`, **a domain**
+  `--summary`, **a client** `--type`, `--summary` and what it uses
+  (`--calls`, `--consumes`, `--reads`), **a concepts file** its first
+  concept (`--concept`, `--definition`, and `--owner <service>` or
+  `--external`). None of them has a default: they are the owner's to
+  say.
+- `--owner` and `--domain` are taken from the suite when it has one team
+  or one domain, and are required when it has more.
+
+### Reading the suite (`list`, `impact`, `trace`, `tool`)
+
+The [MCP server's tools](/mcp/) answer questions about a suite for an
+agent. These commands give the same answers at a terminal, in the spec
+repo, from the same code: there is one implementation of the tools, and
+the server, the catalog's Ask page and the CLI all run it.
+
+| Command | What it says |
+| --- | --- |
+| `sysspec list [services\|clients\|domains\|teams\|channels\|operations\|concepts]` | What the suite has, as a table: services with their domain, owner, version and status unless another kind is named. `--domain`, `--team`, `--status`, `--service` and `--kind` narrow it, where the kind has them. |
+| `sysspec impact --service <name> --message <name>` | Who and what a change to a message would reach, and the team behind each consumer. Also `--operation-id`, `--column <table>.<column>` and `--concept <domain>/<name>`. |
+| `sysspec trace <channel address>` | Who produces a channel, who listens, what the event is called where it is declared, and who to talk to. |
+| `sysspec tool <name> [--<argument> <value> ...]` | Any tool, by its own name and arguments, with the JSON an agent is handed. `sysspec tool` lists them; `sysspec tool <name> --help` shows one's arguments. |
+
+`--format json` on `list`, `impact` and `trace` is the answer as one
+document. A name the suite does not have is exit 2, with the nearest
+names it does have. `sysspec change` asks `impact` of the change in the
+working tree; these ask it of something you name.
+
+```bash title="in the spec repo"
+sysspec list channels
+sysspec trace orders.placed.v2
+sysspec impact --service orders --message order_placed_v2
+sysspec tool validate_payload --service orders --message order_placed_v2 --payload @event.json
+```
+
+### `release`
+
+A service's release is the git tag `<service>/v<version>`, which is what
+`sysspec pin` resolves. `sysspec release` creates the tags a commit owes:
+one for every service whose manifest, at that commit, has a version no
+tag names yet. A draft is not released. The manifests are read at the
+commit and not from the working tree, because a tag names a commit.
+
+| Flag | Default | Effect |
+| --- | --- | --- |
+| `--dry-run` | off | Create nothing: say what would be released. |
+| `--push` | off | Push each tag created to the remote. |
+| `--remote <name>` | this clone's tags; `origin` with `--push` | The remote whose tags count as released. |
+| `--ref <commit>` | `HEAD` | The commit to release. |
+| `--format json` | text | One document: each service's tag and whether it is `owed`, `created` or already `exists`, the drafts, and what could not be released. |
+
+A service whose manifest has no semantic version is reported, the others
+are released, and the exit is 1. A tag is never moved: one in the clone
+that names another commit is refused. You rarely run it to release: the
+scaffolded [release tagging](/gates-and-ci/#reusable-workflows) does, after
+CI passes on main. `task release:plan` is its dry run, for what a merge
+would release.
 
 ### `bump`
 
@@ -806,6 +884,95 @@ flags:
   --definition <text>      concepts: what it is (required)
   --specs-dir <dir>        specs root (default specs)
   --mocks-dir <dir>        mock examples (default mocks)
+```
+
+### sysspec list
+
+```text
+usage: sysspec list [services|clients|domains|teams|channels|operations|concepts] [flags]
+
+  What the suite in this directory has, as a table: services with their
+  domain, owner, version and status unless another kind is named. It is
+  the answer of the MCP server's list tool of that name, from the same
+  code, so the filters are that tool's.
+
+  --domain <name>          services, channels, operations, concepts: of one domain
+  --team <name>            services: of one team
+  --status <status>        services: draft, published or deprecated
+  --service <name>         channels, operations: of one service
+  --kind <kind>            operations: http or event
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --format <text|json>     json is one document on stdout
+```
+
+### sysspec impact
+
+```text
+usage: sysspec impact --service <name> (--message <name> | --operation-id <id> | --column <table>.<column>)
+       sysspec impact --concept <domain>/<name> [--rule <id>]
+
+  Who and what a change would reach: the consumers of a message and the
+  team behind each, the callers of an operation and the scenarios tagged
+  with it, what points at a column, what carries a concept. It is the
+  answer of the MCP server's impact tool, from the same code.
+  'sysspec change' asks the same of the change in the working tree.
+
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --max-bytes <n>          the most to print
+  --format <text|json>     text is the answer as YAML; json as the tool gives it
+```
+
+### sysspec trace
+
+```text
+usage: sysspec trace <channel address> [flags]
+
+  Who produces a channel, who consumes it, what the event is called where
+  it is declared, and the team to talk to for each. The answer of the MCP
+  server's trace_channel tool, from the same code.
+
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --format <text|json>     json as the tool gives it
+```
+
+### sysspec tool
+
+```text
+usage: sysspec tool                       the tools there are
+       sysspec tool <name> --help           one tool's arguments
+       sysspec tool <name> [--<argument> <value> ...] [--specs-dir <dir>]
+
+  Any tool of the MCP server, over the suite in this directory, with the
+  answer as the JSON an agent is handed. An argument is a flag of its own
+  name, with - for _ (operation_id is --operation-id); one that is JSON
+  is written out, or @<file> to read it from a file:
+
+    sysspec tool get_service --service orders
+    sysspec tool validate_payload --service orders --message order_placed_v2 --payload @event.json
+```
+
+### sysspec release
+
+```text
+usage: sysspec release [flags]
+
+  The release tags a commit owes. A service's release is the git tag
+  <service>/v<version>, which is what 'sysspec pin' resolves. For every
+  service whose manifest, at the commit, has a version that no tag names
+  yet, the tag is created on that commit. A draft is not released. The
+  manifests are read at the commit, not from the working tree.
+
+  --dry-run                create nothing: say what would be released
+  --push                   push each tag created to the remote
+  --remote <name>          the remote whose tags count as released
+                           (default: this clone's own tags; origin with
+                           --push)
+  --ref <commit>           the commit to release (default HEAD)
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --format <text|json>     json is one document on stdout
+
+  Exit 1 when a service could not be released - its manifest has no
+  semantic version - after the others were.
 ```
 
 ### sysspec mocks

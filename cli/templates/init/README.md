@@ -21,6 +21,10 @@ system intent as versioned, gated artifacts. Built on
   contracts by flag (`--http`, `--events`, `--data`); `task add -- team`,
   `domain`, `client` and `concepts` add those. `task add -- --help` lists
   the flags.
+- `task list` says what the suite has (`task list -- channels`, `teams`,
+  `operations`), `task trace -- <channel>` who is on a channel and
+  `task impact` who a change to one thing would reach: the answers the
+  MCP server gives an agent, at a terminal.
 - `task change` says what the change in front of you does before it
   merges: what it changes, whether the gates allow it, and which
   services, clients and teams it reaches. A pull request gets the same
