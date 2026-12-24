@@ -1,0 +1,98 @@
+openapi: 3.1.0
+info:
+  title: Payments API
+  version: 1.0.0
+  description: The starter contract - records a name and looks the record up. Replace it with what payments does.
+  contact:
+    name: team-payments
+
+tags:
+  - name: payments
+    description: The starter operations.
+
+paths:
+  /v1/payments:
+    post:
+      operationId: create_payment_v1
+      summary: Record a name
+      description: >
+        Records a name as a new payment.
+      tags: [payments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentRequest'
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          description: The name is missing or empty.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/payments/{payment_id}:
+    get:
+      operationId: get_payment_v1
+      summary: Fetch one by its id
+      description: Returns the payment by its id.
+      tags: [payments]
+      parameters:
+        - name: payment_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          description: The payment_id is not a UUID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such payment.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+components:
+  schemas:
+    CreatePaymentRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+    Payment:
+      type: object
+      required: [payment_id, name, created_at]
+      additionalProperties: false
+      properties:
+        payment_id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [error_code, message]
+      additionalProperties: false
+      properties:
+        error_code:
+          type: string
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_name, invalid_payment_id, payment_not_found).
+        message:
+          type: string
+          description: Human-readable explanation of the failure.

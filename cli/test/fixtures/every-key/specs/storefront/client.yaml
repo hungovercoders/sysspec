@@ -1,0 +1,27 @@
+apiVersion: sysspec/v1
+kind: Client
+name: storefront
+title: Storefront
+type: ui
+external: false
+domain: commerce
+owner: team-orders
+summary: The shop customers buy from.
+
+calls:
+  - service: orders
+    operation: create_order_v1
+  - service: orders
+    operation: get_order_v1
+
+consumes:
+  - orders.created.v1
+
+reads:
+  - service: orders
+    path: contracts/datacontract.v1.yaml
+
+journeys:
+  - path: features/checkout.feature
+    version: 1.0.0
+    summary: A customer places an order and sees it.

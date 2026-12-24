@@ -164,7 +164,14 @@ major, CloudEvents, minor-unit money). Declare each file in
   in the contract is a rule every implementation enforces without being
   told twice.
 - **Examples everywhere**: the mocks and `sysspec outline http` answer
-  with them.
+  with them. The ones a consumer builds against are files of their own,
+  outside `specs/`: `mocks/<service>.rest.examples.yaml` and
+  `mocks/<service>.events.examples.yaml`, each naming its contract's
+  title and version. Every event a contract sends needs one, and every
+  HTTP response a consumer will rely on should have one. They are not
+  artifacts and take no version bump, but `task mocks:parity` holds each
+  to its contract. An example is a claim about what the service returns:
+  take it from the user, and never write one to turn a check green.
 - **An event carries enough for a subscriber to act** without calling
   back, and nothing private. Every property is a promise: start small,
   since adding one later is not breaking.

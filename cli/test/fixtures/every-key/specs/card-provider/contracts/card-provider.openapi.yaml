@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info:
+  title: Card provider
+  version: 2024.1.0
+paths:
+  /charges:
+    post:
+      operationId: create_charge
+      responses:
+        "201":
+          description: The charge was made.

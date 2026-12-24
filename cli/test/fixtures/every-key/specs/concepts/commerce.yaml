@@ -1,0 +1,30 @@
+apiVersion: sysspec/v1
+kind: Concepts
+concepts:
+  - name: order
+    title: Order
+    owner: orders
+    definition: A customer's request to buy, once it has been placed.
+    identified_by: order_id
+    represented_by:
+      - { service: orders, path: contracts/openapi.v1.yaml, pointer: /components/schemas/Order }
+      - { service: orders, path: contracts/datacontract.v1.yaml, table: orders }
+    relationships:
+      - { to: customer, as: placed by }
+    rules:
+      - id: has-a-name
+        statement: An order is recorded under a name that is not empty.
+    terms:
+      - name: placed
+        definition: The order has been recorded and its event published.
+        represented_by: { service: orders, path: contracts/datacontract.v1.yaml, table: orders.created_at }
+      - name: name
+        definition: What the order is recorded under.
+        represented_by:
+          - { service: orders, path: contracts/openapi.v1.yaml, pointer: /components/schemas/Order/properties/name }
+          - { service: orders, path: contracts/datacontract.v1.yaml, table: orders.name }
+
+  - name: customer
+    title: Customer
+    external: true
+    definition: Whoever placed the order. Nothing in this suite is the source of truth for one.

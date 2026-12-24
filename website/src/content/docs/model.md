@@ -1,29 +1,166 @@
 ---
-title: Services and artifacts
-description: The unit is the service; artifacts are gated or ungated; every change is versioned.
+title: The model
+description: Two classes of artifact, gated and ungated; the service as the unit, with its manifest; and the manifests that say who owns what.
 ---
 
-A **service** is the unit. It owns artifacts and declares the channels it
-produces and consumes, so the suite is a graph rather than a folder.
-(Each word used here has one meaning: the [glossary](/glossary/) has them
-all, a line each.)
+A suite is a set of **services**. Each owns artifacts and declares the
+channels it produces and consumes, so the suite is a graph rather than a
+folder. (Each word used here has one meaning: the [glossary](/glossary/)
+has them all, a line each. Every key of every manifest is in the
+[manifest reference](/manifests/).)
+
+## Two classes of artifact
+
+| Class | Kinds | Authority | Editable |
+| --- | --- | --- | --- |
+| **Gated** | `asyncapi`, `openapi`, `data-contract`, `feature`, `slo` | Spec of record | Only via versioned change, CI enforced |
+| **Ungated** | `doc` | Context and rationale | Freely |
+
+Gherkin sits in the gated class on purpose. Feature files are behavioural
+specs, and they are the ones most at risk of being softened to make a test
+pass, so they get the same protection as a schema. If an implementation
+disagrees with a gated artifact, the implementation is wrong; adjusting the
+artifact is always a finding, not a fix.
+
+## A service
 
 ```text
 specs/
-├── system.yaml          the system these services add up to
-├── teams.yaml           the teams that own them, and how each is reached
-├── <external>/
-│   └── external.yaml     a system outside the suite that services depend on
-└── <service>/
-    ├── service.yaml      manifest: version, status, artifacts, produces, consumes
-    ├── contracts/        a file per live major: openapi.v<N>.yaml,
-    │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
-    ├── features/         acceptance criteria, tagged @operation:<id>
-    └── slos/             service level objectives, one OpenSLO file each
+├── system.yaml           the system these services add up to
+├── teams.yaml            the teams that own them, and how each is reached
+├── domains.yaml          the business domains, and the team that owns each
+├── concepts/
+│   └── <domain>.yaml     what a domain's words mean (optional)
+├── <service>/
+│   ├── service.yaml      manifest: version, status, artifacts, produces, consumes
+│   ├── contracts/        a file per live major: openapi.v<N>.yaml,
+│   │                     asyncapi.v<N>.yaml, datacontract.v<N>.yaml
+│   ├── features/         acceptance criteria, tagged @operation:<id>
+│   └── slos/             service level objectives, one OpenSLO file each
+├── <client>/
+│   └── client.yaml       a UI, partner, report or job that uses the services
+└── <external>/
+    └── external.yaml     a system outside the suite that services depend on
+mocks/
+├── <service>.rest.examples.yaml     an example of each HTTP response
+└── <service>.events.examples.yaml   an example of each event
 ```
 
-`service.yaml` is the single source of truth for an artifact's version, so
-there is no second place to forget to update.
+`service.yaml` is the service's manifest, and the single source of truth
+for an artifact's version, so there is no second place to forget to
+update:
+
+<!-- generated:model-service-example:start - task site:reference -->
+
+```yaml title="specs/orders/service.yaml"
+apiVersion: sysspec/v1
+kind: Service
+name: orders
+title: Orders
+version: 1.0.0
+status: published
+domain: commerce
+owner: team-orders
+implementationRepo: acme/orders-service
+summary: >
+  Records an order when a customer places it, and tells the rest of the
+  system that it was placed.
+
+artifacts:
+  - kind: asyncapi
+    path: contracts/asyncapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: The event published when an order is created.
+
+  - kind: openapi
+    path: contracts/openapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: Creating an order and looking one up, over HTTP.
+
+  - kind: feature
+    path: features/orders.feature
+    version: 1.0.0
+    gated: true
+    summary: What creating and fetching an order does.
+
+  - kind: data-contract
+    path: contracts/datacontract.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: Every order, a row each.
+
+  - kind: doc
+    path: docs/decisions.md
+    gated: false
+    summary: Why the service is shaped as it is.
+
+produces:
+  - orders.created.v1
+
+consumes:
+  - card-provider.charge_settled.v1
+
+calls:
+  - service: payments
+    operation: create_payment_v1
+  - external: card-provider
+    operation: create_charge
+```
+
+<!-- generated:model-service-example:end - task site:reference -->
+
+- **`artifacts`** lists every file that is part of the service's specs.
+  Each has a `kind`, its `path` from the service's directory, a `version`
+  and a one-line `summary`. For a contract the version is the one the
+  contract itself states (`info.version`), and the lint holds the two
+  equal. `gated` says whether a change to the file takes a version bump;
+  left out, the kind decides (the table above).
+- **`produces` and `consumes`** are channel addresses. Each produced
+  channel has a `send` operation in the service's AsyncAPI contract; each
+  consumed one is produced by another service or sent by an
+  [external system](#external-systems).
+- **`calls`** lists the operations the service calls over HTTP, of
+  another service or of an external system
+  ([a service that calls another](#a-service-that-calls-another)).
+- **`implementationRepo`** is where the service is built, as
+  `<owner>/<repo>`. The catalog links to it and `get_service` returns
+  it, so a reader or an agent can go from the spec to the code. Left
+  out, the suite does not say where the service is built.
+- **`status` and `deprecation`** are the service's [lifecycle](#lifecycle).
+- **`domain` and `owner`** name a [domain](#domains) and a [team](#teams).
+
+A service level objective is an artifact like any other: `kind: slo`, an
+OpenSLO file under `slos/`, gated. [The dialect](/conventions/#service-levels-openslo)
+says what is asked of one.
+
+## Mock examples
+
+A contract says what a response looks like. An example is one such
+response, written down: what a consumer builds against before the
+service exists, and what the built-in mocks and Microcks serve.
+
+- **Where.** `mocks/<service>.rest.examples.yaml` and
+  `mocks/<service>.events.examples.yaml`, outside `specs/`. Each file
+  names the contract it belongs to by that contract's `info.title` and
+  `info.version`, so a service with two majors live has a file for each
+  (`<service>.events.v2.examples.yaml` beside the first;
+  [the format](/mocks-examples/)).
+- **When one is needed.** Every event a contract sends needs an example:
+  an event contract without one fails
+  [`mocks:parity`](/gates/mocks-test/). An HTTP operation does not need
+  one, but a consumer has nothing to build against until it has.
+- **Whether they are gated.** They are not artifacts: the manifest does
+  not list them and they carry no version of their own, so changing an
+  example takes no bump. They are held another way. Every example is
+  checked against its contract (the operation, the status, the body's
+  schema), and the mocks must answer as the examples say. And because a
+  file names its contract's version, a contract's bump moves its
+  examples in the same change.
+- **Who writes them.** The service's owner, with the contract. An
+  example is a claim about what the service returns, so it is never
+  made up to get a check green.
 
 ## Domains
 
@@ -432,6 +569,11 @@ summary: >
   What this system is for, in a sentence or two.
 ```
 
+An optional `mcp` is the http(s) address of a hosted
+[MCP server](/mcp/) that answers for these specs; the catalog's "Ask
+these specs" page then gives readers that address in place of a command
+to run.
+
 An optional `owner` names the team that owns the suite itself - this
 file, `teams.yaml`, `domains.yaml` and the rulesets - and is who
 `task codeowners` gives the rest of `specs/` to.
@@ -487,19 +629,6 @@ kind: Service
 The lint, not the schema, has the last word: it also holds what a
 schema cannot, such as an owner being a declared team.
 
-## Two classes of artifact
-
-| Class | Kinds | Authority | Editable |
-| --- | --- | --- | --- |
-| **Gated** | `asyncapi`, `openapi`, `data-contract`, `feature`, `slo` | Spec of record | Only via versioned change, CI enforced |
-| **Ungated** | `doc` | Context and rationale | Freely |
-
-Gherkin sits in the gated class on purpose. Feature files are behavioural
-specs, and they are the ones most at risk of being softened to make a test
-pass, so they get the same protection as a schema. If an implementation
-disagrees with a gated artifact, the implementation is wrong; adjusting the
-artifact is always a finding, not a fix.
-
 ## Lifecycle
 
 `status:` in `service.yaml` says where a service is in its life. Leave it
@@ -509,7 +638,7 @@ out and the service is `published`.
 | --- | --- |
 | `draft` | Not yet anyone's dependency. It gets no release tags and cannot be pinned, and `check:version`, `check:compat` and `bump` leave it alone, so it can be iterated on freely. Every lint still applies. |
 | `published` | The default. Every gate applies. |
-| `deprecated` | On its way out. Every gate still applies, and `deprecation:` says what consumers should do. The catalog, `list_services`, `impact` and `sysspec pin` / `fetch` all show it. |
+| `deprecated` | On its way out. Every gate still applies, and `deprecation:`, a sentence or two of text, says what consumers should do; the lint requires it. The catalog, `list_services`, `impact` and `sysspec pin` / `fetch` all show it. |
 
 Leaving draft is a deliberate change: remove `status: draft` and that
 merge is the first release. A published service cannot return to draft,

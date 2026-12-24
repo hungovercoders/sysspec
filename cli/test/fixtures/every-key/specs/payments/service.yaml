@@ -1,0 +1,22 @@
+apiVersion: sysspec/v1
+kind: Service
+name: payments
+title: Payments
+version: 1.0.0
+domain: commerce
+owner: team-payments
+summary: >
+  What the service does, in a sentence or two. Replace this.
+
+artifacts:
+  - kind: openapi
+    path: contracts/openapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: The starter operations over HTTP.
+
+  - kind: feature
+    path: features/starter.feature
+    version: 1.0.0
+    gated: true
+    summary: Acceptance criteria for the starter contract.

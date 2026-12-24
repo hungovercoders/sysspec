@@ -1,0 +1,60 @@
+asyncapi: 3.0.0
+info:
+  title: Orders
+  version: 1.0.0
+  description: >
+    The starter contract - one event, as a CloudEvents 1.0 structured
+    envelope. Handlers dedupe on the envelope id. Replace it with what
+    orders publishes.
+  contact:
+    name: team-orders
+    url: https://example.com
+    email: team-orders@example.com
+  tags:
+    - name: orders
+
+defaultContentType: application/cloudevents+json
+
+channels:
+  created:
+    address: orders.created.v1
+    bindings:
+      ws: {}
+    messages:
+      order_created_v1:
+        $ref: '#/components/messages/order_created_v1'
+
+operations:
+  publish_order_created_v1:
+    action: send
+    description: Emitted when a name is recorded.
+    channel:
+      $ref: '#/channels/created'
+    messages:
+      - $ref: '#/channels/created/messages/order_created_v1'
+
+components:
+  messages:
+    order_created_v1:
+      name: order_created_v1
+      title: Order created
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        additionalProperties: false
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /orders }
+          type: { type: string, const: com.acme.orders.created.v1 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [order_id, name, created_at]
+            additionalProperties: false
+            properties:
+              order_id: { type: string, format: uuid }
+              name: { type: string }
+              created_at: { type: string, format: date-time }

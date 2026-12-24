@@ -1,0 +1,16 @@
+apiVersion: sysspec/v1
+kind: External
+name: card-provider
+title: Card provider
+owner: team-payments
+summary: Takes card payments for us and tells us how each one went.
+contact: https://card-provider.example/support
+channels:
+  - address: card-provider.charge_settled.v1
+    summary: A card charge settled or failed, sent as a webhook.
+operations:
+  - id: create_charge
+    summary: Charge a card.
+contracts:
+  - path: contracts/card-provider.openapi.yaml
+    source: https://card-provider.example/openapi.yaml, fetched 2026-01-05

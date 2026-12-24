@@ -1,0 +1,54 @@
+apiVersion: sysspec/v1
+kind: Service
+name: orders
+title: Orders
+version: 1.0.0
+status: published
+domain: commerce
+owner: team-orders
+implementationRepo: acme/orders-service
+summary: >
+  Records an order when a customer places it, and tells the rest of the
+  system that it was placed.
+
+artifacts:
+  - kind: asyncapi
+    path: contracts/asyncapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: The event published when an order is created.
+
+  - kind: openapi
+    path: contracts/openapi.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: Creating an order and looking one up, over HTTP.
+
+  - kind: feature
+    path: features/orders.feature
+    version: 1.0.0
+    gated: true
+    summary: What creating and fetching an order does.
+
+  - kind: data-contract
+    path: contracts/datacontract.v1.yaml
+    version: 1.0.0
+    gated: true
+    summary: Every order, a row each.
+
+  - kind: doc
+    path: docs/decisions.md
+    gated: false
+    summary: Why the service is shaped as it is.
+
+produces:
+  - orders.created.v1
+
+consumes:
+  - card-provider.charge_settled.v1
+
+calls:
+  - service: payments
+    operation: create_payment_v1
+  - external: card-provider
+    operation: create_charge

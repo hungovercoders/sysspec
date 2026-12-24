@@ -1,0 +1,10 @@
+apiVersion: sysspec/v1
+kind: Service
+name: legacy-orders
+title: Legacy Orders
+version: 3.2.0
+status: deprecated
+deprecation: Use orders. This service takes no new callers and is switched off once the last one has moved.
+domain: commerce
+owner: team-orders
+summary: The order service before orders, kept for the callers that have not moved.

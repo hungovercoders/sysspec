@@ -1,0 +1,24 @@
+apiVersion: sysspec/v1
+kind: Teams
+teams:
+  - name: team-orders
+    title: Orders
+    summary: Owns the order from the moment it is placed until it is paid for.
+    contacts:
+      - kind: slack
+        address: "#team-orders"
+        url: https://acme.example/slack/team-orders
+      - kind: email
+        address: orders@acme.example
+    github: acme/orders
+    members: [ada-acme, grace-acme]
+    links:
+      - title: Runbook
+        url: https://acme.example/runbooks/orders
+
+  - name: team-payments
+    title: Payments
+    summary: Owns taking a payment and the relationship with the card provider.
+    contacts:
+      - kind: email
+        address: payments@acme.example
