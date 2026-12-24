@@ -10573,10 +10573,17 @@ function openapiTokens(entries) {
     if (source === "operationId") {
       tokens.add(entry.operationId || entry.path || "");
     } else {
-      const ticks = [...String(entry.text ?? "").matchAll(BACKTICK)].map((m) => m[1]);
-      if (ticks.length) {
-        for (const t of pathNames(ticks[ticks.length - 1])) tokens.add(t);
+      const text5 = String(entry.text ?? "");
+      const ticks = [...text5.matchAll(BACKTICK)].map((m) => m[1]);
+      const named = source === "first" ? ticks[0] : ticks[ticks.length - 1];
+      if (!named) {
+        throw new Exit(
+          `check intent cannot tell what was added from oasdiff's '${entry.id}' ("${text5}") - the oasdiff in use words it differently from the one mise.toml pins`
+        );
       }
+      const names = pathNames(named);
+      if (names.size === 0) names.add(named.split("/").pop());
+      for (const t of names) tokens.add(t);
     }
   }
   tokens.delete("");
@@ -10739,13 +10746,17 @@ var init_intent = __esm({
     ]);
     OASDIFF_GATED = {
       "endpoint-added": "operationId",
-      "new-optional-request-property": "backtick",
-      "new-required-request-property": "backtick",
-      "new-required-request-property-with-default": "backtick",
-      "response-optional-property-added": "backtick",
-      "response-required-property-added": "backtick",
-      "new-optional-request-parameter": "backtick",
-      "new-required-request-parameter": "backtick"
+      "new-optional-request-property": "last",
+      "new-required-request-property": "last",
+      "new-required-request-property-with-default": "last",
+      "new-optional-request-parameter": "last",
+      "new-required-request-parameter": "last",
+      "new-required-request-header-property": "last",
+      "response-optional-property-added": "first",
+      "response-required-property-added": "first",
+      "response-optional-write-only-property-added": "first",
+      "response-required-write-only-property-added": "first",
+      "response-header-added": "first"
     };
     ADDED = {
       openapi: openapiAdded,

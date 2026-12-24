@@ -7,9 +7,14 @@ description: Every schema element added to a contract is named in the service's 
 
 ## What it checks
 
-Every element added to a contract since the base branch (a property, an
-enum value, a parameter, an ODCS column) appears by name in one of the
-service's feature files. There is no flag to skip it.
+Every element added to a contract since the base branch appears by name
+in one of the service's feature files: an operation, a message, a channel,
+a property of a request, a response or a payload (at any depth), a
+parameter, a response header, and an ODCS column or allowed value. There
+is no flag to skip it.
+
+One thing it does not name: a value added to an `enum` in an OpenAPI or
+AsyncAPI schema, which has no name of its own there.
 
 A contract says what shape a thing has. Only a scenario says when it
 appears and what it means. This gate stops shape arriving without
