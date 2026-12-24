@@ -1,6 +1,6 @@
 import { parse } from "yaml";
 import { UnreadableLog } from "../unreadable.js";
-import { ArtifactMissingError, Manifest, ServiceEntry, SpecSource } from "./types.js";
+import { ArtifactMissingError, Manifest, ServiceEntry, Serving, SpecSource } from "./types.js";
 
 /** The JSON written by scripts/bundle-specs.mjs: raw file text keyed by
  * declared artifact path, per service, in sorted-directory order. Raw YAML
@@ -31,6 +31,9 @@ export interface SpecsBundle {
   /** Each external system's external.yaml, by directory; absent when
    * the suite declares none, and in older bundles. */
   externals?: { dir: string; manifestYaml: string }[];
+  /** What the bundle was built from, where the build knew: absent in
+   * older bundles, and where the specs were not in a git repository. */
+  builtFrom?: { repository?: string; commit?: string; ref?: string; at?: string };
 }
 
 /** One part of a bundle written in parts: the files of some of its
@@ -62,6 +65,7 @@ export class BundledSpecSource implements SpecSource {
   private readonly domains: Record<string, unknown> | null;
   private readonly clients: Record<string, unknown>[];
   private readonly externals: Record<string, unknown>[];
+  private readonly builtFrom: SpecsBundle["builtFrom"];
   private readonly concepts = new Map<string, Record<string, unknown>>();
   readonly unreadable = new UnreadableLog();
 
@@ -92,6 +96,7 @@ export class BundledSpecSource implements SpecSource {
         ? [{ name: c.dir, ...(doc as Record<string, unknown>), journey_files: c.files ?? {} }]
         : [];
     });
+    this.builtFrom = bundle.builtFrom;
     this.externals = (bundle.externals ?? []).flatMap((e) => {
       try {
         const doc = parse(e.manifestYaml);
@@ -127,6 +132,29 @@ export class BundledSpecSource implements SpecSource {
 
   async loadExternals(): Promise<Record<string, unknown>[]> {
     return this.externals;
+  }
+
+  /** A bundle is built from a suite, never from a fetch. */
+  async pinned(): Promise<null> {
+    return null;
+  }
+
+  async serving(): Promise<Serving> {
+    const from = this.builtFrom;
+    if (!from || (!from.commit && !from.repository)) {
+      return {
+        view: "suite",
+        note: "A bundle of the specs, built when this server was deployed. It does not record which commit it was built from.",
+      };
+    }
+    return {
+      view: "suite",
+      ...(from.repository ? { repository: from.repository } : {}),
+      ...(from.commit ? { commit: from.commit } : {}),
+      ...(from.ref ? { ref: from.ref } : {}),
+      ...(from.at ? { built_at: from.at } : {}),
+      note: "A bundle of the specs at that commit, built when this server was deployed: a later change shows after the next deploy.",
+    };
   }
 
   async loadSystem(): Promise<Record<string, unknown> | null> {

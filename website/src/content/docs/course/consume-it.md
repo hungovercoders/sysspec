@@ -20,6 +20,7 @@ sysspec fetch
 
 ```text
 pinned greeter/v1.3.0 at f295132eeb1fa32389f159a33f77eb22f369da4c in contracts.lock
+wrote .mcp.json: the sysspec MCP tools answer from the pinned release, once it is fetched (.contracts/specs)
 fetched greeter/v1.3.0 (f295132eeb1f) into .contracts/, read-only
 ```
 

@@ -156,19 +156,25 @@ implementation serves every file that is there.
 
 In interactive sessions, where this repository's `.mcp.json` has a
 `sysspec` server, also use its tools to explore (the plugin brings
-skills, not a server; `get_system` names the suite a server answers for).
+skills, not a server). `sysspec pin` writes that file: the server reads
+the fetch under `.contracts/specs`, so it answers for the pinned release
+of this one service. `get_system` says so under `serving`, and every
+answer leads with `pinned_view`. That view cannot see the rest of the
+system: a `trace_channel` or `impact` that lists no consumers there
+means "not visible from a fetch", never "safe to change". For who else
+uses something, and who to talk to, ask the suite itself - its hosted
+endpoint where it has one - and check its `get_system` `serving` for
+the commit it answers from, which may be ahead of your pin.
 `list_services()`, `get_service("orders")`,
 `get_acceptance_criteria("orders", names_only=true)` for the scenario index
 (then one scenario at a time), `get_operation("orders", operation_id=...)`
-for a handler's request and responses, `get_message_schema("orders",
-"order_placed_v2")` and `trace_channel(<address>)` will tell you what exists
-and who you would break. `validate_payload` checks a fixture or a captured
-event against its schema, and `impact` lists who reads a shape before you
-rely on it. If the MCP server is not available, nothing is lost: the
-fetched files under `.contracts/` are the same pinned surface, so read
-those. Everything you build and
-everything CI runs still resolves against the fetched files, never a
-remembered copy.
+for a handler's request and responses and `get_message_schema("orders",
+"order_placed_v2")` will tell you what exists. `validate_payload` checks a
+fixture or a captured event against its schema. If the MCP server is not
+available, nothing is lost: the fetched files under `.contracts/` are the
+same pinned surface, so read those. Everything you build and everything
+CI runs still resolves against the fetched files, never a remembered
+copy.
 
 ## Step 3. Build
 

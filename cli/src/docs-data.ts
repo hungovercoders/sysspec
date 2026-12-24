@@ -48,7 +48,7 @@ import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
 import { GitHistory } from "./git-history.js";
-import { Exit, pyJson, pyRepr, pySorted, splitLines } from "./util.js";
+import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
 /** A fenced ```mermaid block from docs-gen as a bare chart string. */
 function unfence(lines: string[]): string {
@@ -881,7 +881,23 @@ export function runData(specsDir: string, siteDir: string, mocksDir = "mocks", b
 
   // The same tree as raw text, declared artifacts only: what the page's
   // tool explorer runs the MCP tools over, with no server to ask.
-  const bundle = specsBundle(manifests, specsDir);
+  const bundle: Dict = specsBundle(manifests, specsDir);
+  // What the page's tools are answering from: get_system says it.
+  const at = (...args: string[]): string | null => {
+    const res = run(["git", ...args]);
+    return res.status === 0 ? res.stdout.trim() || null : null;
+  };
+  const commit = at("rev-parse", "HEAD");
+  if (commit) {
+    const remote = at("remote", "get-url", "origin");
+    const ref = at("symbolic-ref", "--short", "-q", "HEAD");
+    bundle.builtFrom = {
+      // A token in an https remote is not for a published page.
+      ...(remote ? { repository: remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1") } : {}),
+      commit,
+      ...(ref ? { ref } : {}),
+    };
+  }
   writeFileSync(path.join(path.dirname(dataFile), "specs-bundle.json"), JSON.stringify(bundle) + "\n");
   // And in parts, for the page: the index is the bundle without the
   // services' files, and a part holds the files of BUNDLE_PART services.

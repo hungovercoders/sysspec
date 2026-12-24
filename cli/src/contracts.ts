@@ -30,7 +30,7 @@ import { parse } from "yaml";
 import * as mocks from "./mocks.js";
 import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
-import { SCHEMATHESIS } from "./pins.js";
+import { SCHEMATHESIS, SYSSPEC_MCP } from "./pins.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
 import { artifactFiles, compareVersions, Exit, isDir, isFile, loadYaml, parseSemver, run, serviceStatus } from "./util.js";
 
@@ -128,12 +128,63 @@ function ignore(dir: string): void {
   appendFileSync(file, (have && !have.endsWith("\n") ? "\n" : "") + missing.join("\n") + "\n");
 }
 
+export const MCP_FILE = ".mcp.json";
+
+/** The `sysspec` server a pinned repository asks: the MCP tools over the
+ * fetch, so what an agent reads is the release the build is held to and
+ * not whatever the spec repo's main branch has become. */
+export function pinnedMcpServer(lockFile: string): Record<string, unknown> {
+  // Paths are from the lock's directory, where the server is started.
+  const beside = path.basename(lockFile) === "contracts.lock";
+  return {
+    command: "npx",
+    args: ["-y", SYSSPEC_MCP],
+    env: {
+      SPECS_DIR: `${CONTRACTS_DIR}/specs`,
+      // The server finds a lock beside .contracts/ by itself.
+      ...(beside ? {} : { SYSSPEC_LOCK: path.basename(lockFile) }),
+    },
+  };
+}
+
+/** Write `.mcp.json` beside the lock, or add the server to the one
+ * there. A `sysspec` server already there is the repository's own
+ * choice and is left alone; a file that is not JSON is not touched. */
+export function writeMcpJson(lockFile: string): void {
+  const file = path.join(path.dirname(lockFile), MCP_FILE);
+  const server = pinnedMcpServer(lockFile);
+  if (!existsSync(file)) {
+    writeFileSync(file, JSON.stringify({ mcpServers: { sysspec: server } }, null, 2) + "\n");
+    console.log(`wrote ${file}: the sysspec MCP tools answer from the pinned release, once it is fetched (${CONTRACTS_DIR}/specs)`);
+    return;
+  }
+  let doc: unknown;
+  try {
+    doc = JSON.parse(readFileSync(file, "utf-8"));
+  } catch {
+    doc = null;
+  }
+  if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
+    console.log(
+      `${file} is not a JSON object, so it is left as it is - to ask the pinned release, add this under mcpServers:\n` +
+        JSON.stringify({ sysspec: server }, null, 2),
+    );
+    return;
+  }
+  const servers = (doc as Record<string, unknown>).mcpServers;
+  const known = servers !== null && typeof servers === "object" && !Array.isArray(servers) ? (servers as Record<string, unknown>) : {};
+  if (known.sysspec !== undefined) return;
+  writeFileSync(file, JSON.stringify({ ...(doc as object), mcpServers: { ...known, sysspec: server } }, null, 2) + "\n");
+  console.log(`added the sysspec server to ${file}: the MCP tools answer from the pinned release, once it is fetched`);
+}
+
 /** `sysspec pin <service>[@version]`: the newest release, or the one named. */
 export function pin(
   target: string | undefined,
   repoFlag: string | null,
   lockFile: string,
   clientFlag: string | null = null,
+  mcp = false,
 ): number {
   if (clientFlag !== null && !SERVICE_RE.test(clientFlag)) {
     throw new Exit(`sysspec pin: '${clientFlag}' is not a client name`);
@@ -177,6 +228,7 @@ export function pin(
   writeFileSync(lockFile, lockText(lock));
   ignore(path.dirname(lockFile));
   console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
+  if (mcp) writeMcpJson(lockFile);
   const note = deprecationAt(repo, service, lock.sha);
   if (note !== null) warnDeprecated(service, note);
   return 0;

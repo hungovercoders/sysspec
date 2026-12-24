@@ -26,10 +26,11 @@ sysspec pin greeter --repo ../my-specs
 
 ```text
 pinned greeter/v1.2.0 at 7148df585051d9a9d7fc0918cefcbde06bacbafa in contracts.lock
+wrote .mcp.json: the sysspec MCP tools answer from the pinned release, once it is fetched (.contracts/specs)
 ```
 
 Your sha will differ. `--repo` takes a GitHub `owner/repo`, a git URL or,
-as here, a path. It wrote one small file, which you commit:
+as here, a path. It wrote the lock, a small file you commit:
 
 ```yaml
 # contract pin - version is the spec repo's release tag, sha its commit
@@ -41,6 +42,12 @@ sha: 7148df585051d9a9d7fc0918cefcbde06bacbafa
 The tag is for people. The sha is what gets checked out, so a tag that is
 moved later cannot change what you build against; `sysspec pin --check`
 fails if the two ever disagree.
+
+The second file, `.mcp.json`, is for an agent working in this
+repository, and is committed too. It points the MCP tools of lesson 4 at
+the fetch, so what they answer is this release and not whatever the spec
+repo has become since. Every answer says so (`pinned_view`), and says
+that the rest of the system is not visible from here.
 
 ## 3. Fetch it
 

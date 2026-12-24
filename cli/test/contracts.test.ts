@@ -21,6 +21,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { main } from "../src/cli.js";
 import { checkPin, fetch, lockText, pin, readLock, releaseTags, verify } from "../src/contracts.js";
 import { againstNull } from "../src/nullsvc.js";
+import { SYSSPEC_MCP } from "../src/pins.js";
 
 let tmp: string;
 let repo: string;
@@ -99,6 +100,60 @@ test("pin takes a version, reuses the lock's repo, and leaves .gitignore alone t
   expect(pin("orders@2.0.0-rc.1", null, lock)).toBe(0);
   expect(readLock(lock).sha).toBe(shas["orders/v2.0.0-rc.1"]);
   expect(readFileSync(path.join(work, ".gitignore"), "utf-8").match(/\.contracts\//g)).toHaveLength(1);
+});
+
+test("pin writes the .mcp.json that asks the pinned release, beside the lock", () => {
+  expect(pin("orders", repo, lock, null, true)).toBe(0);
+  const file = path.join(work, ".mcp.json");
+  expect(JSON.parse(readFileSync(file, "utf-8"))).toEqual({
+    mcpServers: {
+      sysspec: { command: "npx", args: ["-y", SYSSPEC_MCP], env: { SPECS_DIR: ".contracts/specs" } },
+    },
+  });
+  expect(logs.join("\n")).toContain(".mcp.json: the sysspec MCP tools answer from the pinned release");
+  // A second pin leaves the file as the repository has it.
+  const was = readFileSync(file, "utf-8").replace("npx", "node");
+  writeFileSync(file, was);
+  pin("orders@1.0.0", null, lock, null, true);
+  expect(readFileSync(file, "utf-8")).toBe(was);
+});
+
+test("pin adds the server to a .mcp.json that has others, and leaves alone one it cannot read", () => {
+  const file = path.join(work, ".mcp.json");
+  writeFileSync(file, JSON.stringify({ mcpServers: { linear: { command: "linear-mcp" } }, other: 1 }));
+  pin("orders", repo, lock, null, true);
+  const doc = JSON.parse(readFileSync(file, "utf-8"));
+  expect(doc.other).toBe(1);
+  expect(doc.mcpServers.linear).toEqual({ command: "linear-mcp" });
+  expect(doc.mcpServers.sysspec.env).toEqual({ SPECS_DIR: ".contracts/specs" });
+  expect(logs.join("\n")).toContain("added the sysspec server to");
+
+  writeFileSync(file, "{ not json");
+  logs = [];
+  pin("orders", null, lock, null, true);
+  expect(readFileSync(file, "utf-8")).toBe("{ not json");
+  expect(logs.join("\n")).toContain("is not a JSON object, so it is left as it is");
+  expect(logs.join("\n")).toContain('"SPECS_DIR": ".contracts/specs"');
+});
+
+test("a lock under another name is named to the server, and --no-mcp writes nothing", async () => {
+  const other = path.join(work, "orders.lock");
+  pin("orders", repo, other, null, true);
+  expect(JSON.parse(readFileSync(path.join(work, ".mcp.json"), "utf-8")).mcpServers.sysspec.env).toEqual({
+    SPECS_DIR: ".contracts/specs",
+    SYSSPEC_LOCK: "orders.lock",
+  });
+  rmSync(path.join(work, ".mcp.json"));
+  const cwd = process.cwd();
+  process.chdir(work);
+  try {
+    expect(await main(["pin", "orders", "--repo", repo, "--no-mcp"])).toBe(0);
+    expect(existsSync(".mcp.json")).toBe(false);
+    expect(await main(["pin", "orders", "--repo", repo])).toBe(0);
+    expect(existsSync(".mcp.json")).toBe(true);
+  } finally {
+    process.chdir(cwd);
+  }
 });
 
 test("pin refuses a version that was never released, a service with no tag, and a missing repo", () => {

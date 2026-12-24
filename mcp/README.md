@@ -16,6 +16,14 @@ reads are confined to artifacts a service manifest declares.
 The server is a generic engine. The specs are per-repo data, pointed at
 with `SPECS_DIR`.
 
+`get_system` says what is being served (`serving`): the directory, the
+repository and the commit, or for a bundle the commit it was built from.
+Pointed at the fetch of a pinned release (`.contracts/specs`, with the
+`contracts.lock` beside `.contracts/` or named by `SYSSPEC_LOCK`), the
+server answers as a pinned view: one service at one release, and every
+answer leads with `pinned_view` saying so. `sysspec pin` writes the
+`.mcp.json` for that.
+
 ## Run it locally
 
 ```bash
