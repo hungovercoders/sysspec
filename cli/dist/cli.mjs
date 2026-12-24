@@ -10719,13 +10719,13 @@ function runGate3(base, only, specsDir, allowMissingBase = false) {
     const service = serviceDir.split("/").pop();
     if (only && service !== only) continue;
     const featuresDir = path10.join(serviceDir, "features");
-    let featureFiles = [];
+    let featureFiles2 = [];
     try {
-      featureFiles = readdirSync6(featuresDir).filter((f) => f.endsWith(".feature")).sort().map((f) => path10.join(featuresDir, f));
+      featureFiles2 = readdirSync6(featuresDir).filter((f) => f.endsWith(".feature")).sort().map((f) => path10.join(featuresDir, f));
     } catch {
-      featureFiles = [];
+      featureFiles2 = [];
     }
-    const corpus = featureFiles.map((p) => readFileSync9(p, "utf-8")).join("\n");
+    const corpus = featureFiles2.map((p) => readFileSync9(p, "utf-8")).join("\n");
     for (const [rel, [kind]] of manifestVersions(readFileSync9(manifestPath, "utf-8"))) {
       const full = `${serviceDir}/${rel}`;
       const extract = ADDED[kind];
@@ -25165,7 +25165,8 @@ init_intent();
 // src/lint.ts
 var import__ = __toESM(require__2(), 1);
 init_clients();
-import { readFileSync as readFileSync16, rmSync as rmSync6, statSync as statSync3, writeFileSync as writeFileSync8 } from "fs";
+import { mkdtempSync as mkdtempSync4, readdirSync as readdirSync10, readFileSync as readFileSync16, rmSync as rmSync6, statSync as statSync3, writeFileSync as writeFileSync8 } from "fs";
+import { tmpdir as tmpdir4 } from "os";
 import path16 from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
 init_pins();
@@ -25243,7 +25244,56 @@ function features(only, specsDir) {
     console.log(`no feature directories for '${only || "*"}'`);
     return 0;
   }
-  return run(["npx", "-y", GHERKIN_LINT, ...dirs], { inherit: true }).status;
+  const rc = perServiceNames();
+  try {
+    const status = run(["npx", "-y", GHERKIN_LINT, ...rc.config ? ["-c", rc.config] : [], ...dirs], { inherit: true }).status;
+    const dupes = rc.held ? dupeFeatureNames(dirs) : [];
+    for (const line of dupes) console.error(line);
+    return status !== 0 ? status : dupes.length ? 1 : 0;
+  } finally {
+    if (rc.config) rmSync6(path16.dirname(rc.config), { recursive: true, force: true });
+  }
+}
+var NAMES_RULE = "no-dupe-feature-names";
+var GHERKIN_RC = ".gherkin-lintrc";
+function perServiceNames() {
+  if (!isFile(GHERKIN_RC)) return { config: null, held: false };
+  let rules;
+  try {
+    rules = JSON.parse(readFileSync16(GHERKIN_RC, "utf-8"));
+  } catch {
+    return { config: null, held: false };
+  }
+  const rule = rules?.[NAMES_RULE];
+  const on = rule === "on" || Array.isArray(rule) && rule[0] === "on";
+  if (!on) return { config: null, held: false };
+  const { [NAMES_RULE]: _dropped, ...rest } = rules;
+  const dir = mkdtempSync4(path16.join(tmpdir4(), "sysspec-gherkin-"));
+  const config = path16.join(dir, GHERKIN_RC);
+  writeFileSync8(config, JSON.stringify(rest, null, 2));
+  return { config, held: true };
+}
+function dupeFeatureNames(featureDirs) {
+  const problems = [];
+  for (const dir of featureDirs) {
+    const seen = /* @__PURE__ */ new Map();
+    for (const file of featureFiles(dir)) {
+      const name = /^\s*Feature:\s*(.+?)\s*$/m.exec(readFileSync16(file, "utf-8"))?.[1];
+      if (!name) continue;
+      const first = seen.get(name);
+      if (first) {
+        problems.push(
+          `${file}: feature name '${name}' is already used in ${first} - a feature's name is unique within its service (${NAMES_RULE})`
+        );
+      } else {
+        seen.set(name, file);
+      }
+    }
+  }
+  return problems;
+}
+function featureFiles(dir) {
+  return readdirSync10(dir, { recursive: true, encoding: "utf-8" }).filter((f) => f.endsWith(".feature")).sort().map((f) => path16.join(dir, f));
 }
 function odcsSchemaProblems(doc, validate) {
   if (validate(doc)) return [];
@@ -25303,7 +25353,7 @@ function datacontracts(only, specsDir) {
 }
 
 // src/manifest-lint.ts
-import { readdirSync as readdirSync10, readFileSync as readFileSync17 } from "fs";
+import { readdirSync as readdirSync11, readFileSync as readFileSync17 } from "fs";
 import path18 from "path";
 
 // src/consumer-drift.ts
@@ -25801,7 +25851,7 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR, SLOS_SUBDIR]) {
     const dir = path18.join(serviceDir, subdir);
     if (!isDir(dir)) continue;
-    for (const f of readdirSync10(dir).sort()) {
+    for (const f of readdirSync11(dir).sort()) {
       const rel = path18.join(subdir, f);
       if (SPEC_SUFFIXES.has(path18.extname(f)) && !declared.has(rel)) {
         problems.push(`${name}: file on disk but not in manifest: ${rel}`);
@@ -25810,7 +25860,7 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   }
   for (const old of ["asyncapi", "openapi", "data-contracts"]) {
     const dir = path18.join(serviceDir, old);
-    if (isDir(dir) && readdirSync10(dir).some((f) => SPEC_SUFFIXES.has(path18.extname(f)))) {
+    if (isDir(dir) && readdirSync11(dir).some((f) => SPEC_SUFFIXES.has(path18.extname(f)))) {
       problems.push(
         `${name}: ${old}/ is not read: contracts are kept in ${CONTRACTS_SUBDIR}/, a file per major (openapi.v<N>.yaml, asyncapi.v<N>.yaml, datacontract.v<N>.yaml)`
       );
@@ -25855,9 +25905,9 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   }
   const allowedChannels = /* @__PURE__ */ new Set([...produces, ...consumes]);
   const featuresDir = path18.join(serviceDir, FEATURES_SUBDIR);
-  const featureFiles = isDir(featuresDir) ? readdirSync10(featuresDir).filter((f) => f.endsWith(".feature")).sort() : [];
+  const featureFiles2 = isDir(featuresDir) ? readdirSync11(featuresDir).filter((f) => f.endsWith(".feature")).sort() : [];
   const tagged = /* @__PURE__ */ new Set();
-  for (const f of featureFiles) {
+  for (const f of featureFiles2) {
     const rel = path18.join(FEATURES_SUBDIR, f);
     for (const id of new Set(operationTags(readFileSync17(path18.join(featuresDir, f), "utf-8")))) {
       tagged.add(id);
@@ -25869,7 +25919,7 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   for (const id of operationIds3.keys()) {
     if (!tagged.has(id)) problems.push(`${name}: operation ${id} has no scenario tagged @operation:${id}`);
   }
-  for (const f of featureFiles) {
+  for (const f of featureFiles2) {
     const rel = path18.join(FEATURES_SUBDIR, f);
     const text5 = readFileSync17(path18.join(featuresDir, f), "utf-8");
     for (const token of pySorted([...findAll(MESSAGE_RE, text5)].filter((t) => !allowedMessages.has(t)))) {
@@ -25947,7 +25997,7 @@ function runLint(only, specsDir) {
         }),
         [...dirs, ...clientDirs(specsDir)].flatMap((d) => {
           const features2 = path18.join(d, FEATURES_SUBDIR);
-          return isDir(features2) ? readdirSync10(features2).filter((f) => f.endsWith(".feature")).sort().map((f) => path18.join(features2, f)) : [];
+          return isDir(features2) ? readdirSync11(features2).filter((f) => f.endsWith(".feature")).sort().map((f) => path18.join(features2, f)) : [];
         })
       )
     );
@@ -26209,7 +26259,7 @@ function runOutline(what, serviceDir, opts) {
 // src/scaffold.ts
 init_pins();
 init_util();
-import { chmodSync as chmodSync2, mkdirSync as mkdirSync6, readdirSync as readdirSync11, readFileSync as readFileSync19, statSync as statSync4, writeFileSync as writeFileSync10 } from "fs";
+import { chmodSync as chmodSync2, mkdirSync as mkdirSync6, readdirSync as readdirSync12, readFileSync as readFileSync19, statSync as statSync4, writeFileSync as writeFileSync10 } from "fs";
 import path20 from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var RENAMES = {
@@ -26244,7 +26294,7 @@ function ownVersion() {
 }
 function copy(node, target, subs, rel = "") {
   const written = [];
-  for (const child of readdirSync11(node, { withFileTypes: true })) {
+  for (const child of readdirSync12(node, { withFileTypes: true })) {
     const childRel = rel ? `${rel}/${child.name}` : child.name;
     if (SKIP.has(childRel)) continue;
     const out = path20.join(target, RENAMES[child.name] ?? child.name);
@@ -26272,7 +26322,7 @@ function runInit(targetDir, org, sysspecRepo, system = null, domain = null) {
   const target = targetDir;
   let existing = [];
   try {
-    existing = readdirSync11(target);
+    existing = readdirSync12(target);
   } catch {
     existing = [];
   }
@@ -26322,7 +26372,7 @@ Next steps:
 // src/site-check.ts
 init_pins();
 init_util();
-import { existsSync as existsSync3, readFileSync as readFileSync20, readdirSync as readdirSync12, realpathSync, statSync as statSync5 } from "fs";
+import { existsSync as existsSync3, readFileSync as readFileSync20, readdirSync as readdirSync13, realpathSync, statSync as statSync5 } from "fs";
 import http2 from "http";
 import { createRequire } from "module";
 import path21 from "path";
@@ -26353,7 +26403,7 @@ function normalBase(base) {
   return trimmed ? `/${trimmed}/` : "/";
 }
 function walk(dir, out = []) {
-  for (const name of readdirSync12(dir).sort()) {
+  for (const name of readdirSync13(dir).sort()) {
     const full = path21.join(dir, name);
     if (statSync5(full).isDirectory()) walk(full, out);
     else out.push(full);
