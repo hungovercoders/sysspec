@@ -30,6 +30,7 @@ import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
 import { runTeamsCheck } from "./team-members.js";
 import { defaultBase, envFlag, Exit, scopedService } from "./util.js";
+import { CHANGED_FLAGS, nothingInScope, SCOPE_FLAGS, scopeFrom } from "./scope.js";
 import { judged } from "./verdicts.js";
 import * as versioning from "./versioning.js";
 
@@ -76,12 +77,14 @@ flags:
   --base <ref>             base to diff against (default $SYSSPEC_BASE, else
                            origin/$GITHUB_BASE_REF, else origin/main)
   --specs-dir <dir>        specs root (default specs)
-  --service <name>         compat, intent: one service only
+  --service <name,...>     version, compat, intent: these services only
+  --domain <name>          version, compat, intent: the services of a domain
+  --team <name>            version, compat, intent: the services a team owns
+                           (teams: one team only)
   --version-file <file>    surface: the JSON or TOML file holding the version
   --json-key <key>         surface: dotted key of the version (default version)
   --paths <a/,b/>          surface: comma-separated path prefixes
   --allow-missing-base     skip, even in CI, when the base ref does not exist
-  --team <name>            teams: one team only
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
                            else https://api.github.com)`,
   change: `usage: sysspec change [flags]
@@ -99,7 +102,10 @@ flags:
   --base <ref>             base to diff against (default as for check)
   --specs-dir <dir>        specs root (default specs)
   --format <md|json>       Markdown for a pull request comment (default),
-                           or the data the catalog's page renders`,
+                           or the data the catalog's page renders
+  --service <name,...>     the change as far as these services go
+  --domain <name>          ... as far as a domain's services go
+  --team <name>            ... as far as a team's services go`,
   bump: `usage: sysspec bump [flags]
 
   For every gated artifact changed since the base and not yet bumped:
@@ -113,7 +119,9 @@ flags:
   --base <ref>             base to diff against (default as for check)
   --specs-dir <dir>        specs root (default specs)
   --mocks-dir <dir>        mock examples (default mocks)
-  --service <name>         one service only
+  --service <name,...>     these services only
+  --domain <name>          the services of a domain
+  --team <name>            the services a team owns
   --allow-missing-base     skip, even in CI, when the base ref does not exist`,
   lint: `usage: sysspec lint manifest|specs|features|datacontracts [flags]
 
@@ -122,9 +130,21 @@ flags:
   features       gherkin-lint over the acceptance criteria
   datacontracts  ODCS 3.2 schema, datacontract-cli and Spectral
 
+  A scoped run holds what is the named services' own; what is the
+  suite's (system.yaml, teams, domains, concepts) is held by a full run.
+  The scopes narrow each other: --domain sales --changed is what changed
+  in sales.
+
 flags:
-  --specs-dir <dir>   specs root (default specs)
-  --service <name>    one service only`,
+  --specs-dir <dir>      specs root (default specs)
+  --service <name,...>   these services only
+  --domain <name>        the services and clients of a domain
+  --team <name>          the services and clients a team owns
+  --changed              the services and clients with a file that differs
+                         from the base; everything, when what changed is
+                         the suite's own or a ruleset
+  --base <ref>           with --changed: the base (default as for check)
+  --mocks-dir <dir>      with --changed: mock examples (default mocks)`,
   docs: `usage: sysspec docs data|diagrams [flags]
 
   data       write the spec data the docs site renders; when the specs
@@ -379,22 +399,17 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     // The flag, or SYSSPEC_ALLOW_MISSING_BASE for callers that cannot
     // change the command line (the reusable workflow's scaffolded Taskfile).
     const allowMissing = args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE");
-    if (sub === "version") {
-      args.only("base", "specs-dir", "allow-missing-base");
-      return judged("check:version", base, specsDir, () => versioning.runGate(base, specsDir, allowMissing));
-    }
-    if (sub === "compat") {
-      args.only("base", "specs-dir", "service", "allow-missing-base");
-      const only = scopedService(specsDir, args.get("service"));
-      // A verdict on one service is not the suite's: only a whole run is kept.
-      if (only !== null) return compat.runGate(base, only, specsDir, allowMissing);
-      return judged("check:compat", base, specsDir, (observe) => compat.runGate(base, null, specsDir, allowMissing, observe));
-    }
-    if (sub === "intent") {
-      args.only("base", "specs-dir", "service", "allow-missing-base");
-      const only = scopedService(specsDir, args.get("service"));
-      if (only !== null) return intent.runGate(base, only, specsDir, allowMissing);
-      return judged("check:intent", base, specsDir, () => intent.runGate(base, null, specsDir, allowMissing));
+    if (sub === "version" || sub === "compat" || sub === "intent") {
+      args.only("base", "specs-dir", "allow-missing-base", ...SCOPE_FLAGS);
+      const scope = scopeFrom(args, specsDir);
+      if (nothingInScope(scope, "service or client to check")) return 0;
+      const gate = {
+        version: () => versioning.runGate(base, specsDir, allowMissing, scope),
+        compat: (observe?: (result: compat.CompatResult) => void) => compat.runGate(base, scope, specsDir, allowMissing, observe),
+        intent: () => intent.runGate(base, scope, specsDir, allowMissing),
+      }[sub];
+      // A verdict on some services is not the suite's: only a whole run is kept.
+      return scope === null ? judged(`check:${sub}`, base, specsDir, gate) : gate();
     }
     if (sub === "teams") {
       args.only("specs-dir", "team", "api-url");
@@ -418,18 +433,19 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "change") {
     if (sub) extra.unshift(sub);
     if (extra.length) throw new Exit(`sysspec change: unexpected argument '${extra[0]}'`);
-    args.only("base", "specs-dir", "format");
+    args.only("base", "specs-dir", "format", ...SCOPE_FLAGS);
     const format = args.get("format", "md")!;
     if (format !== "md" && format !== "json") throw new Exit(`sysspec change: --format is md or json, got '${format}'`);
-    return runChange(args.get("base", defaultBase())!, args.get("specs-dir", "specs")!, format);
+    const specsDir = args.get("specs-dir", "specs")!;
+    return runChange(args.get("base", defaultBase())!, specsDir, format, true, scopeFrom(args, specsDir));
   }
   if (command === "bump") {
     if (sub) extra.unshift(sub);
     if (extra.length) throw new Exit(`sysspec bump: unexpected argument '${extra[0]}'`);
-    args.only("level", "base", "specs-dir", "mocks-dir", "service", "allow-missing-base");
+    args.only("level", "base", "specs-dir", "mocks-dir", "allow-missing-base", ...SCOPE_FLAGS);
     return runBump(
       args.get("base", defaultBase())!,
-      scopedService(args.get("specs-dir", "specs")!, args.get("service")),
+      scopeFrom(args, args.get("specs-dir", "specs")!),
       args.get("specs-dir", "specs")!,
       args.get("mocks-dir", "mocks")!,
       args.get("level", "minor")!,
@@ -437,9 +453,15 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     );
   }
   if (command === "lint") {
-    args.only("specs-dir", "service");
+    args.only("specs-dir", "mocks-dir", ...SCOPE_FLAGS, ...CHANGED_FLAGS);
     const specsDir = args.get("specs-dir", "specs")!;
-    const service = scopedService(args.get("specs-dir", "specs")!, args.get("service"));
+    if (args.given("base") && !args.bool("changed")) throw new Exit(`sysspec lint ${sub}: --base goes with --changed`);
+    const service = scopeFrom(args, specsDir, {
+      changed: true,
+      base: args.get("base", defaultBase())!,
+      mocksDir: args.get("mocks-dir", "mocks")!,
+    });
+    if (nothingInScope(service, "service or client to lint")) return 0;
     if (sub === "manifest") return manifestLint(service, specsDir);
     if (sub === "specs") return linters.specs(service, specsDir);
     if (sub === "features") return linters.features(service, specsDir);

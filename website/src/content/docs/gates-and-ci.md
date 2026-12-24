@@ -30,7 +30,9 @@ In a spec repo it composes, in order:
 | `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
 | `mocks:parity` | the mocks the CLI serves itself answer that example suite exactly as the Microcks stack does |
 
-Scope most tasks to one service with `SERVICE=<name>`.
+Scope most tasks with `SERVICE=<name>` (or several, `SERVICE=a,b`), and
+the lints to what differs from the base with `CHANGED=true`; the flags
+behind them are in [scoping a run](/cli/#scoping-a-run).
 
 The falsifiability gate (`sysspec null run`) belongs to the
 [implement/consume journeys](/implement-and-consume/) rather than a spec
@@ -48,7 +50,7 @@ own Taskfile.
 | --- | --- |
 | `task setup` | One-shot onboarding - install the pinned toolchain and the git hooks (pre-commit, pre-push) |
 | `task ci` | Full verification - identical locally and in CI |
-| `task check:fast` | Pre-commit tier - lint and the diff gates, without the docs build |
+| `task check:fast` | Pre-commit tier - lint of what changed and the diff gates, without the docs build |
 | `task check` | Diff gates and the docs build |
 | `task bump` | Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file |
 | `task change` | What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json) |
@@ -56,7 +58,7 @@ own Taskfile.
 | `task check:compat` | Breaking contract changes must carry a major version bump |
 | `task check:intent` | Added schema elements must be named in the service's features |
 | `task check:teams` | Members declared in specs/teams.yaml are the members of the GitHub teams it names (needs GH_TOKEN; not in ci - run it on a schedule) |
-| `task lint` | Lint specs, features, data contracts and manifests (scope with SERVICE=) |
+| `task lint` | Lint specs, features, data contracts and manifests (scope with SERVICE=&lt;name,...>, or CHANGED=true for what differs from the base) |
 | `task lint:specs` | Spectral over the OpenAPI and AsyncAPI contracts |
 | `task lint:features` | gherkin-lint over the acceptance criteria |
 | `task lint:datacontracts` | ODCS schema, datacontract-cli and Spectral over the data contracts |

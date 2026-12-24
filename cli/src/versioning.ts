@@ -7,6 +7,7 @@
  * there is no second place to forget to update.
  */
 
+import { asScope, inScope } from "./scope.js";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { CLIENT_FILE, journeyVersions } from "./clients.js";
@@ -121,7 +122,13 @@ export function notABump(
   return null;
 }
 
-export function runGate(base: string, specsDir: string, allowMissingBase = false): number {
+export function runGate(
+  base: string,
+  specsDir: string,
+  allowMissingBase = false,
+  only: string | readonly string[] | null = null,
+): number {
+  const scope = asScope(only);
   // Diff the working tree against the merge-base so the gate also bites in
   // the pre-commit hook, not only on committed CI state.
   const mb = mergeBase(base);
@@ -136,6 +143,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const service = serviceDir.split("/").pop()!;
+    if (!inScope(scope, service)) continue;
 
     const manifestText = readFileSync(manifestPath, "utf-8");
     // Baseline from the merge-base, matching the diff scope above — the
@@ -258,6 +266,7 @@ export function runGate(base: string, specsDir: string, allowMissingBase = false
   // is no surface version to move with them and one may be withdrawn.
   for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
     const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
+    if (!inScope(scope, clientDir.split("/").pop()!)) continue;
     const now = journeyVersions(readFileSync(manifestPath, "utf-8"));
     const before = journeyVersions(atBase(manifestPath));
     for (const [rel, versionNow] of now) {

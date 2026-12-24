@@ -14,6 +14,7 @@
  * unique name of their own.
  */
 
+import { asScope, inScope } from "./scope.js";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse, stringify } from "yaml";
@@ -263,7 +264,7 @@ export function mentioned(token: string, corpus: string): boolean {
 
 export function runGate(
   base: string,
-  only: string | null,
+  only: string | readonly string[] | null,
   specsDir: string,
   allowMissingBase = false,
 ): number {
@@ -278,7 +279,7 @@ export function runGate(
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const service = serviceDir.split("/").pop()!;
-    if (only && service !== only) continue;
+    if (!inScope(asScope(only), service)) continue;
 
     const featuresDir = path.join(serviceDir, "features");
     let featureFiles: string[] = [];

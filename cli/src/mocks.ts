@@ -8,6 +8,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { asScope, inScope, scopeLabel } from "./scope.js";
 import { artifactFiles, Exit, isFile, loadYaml, run, serviceDirs as allServiceDirs } from "./util.js";
 import { parse } from "yaml";
 
@@ -85,10 +86,13 @@ async function upload(microcksUrl: string, file: string, main: boolean): Promise
   console.log(`loaded ${file}`);
 }
 
-export function serviceDirs(specsDir: string, only: string | null): string[] {
-  const dirs = allServiceDirs(specsDir).filter((d) => !only || path.basename(d) === only);
-  if (dirs.length === 0) {
-    throw new Exit(`no services matching '${only || "*"}' under ${specsDir}/`);
+export function serviceDirs(specsDir: string, only: string | readonly string[] | null): string[] {
+  const scope = asScope(only);
+  const dirs = allServiceDirs(specsDir).filter((d) => inScope(scope, path.basename(d)));
+  // A scope of clients alone has no service in it, and that is not a mistake.
+  const clients = (scope ?? []).some((name) => isFile(path.join(specsDir, name, "client.yaml")));
+  if (dirs.length === 0 && !clients) {
+    throw new Exit(`no services matching '${scopeLabel(scope)}' under ${specsDir}/`);
   }
   return dirs;
 }

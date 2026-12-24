@@ -28,10 +28,11 @@ tasks:
       - task: site:build
 
   check:fast:
-    desc: Pre-commit tier - branch, lint, version gates and dist freshness; no test suites or site builds
+    desc: Pre-commit tier - branch, lint of what changed, version gates and dist freshness; no test suites or site builds
     cmds:
       - task: check:branch
       - task: lint
+        vars: { CHANGED: "true" }
       - task: check:version
       - task: check:plugin
       - task: check:notices
@@ -186,7 +187,7 @@ tasks:
       - |
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
         git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs check version --base "$base"
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs check version --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
   docs:generate:
     desc: Emit the spec data the docs site renders from
@@ -591,29 +592,33 @@ tasks:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs null run {{if .PORT}}--port {{.PORT}}{{end}} --results {{.RESULTS}} -- {{.CLI_ARGS}}
 
   lint:
-    desc: Lint specs, feature files, data contracts and manifests (scope with SERVICE=<name>)
+    desc: Lint specs, feature files, data contracts and manifests (scope with SERVICE=<name,...>, or CHANGED=true for what differs from the base)
     cmds:
       - task: lint:specs
+        vars: { CHANGED: '{{.CHANGED}}' }
       - task: lint:features
+        vars: { CHANGED: '{{.CHANGED}}' }
       - task: lint:datacontracts
+        vars: { CHANGED: '{{.CHANGED}}' }
       - task: lint:manifest
+        vars: { CHANGED: '{{.CHANGED}}' }
 
   lint:specs:
     desc: Spectral-lint the OpenAPI and AsyncAPI contracts
     cmds:
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint specs {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint specs {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
 
   lint:features:
     desc: Lint the Gherkin acceptance criteria
     cmds:
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint features {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint features {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
 
   lint:datacontracts:
     desc: Lint the ODCS data contracts with datacontract-cli
     cmds:
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint datacontracts {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint datacontracts {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
 
   lint:manifest:
     desc: Cross-check manifests against contracts and the spec graph
     cmds:
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint manifest {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint manifest {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}

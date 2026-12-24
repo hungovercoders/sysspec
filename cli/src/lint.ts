@@ -9,6 +9,7 @@ import { parse } from "yaml";
 import { clientDirs } from "./clients.js";
 import { serviceDirs } from "./mocks.js";
 import { DATACONTRACT_CLI, GHERKIN_LINT, SPECTRAL_CLI } from "./pins.js";
+import { asScope, scopeLabel } from "./scope.js";
 import { artifactFiles, Exit, isFile, loadYaml, run } from "./util.js";
 
 // The data-contract gate is three checks over the same files, because no
@@ -87,23 +88,27 @@ function spectral(files: string[], suiteRuleset: string, fallback: string): numb
   }
 }
 
-export function specs(only: string | null, specsDir: string): number {
+export function specs(only: string | readonly string[] | null, specsDir: string): number {
   const files: string[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     for (const kind of ["asyncapi", "openapi"]) {
       files.push(...artifactFiles(d, kind));
     }
   }
+  // A service may have no API contract at all: a data contract and its
+  // features. Nothing to lint is a pass here as it is for the other lints.
   if (files.length === 0) {
-    console.error(`no specs found for '${only || "*"}'`);
-    return 1;
+    console.log(`no API contracts for '${scopeLabel(asScope(only))}'`);
+    return 0;
   }
   return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
 }
 
-export function features(only: string | null, specsDir: string): number {
-  // A client's journeys are feature files too; a scoped run is one service's.
-  const dirs = [...serviceDirs(specsDir, only), ...(only ? [] : clientDirs(specsDir))]
+export function features(only: string | readonly string[] | null, specsDir: string): number {
+  // A client's journeys are feature files too: every client's on a full
+  // run, and on a scoped one those of the clients the scope names.
+  const scope = asScope(only);
+  const dirs = [...serviceDirs(specsDir, only), ...clientDirs(specsDir).filter((d) => scope === null || scope.includes(path.basename(d)))]
     .map((d) => path.join(d, "features"))
     .filter((d) => {
       try {
@@ -113,7 +118,7 @@ export function features(only: string | null, specsDir: string): number {
       }
     });
   if (dirs.length === 0) {
-    console.log(`no feature directories for '${only || "*"}'`);
+    console.log(`no feature directories for '${scopeLabel(scope)}'`);
     return 0;
   }
   // gherkin-lint holds a feature's name unique across everything it is
@@ -227,13 +232,13 @@ export function validateOdcs(files: string[]): number {
   return failed;
 }
 
-export function datacontracts(only: string | null, specsDir: string): number {
+export function datacontracts(only: string | readonly string[] | null, specsDir: string): number {
   const files: string[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     files.push(...artifactFiles(d, "data-contract"));
   }
   if (files.length === 0) {
-    console.log(`no data contracts for '${only || "*"}'`);
+    console.log(`no data contracts for '${scopeLabel(asScope(only))}'`);
     return 0;
   }
 
