@@ -12,7 +12,9 @@ import { parse } from "yaml";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const specsDir = path.resolve(process.env.SPECS_DIR ?? path.join(here, "..", "..", "specs"));
-const outFile = path.join(here, "..", "src", "generated", "specs-bundle.json");
+// SPECS_BUNDLE_OUT writes it elsewhere: a test's own suite, beside the
+// bundle the build reads.
+const outFile = path.resolve(process.env.SPECS_BUNDLE_OUT ?? path.join(here, "..", "src", "generated", "specs-bundle.json"));
 
 const services = [];
 const dirs = (await fs.readdir(specsDir, { withFileTypes: true }))
@@ -92,6 +94,16 @@ for (const entry of (await fs.readdir(specsDir, { withFileTypes: true })).filter
   }
 }
 
+// External systems: directories holding an external.yaml.
+const externals = [];
+for (const entry of (await fs.readdir(specsDir, { withFileTypes: true })).filter((e) => e.isDirectory()).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+  try {
+    externals.push({ dir: entry.name, manifestYaml: await fs.readFile(path.join(specsDir, entry.name, "external.yaml"), "utf-8") });
+  } catch {
+    // Not an external system.
+  }
+}
+
 // Write-then-rename: a rename within one directory is atomic, so a reader
 // running alongside (parallel test files, a build) sees the old bundle or
 // the new one, never a half-written file.
@@ -105,6 +117,7 @@ try {
       domainsYaml,
       ...(Object.keys(conceptsYaml).length ? { conceptsYaml } : {}),
       clients,
+      ...(externals.length ? { externals } : {}),
     }));
   // Windows refuses to replace a file another process has open (EPERM /
   // EBUSY) - a parallel reader, briefly. Retry before giving up.

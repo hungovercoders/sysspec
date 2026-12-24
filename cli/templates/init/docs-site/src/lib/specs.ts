@@ -172,6 +172,8 @@ export interface Service {
   summary: string;
   /** The HTTP operations it uses of other services. */
   calls?: { service: string; operation: string }[];
+  /** And of systems outside the suite. */
+  external_calls?: { external: string; operation: string }[];
   implementation_repo: string | null;
   artifacts: Artifact[];
   produces: string[];
@@ -273,6 +275,27 @@ export interface Team {
 /** Empty when the suite has no teams.yaml: an owner is then a bare name. */
 export const teams = ((data as { teams?: Team[] }).teams ?? []) as Team[];
 export const teamByName: Record<string, Team> = Object.fromEntries(teams.map((t) => [t.name, t]));
+/** A system the suite depends on and does not specify: declared in
+ * specs/<name>/external.yaml, with the services that use each part. */
+export interface External {
+  name: string;
+  title: string;
+  owner: string;
+  summary: string;
+  contact: string;
+  channels: { address: string; summary: string; consumers: string[] }[];
+  operations: { id: string; summary: string; callers: string[] }[];
+  contracts: { path: string; source: string }[];
+}
+export const externals = ((data as { externals?: External[] }).externals ?? []) as External[];
+export const externalByName: Record<string, External> = Object.fromEntries(externals.map((e) => [e.name, e]));
+/** An external system's place on the page that lists them. */
+export const externalHref = (name: string) => withBase(`/externals/#${name}`);
+/** Channel address → the external system that sends it. */
+export const externalSenders: Record<string, External> = Object.fromEntries(
+  externals.flatMap((e) => e.channels.map((c) => [c.address, e])),
+);
+
 export const edges = data.edges as { from: string; channel: string; to: string }[];
 export const unconsumed = data.unconsumed as { channel: string; producer: string }[];
 
@@ -743,9 +766,22 @@ export const graphCalls = services.flatMap((s) =>
   })),
 );
 
+/** The external systems, as the graph draws them: one node each, an
+ * arrow to every service that takes what it sends and from every
+ * service that calls it. */
+export const graphExternals = externals.map((e) => ({
+  name: e.name,
+  title: e.title,
+  owner: e.owner,
+  summary: e.summary,
+  sends: e.channels.filter((c) => c.consumers.length).map((c) => ({ channel: c.address, to: c.consumers })),
+  called: e.operations.filter((o) => o.callers.length).map((o) => ({ operation: o.id, by: o.callers })),
+}));
+
 /** The whole graph's data, as the overview's graph takes it. */
 export const graphData = () => ({
   services: graphServices,
+  ...(graphExternals.length ? { externals: graphExternals } : {}),
   clients: graphClients,
   calls: graphCalls,
   channels: graphChannels,
@@ -769,9 +805,18 @@ export function graphAround(name: string) {
   const around = edges.filter((e) => near.has(e.from) || near.has(e.to));
   const lonely = unconsumed.filter((u) => near.has(u.producer));
   const using = graphClients.filter((c) => c.uses.some((u) => u.service === name));
+  // The external systems it takes from or calls, with only its own arrows.
+  const outside = graphExternals
+    .map((e) => ({
+      ...e,
+      sends: e.sends.filter((s) => s.to.includes(name)).map((s) => ({ ...s, to: [name] })),
+      called: e.called.filter((c) => c.by.includes(name)).map((c) => ({ ...c, by: [name] })),
+    }))
+    .filter((e) => e.sends.length || e.called.length);
   const drawn = new Set([...edges.filter(touches).map((e) => e.channel), ...lonely.filter((u) => u.producer === name).map((u) => u.channel)]);
   return {
     services: graphServices.filter((s) => near.has(s.name)),
+    ...(outside.length ? { externals: outside } : {}),
     clients: using,
     calls,
     channels: graphChannels.filter((c) => drawn.has(c.address)),
@@ -805,6 +850,15 @@ export const graphRows: { from: string; carries: string; to: string; kind: strin
   ...graphCalls.flatMap((c) =>
     c.operations.map((op) => ({ from: serviceByName[c.from]?.title ?? c.from, carries: op, to: serviceByName[c.to]?.title ?? c.to, kind: 'HTTP' })),
   ),
+  // What comes from, and goes to, systems outside the suite.
+  ...externals.flatMap((e) => [
+    ...e.channels.flatMap((c) =>
+      c.consumers.map((to) => ({ from: `${e.title} (external)`, carries: c.address, to: serviceByName[to]?.title ?? to, kind: 'Event' })),
+    ),
+    ...e.operations.flatMap((o) =>
+      o.callers.map((from) => ({ from: serviceByName[from]?.title ?? from, carries: o.id, to: `${e.title} (external)`, kind: 'HTTP' })),
+    ),
+  ]),
   ...edges.map((e) => ({
     from: services.find((s) => s.name === e.from)?.title ?? e.from,
     carries: e.channel,

@@ -51,6 +51,11 @@ system intent as versioned, gated artifacts. Built on
   client: `specs/<name>/client.yaml` lists what it calls and reads, and
   `lint:manifest` holds it to the contracts.
 
+- A system outside the suite that a service depends on - a provider's
+  webhooks, a partner's API - is declared in
+  `specs/<name>/external.yaml`: who it is, which team manages the
+  relationship, and the channels and operations the services use of it.
+
 - `specs/domains.yaml` declares the business domains the services sit in
   and the team that owns each. A service's `domain` must be one of them.
 

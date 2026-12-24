@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/external.schema.json",
+  "title": "sysspec External manifest",
+  "type": "object",
+  "description": "specs/<name>/external.yaml: a system the suite depends on and does not specify - a provider's webhooks, a partner's API, a legacy system. It is declared, not specified: no version, no gated artifacts.",
+  "properties": {
+    "apiVersion": {
+      "const": "sysspec/v1",
+      "description": "The manifest format. Always sysspec/v1."
+    },
+    "kind": {
+      "const": "External",
+      "description": "What this file is. Always External."
+    },
+    "name": {
+      "type": "string",
+      "description": "The external system's name, lower-kebab-case. It is the name of its directory.",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "title": {
+      "type": "string",
+      "description": "The name people read.",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "description": "What it is, and what the system uses it for.",
+      "minLength": 1
+    },
+    "owner": {
+      "type": "string",
+      "description": "The team here that manages the relationship. With a teams.yaml it must be a team declared there."
+    },
+    "contact": {
+      "type": "string",
+      "description": "Where the other party is reached or documented: a support address, a developer portal.",
+      "minLength": 1
+    },
+    "channels": {
+      "type": "array",
+      "description": "The channels it sends that the system takes: webhooks, events. A service lists one under consumes.",
+      "items": {
+        "type": "object",
+        "description": "One channel the external system sends.",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The channel's address, as the services that consume it name it.",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "description": "What it carries, and when it is sent.",
+            "minLength": 1
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "address",
+          "summary"
+        ]
+      }
+    },
+    "operations": {
+      "type": "array",
+      "description": "The operations it offers that the system calls. A service lists one under calls, with external: in place of service:.",
+      "items": {
+        "type": "object",
+        "description": "One operation the external system offers.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The operation's name. Where the suite keeps a copy of the third party's OpenAPI, an operationId in it.",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "description": "What it does.",
+            "minLength": 1
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "summary"
+        ]
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "description": "Copies of the third party's own contracts, kept beside this file. They are read, never linted to the house rules, and are not the suite's to change.",
+      "items": {
+        "type": "object",
+        "description": "One copy of a contract the third party publishes.",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The copy, relative to this file's directory.",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the copy came from: the URL it was fetched from, and when if that matters.",
+            "minLength": 1
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "source"
+        ]
+      }
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "A key of your own. sysspec reads nothing under it."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "title",
+    "summary",
+    "owner"
+  ]
+}

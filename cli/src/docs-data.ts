@@ -42,6 +42,7 @@ import { scenarios as scenarioTags } from "./features.js";
 import { channelFields, diffElements, elements, levelOfChange } from "./release-diff.js";
 import { sloSummary } from "./slo.js";
 import { CLIENT_FILE, callList, clientDirs, journeyList, loadClients } from "./clients.js";
+import { EXTERNAL_FILE, externalCallList, externalDirs, loadExternals } from "./externals.js";
 import { buildChange, type ChangeReport } from "./change.js";
 import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
@@ -676,6 +677,8 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
       consumes: m.consumes ?? [],
       // The HTTP operations it uses of other services.
       calls: callList(m.calls) ?? [],
+      // And of systems outside the suite, where it uses any.
+      ...((externalCallList(m.calls) ?? []).length ? { external_calls: externalCallList(m.calls) } : {}),
       operations: ops,
       data_products: (surface.data as [string, string][]).map(([s, title]) => ({
         stem: s,
@@ -704,8 +707,26 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
       }
     }
   }
+  // What the suite depends on and does not specify, each with the
+  // services that use it. A suite that declares none has no such key.
+  const externals = loadExternals(specs).map((external) => ({
+    ...external,
+    channels: external.channels.map((c) => ({
+      ...c,
+      consumers: pySorted(manifests.filter((m) => (m.consumes ?? []).includes(c.address)).map((m) => String(m.name))),
+    })),
+    operations: external.operations.map((o) => ({
+      ...o,
+      callers: pySorted(
+        manifests
+          .filter((m) => (externalCallList(m.calls) ?? []).some((c) => c.external === external.name && c.operation === o.id))
+          .map((m) => String(m.name)),
+      ),
+    })),
+  }));
   return {
     system: systemEntry(manifests, loadSystem(specs), domainTitles),
+    ...(externals.length ? { externals } : {}),
     // The domains the suite declares, each with the services in it.
     domains: domains.map((domain) => ({
       ...domain,
@@ -783,6 +804,15 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
     domainsYaml: text(path.join(specsDir, "domains.yaml")),
     // A domain's concepts file, by domain; a suite with none has no key.
     ...(Object.keys(conceptsYaml).length ? { conceptsYaml } : {}),
+    // An external system's manifest, by directory; a suite with none has no key.
+    ...(externalDirs(specsDir).length
+      ? {
+          externals: externalDirs(specsDir).map((d) => ({
+            dir: path.basename(d),
+            manifestYaml: text(path.join(d, EXTERNAL_FILE)) ?? "",
+          })),
+        }
+      : {}),
     clients: clientDirs(specsDir).map((d) => ({
       dir: path.basename(d),
       manifestYaml: text(path.join(d, CLIENT_FILE)) ?? "",

@@ -1,0 +1,86 @@
+---
+// The systems the suite depends on and does not specify: who each is,
+// who here answers for it, and what of it the services use.
+// The page is built only for a suite that declares one.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { externals, serviceByName, system, teamByName, teamHref, withBase } from '../lib/specs';
+
+export function getStaticPaths() {
+  return externals.length ? [{ params: { externals: 'externals' } }] : [];
+}
+
+const sorted = [...externals].sort((a, b) => a.title.localeCompare(b.title));
+const service = (name: string) => ({ href: withBase(`/services/${name}/`), title: serviceByName[name]?.title ?? name });
+const headings = sorted.map((e) => ({ depth: 2, slug: e.name, text: e.title }));
+---
+<StarlightPage
+  frontmatter={{
+    title: 'External systems',
+    description: `What ${system.title} depends on and does not specify: the providers, partners and other systems its services take events from and call.`,
+  }}
+  headings={headings}
+>
+  <p>
+    An external system is declared, not specified: it is not ours to
+    change, so it has no version and no contract of record here. What is
+    here is what the services use of it, so the dependency shows on the
+    graph and has somebody to ask.
+  </p>
+  {sorted.map((e) => (
+    <section>
+      <h2 id={e.name}>{e.title}</h2>
+      <p>{e.summary}</p>
+      <p class="sc-page-meta">
+        <span>managed by {teamByName[e.owner] ? <a href={teamHref(e.owner)}>{teamByName[e.owner].title}</a> : <code>{e.owner || 'nobody named'}</code>}</span>
+        {e.contact && (
+          <>
+            <span class="sc-sep">·</span>
+            <span>reached at {/^https?:\/\//.test(e.contact) ? <a href={e.contact}>{e.contact}</a> : e.contact}</span>
+          </>
+        )}
+      </p>
+      {e.channels.length > 0 && (
+        <div class="sc-table-wrap"><table class="sc-table">
+          <thead><tr><th>It sends</th><th>Taken by</th></tr></thead>
+          <tbody>
+            {e.channels.map((c) => (
+              <tr>
+                <td><code>{c.address}</code><div class="sc-opt">{c.summary}</div></td>
+                <td>
+                  {c.consumers.length === 0 && <span class="sc-opt">no service yet</span>}
+                  {c.consumers.map((n, i) => <>{i > 0 && ', '}<a href={service(n).href}>{service(n).title}</a></>)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
+      {e.operations.length > 0 && (
+        <div class="sc-table-wrap"><table class="sc-table">
+          <thead><tr><th>It offers</th><th>Called by</th></tr></thead>
+          <tbody>
+            {e.operations.map((o) => (
+              <tr>
+                <td><code>{o.id}</code><div class="sc-opt">{o.summary}</div></td>
+                <td>
+                  {o.callers.length === 0 && <span class="sc-opt">no service yet</span>}
+                  {o.callers.map((n, i) => <>{i > 0 && ', '}<a href={service(n).href}>{service(n).title}</a></>)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
+      {e.contracts.length > 0 && (
+        <>
+          <p>Its own contracts, as copies kept with these specs. They are theirs: read here, changed there.</p>
+          <ul>
+            {e.contracts.map((c) => (
+              <li><code>specs/{e.name}/{c.path}</code>, from {/^https?:\/\//.test(c.source) ? <a href={c.source}>{c.source}</a> : c.source}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  ))}
+</StarlightPage>

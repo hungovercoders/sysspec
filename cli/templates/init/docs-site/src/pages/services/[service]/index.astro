@@ -23,7 +23,7 @@ import {
   teamHref,
   unconsumed,
   serviceSidebar,
-  withBase,
+  withBase, externalByName, externalHref, externalSenders,
 } from '../../../lib/specs';
 import type { Artifact } from '../../../lib/specs';
 
@@ -77,6 +77,8 @@ const usingClients = clients.filter(
 );
 const callers = services.filter((s) => (s.calls ?? []).some((c) => c.service === service.name));
 const calls = service.calls ?? [];
+const callsOut = service.external_calls ?? [];
+const outside = service.consumes.some((a) => externalSenders[a]) || callsOut.length > 0;
 const usedBy = usingClients.length > 0 || callers.length > 0;
 
 // "On this page" entries, mirroring the conditional sections below.
@@ -88,7 +90,7 @@ const headings = [
   ...(queries.length ? [{ depth: 2, slug: 'queries', text: 'Queries' }] : []),
   ...(service.produces.length ? [{ depth: 2, slug: 'produces', text: 'Produces' }] : []),
   ...(service.consumes.length ? [{ depth: 2, slug: 'consumes', text: 'Consumes' }] : []),
-  ...(calls.length ? [{ depth: 2, slug: 'calls', text: 'Calls' }] : []),
+  ...(calls.length || callsOut.length ? [{ depth: 2, slug: 'calls', text: 'Calls' }] : []),
   ...(usedBy ? [{ depth: 2, slug: 'used-by', text: 'Used by' }] : []),
   ...(service.data_products.length
     ? [{ depth: 2, slug: 'data-products', text: 'Data products' }]
@@ -155,6 +157,7 @@ const headings = [
         ops={service.operations.length > 0}
         data={service.data_products.length > 0}
         unconsumed={unconsumed.some((u) => u.producer === service.name)}
+        external={outside}
       />
       <div class="sc-graph"><SystemGraph
         client:only="react"
@@ -316,6 +319,13 @@ sha: ${pin.sha}`}</code></pre>
                   <span class="sc-row-note">produced by{' '}
                   <a href={withBase(`/services/${producer.name}/`)}>{producer.title}</a></span>
                 </>
+              ) : externalSenders[address] ? (
+                <>
+                  <code>{address}</code>
+                  <span class="sc-row-note">sent by{' '}
+                  <a href={externalHref(externalSenders[address].name)}>{externalSenders[address].title}</a>,
+                  an external system</span>
+                </>
               ) : (
                 <code>{address}</code>
               )}
@@ -326,15 +336,22 @@ sha: ${pin.sha}`}</code></pre>
     </>
   )}
 
-  {calls.length > 0 && (
+  {(calls.length > 0 || callsOut.length > 0) && (
     <>
       <h2 id="calls">Calls</h2>
-      <p>The HTTP operations of other services it uses.</p>
+      <p>The HTTP operations it uses{callsOut.length > 0 ? ', of other services and of systems outside the suite' : ' of other services'}.</p>
       <ul class="sc-rows">
         {calls.map((c) => (
           <li>
             <a href={withBase(`/services/${c.service}/`)}>{serviceByName[c.service]?.title ?? c.service}</a>{' '}
             <code>{c.operation}</code>
+          </li>
+        ))}
+        {callsOut.map((c) => (
+          <li>
+            <a href={externalHref(c.external)}>{externalByName[c.external]?.title ?? c.external}</a>{' '}
+            <code>{c.operation}</code>
+            <span class="sc-row-note">an external system</span>
           </li>
         ))}
       </ul>

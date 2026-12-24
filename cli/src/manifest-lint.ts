@@ -23,6 +23,10 @@
  *      every field the copy reads must be one the producer declares
  *      (consumer-drift.ts).
  *
+ * External systems: a `<specs>/<name>/external.yaml` declares something
+ * the suite depends on and does not specify; a service may consume a
+ * channel it sends and call an operation it offers (externals.ts).
+ *
  * Clients: a `<specs>/<name>/client.yaml` declares something that only
  * uses the system; every operation, channel and data contract it names is
  * one a service declares (clients.ts).
@@ -44,6 +48,16 @@ import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 import { CLIENT_FILE, callList, callProblems, clientDirs, clientServices, lintClient } from "./clients.js";
 import { conceptFiles, readConcepts } from "./concepts.js";
+import {
+  EXTERNAL_FILE,
+  ExternalEntry,
+  externalCallList,
+  externalCallProblems,
+  externalChannels,
+  externalDirs,
+  lintExternal,
+  loadExternals,
+} from "./externals.js";
 import { DOMAINS_FILE, Domains, domainProblems, exceptionProblems, ownershipProblems, readDomains } from "./domains.js";
 import { unknownKeysIn } from "./manifest-schema.js";
 import { TEAMS_FILE, ownerProblems, readTeams } from "./teams.js";
@@ -416,9 +430,12 @@ function lintService(
   ownMessages: Map<string, Set<string>>,
   teams: Set<string> | null = null,
   domains: Domains | null = null,
+  /** The external systems the suite declares. */
+  externals: ExternalEntry[] = [],
 ): string[] {
   const problems: string[] = [];
   const manifest = readYaml(path.join(serviceDir, "service.yaml"));
+  const sentFromOutside = externalChannels(externals);
   const name = manifest.name;
   const label = String(name ?? path.basename(serviceDir));
   problems.push(...ownerProblems(label, manifest.owner, teams));
@@ -430,12 +447,17 @@ function lintService(
   // The HTTP operations it uses of other services: a synchronous
   // dependency is one a contract change has to be able to find.
   const calls = callList(manifest.calls);
-  if (calls === null) {
-    problems.push(`${dirName}: calls must be a list of service and operation`);
-  } else if (calls.length) {
-    const specsDir = path.dirname(serviceDir);
-    const siblings = new Set(serviceDirs(specsDir).map((d) => path.basename(d)));
-    problems.push(...callProblems(dirName, calls, specsDir, siblings));
+  const callsOut = externalCallList(manifest.calls);
+  if (calls === null || callsOut === null) {
+    problems.push(`${dirName}: calls must be a list of service and operation, or of external and operation`);
+  } else {
+    if (calls.length) {
+      const specsDir = path.dirname(serviceDir);
+      const siblings = new Set(serviceDirs(specsDir).map((d) => path.basename(d)));
+      problems.push(...callProblems(dirName, calls, specsDir, siblings));
+    }
+    // And of systems outside the suite: what it uses is what was declared.
+    problems.push(...externalCallProblems(dirName, callsOut, externals));
   }
   if (name !== dirName) {
     problems.push(
@@ -587,8 +609,11 @@ function lintService(
     );
   }
   for (const address of pySorted(consumes)) {
-    if (!producedBy.has(address)) {
-      problems.push(`${name}: consumes '${address}' but no service produces it`);
+    if (!producedBy.has(address) && !sentFromOutside.has(address)) {
+      problems.push(
+        `${name}: consumes '${address}' but no service produces it` +
+          ` - if it comes from outside the suite, declare the system that sends it in specs/<name>/${EXTERNAL_FILE}`,
+      );
     }
   }
 
@@ -681,6 +706,8 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
     }
   }
   const [messagesByAddress, ownMessages] = messageIndex(dirs);
+  // What the suite depends on and does not specify.
+  const externals = loadExternals(specsDir);
 
   // Suite-wide, so only on a full run: `--service` scopes to one service.
   const problems: string[] = [...unreadable, ...(full ? lintSystem(specsDir) : [])];
@@ -767,7 +794,7 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
     if (!within(d)) continue;
     checked += 1;
     try {
-      problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains));
+      problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains, externals));
     } catch (err) {
       // An artifact that is not YAML: named, and the next service is still held.
       if (!(err instanceof Exit)) throw err;
@@ -793,10 +820,20 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
     problems.push(...unknownKeysIn(path.join(d, CLIENT_FILE), "client"));
     problems.push(...lintClient(d, specsDir, serviceNames, producedBy, teams.names, domains.names));
   }
+  // External systems - declared, not specified - are suite-wide: a full
+  // run holds each file, and a scoped run the one it names.
+  const sentBy = new Map<string, string>();
+  let outside = 0;
+  for (const d of externalDirs(specsDir)) {
+    if (!full && !within(d)) continue;
+    outside += 1;
+    problems.push(...unknownKeysIn(path.join(d, EXTERNAL_FILE), "external"));
+    problems.push(...lintExternal(d, producedBy, teams.names, sentBy));
+  }
   // A consumer's copy of a message is held to the producer's; a scoped
   // run reports its service's copies and the copies others hold of it.
   problems.push(...driftProblems(dirs, scope));
-  if (!checked && !clients && unreadable.length === 0) {
+  if (!checked && !clients && !outside && unreadable.length === 0) {
     console.error(`no such service: ${scopeLabel(scope)}`);
     return 1;
   }
@@ -805,8 +842,9 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
     explain("lint-manifest");
     return 1;
   }
+  const counted = [`${checked} manifest(s)`, ...(clients ? [`${clients} client(s)`] : []), ...(outside ? [`${outside} external system(s)`] : [])];
   console.log(
-    `${checked} manifest(s)${clients ? ` and ${clients} client(s)` : ""} consistent with contracts and specs graph.`,
+    `${counted.length > 2 ? `${counted.slice(0, -1).join(", ")} and ${counted.at(-1)}` : counted.join(" and ")} consistent with contracts and specs graph.`,
   );
   return 0;
 }

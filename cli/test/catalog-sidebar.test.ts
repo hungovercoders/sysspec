@@ -51,6 +51,12 @@ describe("a small suite", () => {
     ]);
   });
 
+  it("links the external systems once the suite declares one, and not before", () => {
+    expect(sidebar.some((i) => i.label === "External systems")).toBe(false);
+    const withOne: Item[] = sidebarFor({ ...specs, externals: [{ name: "card-provider" }] });
+    expect(withOne.find((i) => i.label === "External systems")?.link).toBe("/externals/");
+  });
+
   it("is the same on every page: a service's page asks for no sidebar of its own", () => {
     expect(sidebarFor(specs, "svc000")).toEqual(sidebar);
   });

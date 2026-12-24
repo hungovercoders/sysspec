@@ -90,7 +90,9 @@ export function createServer(source: SpecSource): McpServer {
     {
       description:
         "Describe the system these specs specify: its name, title, business\n" +
-        "domain, event namespace (org), summary and hosted MCP endpoint.\n\n" +
+        "domain, event namespace (org), summary and hosted MCP endpoint, and\n" +
+        "(externals) the systems outside it that its services depend on: what\n" +
+        "each sends and offers, which services use it, and the team to ask.\n\n" +
         "A good first call for a plain-language question about the system as a\n" +
         "whole; list_services then names its parts.",
       inputSchema: {},
@@ -127,7 +129,8 @@ export function createServer(source: SpecSource): McpServer {
     "get_service",
     {
       description:
-        "Describe one service: its artifact index, event dependencies,\n" +
+        "Describe one service: its artifact index, event dependencies, what\n" +
+        "it uses of systems outside the suite (uses_external),\n" +
         "service level objectives (how available and how quick it must be)\n" +
         "and, when the suite declares its teams, the owning team and how it\n" +
         "is reached.\n\n" +
@@ -324,7 +327,9 @@ export function createServer(source: SpecSource): McpServer {
     {
       description:
         "Find which services produce and consume a channel address, and\n" +
-        "(talk_to) the team that owns each and how it is reached.\n\n" +
+        "(talk_to) the team that owns each and how it is reached. A channel\n" +
+        "that comes from outside the suite names the external system that\n" +
+        "sends it (sent_by_external).\n\n" +
         "Use before changing a message shape: the consumers listed are what\n" +
         "you will break.",
       inputSchema: { address: z.string() },

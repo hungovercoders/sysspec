@@ -267,12 +267,21 @@ export function callProblems(
   return p;
 }
 
-/** A manifest's `calls`, when it is a well-formed list; null when it is not. */
+/** A manifest's `calls` of other services, when the list is well
+ * formed; null when it is not. An entry that names an `external` system
+ * in place of a `service` is a service's call out of the suite
+ * (externals.ts), and is not one of these. */
 export function callList(value: unknown): { service: string; operation: string }[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
-  if (value.some((x) => !x || typeof x !== "object" || !text(x.service) || !text(x.operation))) return null;
-  return value.map((x) => ({ service: x.service, operation: x.operation }));
+  const out: { service: string; operation: string }[] = [];
+  for (const x of value) {
+    if (!x || typeof x !== "object") return null;
+    if (x.service === undefined && x.external !== undefined) continue;
+    if (!text(x.service) || !text(x.operation)) return null;
+    out.push({ service: x.service, operation: x.operation });
+  }
+  return out;
 }
 
 export function lintClient(

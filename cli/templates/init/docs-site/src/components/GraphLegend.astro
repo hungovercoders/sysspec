@@ -6,8 +6,9 @@ interface Props {
   ops?: boolean;
   data?: boolean;
   unconsumed?: boolean;
+  external?: boolean;
 }
-const { ops = false, data = false, unconsumed = false } = Astro.props;
+const { ops = false, data = false, unconsumed = false, external = false } = Astro.props;
 ---
 <p class="sc-graph-legend">
   <span><i class="sc-legend-key sc-legend-key--service"></i>Service</span>
@@ -15,5 +16,6 @@ const { ops = false, data = false, unconsumed = false } = Astro.props;
   {data && <span><i class="sc-legend-key sc-legend-key--data"></i>Data product</span>}
   {ops && <span><i class="sc-legend-key sc-legend-key--clients"></i>Clients</span>}
   {ops && <span><i class="sc-legend-key sc-legend-key--call"></i>HTTP operations</span>}
+  {external && <span><i class="sc-legend-key sc-legend-key--external"></i>External system</span>}
   {unconsumed && <span><i class="sc-legend-key sc-legend-key--sink"></i>No consumer yet</span>}
 </p>

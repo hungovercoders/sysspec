@@ -28,6 +28,9 @@ export interface SpecsBundle {
   /** Each client directory's client.yaml, and its journeys' feature
    * files by path; absent in older bundles. */
   clients?: { dir: string; manifestYaml: string; files?: Record<string, string> }[];
+  /** Each external system's external.yaml, by directory; absent when
+   * the suite declares none, and in older bundles. */
+  externals?: { dir: string; manifestYaml: string }[];
 }
 
 /** One part of a bundle written in parts: the files of some of its
@@ -58,6 +61,7 @@ export class BundledSpecSource implements SpecSource {
   private readonly teams: Record<string, unknown> | null;
   private readonly domains: Record<string, unknown> | null;
   private readonly clients: Record<string, unknown>[];
+  private readonly externals: Record<string, unknown>[];
   private readonly concepts = new Map<string, Record<string, unknown>>();
   readonly unreadable = new UnreadableLog();
 
@@ -88,6 +92,14 @@ export class BundledSpecSource implements SpecSource {
         ? [{ name: c.dir, ...(doc as Record<string, unknown>), journey_files: c.files ?? {} }]
         : [];
     });
+    this.externals = (bundle.externals ?? []).flatMap((e) => {
+      try {
+        const doc = parse(e.manifestYaml);
+        return doc && typeof doc === "object" ? [{ name: e.dir, ...(doc as Record<string, unknown>) }] : [];
+      } catch {
+        return []; // Unreadable: the lint reports it; the tools answer without it.
+      }
+    });
     for (const domain of Object.keys(bundle.conceptsYaml ?? {}).sort()) {
       try {
         const doc = parse(bundle.conceptsYaml![domain]);
@@ -111,6 +123,10 @@ export class BundledSpecSource implements SpecSource {
 
   async loadClients(): Promise<Record<string, unknown>[]> {
     return this.clients;
+  }
+
+  async loadExternals(): Promise<Record<string, unknown>[]> {
+    return this.externals;
   }
 
   async loadSystem(): Promise<Record<string, unknown> | null> {

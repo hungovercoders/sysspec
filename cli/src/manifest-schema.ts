@@ -1,6 +1,6 @@
 /** The keys a manifest may carry.
  *
- * Each of the six manifests has a JSON Schema, shipped with the CLI
+ * Each of the seven manifests has a JSON Schema, shipped with the CLI
  * (templates/schemas) and published for editors. The lint reads the same
  * files for one thing the hand-written checks never did: a key that is
  * not one of the manifest's. `contcats:` for `contacts:` is otherwise a
@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isFile, loadYaml, nearest } from "./util.js";
 
-export type ManifestKind = "service" | "client" | "system" | "teams" | "domains" | "concepts";
+export type ManifestKind = "service" | "client" | "external" | "system" | "teams" | "domains" | "concepts";
 
 type Schema = {
   type?: string | string[];

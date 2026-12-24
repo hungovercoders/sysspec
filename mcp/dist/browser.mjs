@@ -7899,6 +7899,12 @@ async function service(source, name) {
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
     if (broken) throw new UnreadableError(broken.path, broken.error);
+    const outside = (await externalList(source)).find((e) => e.name === name);
+    if (outside) {
+      throw new Error(
+        `'${name}' is an external system, not a service: the suite declares that it depends on ${outside.title} and holds no contract of record for it, so there is nothing here to read or change. get_system lists what the services use of it, and who here to talk to.`
+      );
+    }
     throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
   }
   return svc;
@@ -8025,6 +8031,12 @@ async function getService(source, name) {
   const team = reach(await teamIndex(source), m.owner);
   const declared = typeof m.domain === "string" ? (await domainIndex(source))?.get(m.domain) : void 0;
   const used = await usedBy(source, svc);
+  const outside = (await externalList(source)).map((e) => ({
+    external: e.name,
+    title: e.title,
+    consumes: e.channels.map((c) => c.address).filter((a) => (m.consumes ?? []).includes(a)),
+    calls: externalCallsOf(m).filter((c) => c.external === e.name).map((c) => c.operation)
+  })).filter((e) => e.consumes.length || e.calls.length);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -8039,6 +8051,8 @@ async function getService(source, name) {
     consumes: m.consumes ?? [],
     // The HTTP operations it uses of other services, and who uses it.
     ...callsOf(m).length ? { calls: callsOf(m) } : {},
+    // What it takes from, and calls on, systems outside the suite.
+    ...outside.length ? { uses_external: outside } : {},
     ...used.called_by.length ? { called_by: used.called_by } : {},
     ...used.clients.length ? { clients: used.clients } : {},
     artifacts: artifacts(svc).map((a) => ({
@@ -8118,6 +8132,21 @@ function journeysOf(raw) {
 var str = (v) => typeof v === "string" && v.trim() !== "";
 function callsOf(manifest) {
   return (Array.isArray(manifest.calls) ? manifest.calls : []).filter((c) => c && str(c.service) && str(c.operation)).map((c) => ({ service: c.service, operation: c.operation }));
+}
+async function externalList(source) {
+  const list = (v) => Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [];
+  return (await source.loadExternals()).map((raw) => ({
+    name: String(raw.name),
+    title: str(raw.title) ? raw.title : String(raw.name),
+    owner: str(raw.owner) ? raw.owner : "",
+    summary: summaryOf(raw.summary),
+    contact: str(raw.contact) ? raw.contact : "",
+    channels: list(raw.channels).filter((c) => str(c.address)).map((c) => ({ address: String(c.address), summary: summaryOf(c.summary) })),
+    operations: list(raw.operations).filter((o) => str(o.id)).map((o) => ({ id: String(o.id), summary: summaryOf(o.summary) }))
+  }));
+}
+function externalCallsOf(manifest) {
+  return (Array.isArray(manifest.calls) ? manifest.calls : []).filter((c) => c && str(c.external) && !str(c.service) && str(c.operation)).map((c) => ({ external: c.external, operation: c.operation }));
 }
 async function clientIndex(source) {
   const out = /* @__PURE__ */ new Map();
@@ -8295,6 +8324,7 @@ async function getTeam(source, name) {
     )
   );
   const ownedClients = pySorted([...(await clientIndex(source)).values()].filter((c) => c.owner === team.name).map((c) => c.name));
+  const managed = pySorted((await externalList(source)).filter((e) => e.owner === team.name).map((e) => e.name));
   return {
     ...team,
     services: mine.map((s) => ({
@@ -8304,6 +8334,8 @@ async function getTeam(source, name) {
       ...lifecycle(s.manifest)
     })),
     ...ownedClients.length ? { clients: ownedClients } : {},
+    // The systems outside the suite whose relationship this team manages.
+    ...managed.length ? { externals: managed } : {},
     produces,
     consumes,
     // Who reads what this team publishes, and whose events it reads.
@@ -8404,13 +8436,45 @@ async function getDomain(source, name) {
     depends_on_domains: neighbours("produces", consumes)
   };
 }
+var EXTERNALS_NOTE = "An external system is declared, not specified: it is not this suite's to change, so it has no version and no contract of record here. What is listed is what the services use of it, and the team that manages the relationship.";
+async function externalsInUse(source) {
+  const externals = await externalList(source);
+  if (!externals.length) return [];
+  const services = [...(await source.loadServices()).values()];
+  const teams = await teamIndex(source);
+  return externals.map((e) => {
+    const team = reach(teams, e.owner);
+    return {
+      name: e.name,
+      title: e.title,
+      summary: e.summary,
+      owner: e.owner,
+      ...e.contact ? { contact: e.contact } : {},
+      ...team ? { team } : {},
+      sends: e.channels.map((c) => ({
+        address: c.address,
+        summary: c.summary,
+        consumed_by: pySorted(services.filter((s) => (s.manifest.consumes ?? []).includes(c.address)).map((s) => s.name))
+      })),
+      offers: e.operations.map((o) => ({
+        operation: o.id,
+        summary: o.summary,
+        called_by: pySorted(
+          services.filter((s) => externalCallsOf(s.manifest).some((c) => c.external === e.name && c.operation === o.id)).map((s) => s.name)
+        )
+      }))
+    };
+  });
+}
 async function getSystem(source) {
   const system = await source.loadSystem();
   const services = await source.loadServices();
+  const externals = await externalsInUse(source);
   if (system === null) {
     return {
       present: false,
       service_count: services.size,
+      ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {},
       note: "This suite has no system.yaml. Use list_services for what it contains."
     };
   }
@@ -8422,7 +8486,8 @@ async function getSystem(source) {
     org: system.org ?? null,
     mcp: system.mcp ?? null,
     summary: summaryOf(system.summary),
-    service_count: services.size
+    service_count: services.size,
+    ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}
   };
 }
 async function getArtifact(source, args) {
@@ -8717,10 +8782,24 @@ async function traceChannel(source, address) {
   }
   const clients = await clientsConsuming(source, address);
   if (clients.length && producers.length) note = "Changing this payload breaks the consumers and clients listed above.";
+  const sender = producers.length ? void 0 : (await externalList(source)).find((e) => e.channels.some((c) => c.address === address));
+  const senderTeam = sender ? reach(await teamIndex(source), sender.owner) : void 0;
+  if (sender) {
+    note = `${sender.title} sends this, and it is an external system: the payload is not this suite's to change, and no contract of record for it is held here. ` + (senderTeam ? `${senderTeam.title} manages the relationship.` : "Its owner manages the relationship.");
+  }
   const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...producers, ...consumers])), clients);
   return {
     address,
     produced_by: pySorted(producers),
+    ...sender ? {
+      sent_by_external: {
+        name: sender.name,
+        title: sender.title,
+        owner: sender.owner,
+        summary: sender.channels.find((c) => c.address === address)?.summary ?? "",
+        ...senderTeam ? { team: senderTeam } : {}
+      }
+    } : {},
     consumed_by: pySorted(consumers),
     ...clients.length ? { consumed_by_clients: clients } : {},
     // Who owns each end, and how they are reached.
@@ -9567,6 +9646,14 @@ var BundledSpecSource = class {
       const doc = parse(c.manifestYaml);
       return doc && typeof doc === "object" ? [{ name: c.dir, ...doc, journey_files: c.files ?? {} }] : [];
     });
+    this.externals = (bundle.externals ?? []).flatMap((e) => {
+      try {
+        const doc = parse(e.manifestYaml);
+        return doc && typeof doc === "object" ? [{ name: e.dir, ...doc }] : [];
+      } catch {
+        return [];
+      }
+    });
     for (const domain of Object.keys(bundle.conceptsYaml ?? {}).sort()) {
       try {
         const doc = parse(bundle.conceptsYaml[domain]);
@@ -9586,6 +9673,7 @@ var BundledSpecSource = class {
   teams;
   domains;
   clients;
+  externals;
   concepts = /* @__PURE__ */ new Map();
   unreadable = new UnreadableLog();
   async loadDomains() {
@@ -9596,6 +9684,9 @@ var BundledSpecSource = class {
   }
   async loadClients() {
     return this.clients;
+  }
+  async loadExternals() {
+    return this.externals;
   }
   async loadSystem() {
     return this.system;

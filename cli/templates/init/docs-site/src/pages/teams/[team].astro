@@ -4,6 +4,9 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import {
   channelHref,
   channelProducers,
+  externalHref,
+  externalSenders,
+  externals,
   clientHref,
   clients,
   contactHref,
@@ -30,6 +33,7 @@ const owning = domains.filter((d) => d.owner === team.name);
 const ownedClients = clients.filter((c) => c.owner === team.name);
 const owned = team.services.map((n) => serviceByName[n]).filter(Boolean);
 const { produces, consumes, readers, sources } = teamNeighbours(team);
+const managed = externals.filter((e) => e.owner === team.name);
 // One row a team, however many ways it is on the far end.
 const partners = [...new Set([...readers, ...sources])].sort();
 const works = partners.length > 0;
@@ -122,6 +126,19 @@ const teamLink = (name: string) => teamByName[name]?.title ?? name;
     </p>
   )}
 
+  {managed.length > 0 && (
+    <p>
+      It manages the relationship with{' '}
+      {managed.map((e, i) => (
+        <>
+          {i > 0 && ', '}
+          <a href={externalHref(e.name)}>{e.title}</a>
+        </>
+      ))}
+      , {managed.length === 1 ? 'an external system' : 'external systems'}.
+    </p>
+  )}
+
   {works && (
     <>
       <h2 id="works-with">Works with</h2>
@@ -160,8 +177,9 @@ const teamLink = (name: string) => teamByName[name]?.title ?? name;
       <ul>
         {consumes.map((a) => (
           <li>
-            <a href={channelHref(a)}><code>{a}</code></a>
+            {externalSenders[a] ? <code>{a}</code> : <a href={channelHref(a)}><code>{a}</code></a>}
             {channelProducers[a] && <>, from <a href={withBase(`/services/${channelProducers[a].name}/`)}>{channelProducers[a].title}</a></>}
+            {externalSenders[a] && <>, from <a href={externalHref(externalSenders[a].name)}>{externalSenders[a].title}</a>, an external system</>}
           </li>
         ))}
       </ul>
