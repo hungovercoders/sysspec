@@ -172,12 +172,16 @@ tasks:
       - npm run build
 
   docs:check:
-    desc: The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host
+    desc: The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind)
     cmds:
       # The site is built under /<repo> on CI (astro.config.mjs), at / locally.
+      # Every link of every page is checked. In the browser, a kind of page
+      # with more than eight pages is held by its largest: a catalog of
+      # hundreds of services is a handful of templates, and every page six
+      # times over takes hours. A small suite's pages are all loaded.
       - |
         base="${DOCS_SITE_BASE:-${GITHUB_REPOSITORY:+/${GITHUB_REPOSITORY#*/}}}"
-        npx -y {{.SYSSPEC}} site check --dir site --base "${base:-/}"
+        npx -y {{.SYSSPEC}} site check --dir site --base "${base:-/}" {{if not .ALL}}--sample{{end}}
 
   docs:serve:
     desc: Serve the docs site locally with live reload

@@ -33,6 +33,7 @@ held to. A change to sysspec that takes a step past its budget fails
 | the catalog on disk | 42 MB | 55 MB | 124 MB | 150 MB |
 | a service's page in the catalog | 45 KB | 100 KB | 49 KB | 100 KB |
 | the catalog's overview page | 36 KB | 100 KB | 48 KB | 100 KB |
+| `site check --sample` of the catalog | 96.2 s | 300 s | - s | - s |
 | the MCP server, until it answers | 0.1 s | 3 s | 0.1 s | 3 s |
 | the slowest MCP tool call | 0.2 s | 1 s | 0.4 s | 2 s |
 | the largest MCP response | 41 KB | 50 KB | 41 KB | 50 KB |
@@ -53,7 +54,9 @@ catalog is held to 100 KB whatever it measures.
   one service, against the suite's `main`.
 - **`docs data`** reads the specs and every release tag for the
   catalog's change history, and carries the change report. **The catalog build** is the site it makes,
-  with its size on disk and the weight of two of its pages.
+  with its size on disk and the weight of two of its pages. At 100
+  services the built catalog is then held to **the sampled site
+  check**, as a scaffolded suite's `task docs:check` runs it.
 - **The MCP server** is started on the suite and asked one question of
   each kind, a name that is not there among them: the slowest answer and
   the largest are what is held. No answer grows with the suite without
@@ -88,6 +91,11 @@ to a part: a question about one service fetches the part it is in, and
 a search fetches them all. Past 30 services its forms' lists are
 fetched when the page is open, and its worked answer to "which
 services make up this system" lists the first twelve.
+
+`task docs:check`, which a push waits for, checks every link of every
+page and loads one page of each kind in the browser
+([`site check --sample`](/cli/#site)): what it takes does not grow
+with the suite.
 
 A suite that declares no domains is arranged the same way under the
 one heading, so declare them ([domains](/model/#domains)) before the

@@ -21,6 +21,7 @@
     "catalog size": "the catalog on disk",
     "catalog service page": "a service's page in the catalog",
     "catalog overview": "the catalog's overview page",
+    "site check": "`site check --sample` of the catalog",
     "mcp start": "the MCP server, until it answers",
     "mcp slowest call": "the slowest MCP tool call",
     "mcp largest response": "the largest MCP response"
@@ -41,6 +42,7 @@
       "catalog size": 42,
       "catalog service page": 45,
       "catalog overview": 36,
+      "site check": 96.2,
       "mcp start": 0.1,
       "mcp slowest call": 0.2,
       "mcp largest response": 41
@@ -81,6 +83,7 @@
       "catalog size": 55,
       "catalog service page": 100,
       "catalog overview": 100,
+      "site check": 300,
       "mcp start": 3,
       "mcp slowest call": 1,
       "mcp largest response": 50

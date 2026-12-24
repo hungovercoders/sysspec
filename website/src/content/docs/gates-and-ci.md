@@ -26,7 +26,7 @@ In a spec repo it composes, in order:
 | [`check:intent`](/gates/check-intent/) | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |
 | `docs:build` | the generated docs site builds `--strict` |
 | `docs:diagrams` | every mermaid diagram in the generated site parses |
-| `docs:check` | the built site holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes |
+| `docs:check` | the built site holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes. Every link is checked; in the browser a kind of page with more than eight pages is held by its largest (`task docs:check ALL=1` loads every page) |
 | `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
 | `mocks:parity` | the mocks the CLI serves itself answer that example suite exactly as the Microcks stack does |
 
@@ -71,7 +71,7 @@ own Taskfile.
 | `task docs:generate` | Emit the spec data the docs site renders from |
 | `task docs:diagrams` | Every mermaid diagram the docs site renders must parse (mermaid-cli) |
 | `task docs:build` | Build the docs site into ./site |
-| `task docs:check` | The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host |
+| `task docs:check` | The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind) |
 | `task docs:serve` | Serve the docs site locally with live reload |
 | `task mocks:up` | Start the Microcks mock stack |
 | `task mocks:down` | Stop the Microcks mock stack |
