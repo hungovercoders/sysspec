@@ -25,6 +25,7 @@ import {
   serviceByName,
   services,
   slug,
+  serviceSidebar,
   withBase,
 } from '../../../lib/specs';
 import type { Artifact, Service } from '../../../lib/specs';
@@ -197,7 +198,7 @@ const description = changelog
       ? `How available and how quick ${service.title} must be.`
     : artifact?.summary || service.summary;
 ---
-<StarlightPage frontmatter={{ title, description }} headings={headings}>
+<StarlightPage frontmatter={{ title, description }} headings={headings} sidebar={serviceSidebar(service.name)}>
   <Breadcrumbs trail={[{ label: service.title, href: `/services/${service.name}/` }, { label: title.replace(`${service.title} — `, "") }]} kind={crumbKind} name={crumbName} />
   {changelog && (
     <>

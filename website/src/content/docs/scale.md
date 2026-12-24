@@ -29,8 +29,10 @@ held to. A change to sysspec that takes a step past its budget fails
 | `check intent` | 0.2 s | 5 s | 0.3 s | 5 s |
 | `change` | 0.7 s | 5 s | 1.1 s | 5 s |
 | `docs data`, five release tags a service | 2.6 s | 10 s | 6 s | 20 s |
-| the catalog build | 19.6 s | 55 s | 86.4 s | 315 s |
-| the catalog on disk | 171 MB | 215 MB | 1291 MB | 1615 MB |
+| the catalog build | 10.7 s | 35 s | 27.3 s | 85 s |
+| the catalog on disk | 42 MB | 55 MB | 124 MB | 150 MB |
+| a service's page in the catalog | 45 KB | 100 KB | 49 KB | 100 KB |
+| the catalog's overview page | 36 KB | 100 KB | 48 KB | 100 KB |
 | the MCP server, until it answers | 0.1 s | 3 s | 0.1 s | 3 s |
 | the slowest MCP tool call | 0.2 s | 1 s | 0.4 s | 2 s |
 | the largest MCP response | 41 KB | 50 KB | 41 KB | 50 KB |
@@ -39,7 +41,8 @@ held to. A change to sysspec that takes a step past its budget fails
 
 "Today" is one run on a four-core machine, and CI's runners differ, so a
 budget is set well above it: it is there to catch a step that has
-become several times slower or larger, not a slow day.
+become several times slower or larger, not a slow day. A page of the
+catalog is held to 100 KB whatever it measures.
 
 ## What the steps are
 
@@ -50,13 +53,39 @@ become several times slower or larger, not a slow day.
   one service, against the suite's `main`.
 - **`docs data`** reads the specs and every release tag for the
   catalog's change history, and carries the change report. **The catalog build** is the site it makes,
-  with its size on disk.
+  with its size on disk and the weight of two of its pages.
 - **The MCP server** is started on the suite and asked one question of
   each kind, a name that is not there among them: the slowest answer and
   the largest are what is held. No answer grows with the suite without
   saying so: `list_services` returns 100 services a call and where the
   next begin, `search_specs` a page of its hits, and a name that is not
   found the nearest few.
+
+## The catalog of a large suite
+
+Up to 30 services the catalog lists every service and its pages in the
+sidebar, and the overview has a card for each. Past 30 it is arranged
+by domain, so that no page grows with the suite:
+
+- **The sidebar** lists the domains, each with how many services it
+  has. On a service's pages its own domain is open: that service's
+  pages, and the other services of the domain as links.
+- **Services** (`/services/`) lists every service by domain, with a
+  filter over name, domain, team and summary; `?q=` in its address
+  carries the filter. From the overview a service is a domain away, or
+  one word in that filter or in the search.
+- **The overview** has a card for each domain. Its graph starts with
+  every domain folded to one node and is fetched when the page is open;
+  the graph as a table is a page of its own (`/connections/`).
+- **A service's graph** carries that service's neighbourhood and no
+  more, as it always drew.
+- **What's new** lists the 100 newest releases; each service's
+  changelog has all of its own. **Fields** is paged by name once its
+  rows are too many for one page.
+
+A suite that declares no domains is arranged the same way under the
+one heading, so declare them ([domains](/model/#domains)) before the
+suite is large.
 
 ## Run it
 

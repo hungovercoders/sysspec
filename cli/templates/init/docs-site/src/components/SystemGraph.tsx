@@ -50,6 +50,14 @@ interface Props {
   base: string;
   focus?: string;
   height?: number;
+  /** Every domain of the system, where `services` is only part of it:
+   * a domain keeps its colour on every graph of the site. */
+  domains?: string[];
+  /** Titles of services named here and not among `services`. */
+  titles?: Record<string, string>;
+  /** Whether the suite declares clients at all, where `clients` is only
+   * those in view: without any, one "Clients" node stands for callers. */
+  declaresClients?: boolean;
 }
 
 /** What a reader has chosen to see. It lives in the address, so a view of
@@ -77,6 +85,9 @@ const NODE = { width: 176, height: 56 };
 const READABLE = 0.55;
 /** More services than this and the graph starts out simplified. */
 const BUSY = 12;
+/** More than this and it starts with every domain folded to one node:
+ * the system's shape first, a domain's services when it is unfolded. */
+const PACKED = 30;
 const KINDS: [string, string][] = [
   ['channel', 'Channels'],
   ['data', 'Data products'],
@@ -221,11 +232,11 @@ function buildGraph(props: Props, view: View) {
   const shows = (kind: string) => !view.hidden.has(kind);
   const messagesOn = new Map((props.channels ?? []).map((c) => [c.address, c.messages]));
   const byName = new Map(props.services.map((s) => [s.name, s]));
-  const titleOf = (name: string) => byName.get(name)?.title ?? name;
+  const titleOf = (name: string) => byName.get(name)?.title ?? props.titles?.[name] ?? name;
 
   // Domains keep a stable colour across every graph on the site: sorted,
   // then cycled - not hashed, so neighbours never collide by accident.
-  const domains = [...new Set(props.services.map((s) => s.domain).filter(Boolean))].sort();
+  const domains = props.domains ?? [...new Set(props.services.map((s) => s.domain).filter(Boolean))].sort();
   const colorOf = (domain: string) =>
     DOMAIN_COLORS[Math.max(0, domains.indexOf(domain)) % DOMAIN_COLORS.length];
 
@@ -410,7 +421,7 @@ function buildGraph(props: Props, view: View) {
       label: call.operations.length === 1 ? call.operations[0] : `calls ${call.operations.length} operations`,
     });
   }
-  if (shows('clients') && !(props.clients ?? []).length) {
+  if (shows('clients') && !(props.declaresClients ?? (props.clients ?? []).length > 0)) {
     const calls = new Map<string, GraphService['operations']>();
     for (const s of services) {
       if (!owns(s.name) || !s.operations.length) continue;
@@ -601,21 +612,60 @@ function buildGraph(props: Props, view: View) {
 }
 
 /** The view a link asked for. */
-function readView(services: number): { view: View; selected: string | null } {
+function readView(services: number, domains: string[]): { view: View; selected: string | null } {
   // Past a dozen services a pill per channel is more ink than a reader can
   // follow, so the arrows go service to service until channels are asked for.
   const crowded = () => new Set<string>(services > BUSY ? ['channel'] : []);
-  if (typeof window === 'undefined') return { view: { hidden: crowded(), folded: new Set() }, selected: null };
+  const packed = () => new Set<string>(services > PACKED ? domains : []);
+  if (typeof window === 'undefined') return { view: { hidden: crowded(), folded: packed() }, selected: null };
   const q = new URLSearchParams(window.location.search);
   const set = (key: string) => new Set((q.get(key) ?? '').split(',').filter((v) => v && v !== 'none'));
   return {
-    view: { hidden: q.has('hide') ? set('hide') : crowded(), folded: set('fold') },
+    view: { hidden: q.has('hide') ? set('hide') : crowded(), folded: q.has('fold') ? set('fold') : packed() },
     selected: q.get('node'),
   };
 }
 
-export default function SystemGraph(props: Props) {
-  const initial = useMemo(() => readView(props.focus ? 0 : props.services.length), []);
+const domainsOf = (services: GraphService[]) => [...new Set(services.map((s) => s.domain).filter(Boolean))].sort();
+
+type GraphData = Pick<Props, 'services' | 'clients' | 'calls' | 'channels' | 'edges' | 'unconsumed'>;
+
+/** The graph, with its data in the page or, where the page names an
+ * address for it, fetched: a large system's graph is most of its
+ * overview's weight, and is not needed to read the page. */
+export default function SystemGraph(props: Omit<Props, keyof GraphData> & Partial<GraphData> & { src?: string }) {
+  const [data, setData] = useState<GraphData | null>(props.src ? null : (props as GraphData));
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!props.src) return;
+    let live = true;
+    fetch(props.src)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((loaded) => live && setData(loaded as GraphData))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [props.src]);
+  if (failed) {
+    return (
+      <p className="sc-graph-wait" role="status">
+        The graph could not be loaded. Every arrow it draws is in the table.
+      </p>
+    );
+  }
+  if (!data) {
+    return (
+      <p className="sc-graph-wait" role="status">
+        Loading the graph…
+      </p>
+    );
+  }
+  return <Graph {...props} {...data} />;
+}
+
+function Graph(props: Props) {
+  const initial = useMemo(() => readView(props.focus ? 0 : props.services.length, domainsOf(props.services)), []);
   const [view, setView] = useState<View>(initial.view);
   const [selected, setSelected] = useState<string | null>(initial.selected);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -646,7 +696,10 @@ export default function SystemGraph(props: Props) {
     const crowded = !props.focus && props.services.length > BUSY;
     const hide = [...view.hidden].sort().join(',');
     put('hide', crowded ? (hide === 'channel' ? '' : hide || 'none') : hide);
-    put('fold', [...view.folded].sort().join(','));
+    // A packed graph opens folded, so the address says only what differs.
+    const packed = !props.focus && props.services.length > PACKED;
+    const fold = [...view.folded].sort().join(',');
+    put('fold', packed ? (fold === domainsOf(props.services).join(',') ? '' : fold || 'none') : fold);
     if (url.href !== window.location.href) window.history.replaceState(null, '', url);
   }, [selected, view, info]);
 

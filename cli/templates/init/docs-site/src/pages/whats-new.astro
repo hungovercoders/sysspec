@@ -3,7 +3,13 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import ReleaseChanges from '../components/ReleaseChanges.astro';
 import { allReleases, releaseHref, slug, system, withBase } from '../lib/specs';
 
-const headings = allReleases
+// The newest releases: a system of hundreds of services has thousands,
+// and each service's changelog has every one of its own.
+const RECENT = 100;
+const shown = allReleases.slice(0, RECENT);
+const earlier = allReleases.length - shown.length;
+
+const headings = shown
   .slice(0, 30)
   .map(({ service, release }) => ({
     depth: 2,
@@ -14,12 +20,14 @@ const headings = allReleases
 <StarlightPage
   frontmatter={{
     title: "What's new",
-    description: `Every release of every service in ${system.title}, newest first, and what each one changed.`,
+    description: earlier > 0
+      ? `The ${RECENT} newest releases across ${system.title}, and what each one changed.`
+      : `Every release of every service in ${system.title}, newest first, and what each one changed.`,
   }}
   headings={headings}
 >
   <p>
-    Every release of every service, newest first. Each says how big a step
+    {earlier > 0 ? `The ${RECENT} newest releases of every service.` : 'Every release of every service, newest first.'} Each says how big a step
     it was and what came, went or changed, so a bump to a
     <code>contracts.lock</code> can be read here.{' '}
     <a href={withBase('/feed.xml')}>Follow as a feed</a>.
@@ -31,7 +39,7 @@ const headings = allReleases
       change to it merges; a shallow clone or a fresh scaffold has none.
     </p>
   )}
-  {allReleases.map(({ service, release }) => (
+  {shown.map(({ service, release }) => (
     <>
       <h2 id={slug(`${service.name}-v${release.version}`)}>
         <a href={releaseHref(service.name, release.version)}>{service.title} v{release.version}</a>
@@ -46,4 +54,10 @@ const headings = allReleases
       )}
     </>
   ))}
+  {earlier > 0 && (
+    <p class="sc-notice">
+      {earlier} earlier release{earlier === 1 ? ' is' : 's are'} not listed here. Every release of a
+      service is in its changelog, from <a href={withBase('/services/')}>its own pages</a>.
+    </p>
+  )}
 </StarlightPage>

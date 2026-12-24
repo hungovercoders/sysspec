@@ -3,9 +3,8 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import SystemGraph from '../components/SystemGraph';
 import GraphLegend from '../components/GraphLegend.astro';
 import GraphTable from '../components/GraphTable.astro';
-import { allReleases, services, edges, graphChannels, graphRows, graphCalls,
-  graphClients,
-  graphServices, system, unconsumed, withBase } from '../lib/specs';
+import { allReleases, domainHref, graphData, graphRows, manyServices, services, servicesByDomain, system, teamByName,
+  unconsumed, withBase } from '../lib/specs';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -26,7 +25,7 @@ const lastRelease = services
 
 // "On this page": the sections below, in order.
 const headings = [
-  { depth: 2, slug: 'services', text: 'Services' },
+  { depth: 2, slug: 'services', text: manyServices ? 'Domains' : 'Services' },
   { depth: 2, slug: 'message-flow', text: 'Message flow' },
 ];
 ---
@@ -115,8 +114,38 @@ const headings = [
     </p>
   )}
 
-  <h2 id="services">Services</h2>
-  <div class="sc-artifacts">
+  {manyServices && (
+    <>
+      <h2 id="services">Domains</h2>
+      <p>
+        {services.length} services in {servicesByDomain.length} domains.{' '}
+        <a href={withBase('/services/')}>Every service, with a filter</a>.
+      </p>
+      <div class="sc-artifacts">
+        {servicesByDomain.map((d) => {
+          const owners = [...new Set(d.services.map((s) => s.owner).filter(Boolean))];
+          return (
+            <div class="sc-artifact-card">
+              <span class="sc-kind-label">{d.services.length} service{d.services.length === 1 ? '' : 's'}</span>
+              <h3><a href={d.name ? domainHref(d.name) : withBase(`/services/#${d.id}`)}>{d.label}</a></h3>
+              <p>
+                {d.services.slice(0, 6).map((s, i) => (
+                  <>{i > 0 && ', '}<a href={withBase(`/services/${s.name}/`)}>{s.title}</a></>
+                ))}
+                {d.services.length > 6 && <>, and {d.services.length - 6} more</>}
+              </p>
+              <span class="sc-artifact-meta">
+                {owners.slice(0, 2).map((o) => <code>{teamByName[o]?.title ?? o}</code>)}
+                {owners.length > 2 && <span>and {owners.length - 2} more</span>}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  )}
+  {!manyServices && <h2 id="services">Services</h2>}
+  {!manyServices && <div class="sc-artifacts">
     {services.map((s) => (
       <div class="sc-artifact-card">
         <span class="sc-kind-label">{s.domain}</span>
@@ -137,28 +166,26 @@ const headings = [
         </span>
       </div>
     ))}
-  </div>
+  </div>}
 
   <h2 id="message-flow">Message flow</h2>
   <p class="sc-graph-hint">
     Producer → channel → consumer, down the page; colour follows the
     domain. Select a node to trace its connections and read what it is;
     double-click to open it.
+    {manyServices && ' Each domain starts as one node: unfold one above the graph to see its services.'}
   </p>
   <GraphLegend
     ops={services.some((s) => s.operations.length > 0)}
     data={services.some((s) => s.data_products.length > 0)}
     unconsumed={unconsumed.length > 0}
   />
-  <div class="sc-graph"><SystemGraph
-    client:only="react"
-    services={graphServices}
-        clients={graphClients}
-        calls={graphCalls}
-    channels={graphChannels}
-    edges={edges}
-    unconsumed={unconsumed}
-    base={base}
-  /></div>
-  <GraphTable rows={graphRows} />
+  <div class="sc-graph">
+    {manyServices
+      ? <SystemGraph client:only="react" src={withBase('/graph.json')} base={base} />
+      : <SystemGraph client:only="react" {...graphData()} base={base} />}
+  </div>
+  {manyServices
+    ? <p><a href={withBase('/connections/')}>The same graph as a table ({graphRows.length} arrows)</a></p>
+    : <GraphTable rows={graphRows} />}
 </StarlightPage>

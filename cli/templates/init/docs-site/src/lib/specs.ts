@@ -1,4 +1,5 @@
 import data from '../data/specs.json';
+import { compact, domainAnchor, sidebarFor } from './sidebar.mjs';
 
 export interface SchemaRow {
   field: string;
@@ -323,6 +324,27 @@ export const withBase = (path: string) =>
   `${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`;
 
 export const domainHref = (name: string) => withBase(`/domains/${name}/`);
+
+/** Past this many services the catalog lists domains before services:
+ * in the sidebar, on the overview and in the graph. */
+export const manyServices = compact(data);
+
+/** The sidebar of a service's pages. A small suite's sidebar lists every
+ * service on every page, so its pages use the site's; a large one lists
+ * the service's pages only here. */
+export const serviceSidebar = (name: string) => (manyServices ? sidebarFor(data, name) : undefined);
+
+/** The services by the domain each names, in the order the sidebar has
+ * them, with the id of the domain's heading on the services index. */
+export const servicesByDomain: { label: string; name: string | null; id: string; services: Service[] }[] = (() => {
+  const groups = new Map<string, { label: string; name: string | null; id: string; services: Service[] }>();
+  for (const s of services) {
+    const label = s.domain || 'No domain';
+    if (!groups.has(label)) groups.set(label, { label, name: s.domain_name ?? null, id: domainAnchor(label), services: [] });
+    groups.get(label)!.services.push(s);
+  }
+  return [...groups.values()].sort((a, b) => (a.label < b.label ? -1 : 1));
+})();
 export const teamHref = (name: string) => withBase(`/teams/${name}/`);
 
 /** A contact as a link where its kind has one: mail for an email
@@ -533,13 +555,36 @@ export const fieldIndex: { name: string; uses: FieldUse[] }[] = (() => {
     .sort((a, b) => a.name.localeCompare(b.name));
 })();
 
-const indexed = new Set(fieldIndex.map((f) => f.name));
+/** The index in pages. A field's row lists every contract that carries
+ * it, so a system of hundreds of services has an index of megabytes: a
+ * page holds fields until their carriers pass this many. A small suite's
+ * index is one page. */
+const FIELD_PAGE_USES = 400;
+export const fieldPages: { name: string; uses: FieldUse[] }[][] = (() => {
+  const pages: { name: string; uses: FieldUse[] }[][] = [[]];
+  let uses = 0;
+  for (const f of fieldIndex) {
+    if (uses > 0 && uses + f.uses.length > FIELD_PAGE_USES) {
+      pages.push([]);
+      uses = 0;
+    }
+    pages.at(-1)!.push(f);
+    uses += f.uses.length;
+  }
+  return pages;
+})();
+
+/** The address of a page of the index: the first is /fields/. */
+export const fieldsHref = (page: number) => withBase(page === 1 ? '/fields/' : `/fields/${page}/`);
+
+const fieldPage = new Map(fieldPages.flatMap((fields, i) => fields.map((f) => [f.name, i + 1] as const)));
 
 /** A field's row in the index, or null where it has none (an envelope
  * attribute, say). */
 export const fieldHref = (field: string) => {
   const leaf = field.split('.').pop()!.replace(/\[\]$/, '');
-  return indexed.has(leaf) ? withBase(`/fields/#${slug(leaf)}`) : null;
+  const page = fieldPage.get(leaf);
+  return page ? `${fieldsHref(page)}#${slug(leaf)}` : null;
 };
 
 /** "On this page" for a data contract: the sections OdcsContract renders,
@@ -697,6 +742,51 @@ export const graphCalls = services.flatMap((s) =>
     operations: (s.calls ?? []).filter((c) => c.service === to).map((c) => c.operation),
   })),
 );
+
+/** The whole graph's data, as the overview's graph takes it. */
+export const graphData = () => ({
+  services: graphServices,
+  clients: graphClients,
+  calls: graphCalls,
+  channels: graphChannels,
+  edges,
+  unconsumed,
+});
+
+/** Every domain a service names, sorted: the order the graph colours
+ * them in, the same on every page. */
+export const graphDomains = [...new Set(services.map((s) => s.domain).filter(Boolean))].sort();
+
+/** What the graph of one service draws, and no more: the service, the
+ * services it shares a channel or a call with, the clients that use it,
+ * and what their panels say. The whole system's graph in every service's
+ * page made the site grow with the square of the suite. */
+export function graphAround(name: string) {
+  const touches = (e: { from: string; to: string }) => e.from === name || e.to === name;
+  const calls = graphCalls.filter(touches);
+  const near = new Set([name, ...[...edges.filter(touches), ...calls].flatMap((e) => [e.from, e.to])]);
+  // A neighbour's panel lists every channel it publishes and listens to.
+  const around = edges.filter((e) => near.has(e.from) || near.has(e.to));
+  const lonely = unconsumed.filter((u) => near.has(u.producer));
+  const using = graphClients.filter((c) => c.uses.some((u) => u.service === name));
+  const drawn = new Set([...edges.filter(touches).map((e) => e.channel), ...lonely.filter((u) => u.producer === name).map((u) => u.channel)]);
+  return {
+    services: graphServices.filter((s) => near.has(s.name)),
+    clients: using,
+    calls,
+    channels: graphChannels.filter((c) => drawn.has(c.address)),
+    edges: around,
+    unconsumed: lonely,
+    domains: graphDomains,
+    titles: Object.fromEntries(
+      using
+        .flatMap((c) => c.uses.map((u) => u.service))
+        .filter((s) => !near.has(s))
+        .map((s) => [s, serviceByName[s]?.title ?? s]),
+    ),
+    declaresClients: graphClients.length > 0,
+  };
+}
 
 /** The graph as rows: every arrow it draws, for a reader who cannot use
  * the drawing. */

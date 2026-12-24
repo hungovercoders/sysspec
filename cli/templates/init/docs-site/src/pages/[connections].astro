@@ -1,0 +1,34 @@
+---
+// The system graph as rows, on a page of its own in a suite of many
+// services: there the table is most of the overview's weight, and is
+// read by choice. A small suite has it on the overview, and not here.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import RowFilter from '../components/RowFilter.astro';
+import { graphRows, manyServices, system, withBase } from '../lib/specs';
+
+export function getStaticPaths() {
+  return manyServices ? [{ params: { connections: 'connections' } }] : [];
+}
+---
+<StarlightPage
+  frontmatter={{
+    title: 'Connections',
+    description: `Every arrow of ${system.title}'s graph as a row: who calls, publishes to and reads from whom.`,
+  }}
+>
+  <p>
+    Every arrow the <a href={withBase('/#message-flow')}>system graph</a> draws, for a reader who
+    cannot use the drawing and for anybody who wants to search or copy it. {graphRows.length} arrows.
+  </p>
+  <RowFilter id="sc-connection-filter" placeholder="a service, a channel, an operation" rows="tr[data-arrow]" />
+  <div class="sc-table-wrap" tabindex="0" role="region" aria-label="The system graph as a table">
+    <table class="sc-table">
+      <thead><tr><th>From</th><th>Carries</th><th>To</th><th>Kind</th></tr></thead>
+      <tbody>
+        {graphRows.map((r) => (
+          <tr data-arrow><td>{r.from}</td><td><code>{r.carries}</code></td><td>{r.to}</td><td>{r.kind}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</StarlightPage>
