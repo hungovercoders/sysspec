@@ -1004,3 +1004,163 @@ test("a suite with no concepts keeps any @rule tags of its own", () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   expect(runLint(null, specs)).toBe(0);
 });
+
+// --- external systems ----------------------------------------------------------
+
+const EXTERNAL = `apiVersion: sysspec/v1
+kind: External
+name: card-provider
+title: Card provider
+owner: team-payments
+summary: Takes card payments for us and tells us how each one went.
+contact: https://card-provider.example/support
+channels:
+  - address: card-provider.charge_settled.v1
+    summary: A card charge settled or failed, sent as a webhook.
+operations:
+  - id: create_charge
+    summary: Charge a card.
+`;
+const external = (body: string, name = "card-provider") => {
+  mkdirSync(path.join(specs, name), { recursive: true });
+  writeFileSync(path.join(specs, name, "external.yaml"), body);
+};
+const using = (lines: string) => {
+  const f = path.join(specs, "payments", "service.yaml");
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/\nconsumes:\n/, `\nconsumes:\n  - card-provider.charge_settled.v1\n`) + `\ncalls:\n${lines}`);
+};
+
+test("a service that depends on nothing declared is told where a dependency outside the suite is declared", () => {
+  const errs = captureErr();
+  using("  - external: card-provider\n    operation: create_charge\n");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain(
+    "payments: consumes 'card-provider.charge_settled.v1' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml",
+  );
+  expect(out).toContain("payments: calls external system 'card-provider', which no external.yaml declares (the suite declares none)");
+});
+
+test("a service may consume a channel an external system sends and call an operation it offers", () => {
+  external(EXTERNAL);
+  using("  - external: card-provider\n    operation: create_charge\n  - service: orders\n    operation: get_order_v3\n");
+  const out: string[] = [];
+  vi.spyOn(console, "log").mockImplementation((...a) => void out.push(a.join(" ")));
+  expect(runLint(null, specs)).toBe(0);
+  expect(out.join("\n")).toContain("2 manifest(s) and 1 external system(s) consistent");
+});
+
+test("what a service uses of an external system is what that system declares", () => {
+  const errs = captureErr();
+  external(EXTERNAL);
+  using(
+    "  - external: card-provider\n    operation: refund_charge\n" +
+      "  - external: card-provider\n    operation: create_charge\n" +
+      "  - external: card-provider\n    operation: create_charge\n" +
+      "  - external: bank\n    operation: transfer\n",
+  );
+  expect(runLint("payments", specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("payments: calls card-provider operation 'refund_charge', which its external.yaml does not declare (create_charge)");
+  expect(out).toContain("payments: call card-provider create_charge is listed more than once");
+  expect(out).toContain("payments: calls external system 'bank', which no external.yaml declares (card-provider)");
+});
+
+test("a call names a service or an external system, not both and not neither", () => {
+  const errs = captureErr();
+  external(EXTERNAL);
+  using("  - external: card-provider\n    service: orders\n    operation: create_charge\n");
+  expect(runLint("payments", specs)).toBe(1);
+  expect(errs.join("\n")).toContain("payments: calls must be a list of service and operation, or of external and operation");
+});
+
+test("an external system says who it is, who answers for it here and what the system uses of it", () => {
+  const errs = captureErr();
+  external(
+    `apiVersion: sysspec/v1
+kind: Service
+name: Bank
+version: 1.0.0
+produces:
+  - bank.transfer_made.v1
+channels:
+  - address: orders.placed.v2
+  - address: bank.transfer_made.v1
+    summary: A transfer was made.
+  - address: bank.transfer_made.v1
+    summary: Again.
+operations:
+  - id: transfer
+contcat: nobody
+`,
+    "bank",
+  );
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("kind must be 'External', got 'Service'");
+  expect(out).toContain("name must be lower-kebab-case, got 'Bank'");
+  expect(out).toContain("bank: external system needs a title");
+  expect(out).toContain("bank: external system needs a summary");
+  expect(out).toContain("bank: external system needs an owner - the team here that manages the relationship");
+  expect(out).toContain("bank: an external system has no 'version' - it is declared, not specified");
+  expect(out).toContain("bank: an external system has no 'produces' - it is declared, not specified; the channels it sends go under 'channels'");
+  expect(out).toContain("bank: channel 'orders.placed.v2' needs a summary");
+  expect(out).toContain("bank: channel 'orders.placed.v2' is produced by orders - a channel has exactly one producer");
+  expect(out).toContain("bank: channel 'bank.transfer_made.v1' is listed more than once");
+  expect(out).toContain("bank: operation 'transfer' needs a summary");
+  // A key the manifest does not have is named, with the nearest it does.
+  expect(out).toMatch(/external\.yaml: unknown key 'contcat'.*contact/);
+});
+
+test("an external system declares something, its owner is a team, and no two declare one channel", () => {
+  const errs = captureErr();
+  writeFileSync(
+    path.join(specs, "teams.yaml"),
+    "teams:\n  - name: team-commerce\n    title: Commerce\n    contact: { slack: '#commerce' }\n  - name: team-payments\n    title: Payments\n    contact: { slack: '#payments' }\n",
+  );
+  external(EXTERNAL.replace("team-payments", "team-finance"));
+  external(EXTERNAL.replace("name: card-provider", "name: other-provider").replace(/operations:[\s\S]*$/, ""), "other-provider");
+  external("apiVersion: sysspec/v1\nkind: External\nname: empty\ntitle: Empty\nowner: team-payments\nsummary: Nothing yet.\n", "empty");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("card-provider: owner 'team-finance' is not a team declared in teams.yaml (team-commerce, team-payments)");
+  expect(out).toContain("other-provider: channel 'card-provider.charge_settled.v1' is also declared by card-provider - a channel has exactly one producer");
+  expect(out).toContain("empty: an external system declares what the system uses of it - at least one of channels or operations");
+});
+
+test("a copy of the third party's OpenAPI holds the operations declared, and is read as it is", () => {
+  const errs = captureErr();
+  external(
+    EXTERNAL +
+      "  - id: void_charge\n    summary: Cancel a charge before it settles.\n" +
+      "contracts:\n  - path: contracts/card-provider.openapi.yaml\n    source: https://card-provider.example/openapi.yaml\n" +
+      "  - path: contracts/missing.yaml\n    source: https://card-provider.example/missing.yaml\n" +
+      "  - path: ../orders/service.yaml\n    source: nowhere\n" +
+      "  - path: contracts/notes.yaml\n",
+  );
+  mkdirSync(path.join(specs, "card-provider", "contracts"), { recursive: true });
+  // Not the house dialect: camelCase, no versions in the path. It is theirs.
+  writeFileSync(
+    path.join(specs, "card-provider", "contracts", "card-provider.openapi.yaml"),
+    "openapi: 3.0.3\ninfo: { title: Card Provider, version: '2024-06' }\npaths:\n  /Charges:\n    post:\n      operationId: create_charge\n      responses: { '200': { description: ok } }\nwebhooks:\n  chargeSettled:\n    post:\n      operationId: chargeSettled\n      responses: { '200': { description: ok } }\n",
+  );
+  writeFileSync(path.join(specs, "card-provider", "contracts", "notes.yaml"), "anything: at all\n");
+  expect(runLint(null, specs)).toBe(1);
+  const out = errs.join("\n");
+  expect(out).toContain("card-provider: operation 'void_charge' is not an operationId in the OpenAPI it keeps a copy of (chargeSettled, create_charge)");
+  expect(out).not.toContain("operation 'create_charge' is not");
+  expect(out).toContain("card-provider: contract 'contracts/missing.yaml' is declared but there is no such file");
+  expect(out).toContain("card-provider: contract '../orders/service.yaml' is outside its directory");
+  expect(out).toContain("card-provider: contract 'contracts/notes.yaml' needs a source - where the copy came from");
+});
+
+test("a directory is a service, a client or an external system, and a scoped run holds the one it names", () => {
+  const errs = captureErr();
+  external(EXTERNAL.replace("title: Card provider\n", ""));
+  expect(runLint("orders", specs)).toBe(0);
+  expect(runLint("card-provider", specs)).toBe(1);
+  expect(errs.join("\n")).toContain("card-provider: external system needs a title");
+  writeFileSync(path.join(specs, "orders", "external.yaml"), EXTERNAL.replace("name: card-provider", "name: orders"));
+  expect(runLint(null, specs)).toBe(1);
+  expect(errs.join("\n")).toContain("orders: holds both service.yaml and external.yaml - a directory is a service, a client or an external system");
+});

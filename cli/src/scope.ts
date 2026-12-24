@@ -9,6 +9,7 @@
 import path from "node:path";
 import type { Args } from "./args.js";
 import { CLIENT_FILE, clientDirs } from "./clients.js";
+import { EXTERNAL_FILE, externalDirs } from "./externals.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
 import { changedSince, Exit, loadYaml, mergeBase, nearest, run, scopedService, serviceDirs, splitLines } from "./util.js";
@@ -57,6 +58,8 @@ function members(specsDir: string): Member[] {
   return [
     ...serviceDirs(specsDir).map((d) => read(d, "service.yaml")),
     ...clientDirs(specsDir).map((d) => read(d, CLIENT_FILE)),
+    // An external system has an owner and no domain.
+    ...externalDirs(specsDir).map((d) => read(d, EXTERNAL_FILE)),
   ];
 }
 
@@ -75,7 +78,7 @@ export function changedScope(specsDir: string, base: string, mocksDir = "mocks")
   if (mb === null) return { scope: null, why: `no history in common with ${base}: everything` };
   const untracked = run(["git", "ls-files", "--others", "--exclude-standard", "--", specsDir, mocksDir, ...SUITE_FILES]);
   const files = [...changedSince(mb), ...(untracked.status === 0 ? splitLines(untracked.stdout) : [])];
-  const known = new Set([...serviceDirs(specsDir), ...clientDirs(specsDir)].map((d) => path.basename(d)));
+  const known = new Set([...serviceDirs(specsDir), ...clientDirs(specsDir), ...externalDirs(specsDir)].map((d) => path.basename(d)));
   const below = (root: string, file: string): string[] | null => {
     const rel = path.posix.relative(path.posix.normalize(root), path.posix.normalize(file));
     return rel === "" || rel.startsWith("../") ? null : rel.split("/");
@@ -94,6 +97,27 @@ export function changedScope(specsDir: string, base: string, mocksDir = "mocks")
     const mock = below(mocksDir, file);
     const owner = mock ? (mock.length > 1 ? mock[0] : mock[0].split(".")[0]) : "";
     if (known.has(owner)) names.add(owner);
+  }
+  // A changed external system reaches the services that use it: those
+  // that call it, and those that consume a channel no service produces
+  // (what it sends, or sent until this change).
+  const outside = externalDirs(specsDir).map((d) => path.basename(d)).filter((n) => names.has(n));
+  if (outside.length) {
+    const manifests = serviceDirs(specsDir).map((dir) => {
+      let m: Record<string, unknown> = {};
+      try {
+        m = (loadYaml(path.join(dir, "service.yaml")) ?? {}) as Record<string, unknown>;
+      } catch {
+        // Not YAML: the lint reports it.
+      }
+      return { name: path.basename(dir), m };
+    });
+    const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const produced = new Set(manifests.flatMap(({ m }) => strings(m.produces)));
+    for (const { name, m } of manifests) {
+      const calls = Array.isArray(m.calls) ? (m.calls as Record<string, unknown>[]) : [];
+      if (calls.some((c) => c && outside.includes(String(c.external))) || strings(m.consumes).some((a) => !produced.has(a))) names.add(name);
+    }
   }
   const scope = [...names].sort();
   return { scope, why: scope.length ? `changed against ${base}: ${scope.join(", ")}` : `nothing under ${specsDir}/ differs from ${base}` };

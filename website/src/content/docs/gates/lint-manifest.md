@@ -12,7 +12,7 @@ indexes:
 
 - every artifact it declares exists, and every contract file is declared
 - every key in every manifest (`service.yaml`, `client.yaml`,
-  `system.yaml`, `teams.yaml`, `domains.yaml`, a concepts file) is one
+  `external.yaml`, `system.yaml`, `teams.yaml`, `domains.yaml`, a concepts file) is one
   the manifest has: a misspelt key is otherwise a key nothing reads. A
   key of your own starts with `x-`
   ([the manifests' keys](/model/#the-manifests-keys))
@@ -31,6 +31,11 @@ indexes:
   client calls
 - every operation a service says it `calls` on another service is one
   that service's OpenAPI contract defines
+- every [external system](/model/#external-systems) (`external.yaml`)
+  says what it is and which team manages the relationship, and lists
+  what the system uses of it; every channel a service consumes is one a
+  service produces or an external system sends, and every operation a
+  service calls on an external system is one it lists
 - when the suite has a [`domains.yaml`](/model/#domains), every service's
   `domain` is a domain declared there, and every domain says what
   business problem it is and which team owns it; where that file sets
@@ -81,6 +86,13 @@ A client calls an operation that is not in the contract:
 ```text
 Manifest drift:
   storefront: calls orders operation 'place_order_v4', which its OpenAPI contracts do not define (get_order_v5, place_order_v5)
+```
+
+A service consumes an event from outside the suite that nothing declares:
+
+```text
+Manifest drift:
+  payments: consumes 'card-provider.charge_settled.v1' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml
 ```
 
 A client's journey takes an operation the client does not say it calls:

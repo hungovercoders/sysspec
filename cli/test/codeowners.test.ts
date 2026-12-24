@@ -84,6 +84,20 @@ describe("what it writes", () => {
     }
   });
 
+  test("what is declared of an external system goes to the team that manages the relationship", async () => {
+    mkdirSync(path.join(repo, "specs", "card-provider"));
+    writeFileSync(
+      path.join(repo, "specs", "card-provider", "external.yaml"),
+      `apiVersion: sysspec/v1\nkind: External\nname: card-provider\ntitle: Card provider\nowner: ${suite.teams[2].name}\n` +
+        "summary: Takes card payments.\noperations:\n  - id: create_charge\n    summary: Charge a card.\n",
+    );
+    expect(await run()).toBe(0);
+    const text = readFileSync(file, "utf-8");
+    expect(text).toContain("# What is declared of an external system, to the team that manages the relationship");
+    expect(rules().at(-1)).toEqual(["/specs/card-provider/", `@acme/${suite.teams[2].name}`]);
+    expect(await main(["lint", "manifest"])).toBe(0);
+  });
+
   test("the suite's own files have no line until system.yaml names an owner, and then the first", async () => {
     await run();
     expect(rules().some(([pattern]) => pattern === "/specs/")).toBe(false);

@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.8",
+  version: "1.15.9",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -30527,6 +30527,12 @@ async function service(source, name) {
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
     if (broken) throw new UnreadableError(broken.path, broken.error);
+    const outside = (await externalList(source)).find((e) => e.name === name);
+    if (outside) {
+      throw new Error(
+        `'${name}' is an external system, not a service: the suite declares that it depends on ${outside.title} and holds no contract of record for it, so there is nothing here to read or change. get_system lists what the services use of it, and who here to talk to.`
+      );
+    }
     throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
   }
   return svc;
@@ -30653,6 +30659,12 @@ async function getService(source, name) {
   const team = reach(await teamIndex(source), m.owner);
   const declared = typeof m.domain === "string" ? (await domainIndex(source))?.get(m.domain) : void 0;
   const used = await usedBy(source, svc);
+  const outside = (await externalList(source)).map((e) => ({
+    external: e.name,
+    title: e.title,
+    consumes: e.channels.map((c) => c.address).filter((a) => (m.consumes ?? []).includes(a)),
+    calls: externalCallsOf(m).filter((c) => c.external === e.name).map((c) => c.operation)
+  })).filter((e) => e.consumes.length || e.calls.length);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -30667,6 +30679,8 @@ async function getService(source, name) {
     consumes: m.consumes ?? [],
     // The HTTP operations it uses of other services, and who uses it.
     ...callsOf(m).length ? { calls: callsOf(m) } : {},
+    // What it takes from, and calls on, systems outside the suite.
+    ...outside.length ? { uses_external: outside } : {},
     ...used.called_by.length ? { called_by: used.called_by } : {},
     ...used.clients.length ? { clients: used.clients } : {},
     artifacts: artifacts(svc).map((a) => ({
@@ -30746,6 +30760,21 @@ function journeysOf(raw) {
 var str = (v) => typeof v === "string" && v.trim() !== "";
 function callsOf(manifest) {
   return (Array.isArray(manifest.calls) ? manifest.calls : []).filter((c) => c && str(c.service) && str(c.operation)).map((c) => ({ service: c.service, operation: c.operation }));
+}
+async function externalList(source) {
+  const list = (v) => Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [];
+  return (await source.loadExternals()).map((raw) => ({
+    name: String(raw.name),
+    title: str(raw.title) ? raw.title : String(raw.name),
+    owner: str(raw.owner) ? raw.owner : "",
+    summary: summaryOf(raw.summary),
+    contact: str(raw.contact) ? raw.contact : "",
+    channels: list(raw.channels).filter((c) => str(c.address)).map((c) => ({ address: String(c.address), summary: summaryOf(c.summary) })),
+    operations: list(raw.operations).filter((o) => str(o.id)).map((o) => ({ id: String(o.id), summary: summaryOf(o.summary) }))
+  }));
+}
+function externalCallsOf(manifest) {
+  return (Array.isArray(manifest.calls) ? manifest.calls : []).filter((c) => c && str(c.external) && !str(c.service) && str(c.operation)).map((c) => ({ external: c.external, operation: c.operation }));
 }
 async function clientIndex(source) {
   const out = /* @__PURE__ */ new Map();
@@ -30923,6 +30952,7 @@ async function getTeam(source, name) {
     )
   );
   const ownedClients = pySorted([...(await clientIndex(source)).values()].filter((c) => c.owner === team.name).map((c) => c.name));
+  const managed = pySorted((await externalList(source)).filter((e) => e.owner === team.name).map((e) => e.name));
   return {
     ...team,
     services: mine.map((s) => ({
@@ -30932,6 +30962,8 @@ async function getTeam(source, name) {
       ...lifecycle(s.manifest)
     })),
     ...ownedClients.length ? { clients: ownedClients } : {},
+    // The systems outside the suite whose relationship this team manages.
+    ...managed.length ? { externals: managed } : {},
     produces,
     consumes,
     // Who reads what this team publishes, and whose events it reads.
@@ -31032,13 +31064,45 @@ async function getDomain(source, name) {
     depends_on_domains: neighbours("produces", consumes)
   };
 }
+var EXTERNALS_NOTE = "An external system is declared, not specified: it is not this suite's to change, so it has no version and no contract of record here. What is listed is what the services use of it, and the team that manages the relationship.";
+async function externalsInUse(source) {
+  const externals = await externalList(source);
+  if (!externals.length) return [];
+  const services = [...(await source.loadServices()).values()];
+  const teams = await teamIndex(source);
+  return externals.map((e) => {
+    const team = reach(teams, e.owner);
+    return {
+      name: e.name,
+      title: e.title,
+      summary: e.summary,
+      owner: e.owner,
+      ...e.contact ? { contact: e.contact } : {},
+      ...team ? { team } : {},
+      sends: e.channels.map((c) => ({
+        address: c.address,
+        summary: c.summary,
+        consumed_by: pySorted(services.filter((s) => (s.manifest.consumes ?? []).includes(c.address)).map((s) => s.name))
+      })),
+      offers: e.operations.map((o) => ({
+        operation: o.id,
+        summary: o.summary,
+        called_by: pySorted(
+          services.filter((s) => externalCallsOf(s.manifest).some((c) => c.external === e.name && c.operation === o.id)).map((s) => s.name)
+        )
+      }))
+    };
+  });
+}
 async function getSystem(source) {
   const system = await source.loadSystem();
   const services = await source.loadServices();
+  const externals = await externalsInUse(source);
   if (system === null) {
     return {
       present: false,
       service_count: services.size,
+      ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {},
       note: "This suite has no system.yaml. Use list_services for what it contains."
     };
   }
@@ -31050,7 +31114,8 @@ async function getSystem(source) {
     org: system.org ?? null,
     mcp: system.mcp ?? null,
     summary: summaryOf(system.summary),
-    service_count: services.size
+    service_count: services.size,
+    ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}
   };
 }
 async function getArtifact(source, args) {
@@ -31345,10 +31410,24 @@ async function traceChannel(source, address) {
   }
   const clients = await clientsConsuming(source, address);
   if (clients.length && producers.length) note = "Changing this payload breaks the consumers and clients listed above.";
+  const sender = producers.length ? void 0 : (await externalList(source)).find((e) => e.channels.some((c) => c.address === address));
+  const senderTeam = sender ? reach(await teamIndex(source), sender.owner) : void 0;
+  if (sender) {
+    note = `${sender.title} sends this, and it is an external system: the payload is not this suite's to change, and no contract of record for it is held here. ` + (senderTeam ? `${senderTeam.title} manages the relationship.` : "Its owner manages the relationship.");
+  }
   const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...producers, ...consumers])), clients);
   return {
     address,
     produced_by: pySorted(producers),
+    ...sender ? {
+      sent_by_external: {
+        name: sender.name,
+        title: sender.title,
+        owner: sender.owner,
+        summary: sender.channels.find((c) => c.address === address)?.summary ?? "",
+        ...senderTeam ? { team: senderTeam } : {}
+      }
+    } : {},
     consumed_by: pySorted(consumers),
     ...clients.length ? { consumed_by_clients: clients } : {},
     // Who owns each end, and how they are reached.
@@ -32206,7 +32285,7 @@ function createServer(source) {
   registerTool(
     "get_system",
     {
-      description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
+      description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint, and\n(externals) the systems outside it that its services depend on: what\neach sends and offers, which services use it, and the team to ask.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
       inputSchema: {}
     },
     async () => run(source, () => getSystem(source))
@@ -32228,7 +32307,7 @@ function createServer(source) {
   registerTool(
     "get_service",
     {
-      description: "Describe one service: its artifact index, event dependencies,\nservice level objectives (how available and how quick it must be)\nand, when the suite declares its teams, the owning team and how it\nis reached.\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
+      description: "Describe one service: its artifact index, event dependencies, what\nit uses of systems outside the suite (uses_external),\nservice level objectives (how available and how quick it must be)\nand, when the suite declares its teams, the owning team and how it\nis reached.\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
       inputSchema: { name: external_exports.string() }
     },
     async ({ name }) => run(source, () => getService(source, name))
@@ -32344,7 +32423,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "trace_channel",
     {
-      description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached.\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
+      description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached. A channel\nthat comes from outside the suite names the external system that\nsends it (sent_by_external).\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
       inputSchema: { address: external_exports.string() }
     },
     async ({ address }) => run(source, () => traceChannel(source, address))
@@ -34563,13 +34642,22 @@ var FsSpecSource = class {
     }
     return root;
   }
+  /** The directories under the specs root, sorted: a service, a client
+   * or an external system each. Listed once for a call, whichever of
+   * them the tool asks for. */
+  directories() {
+    return this.once(
+      "directories",
+      async () => (await fs.readdir(await this.specsDir(), { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort()
+    );
+  }
   loadServices() {
     return this.once("services", () => this.scanServices());
   }
   async scanServices() {
     const root = await this.specsDir();
     const services = /* @__PURE__ */ new Map();
-    const entries = (await fs.readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+    const entries = await this.directories();
     this.unreadable.clear((p) => p.endsWith("/service.yaml"));
     for (const dir of entries) {
       const manifestPath = path.join(root, dir, "service.yaml");
@@ -34655,7 +34743,7 @@ var FsSpecSource = class {
   async scanClients() {
     const root = await this.specsDir();
     const out = [];
-    const dirs = (await fs.readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+    const dirs = await this.directories();
     this.unreadable.clear((p) => p.endsWith("/client.yaml"));
     for (const dir of dirs) {
       let text;
@@ -34683,6 +34771,30 @@ var FsSpecSource = class {
         }
       }
       out.push({ name: dir, ...doc, journey_files: files });
+    }
+    return out;
+  }
+  loadExternals() {
+    return this.once("externals", () => this.scanExternals());
+  }
+  async scanExternals() {
+    const root = await this.specsDir();
+    const out = [];
+    const dirs = await this.directories();
+    this.unreadable.clear((p) => p.endsWith("/external.yaml"));
+    for (const dir of dirs) {
+      let text;
+      try {
+        text = await fs.readFile(path.join(root, dir, "external.yaml"), "utf-8");
+      } catch {
+        continue;
+      }
+      try {
+        const doc = (0, import_yaml3.parse)(text);
+        if (doc && typeof doc === "object") out.push({ name: dir, ...doc });
+      } catch (err) {
+        this.unreadable.set(`${dir}/external.yaml`, reasonOf(err));
+      }
     }
     return out;
   }

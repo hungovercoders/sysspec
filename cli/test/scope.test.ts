@@ -2,7 +2,7 @@
  * and --changed, on a generated suite of 14 services in 5 domains. */
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -93,6 +93,36 @@ test("--changed is the services and clients with a file that differs from the ba
   expect(changedScope("specs", "main").scope).toEqual(["commerce-app", "orders", "stock", "tax"]);
   expect(scope("--changed", "--domain", "commerce")).toEqual(["orders", "commerce-app"]);
   expect(out.join("\n")).toContain("changed against main: commerce-app, orders, stock, tax");
+});
+
+test("a changed external system is itself and the services that use it", async () => {
+  mkdirSync("specs/card-provider");
+  writeFileSync(
+    "specs/card-provider/external.yaml",
+    "apiVersion: sysspec/v1\nkind: External\nname: card-provider\ntitle: Card provider\nowner: team-orders\n" +
+      "summary: Takes card payments.\nchannels:\n  - address: card-provider.charge_settled.v1\n    summary: A charge settled.\n" +
+      "operations:\n  - id: create_charge\n    summary: Charge a card.\n",
+  );
+  // Nothing uses it yet: it is the whole of the change, and a lint of contracts has nothing of it to read.
+  expect(changedScope("specs", "main").scope).toEqual(["card-provider"]);
+  expect(await run("lint", "manifest", "--changed", "--base", "main")).toEqual([
+    0,
+    "changed against main: card-provider\n0 manifest(s) and 1 external system(s) consistent with contracts and specs graph.",
+  ]);
+  expect((await run("lint", "specs", "--changed", "--base", "main"))[0]).toBe(0);
+  appendFileSync("specs/payments/service.yaml", "\ncalls:\n  - external: card-provider\n    operation: create_charge\n");
+  writeFileSync(
+    "specs/tax/service.yaml",
+    readFileSync("specs/tax/service.yaml", "utf-8").replace(/\nconsumes:\n/, "\nconsumes:\n  - card-provider.charge_settled.v1\n"),
+  );
+  g("add", "-A");
+  g("-c", "user.email=t@e.c", "-c", "user.name=t", "commit", "-qm", "uses it");
+  g("tag", "-f", "v-used");
+  // The external alone changes: the service that calls it and the one that takes what it sends are held again.
+  appendFileSync("specs/card-provider/external.yaml", "x-note: changed\n");
+  expect(changedScope("specs", "v-used").scope).toEqual(["card-provider", "payments", "tax"]);
+  // By team, it is one of what the team answers for.
+  expect(scope("--team", "team-orders")).toContain("card-provider");
 });
 
 test("a change that is not one service's is everything: the suite's files, a ruleset, a service removed, no base", () => {

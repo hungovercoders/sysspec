@@ -3,7 +3,7 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import SystemGraph from '../components/SystemGraph';
 import GraphLegend from '../components/GraphLegend.astro';
 import GraphTable from '../components/GraphTable.astro';
-import { allReleases, domainHref, graphData, graphRows, manyServices, services, servicesByDomain, system, teamByName,
+import { allReleases, domainHref, externals, graphData, graphRows, manyServices, services, servicesByDomain, system, teamByName,
   unconsumed, withBase } from '../lib/specs';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -179,6 +179,7 @@ const headings = [
     ops={services.some((s) => s.operations.length > 0)}
     data={services.some((s) => s.data_products.length > 0)}
     unconsumed={unconsumed.length > 0}
+    external={externals.some((e) => e.channels.some((c) => c.consumers.length) || e.operations.some((o) => o.callers.length))}
   />
   <div class="sc-graph">
     {manyServices

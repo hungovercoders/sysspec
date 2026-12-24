@@ -10,6 +10,8 @@ produces and consumes, so the spec suite is a graph rather than a folder:
 specs/
 ├── system.yaml          the system these services add up to
 ├── teams.yaml           the teams that own them, and how each is reached
+├── <external>/
+│   └── external.yaml     a system outside the suite that services depend on
 └── <service>/
     ├── service.yaml      manifest: version, status, artifacts, produces, consumes
     ├── contracts/        a file per live major: openapi.v<N>.yaml,
@@ -298,6 +300,66 @@ calls:
     operation: get_order_v5
 ```
 
+## External systems
+
+Some of what a system depends on is not its own: a payment provider's
+webhooks, a partner's API, a legacy system, another organisation's
+events. It is declared, not specified, in `specs/<name>/external.yaml`:
+
+```yaml
+apiVersion: sysspec/v1
+kind: External
+name: card-provider
+title: Card provider
+owner: team-payments              # the team here that manages the relationship
+summary: Takes card payments for us and tells us how each one went.
+contact: https://card-provider.example/support
+channels:                         # what it sends that a service consumes
+  - address: card-provider.charge_settled.v1
+    summary: A card charge settled or failed, sent as a webhook.
+operations:                       # what it offers that a service calls
+  - id: create_charge
+    summary: Charge a card.
+```
+
+A service then uses it as it uses another service: a channel under
+`consumes`, an operation under `calls` with `external:` in place of
+`service:`.
+
+```yaml
+consumes:
+  - card-provider.charge_settled.v1
+calls:
+  - external: card-provider
+    operation: create_charge
+```
+
+`lint:manifest` holds that what is used is what is declared: a consumed
+channel is one a service produces or an external system sends, and a
+called operation is one the external system lists. So a dependency on
+something outside cannot be taken without being written down, and it
+shows on the graph, in the catalog and in the MCP tools' answers
+(`get_system`, `get_service`, `trace_channel`, `get_team`).
+
+An external system has no version, no status and no gated artifacts:
+none of it is yours to change, so there is nothing for the version and
+compatibility gates to hold. It may keep copies of the third party's own
+contracts beside the manifest, each with where it came from:
+
+```yaml
+contracts:
+  - path: contracts/card-provider.openapi.yaml
+    source: https://card-provider.example/openapi.yaml
+```
+
+A copy is read as it is and never linted to the house rules: it is
+theirs. Where one is an OpenAPI document, every operation the manifest
+declares must be an `operationId` in it, so the declaration cannot name
+something the provider does not offer.
+
+Only a service uses an external system. A client that needs one goes
+through a service, as it does for everything else.
+
 ### What is not specified about a UI
 
 sysspec holds a thing only if something enforces it. For a UI that is
@@ -380,8 +442,8 @@ x-cost-centre: 4410
 The keys are in a JSON Schema per manifest, shipped with the CLI
 (`templates/schemas/` in the package) and readable at
 `https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/<manifest>.schema.json`,
-where `<manifest>` is `service`, `client`, `system`, `teams`, `domains`
-or `concepts`. An editor that reads YAML schemas (the YAML language
+where `<manifest>` is `service`, `client`, `external`, `system`, `teams`,
+`domains` or `concepts`. An editor that reads YAML schemas (the YAML language
 server, which VS Code's YAML extension uses) completes the keys and
 flags a wrong one as you type, given the schema on the file's first line:
 

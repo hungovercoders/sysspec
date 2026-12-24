@@ -59,6 +59,18 @@ export class FsSpecSource implements SpecSource {
     return root;
   }
 
+  /** The directories under the specs root, sorted: a service, a client
+   * or an external system each. Listed once for a call, whichever of
+   * them the tool asks for. */
+  private directories(): Promise<string[]> {
+    return this.once("directories", async () =>
+      (await fs.readdir(await this.specsDir(), { withFileTypes: true }))
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name)
+        .sort(),
+    );
+  }
+
   loadServices(): Promise<Map<string, ServiceEntry>> {
     return this.once("services", () => this.scanServices());
   }
@@ -66,10 +78,7 @@ export class FsSpecSource implements SpecSource {
   private async scanServices(): Promise<Map<string, ServiceEntry>> {
     const root = await this.specsDir();
     const services = new Map<string, ServiceEntry>();
-    const entries = (await fs.readdir(root, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
+    const entries = await this.directories();
     this.unreadable.clear((p) => p.endsWith("/service.yaml"));
     for (const dir of entries) {
       const manifestPath = path.join(root, dir, "service.yaml");
@@ -172,10 +181,7 @@ export class FsSpecSource implements SpecSource {
   private async scanClients(): Promise<Record<string, unknown>[]> {
     const root = await this.specsDir();
     const out: Record<string, unknown>[] = [];
-    const dirs = (await fs.readdir(root, { withFileTypes: true }))
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
+    const dirs = await this.directories();
     this.unreadable.clear((p) => p.endsWith("/client.yaml"));
     for (const dir of dirs) {
       let text: string;
@@ -205,6 +211,32 @@ export class FsSpecSource implements SpecSource {
         }
       }
       out.push({ name: dir, ...(doc as Record<string, unknown>), journey_files: files });
+    }
+    return out;
+  }
+
+  loadExternals(): Promise<Record<string, unknown>[]> {
+    return this.once("externals", () => this.scanExternals());
+  }
+
+  private async scanExternals(): Promise<Record<string, unknown>[]> {
+    const root = await this.specsDir();
+    const out: Record<string, unknown>[] = [];
+    const dirs = await this.directories();
+    this.unreadable.clear((p) => p.endsWith("/external.yaml"));
+    for (const dir of dirs) {
+      let text: string;
+      try {
+        text = await fs.readFile(path.join(root, dir, "external.yaml"), "utf-8");
+      } catch {
+        continue;
+      }
+      try {
+        const doc = parse(text);
+        if (doc && typeof doc === "object") out.push({ name: dir, ...(doc as Record<string, unknown>) });
+      } catch (err) {
+        this.unreadable.set(`${dir}/external.yaml`, reasonOf(err));
+      }
     }
     return out;
   }

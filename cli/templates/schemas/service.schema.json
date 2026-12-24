@@ -125,23 +125,28 @@
       "items": {
         "type": "string"
       },
-      "description": "The channel addresses the service listens on. Each is produced by a service in the suite."
+      "description": "The channel addresses the service listens on. Each is produced by a service in the suite, or sent by an external system it declares."
     },
     "calls": {
       "type": "array",
-      "description": "The operations of other services that this one calls over HTTP.",
+      "description": "The operations this service calls over HTTP: of other services, and of external systems the suite declares.",
       "items": {
         "type": "object",
-        "description": "One operation of another service that this one calls.",
+        "description": "One operation this service calls: of another service (service), or of an external system (external).",
         "properties": {
           "service": {
             "type": "string",
             "description": "The service called: the name in its service.yaml.",
             "minLength": 1
           },
+          "external": {
+            "type": "string",
+            "description": "The external system called, in place of service: the name in its external.yaml.",
+            "minLength": 1
+          },
           "operation": {
             "type": "string",
-            "description": "The operation called: an operationId in that service's OpenAPI contract.",
+            "description": "The operation called: an operationId in that service's OpenAPI contract, or an operation the external system's external.yaml declares.",
             "minLength": 1
           }
         },
@@ -152,7 +157,6 @@
         },
         "additionalProperties": false,
         "required": [
-          "service",
           "operation"
         ]
       }

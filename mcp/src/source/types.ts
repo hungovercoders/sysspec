@@ -71,4 +71,8 @@ export interface SpecSource {
   /** The parsed `client.yaml` of every client directory, in sorted
    * order, each with `name` falling back to its directory. */
   loadClients(): Promise<Record<string, unknown>[]>;
+  /** The parsed `external.yaml` of every external system's directory,
+   * in sorted order, each with `name` falling back to its directory;
+   * empty when the suite declares none. */
+  loadExternals(): Promise<Record<string, unknown>[]>;
 }

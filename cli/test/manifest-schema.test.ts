@@ -15,7 +15,7 @@ import { ManifestKind, schemaFile, unknownKeys } from "../src/manifest-schema.js
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
-const KINDS: ManifestKind[] = ["service", "client", "system", "teams", "domains", "concepts"];
+const KINDS: ManifestKind[] = ["service", "client", "external", "system", "teams", "domains", "concepts"];
 
 /** Every manifest under a specs directory, with the kind it is. */
 function manifests(specsDir: string): [string, ManifestKind][] {
@@ -30,7 +30,11 @@ function manifests(specsDir: string): [string, ManifestKind][] {
       for (const f of readdirSync(dir)) out.push([path.join(dir, f), "concepts"]);
       continue;
     }
-    out.push([path.join(dir, "service.yaml"), "service"], [path.join(dir, "client.yaml"), "client"]);
+    out.push(
+      [path.join(dir, "service.yaml"), "service"],
+      [path.join(dir, "client.yaml"), "client"],
+      [path.join(dir, "external.yaml"), "external"],
+    );
   }
   return out.filter(([file]) => {
     try {
@@ -69,6 +73,28 @@ describe("the schemas", () => {
       const ok = validators[kind](parse(text));
       expect(ok ? [] : validators[kind].errors!.map((e: any) => `${file}${e.instancePath}: ${e.message}`)).toEqual([]);
     }
+  });
+
+  test("an external system, and a service that calls one, meet them", () => {
+    const external = {
+      apiVersion: "sysspec/v1",
+      kind: "External",
+      name: "card-provider",
+      title: "Card provider",
+      owner: "team-payments",
+      summary: "Takes card payments.",
+      contact: "https://card-provider.example/support",
+      channels: [{ address: "card-provider.charge_settled.v1", summary: "A charge settled." }],
+      operations: [{ id: "create_charge", summary: "Charge a card." }],
+      contracts: [{ path: "contracts/card-provider.openapi.yaml", source: "https://card-provider.example/openapi.yaml" }],
+      "x-tier": 1,
+    };
+    expect(validators.external(external) ? [] : validators.external.errors).toEqual([]);
+    // It is declared, not specified: a version is not one of its keys.
+    expect(validators.external({ ...external, version: "1.0.0" })).toBe(false);
+    const service = parse(readFileSync(path.join(repo, "specs", "payments", "service.yaml"), "utf-8"));
+    const calling = { ...service, calls: [{ external: "card-provider", operation: "create_charge" }, { service: "orders", operation: "get_order_v5" }] };
+    expect(validators.service(calling) ? [] : validators.service.errors).toEqual([]);
   });
 
   test("every mapping in every schema is closed, and lets x- through", () => {

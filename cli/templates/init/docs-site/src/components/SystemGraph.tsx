@@ -37,8 +37,21 @@ interface GraphClient {
   consumes: string[];
 }
 
+/** A system outside the suite: what it sends to which services, and
+ * which of its operations they call. */
+interface GraphExternal {
+  name: string;
+  title: string;
+  owner?: string;
+  summary?: string;
+  sends: { channel: string; to: string[] }[];
+  called: { operation: string; by: string[] }[];
+}
+
 interface Props {
   services: GraphService[];
+  /** The external systems the suite declares and a service uses. */
+  externals?: GraphExternal[];
   /** The clients the suite declares; without any, one "Clients" node
    * stands for whoever calls the HTTP APIs. */
   clients?: GraphClient[];
@@ -92,6 +105,7 @@ const KINDS: [string, string][] = [
   ['channel', 'Channels'],
   ['data', 'Data products'],
   ['clients', 'Clients'],
+  ['external', 'External systems'],
 ];
 
 // Theme tokens, not literals: the graph has to read in both themes, and
@@ -169,6 +183,8 @@ const nodeStyle = (kind: string, accent: string, focused = false): React.CSSProp
     };
   if (kind === 'clients')
     return { ...common, borderRadius: 24, textAlign: 'center', background: 'var(--ss-surface-2, #f1f3f7)' };
+  // Outside the system, and not ours to change: a dashed box.
+  if (kind === 'external') return { ...common, borderStyle: 'dashed', background: 'var(--ss-surface-2, #f1f3f7)' };
   return { ...common, borderStyle: 'dashed', opacity: 0.75, textAlign: 'center' };
 };
 
@@ -274,7 +290,7 @@ function buildGraph(props: Props, view: View) {
     const width = widthFor(text);
     // The layout is told each node's real size, so an arrow ends on the
     // node's edge and not on the edge of a box that is not there.
-    const height = kind === 'service' || kind === 'domain' || kind === 'client' ? NODE.height : 34;
+    const height = kind === 'service' || kind === 'domain' || kind === 'client' || kind === 'external' ? NODE.height : 34;
     nodes.push({
       id,
       type: 'default',
@@ -402,6 +418,62 @@ function buildGraph(props: Props, view: View) {
           style: { strokeDasharray: '2 3', stroke: grey },
           markerEnd: arrow(grey),
           label: what.length === 1 ? what[0] : `${what.length} uses`,
+        });
+      }
+    }
+  }
+  // Systems outside the suite: an arrow to each service that takes
+  // what one sends, and from each that calls it.
+  if (shows('external')) {
+    for (const e of props.externals ?? []) {
+      const takes = e.sends.map((s) => ({ ...s, to: s.to.filter((n) => byName.has(n) && owns(n)) })).filter((s) => s.to.length);
+      const callers = e.called.map((c) => ({ ...c, by: c.by.filter((n) => byName.has(n) && owns(n)) })).filter((c) => c.by.length);
+      if (!takes.length && !callers.length) continue;
+      const id = `external-${e.name}`;
+      add(
+        id,
+        'external',
+        <div>
+          <strong>{e.title}</strong>
+          <div style={{ fontSize: 11, opacity: 0.75 }}>external system</div>
+        </div>,
+        e.title,
+        '',
+        {
+          kind: 'External system',
+          title: e.title,
+          facts: [['Managed by', e.owner || 'not named']],
+          text: e.summary,
+          href: `${props.base}/externals/#${e.name}`,
+          hrefText: `Open ${e.title}`,
+          lists: [
+            { title: 'Sends', items: e.sends.map((s) => ({ text: `${s.channel} to ${s.to.map(titleOf).join(', ')}` })) },
+            { title: 'Called for', items: e.called.map((c) => ({ text: `${c.operation} by ${c.by.map(titleOf).join(', ')}` })) },
+          ],
+        },
+      );
+      const into = new Map<string, string[]>();
+      for (const s of takes) for (const n of s.to) into.set(rep(n), [...(into.get(rep(n)) ?? []), s.channel]);
+      for (const [target, what] of into) {
+        edges.push({
+          id: `sends-${e.name}-${target}`,
+          source: id,
+          target,
+          style: { stroke: grey },
+          markerEnd: arrow(grey),
+          label: what.length === 1 ? what[0] : `${what.length} channels`,
+        });
+      }
+      const out = new Map<string, string[]>();
+      for (const c of callers) for (const n of c.by) out.set(rep(n), [...(out.get(rep(n)) ?? []), c.operation]);
+      for (const [source, what] of out) {
+        edges.push({
+          id: `calls-out-${source}-${e.name}`,
+          source,
+          target: id,
+          style: { strokeDasharray: '2 3', stroke: grey },
+          markerEnd: arrow(grey),
+          label: what.length === 1 ? what[0] : `calls ${what.length} operations`,
         });
       }
     }

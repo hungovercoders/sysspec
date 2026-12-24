@@ -36,7 +36,7 @@ when the course was written.
 | 8 | [Who owns it](/course/who-owns-it/) | read the suite's teams and domains, ask for one team per domain, and give `badges` a domain of its own | 15 min |
 | 9 | [A contract from nothing](/course/write-a-contract/) | give `badges` an HTTP operation from an empty file: behaviour, contract, manifest and examples | 20 min |
 | 10 | [What the words mean](/course/what-words-mean/) | say what a greeting and a badge are, and tie a rule to the scenario that holds it | 15 min |
-| 11 | [A client and its journey](/course/a-client/) | declare a screen that uses both services, and write what a visitor does across them | 15 min |
+| 11 | [A client and its journey](/course/a-client/) | declare a screen that uses both services, write what a visitor does across them, and declare a system outside the suite | 20 min |
 | 12 | [Write a spec with an agent](/course/with-an-agent/) | hand a requirement to an agent, and know what it should ask and what it must never decide | 10 min |
 
 ## Before you start

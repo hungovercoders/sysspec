@@ -202,6 +202,7 @@
 .sc-legend-key--channel { border-radius: 999px; border-color: var(--ss-accent); }
 .sc-legend-key--clients { border-radius: 999px; }
 .sc-legend-key--sink { border-style: dashed; opacity: 0.8; }
+.sc-legend-key--external { border-style: dashed; background: var(--ss-surface-2); }
 .sc-legend-key--call { height: 0; border: 0; border-top: 2px dotted var(--ss-text-3); border-radius: 0; }
 
 /* ---------- ODCS 3.2 extras ----------------------------------------- */

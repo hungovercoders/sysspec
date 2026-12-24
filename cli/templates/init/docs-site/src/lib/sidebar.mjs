@@ -82,6 +82,8 @@ function topLinks(specs) {
     { label: 'Fields', link: '/fields/' },
     // What is built on the system, once the suite declares any.
     ...((specs.clients ?? []).length ? [{ label: 'Clients', link: '/clients/' }] : []),
+    // What the system depends on and does not specify, once it declares any.
+    ...((specs.externals ?? []).length ? [{ label: 'External systems', link: '/externals/' }] : []),
     // The business problem areas, once the suite declares them.
     ...((specs.domains ?? []).length ? [{ label: 'Domains', link: '/domains/' }] : []),
     // Who owns what, once the suite declares its teams.

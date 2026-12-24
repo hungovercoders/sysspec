@@ -32,6 +32,16 @@ A service that calls another service's HTTP operation lists it under
 `calls` in `service.yaml` (`service` and `operation`), as it lists the
 channels it reads under `consumes`.
 
+Something the system depends on and does not own - a provider's
+webhooks, a partner's API, a legacy system - is not a service either.
+It is a `specs/<name>/external.yaml` (`kind: External`): title, summary,
+the `owner` team that manages the relationship, the `channels` it sends
+and the `operations` it offers, each with a one-line summary. A service
+consumes one of those channels, or lists one of those operations under
+`calls` with `external:` in place of `service:`. It has no version and
+no contract of record here; ask the user what the dependency is, never
+infer it from code.
+
 Something that only uses the system - a UI, a partner's integration, a
 report, a job - is not a service. It is a `specs/<name>/client.yaml`
 (`kind: Client`): type, owner, domain and what it `calls`, `consumes`

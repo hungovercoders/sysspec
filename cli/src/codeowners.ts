@@ -18,6 +18,7 @@ import path from "node:path";
 import { CLIENT_FILE, clientDirs } from "./clients.js";
 import { CONCEPTS_DIR, conceptFiles } from "./concepts.js";
 import { DOMAINS_FILE } from "./domains.js";
+import { EXTERNAL_FILE, externalDirs } from "./externals.js";
 import { TEAMS_FILE } from "./teams.js";
 import { Exit, git, isFile, loadYaml, serviceDirs } from "./util.js";
 
@@ -29,7 +30,8 @@ export const END = "# sysspec:codeowners:end";
 const HEADER = [
   START,
   "# Written by `sysspec codeowners` from the manifests under the specs root:",
-  "# who owns each service, client and domain, and each team's GitHub team.",
+  "# who owns each service, client, domain and external system, and each",
+  "# team's GitHub team.",
   "# Change an owner there and run it again; what is between these two",
   "# markers is replaced. Lines outside them are yours.",
 ];
@@ -40,7 +42,7 @@ export interface Owned {
   /** `@org/team-slug`. */
   owner: string;
   /** What the pattern is, for the comment above a group. */
-  what: "suite" | "concepts" | "service" | "client";
+  what: "suite" | "concepts" | "service" | "client" | "external";
 }
 
 export interface Codeowners {
@@ -133,6 +135,11 @@ export function codeowners(specsDir: string, mocksDir: string, top: string): Cod
   for (const dir of clientDirs(specsDir)) {
     add("client", `client '${path.basename(dir)}'`, read(path.join(dir, CLIENT_FILE)).owner, [pattern(top, dir, true)]);
   }
+  // What the suite says of a system outside it is the say of the team
+  // that manages the relationship.
+  for (const dir of externalDirs(specsDir)) {
+    add("external", `external system '${path.basename(dir)}'`, read(path.join(dir, EXTERNAL_FILE)).owner, [pattern(top, dir, true)]);
+  }
   return { rules, warnings, strict: domains.strict_ownership === true };
 }
 
@@ -141,13 +148,14 @@ const TITLES: Record<Owned["what"], string> = {
   concepts: "A domain's concepts, to the domain's owner",
   service: "A service's specs and its mock examples, to the service's owner",
   client: "A client's manifest and journeys, to the client's owner",
+  external: "What is declared of an external system, to the team that manages the relationship",
 };
 
 /** The block, markers included. */
 export function block(rules: Owned[]): string {
   const width = Math.max(...rules.map((r) => r.pattern.length));
   const lines = [...HEADER];
-  for (const what of ["suite", "concepts", "service", "client"] as const) {
+  for (const what of ["suite", "concepts", "service", "client", "external"] as const) {
     const group = rules.filter((r) => r.what === what);
     if (!group.length) continue;
     lines.push("", `# ${TITLES[what]}`);

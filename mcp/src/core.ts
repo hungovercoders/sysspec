@@ -96,6 +96,16 @@ export async function service(source: SpecSource, name: string): Promise<Service
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
     if (broken) throw new UnreadableError(broken.path, broken.error);
+    // A system outside the suite is declared, not specified: there is
+    // nothing of it here to read, change or weigh the impact of.
+    const outside = (await externalList(source)).find((e) => e.name === name);
+    if (outside) {
+      throw new Error(
+        `'${name}' is an external system, not a service: the suite declares that it depends on ${outside.title} ` +
+          "and holds no contract of record for it, so there is nothing here to read or change. " +
+          "get_system lists what the services use of it, and who here to talk to.",
+      );
+    }
     throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
   }
   return svc;
@@ -284,6 +294,14 @@ export async function getService(source: SpecSource, name: string): Promise<obje
   const team = reach(await teamIndex(source), m.owner);
   const declared = typeof m.domain === "string" ? (await domainIndex(source))?.get(m.domain) : undefined;
   const used = await usedBy(source, svc);
+  const outside = (await externalList(source))
+    .map((e) => ({
+      external: e.name,
+      title: e.title,
+      consumes: e.channels.map((c) => c.address).filter((a) => ((m.consumes ?? []) as string[]).includes(a)),
+      calls: externalCallsOf(m).filter((c) => c.external === e.name).map((c) => c.operation),
+    }))
+    .filter((e) => e.consumes.length || e.calls.length);
   return {
     name: svc.name,
     title: m.title ?? svc.name,
@@ -298,6 +316,8 @@ export async function getService(source: SpecSource, name: string): Promise<obje
     consumes: m.consumes ?? [],
     // The HTTP operations it uses of other services, and who uses it.
     ...(callsOf(m).length ? { calls: callsOf(m) } : {}),
+    // What it takes from, and calls on, systems outside the suite.
+    ...(outside.length ? { uses_external: outside } : {}),
     ...(used.called_by.length ? { called_by: used.called_by } : {}),
     ...(used.clients.length ? { clients: used.clients } : {}),
     artifacts: artifacts(svc).map((a) => ({
@@ -452,6 +472,42 @@ export function callsOf(manifest: Record<string, unknown>): Call[] {
   return (Array.isArray(manifest.calls) ? manifest.calls : [])
     .filter((c: any) => c && str(c.service) && str(c.operation))
     .map((c: any) => ({ service: c.service, operation: c.operation }));
+}
+
+/** A system outside the suite, as its external.yaml declares it. */
+export interface External {
+  name: string;
+  title: string;
+  owner: string;
+  summary: string;
+  contact: string;
+  channels: { address: string; summary: string }[];
+  operations: { id: string; summary: string }[];
+}
+
+/** The external systems the suite declares, tolerant of a half-written one. */
+export async function externalList(source: SpecSource): Promise<External[]> {
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []) as Record<string, unknown>[];
+  return ((await source.loadExternals()) as Record<string, any>[]).map((raw) => ({
+    name: String(raw.name),
+    title: str(raw.title) ? raw.title : String(raw.name),
+    owner: str(raw.owner) ? raw.owner : "",
+    summary: summaryOf(raw.summary),
+    contact: str(raw.contact) ? raw.contact : "",
+    channels: list(raw.channels)
+      .filter((c) => str(c.address))
+      .map((c) => ({ address: String(c.address), summary: summaryOf(c.summary) })),
+    operations: list(raw.operations)
+      .filter((o) => str(o.id))
+      .map((o) => ({ id: String(o.id), summary: summaryOf(o.summary) })),
+  }));
+}
+
+/** A manifest's calls on external systems. */
+export function externalCallsOf(manifest: Record<string, unknown>): { external: string; operation: string }[] {
+  return (Array.isArray(manifest.calls) ? manifest.calls : [])
+    .filter((c: any) => c && str(c.external) && !str(c.service) && str(c.operation))
+    .map((c: any) => ({ external: c.external, operation: c.operation }));
 }
 
 /** The clients the suite declares, by name. */
@@ -685,6 +741,7 @@ export async function getTeam(source: SpecSource, name: string): Promise<object>
       ),
     );
   const ownedClients = pySorted([...(await clientIndex(source)).values()].filter((c) => c.owner === team.name).map((c) => c.name));
+  const managed = pySorted((await externalList(source)).filter((e) => e.owner === team.name).map((e) => e.name));
   return {
     ...team,
     services: mine.map((s) => ({
@@ -694,6 +751,8 @@ export async function getTeam(source: SpecSource, name: string): Promise<object>
       ...lifecycle(s.manifest),
     })),
     ...(ownedClients.length ? { clients: ownedClients } : {}),
+    // The systems outside the suite whose relationship this team manages.
+    ...(managed.length ? { externals: managed } : {}),
     produces,
     consumes,
     // Who reads what this team publishes, and whose events it reads.
@@ -844,13 +903,53 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
   };
 }
 
+const EXTERNALS_NOTE =
+  "An external system is declared, not specified: it is not this suite's to change, so it has no version " +
+  "and no contract of record here. What is listed is what the services use of it, and the team that manages the relationship.";
+
+/** Every external system the suite declares, with who uses each part
+ * and the team to talk to. */
+async function externalsInUse(source: SpecSource): Promise<object[]> {
+  const externals = await externalList(source);
+  if (!externals.length) return [];
+  const services = [...(await source.loadServices()).values()];
+  const teams = await teamIndex(source);
+  return externals.map((e) => {
+    const team = reach(teams, e.owner);
+    return {
+      name: e.name,
+      title: e.title,
+      summary: e.summary,
+      owner: e.owner,
+      ...(e.contact ? { contact: e.contact } : {}),
+      ...(team ? { team } : {}),
+      sends: e.channels.map((c) => ({
+        address: c.address,
+        summary: c.summary,
+        consumed_by: pySorted(services.filter((s) => ((s.manifest.consumes ?? []) as string[]).includes(c.address)).map((s) => s.name)),
+      })),
+      offers: e.operations.map((o) => ({
+        operation: o.id,
+        summary: o.summary,
+        called_by: pySorted(
+          services
+            .filter((s) => externalCallsOf(s.manifest).some((c) => c.external === e.name && c.operation === o.id))
+            .map((s) => s.name),
+        ),
+      })),
+    };
+  });
+}
+
 export async function getSystem(source: SpecSource): Promise<object> {
   const system = await source.loadSystem();
   const services = await source.loadServices();
+  const externals = await externalsInUse(source);
   if (system === null) {
     return {
       present: false,
       service_count: services.size,
+      ...(externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}),
       note: "This suite has no system.yaml. Use list_services for what it contains.",
     };
   }
@@ -863,6 +962,7 @@ export async function getSystem(source: SpecSource): Promise<object> {
     mcp: system.mcp ?? null,
     summary: summaryOf(system.summary),
     service_count: services.size,
+    ...(externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}),
   };
 }
 
@@ -1264,10 +1364,30 @@ export async function traceChannel(source: SpecSource, address: string): Promise
   }
   const clients = await clientsConsuming(source, address);
   if (clients.length && producers.length) note = "Changing this payload breaks the consumers and clients listed above.";
+  // A channel no service produces may come from outside the suite.
+  const sender = producers.length ? undefined : (await externalList(source)).find((e) => e.channels.some((c) => c.address === address));
+  const senderTeam = sender ? reach(await teamIndex(source), sender.owner) : undefined;
+  if (sender) {
+    note =
+      `${sender.title} sends this, and it is an external system: the payload is not this suite's to change, ` +
+      "and no contract of record for it is held here. " +
+      (senderTeam ? `${senderTeam.title} manages the relationship.` : "Its owner manages the relationship.");
+  }
   const talk = await talkTo(source, pySorted(new Set([...producers, ...consumers])), clients);
   return {
     address,
     produced_by: pySorted(producers),
+    ...(sender
+      ? {
+          sent_by_external: {
+            name: sender.name,
+            title: sender.title,
+            owner: sender.owner,
+            summary: sender.channels.find((c) => c.address === address)?.summary ?? "",
+            ...(senderTeam ? { team: senderTeam } : {}),
+          },
+        }
+      : {}),
     consumed_by: pySorted(consumers),
     ...(clients.length ? { consumed_by_clients: clients } : {}),
     // Who owns each end, and how they are reached.

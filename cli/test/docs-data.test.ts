@@ -210,3 +210,62 @@ test("a client and a service's calls reach the catalog data and the bundle", () 
   const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
   expect(bundle.clients).toEqual([{ dir: "storefront", manifestYaml: expect.stringContaining("kind: Client"), files: {} }]);
 });
+
+test("an external system and what the services use of it reach the catalog data and the bundle", () => {
+  mkdirSync(path.join(tmp, "specs", "card-provider"), { recursive: true });
+  writeFileSync(
+    path.join(tmp, "specs", "card-provider", "external.yaml"),
+    [
+      "apiVersion: sysspec/v1",
+      "kind: External",
+      "name: card-provider",
+      "title: Card provider",
+      "owner: team-payments",
+      "summary: Takes card payments and says how each one went.",
+      "channels:",
+      "  - address: card-provider.charge_settled.v1",
+      "    summary: A charge settled or failed.",
+      "operations:",
+      "  - id: create_charge",
+      "    summary: Charge a card.",
+      "  - id: refund_charge",
+      "    summary: Give a charge back.",
+      "",
+    ].join("\n"),
+  );
+  const manifest = path.join(tmp, "specs", "payments", "service.yaml");
+  const was = readFileSync(manifest, "utf-8");
+  writeFileSync(
+    manifest,
+    was.replace(/\ncalls:[\s\S]*$/, "\n").replace("\nconsumes:\n", "\nconsumes:\n  - card-provider.charge_settled.v1\n") +
+      "\ncalls:\n  - external: card-provider\n    operation: create_charge\n  - service: orders\n    operation: get_order_v3\n",
+  );
+  execFileSync(process.execPath, [cliEntry, "docs", "data", "--site-dir", "site"], { cwd: tmp });
+  const data = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs.json"), "utf-8"));
+  expect(data.externals).toEqual([
+    {
+      name: "card-provider",
+      title: "Card provider",
+      owner: "team-payments",
+      summary: "Takes card payments and says how each one went.",
+      contact: "",
+      channels: [{ address: "card-provider.charge_settled.v1", summary: "A charge settled or failed.", consumers: ["payments"] }],
+      operations: [
+        { id: "create_charge", summary: "Charge a card.", callers: ["payments"] },
+        { id: "refund_charge", summary: "Give a charge back.", callers: [] },
+      ],
+      contracts: [],
+    },
+  ]);
+  const payments = data.services.find((s: { name: string }) => s.name === "payments");
+  // A call on a system outside is kept apart from a call on a service.
+  expect(payments.calls).toEqual([{ service: "orders", operation: "get_order_v3" }]);
+  expect(payments.external_calls).toEqual([{ external: "card-provider", operation: "create_charge" }]);
+  expect(payments.consumes).toContain("card-provider.charge_settled.v1");
+  // It is not a channel of the suite: no service produces it, and the suite holds no schema for it.
+  expect(data.edges.some((e: { channel: string }) => e.channel === "card-provider.charge_settled.v1")).toBe(false);
+  const bundle = JSON.parse(readFileSync(path.join(tmp, "site", "src", "data", "specs-bundle.json"), "utf-8"));
+  expect(bundle.externals).toEqual([{ dir: "card-provider", manifestYaml: expect.stringContaining("kind: External") }]);
+  writeFileSync(manifest, was);
+  rmSync(path.join(tmp, "specs", "card-provider"), { recursive: true });
+});

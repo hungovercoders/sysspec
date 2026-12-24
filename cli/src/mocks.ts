@@ -90,8 +90,9 @@ async function upload(microcksUrl: string, file: string, main: boolean): Promise
 export function serviceDirs(specsDir: string, only: string | readonly string[] | null): string[] {
   const scope = asScope(only);
   const dirs = allServiceDirs(specsDir).filter((d) => inScope(scope, path.basename(d)));
-  // A scope of clients alone has no service in it, and that is not a mistake.
-  const clients = (scope ?? []).some((name) => isFile(path.join(specsDir, name, "client.yaml")));
+  // A scope of clients or external systems alone has no service in it,
+  // and that is not a mistake.
+  const clients = (scope ?? []).some((name) => ["client.yaml", "external.yaml"].some((f) => isFile(path.join(specsDir, name, f))));
   if (dirs.length === 0 && !clients) {
     throw new Exit(`no services matching '${scopeLabel(scope)}' under ${specsDir}/`);
   }

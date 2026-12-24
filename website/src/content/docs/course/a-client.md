@@ -176,6 +176,87 @@ The lock then names the client, and `sysspec fetch` brings
 to bind step definitions to. They come from the pinned release, like
 everything else: a journey written after a release is in the next one.
 
+## 6. What is outside the suite
+
+The kiosk is yours to change. Some of what a system depends on is not:
+a provider's webhooks, a partner's API, a system another organisation
+runs. Say the badges are printed by a print shop: `badges` asks it to
+print one, and it calls back when the badge is ready. Add both to
+`specs/badges/service.yaml`:
+
+```yaml
+consumes:
+  - greeter.greeted.v1
+  - print-shop.badge_printed.v1
+
+calls:
+  - external: print-shop
+    operation: print_badge
+```
+
+```bash title="in the spec repo"
+task lint:manifest
+```
+
+```text
+Manifest drift:
+  badges: calls external system 'print-shop', which no external.yaml declares (the suite declares none)
+  badges: consumes 'print-shop.badge_printed.v1' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml
+```
+
+Nobody here produces that event, and the suite will not take a
+dependency on something it has never heard of. Declare it, in
+`specs/print-shop/external.yaml`:
+
+```yaml
+apiVersion: sysspec/v1
+kind: External
+name: print-shop
+title: Print shop
+owner: team-badges
+summary: >
+  Prints the badges we award, and tells us when each one is ready.
+contact: https://print-shop.example/support
+
+channels:
+  - address: print-shop.badge_printed.v1
+    summary: A badge has been printed, sent to us as a webhook.
+
+operations:
+  - id: print_badge
+    summary: Ask for one badge to be printed.
+```
+
+```text
+2 manifest(s), 1 client(s) and 1 external system(s) consistent with contracts and specs graph.
+```
+
+It is declared, not specified. There is no version, because nothing of
+it is yours to version, and no contract of record, because the print
+shop's contract is the print shop's. `owner` is the team here that
+manages the relationship: who to ask when it changes under you. What
+the file buys is the same as the kiosk's: the dependency is written
+down, so it is on the graph and the tools can answer about it.
+`trace_channel` on `print-shop.badge_printed.v1`:
+
+```json
+{
+  "address": "print-shop.badge_printed.v1",
+  "produced_by": [],
+  "sent_by_external": {
+    "name": "print-shop",
+    "title": "Print shop",
+    "owner": "team-badges",
+    "summary": "A badge has been printed, sent to us as a webhook."
+  },
+  "consumed_by": ["badges"],
+  "note": "Print shop sends this, and it is an external system: the payload is not this suite's to change, and no contract of record for it is held here. Badges manages the relationship."
+}
+```
+
+(The answer also carries each team's contacts.) Commit it; no version
+moves, because no gated artifact changed.
+
 ## What is not here
 
 How the kiosk looks. Its layout, components and copy are not in the
