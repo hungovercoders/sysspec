@@ -15,6 +15,7 @@ import { runChange } from "./change.js";
 import * as compat from "./compat.js";
 import * as contracts from "./contracts.js";
 import { checkDiagrams } from "./docs-gen.js";
+import { runDoctor } from "./doctor.js";
 import { runData } from "./docs-data.js";
 import * as intent from "./intent.js";
 import * as linters from "./lint.js";
@@ -46,6 +47,7 @@ commands:
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
   catalog data|diagrams                  the data the catalog renders, and its diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
+  doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
   mocks up|down|load|test|watch|serve|bundle
   contract test
@@ -193,6 +195,22 @@ flags:
                          the suite's own or a ruleset
   --base <ref>           with --changed: the base (default as for check)
   --mocks-dir <dir>      with --changed: mock examples (default mocks)`,
+  doctor: `usage: sysspec doctor [--format text|json]
+
+  Every program a sysspec command may shell out to: whether it is on this
+  machine, at what version, which commands need it, and how this
+  repository installs it (its mise.toml, where that pins the tool).
+
+  A tool is otherwise found when a command first needs it, which can be
+  late: without oasdiff, check compat passes until the first change to
+  an OpenAPI contract.
+
+  Exit 1 when a tool the gates need is missing. Docker and Task are
+  reported and do not fail it: every gate but the Microcks stack's runs
+  without Docker, and every task has a command behind it.
+
+flags:
+  --format <text|json>   json for a script (default text)`,
   catalog: `usage: sysspec catalog data|diagrams [flags]
 
   data       write the spec data the catalog renders; when the specs
@@ -518,6 +536,13 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         allowMissing,
       );
     }
+  }
+  if (command === "doctor") {
+    if (sub) throw new Usage(`sysspec doctor: unexpected argument '${sub}'`);
+    args.only("format");
+    const format = args.get("format", "text")!;
+    if (format !== "text" && format !== "json") throw new Usage(`sysspec doctor: --format is text or json, got '${format}'`);
+    return runDoctor(format);
   }
   if (command === "codeowners") {
     if (sub) extra.unshift(sub);

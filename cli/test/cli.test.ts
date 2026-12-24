@@ -70,7 +70,9 @@ test("an unknown mocks subcommand does not materialize .sysspec/", async () => {
 test("a missing external tool is a setup message, not a stack trace", async () => {
   const { run, Exit } = await import("../src/util.js");
   expect(() => run(["sysspec-no-such-tool-xyz"])).toThrow(Exit);
-  expect(() => run(["sysspec-no-such-tool-xyz"])).toThrow(/not installed or not on PATH - run 'mise install'/);
+  // How to install it is the repository's to say (test/doctor.test.ts);
+  // a tool sysspec does not know gets no advice about mise.
+  expect(() => run(["sysspec-no-such-tool-xyz"])).toThrow(/not installed or not on PATH - install it and put it on PATH\. 'sysspec doctor'/);
 });
 
 test("which searches PATH in-process", async () => {

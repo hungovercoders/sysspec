@@ -21,6 +21,7 @@ commands:
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
   catalog data|diagrams                  the data the catalog renders, and its diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
+  doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
   mocks up|down|load|test|watch|serve|bundle
   contract test
@@ -399,7 +400,16 @@ run), `--lock`, `--dir`, `--compose-file`, `--microcks-url`, `--async-minion-url
 
 The CLI fetches its external linters at pinned versions (Spectral,
 gherkin-lint, datacontract-cli and schemathesis via uvx, the AsyncAPI CLI, mermaid-cli), so a
-scaffolded repo needs only node and mise. See
+scaffolded repo needs only node and mise.
+
+Five programs are not fetched: `git`, `npx`, `oasdiff`, `uvx` and, for
+the Microcks stack alone, `docker`. `sysspec doctor` says which of them
+this machine has, at what version, which commands need each, and how the
+repository at hand installs the missing ones: `mise install` where its
+`mise.toml` pins the tool, the tool's own instructions where it does
+not. `--format json` is the same answer for a script; exit 1 means a
+tool the gates need is missing. A command that finds one missing says
+the same, and exits 2. See
 [`cli/README.md`](https://github.com/hungovercoders/sysspec/blob/main/cli/README.md)
 for the development loop.
 
@@ -604,6 +614,27 @@ flags:
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.
+```
+
+### sysspec doctor
+
+```text
+usage: sysspec doctor [--format text|json]
+
+  Every program a sysspec command may shell out to: whether it is on this
+  machine, at what version, which commands need it, and how this
+  repository installs it (its mise.toml, where that pins the tool).
+
+  A tool is otherwise found when a command first needs it, which can be
+  late: without oasdiff, check compat passes until the first change to
+  an OpenAPI contract.
+
+  Exit 1 when a tool the gates need is missing. Docker and Task are
+  reported and do not fail it: every gate but the Microcks stack's runs
+  without Docker, and every task has a command behind it.
+
+flags:
+  --format <text|json>   json for a script (default text)
 ```
 
 ### sysspec init
