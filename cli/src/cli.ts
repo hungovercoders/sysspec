@@ -30,6 +30,7 @@ import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
 import { runTeamsCheck } from "./team-members.js";
 import { defaultBase, envFlag, Exit, scopedService } from "./util.js";
+import { judged } from "./verdicts.js";
 import * as versioning from "./versioning.js";
 
 const USAGE = `usage: sysspec <command> <subcommand> [flags]
@@ -380,15 +381,20 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     const allowMissing = args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE");
     if (sub === "version") {
       args.only("base", "specs-dir", "allow-missing-base");
-      return versioning.runGate(base, specsDir, allowMissing);
+      return judged("check:version", base, specsDir, () => versioning.runGate(base, specsDir, allowMissing));
     }
     if (sub === "compat") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
-      return compat.runGate(base, scopedService(args.get("specs-dir", "specs")!, args.get("service")), specsDir, allowMissing);
+      const only = scopedService(specsDir, args.get("service"));
+      // A verdict on one service is not the suite's: only a whole run is kept.
+      if (only !== null) return compat.runGate(base, only, specsDir, allowMissing);
+      return judged("check:compat", base, specsDir, (observe) => compat.runGate(base, null, specsDir, allowMissing, observe));
     }
     if (sub === "intent") {
       args.only("base", "specs-dir", "service", "allow-missing-base");
-      return intent.runGate(base, scopedService(args.get("specs-dir", "specs")!, args.get("service")), specsDir, allowMissing);
+      const only = scopedService(specsDir, args.get("service"));
+      if (only !== null) return intent.runGate(base, only, specsDir, allowMissing);
+      return judged("check:intent", base, specsDir, () => intent.runGate(base, null, specsDir, allowMissing));
     }
     if (sub === "teams") {
       args.only("specs-dir", "team", "api-url");

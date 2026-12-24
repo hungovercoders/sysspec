@@ -18,7 +18,8 @@ import { scenarios } from "./features.js";
 import { runGate as intentGate } from "./intent.js";
 import { diffElements, levelOfChange, type ElementDiff } from "./release-diff.js";
 import { loadTeams } from "./teams.js";
-import { blob, changedSince, isFile, mergeBase, renamedSince, ruleTags, serviceStatus, splitLines } from "./util.js";
+import { baseReader, blob, changedSince, isFile, mergeBase, renamedSince, ruleTags, serviceStatus, splitLines } from "./util.js";
+import { keptVerdict, verdictKey } from "./verdicts.js";
 import { GATED_KINDS, listManifests, manifestVersions, runGate as versionGate, serviceVersion } from "./versioning.js";
 
 type Dict = Record<string, any>;
@@ -178,8 +179,20 @@ function scenarioRules(text: string): Map<string, string[]> {
   return out;
 }
 
-/** Run a gate as it is, keeping what it printed. */
-function gate(name: GateResult["gate"], fn: () => number): GateResult {
+/** A gate's verdict on this change: the one a run of the gate just
+ * left, where nothing it reads has changed since; else the gate, run
+ * as it is, keeping what it printed. */
+function gate(
+  name: GateResult["gate"],
+  key: string | null,
+  fn: () => number,
+  observe: (result: CompatResult) => void = () => {},
+): GateResult {
+  const kept = key === null ? null : keptVerdict(name, key);
+  if (kept && (name !== "check:compat" || kept.compat)) {
+    for (const result of kept.compat ?? []) observe(result);
+    return { gate: name, ok: kept.ok, lines: kept.ok ? [] : kept.lines };
+  }
   const lines: string[] = [];
   const [log, error] = [console.log, console.error];
   const keep = (...parts: unknown[]) => {
@@ -210,6 +223,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
   const changed = changedSince(mb).filter((f) => f.startsWith(prefix));
   if (changed.length === 0) return { present: false, base, merge_base: mb, reason: `nothing under ${prefix} differs from ${base}` };
   const changedSet = new Set(changed);
+  const atBase = baseReader(mb, specsDir);
   const moved = renamedSince(mb);
 
   const teams = new Map(loadTeams(specsDir).map((t) => [t.name, t]));
@@ -222,13 +236,15 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
 
   // -- the verdict: the gates, as they are -----------------------------------
   const compat = new Map<string, CompatResult["verdict"]>();
+  const noted = (r: CompatResult): void => void compat.set(r.path, r.verdict);
+  const key = opts.gates === false ? null : verdictKey(mb, specsDir);
   const gates: GateResult[] =
     opts.gates === false
       ? []
       : [
-          gate("check:version", () => versionGate(base, specsDir)),
-          gate("check:compat", () => compatGate(base, null, specsDir, false, (r) => compat.set(r.path, r.verdict))),
-          gate("check:intent", () => intentGate(base, null, specsDir)),
+          gate("check:version", key, () => versionGate(base, specsDir)),
+          gate("check:compat", key, () => compatGate(base, null, specsDir, false, noted), noted),
+          gate("check:intent", key, () => intentGate(base, null, specsDir)),
         ];
 
   const accounted = new Set<string>();
@@ -256,7 +272,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const name = serviceDir.split("/").pop()!;
     const manifestText = readFileSync(manifestPath, "utf-8");
-    const baseManifest = blob(mb, manifestPath);
+    const baseManifest = atBase(manifestPath);
     const now = manifestVersions(manifestText);
     const before = manifestVersions(baseManifest);
     const m = readYaml(manifestText);
@@ -275,7 +291,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
     for (const versions of [before, now]) {
       for (const [rel, [kind]] of versions) {
         if (kind !== "asyncapi") continue;
-        const text = versions === now && isFile(`${serviceDir}/${rel}`) ? readFileSync(`${serviceDir}/${rel}`, "utf-8") : blob(mb, `${serviceDir}/${rel}`);
+        const text = versions === now && isFile(`${serviceDir}/${rel}`) ? readFileSync(`${serviceDir}/${rel}`, "utf-8") : atBase(`${serviceDir}/${rel}`);
         for (const [op, address] of asyncNames(readYaml(text)).byOperation) sendChannel.set(op, address);
       }
     }
@@ -430,7 +446,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
     const manifestText = readFileSync(manifestPath, "utf-8");
     const m = readYaml(manifestText);
     const now = journeyVersions(manifestText);
-    const before = journeyVersions(blob(mb, manifestPath));
+    const before = journeyVersions(atBase(manifestPath));
     const who = { client: path.basename(dir), title: String(m.title ?? path.basename(dir)), ...(reach(m.owner) ? { talk_to: reach(m.owner) } : {}) };
     for (const rel of new Set([...now.keys(), ...before.keys()])) {
       const full = `${dir}/${rel}`;

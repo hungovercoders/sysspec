@@ -131,6 +131,13 @@ it reaches. It prints Markdown (for a pull request comment) or, with
 is a report and exits 0 whether the change is allowed or refused; see
 [what a change reaches](/gates-and-ci/#what-a-change-reaches-before-it-merges).
 
+A diff gate run over the whole suite leaves its verdict in the
+repository's git directory (`.git/sysspec/`), under a key made of the
+merge base and the specs as they are in the working tree. `change`, and
+`docs data` with it, takes a verdict whose key still matches rather than
+run the gate again, so `task check` runs each gate once. Any difference
+in the specs or the base since, and the gate runs.
+
 ### `lint`
 
 - `lint specs` runs Spectral over the OpenAPI/AsyncAPI contracts, house
@@ -160,6 +167,9 @@ scope to one service.
   and with it the change the branch makes against `--base` (the site's
   "This change" page). Flags: `--specs-dir`, `--site-dir` (default
   `docs-site`), `--mocks-dir` (default `mocks`), `--base`, `--no-change`.
+  A service's release history comes from its `<service>/v<version>` tags
+  and the commits under `--specs-dir`, read in a handful of git calls
+  whatever the number of services and releases.
 - `docs diagrams` parses every mermaid diagram in the generated site.
   Flags: `--specs-dir`, `--docs-dir` (default `docs`), `--site-dir`.
 
