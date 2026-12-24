@@ -85,7 +85,10 @@ timed("check compat", sysspec("check", "compat", "--base", "main"));
 timed("check intent", sysspec("check", "intent", "--base", "main"));
 timed("change", sysspec("change", "--base", "main"));
 
-// The catalog: its data, then the site.
+// The catalog: its data, then the site. The suite takes its own copy of
+// the catalog's source (the scaffold keeps none), so the install and the
+// build are two steps and the build is timed alone.
+if (!argv.includes("--no-catalog")) sysspec("catalog", "eject");
 timed("catalog data", sysspec("catalog", "data", "--base", "main"));
 if (!argv.includes("--no-catalog")) {
   const site = path.join(dir, "docs-site");
