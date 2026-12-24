@@ -23,6 +23,7 @@ import { CLASSIFIERS, nextMajorFile, removeTmp, writeTmp } from "./compat.js";
 import { behaviourChanges } from "./features.js";
 import {
   blob,
+  changedSince,
   contractName,
   Exit,
   git,
@@ -32,8 +33,8 @@ import {
   missingBase,
   parseSemver,
   renamedSince,
-  splitLines,
   serviceStatus,
+  splitLines,
 } from "./util.js";
 import { GATED_KINDS, listManifests, manifestVersions, serviceVersion } from "./versioning.js";
 
@@ -101,7 +102,7 @@ export function runBump(
   const asked = level as Level;
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);
-  const changed = new Set(splitLines(git("diff", "--name-only", mb)));
+  const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const writes = new Map<string, string>();
   const read = (file: string) => writes.get(file) ?? readFileSync(file, "utf-8");
