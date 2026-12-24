@@ -34,12 +34,16 @@ to edit here. Pin with `--client <name>` and `fetch` brings them to
 
 - **Interactive sessions** use the `sysspec` MCP tools, where this
   repository's `.mcp.json` has that server (the plugin brings skills, not
-  a server; `get_system` names the suite a server answers for). `get_service(<name>)`
+  a server). `sysspec pin` writes it: the server reads the fetch under
+  `.contracts/specs`, answers for the pinned release of that one service,
+  and says so (`get_system` `serving`; `pinned_view` on every answer).
+  It cannot see the rest of the system, so who else is on a channel is a
+  question for the suite's own endpoint. `get_service(<name>)`
   gives the surface, `get_acceptance_criteria(<name>, names_only=true)` the
   index of what the service guarantees (then the scenarios you depend on,
   one at a time), `get_operation(<name>, operation_id=...)` one request
-  and its responses, `get_message_schema(<name>, <Message>)` the event shapes, and
-  `trace_channel(<address>)` who else is on a channel. Without the MCP
+  and its responses, and `get_message_schema(<name>, <Message>)` the event
+  shapes. Without the MCP
   server, read the fetched files under `.contracts/` instead: the same
   pinned surface.
 - **CI, and anything needing reproducible paths**, pins a released surface

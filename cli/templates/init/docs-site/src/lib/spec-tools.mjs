@@ -8470,12 +8470,16 @@ async function getSystem(source) {
   const system = await source.loadSystem();
   const services = await source.loadServices();
   const externals = await externalsInUse(source);
+  const serving = await source.serving();
   if (system === null) {
     return {
       present: false,
+      // A fetch holds one service and no system.yaml: that is not a suite without one.
+      ...serving.view === "pin" ? { note: `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.` } : {},
+      serving,
       service_count: services.size,
       ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {},
-      note: "This suite has no system.yaml. Use list_services for what it contains."
+      ...serving.view === "pin" ? {} : { note: "This suite has no system.yaml. Use list_services for what it contains." }
     };
   }
   return {
@@ -8486,6 +8490,8 @@ async function getSystem(source) {
     org: system.org ?? null,
     mcp: system.mcp ?? null,
     summary: summaryOf(system.summary),
+    // Where these specs are read from, and the commit or release they are at.
+    serving,
     service_count: services.size,
     ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}
   };
@@ -8786,6 +8792,10 @@ async function traceChannel(source, address) {
   const senderTeam = sender ? reach(await teamIndex(source), sender.owner) : void 0;
   if (sender) {
     note = `${sender.title} sends this, and it is an external system: the payload is not this suite's to change, and no contract of record for it is held here. ` + (senderTeam ? `${senderTeam.title} manages the relationship.` : "Its owner manages the relationship.");
+  }
+  const pin = await source.pinned();
+  if (pin) {
+    note = `Only ${pin.service} is visible here, so this is not who produces and consumes the channel: ask the suite itself (its hosted endpoint, or its repository) before changing the payload.`;
   }
   const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...producers, ...consumers])), clients);
   return {
@@ -9414,7 +9424,7 @@ async function messageImpact(source, svc, message) {
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
     data_contracts: records,
-    note: consumers.length + clients.length === 0 ? "No service or declared client consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
+    note: await source.pinned() ? "Only this service is visible here, so who consumes this message's channels cannot be said: ask the suite itself (its hosted endpoint, or its repository) who a change reaches. A change still takes the version gates." : consumers.length + clients.length === 0 ? "No service or declared client consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
   };
 }
 function refersTo(ref, target) {
@@ -9646,6 +9656,7 @@ var BundledSpecSource = class {
       const doc = parse(c.manifestYaml);
       return doc && typeof doc === "object" ? [{ name: c.dir, ...doc, journey_files: c.files ?? {} }] : [];
     });
+    this.builtFrom = bundle.builtFrom;
     this.externals = (bundle.externals ?? []).flatMap((e) => {
       try {
         const doc = parse(e.manifestYaml);
@@ -9674,6 +9685,7 @@ var BundledSpecSource = class {
   domains;
   clients;
   externals;
+  builtFrom;
   concepts = /* @__PURE__ */ new Map();
   unreadable = new UnreadableLog();
   async loadDomains() {
@@ -9687,6 +9699,27 @@ var BundledSpecSource = class {
   }
   async loadExternals() {
     return this.externals;
+  }
+  /** A bundle is built from a suite, never from a fetch. */
+  async pinned() {
+    return null;
+  }
+  async serving() {
+    const from = this.builtFrom;
+    if (!from || !from.commit && !from.repository) {
+      return {
+        view: "suite",
+        note: "A bundle of the specs, built when this server was deployed. It does not record which commit it was built from."
+      };
+    }
+    return {
+      view: "suite",
+      ...from.repository ? { repository: from.repository } : {},
+      ...from.commit ? { commit: from.commit } : {},
+      ...from.ref ? { ref: from.ref } : {},
+      ...from.at ? { built_at: from.at } : {},
+      note: "A bundle of the specs at that commit, built when this server was deployed: a later change shows after the next deploy."
+    };
   }
   async loadSystem() {
     return this.system;

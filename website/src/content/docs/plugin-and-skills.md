@@ -31,10 +31,11 @@ specs, or does not exist.
 | --- | --- |
 | A spec repo from `sysspec init` | Already wired, pinned: `.mcp.json` runs `sysspec-mcp` over `specs/` |
 | Any other spec tree | [Register the server](/mcp/) with `SPECS_DIR` set to it |
-| An implementation or a client | The suite's hosted endpoint, where it has one (`mcp:` in its `system.yaml`); what the build is held to is still the pinned copy under `.contracts/` |
+| An implementation or a client | `sysspec pin` writes `.mcp.json`: `sysspec-mcp` over the fetch (`.contracts/specs`), so the tools answer for the pinned release and [say so](/mcp/#in-a-repository-that-builds-against-a-pin). For the rest of the system, the suite's hosted endpoint, where it has one (`mcp:` in its `system.yaml`) |
 
 Verify with `/mcp` and then `get_system()`, which names the suite the
-tools are answering about.
+tools are answering about and, under `serving`, the commit or the pinned
+release they are answering from.
 
 :::caution[Before plugin 3.0.0]
 The plugin used to bring a server of its own, and that server read the

@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.9",
+  version: "1.15.10",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -30118,6 +30118,12 @@ function pySorted(items) {
 // src/source/types.ts
 var ArtifactMissingError = class extends Error {
 };
+function withoutCredentials(remote) {
+  return remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1");
+}
+function pinnedNote(pin) {
+  return `${pin.release} @ ${pin.commit.slice(0, 12)} only - the fetch of the release this repository is pinned to. It holds one service, not the suite: other services, who consumes what, teams and domains are not visible here.` + (pin.stale ? ` ${pin.stale}` : "");
+}
 
 // src/concepts.ts
 var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -31098,12 +31104,16 @@ async function getSystem(source) {
   const system = await source.loadSystem();
   const services = await source.loadServices();
   const externals = await externalsInUse(source);
+  const serving = await source.serving();
   if (system === null) {
     return {
       present: false,
+      // A fetch holds one service and no system.yaml: that is not a suite without one.
+      ...serving.view === "pin" ? { note: `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.` } : {},
+      serving,
       service_count: services.size,
       ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {},
-      note: "This suite has no system.yaml. Use list_services for what it contains."
+      ...serving.view === "pin" ? {} : { note: "This suite has no system.yaml. Use list_services for what it contains." }
     };
   }
   return {
@@ -31114,6 +31124,8 @@ async function getSystem(source) {
     org: system.org ?? null,
     mcp: system.mcp ?? null,
     summary: summaryOf(system.summary),
+    // Where these specs are read from, and the commit or release they are at.
+    serving,
     service_count: services.size,
     ...externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}
   };
@@ -31414,6 +31426,10 @@ async function traceChannel(source, address) {
   const senderTeam = sender ? reach(await teamIndex(source), sender.owner) : void 0;
   if (sender) {
     note = `${sender.title} sends this, and it is an external system: the payload is not this suite's to change, and no contract of record for it is held here. ` + (senderTeam ? `${senderTeam.title} manages the relationship.` : "Its owner manages the relationship.");
+  }
+  const pin = await source.pinned();
+  if (pin) {
+    note = `Only ${pin.service} is visible here, so this is not who produces and consumes the channel: ask the suite itself (its hosted endpoint, or its repository) before changing the payload.`;
   }
   const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...producers, ...consumers])), clients);
   return {
@@ -32042,7 +32058,7 @@ async function messageImpact(source, svc, message) {
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
     data_contracts: records,
-    note: consumers.length + clients.length === 0 ? "No service or declared client consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
+    note: await source.pinned() ? "Only this service is visible here, so who consumes this message's channels cannot be said: ask the suite itself (its hosted endpoint, or its repository) who a change reaches. A change still takes the version gates." : consumers.length + clients.length === 0 ? "No service or declared client consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
   };
 }
 function refersTo(ref, target) {
@@ -32268,11 +32284,24 @@ function fail(err) {
 }
 async function run(source, fn) {
   source.begin?.();
+  let pin = null;
+  try {
+    pin = await source.pinned();
+  } catch {
+  }
   try {
     source.unreadable.begin();
-    return ok(await fn(), source.unreadable.list());
+    const result = await fn();
+    const plain = result !== null && typeof result === "object" && !Array.isArray(result);
+    if (!pin || plain && "serving" in result) return ok(result, source.unreadable.list());
+    if (plain) return ok({ pinned_view: pinnedNote(pin), ...result }, source.unreadable.list());
+    const answer = ok(result, source.unreadable.list());
+    answer.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });
+    return answer;
   } catch (err) {
-    return fail(err);
+    const failed = fail(err);
+    if (pin) failed.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });
+    return failed;
   } finally {
     source.end?.();
   }
@@ -32285,7 +32314,7 @@ function createServer(source) {
   registerTool(
     "get_system",
     {
-      description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint, and\n(externals) the systems outside it that its services depend on: what\neach sends and offers, which services use it, and the team to ask.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
+      description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint, and\n(externals) the systems outside it that its services depend on: what\neach sends and offers, which services use it, and the team to ask.\n\nAlso says what is being served (serving): where the specs are read\nfrom and the commit they are at - or, in a repository that builds\nagainst a pinned release, that this is the fetch of that one\nservice's release and not the suite.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
       inputSchema: {}
     },
     async () => run(source, () => getSystem(source))
@@ -34593,13 +34622,23 @@ function makeHttpServer(opts) {
 
 // src/source/fs.ts
 var import_yaml3 = __toESM(require_dist2(), 1);
+import { execFile } from "child_process";
 import { promises as fs } from "fs";
 import path from "path";
+function git(dir, ...args) {
+  return new Promise((resolve) => {
+    execFile("git", ["-C", dir, ...args], { timeout: 5e3, windowsHide: true }, (err, stdout) => {
+      resolve(err ? null : String(stdout).trim() || null);
+    });
+  });
+}
 var FsSpecSource = class {
-  constructor(rawSpecsDir) {
+  constructor(rawSpecsDir, lockFile) {
     this.rawSpecsDir = rawSpecsDir;
+    this.lockFile = lockFile;
   }
   rawSpecsDir;
+  lockFile;
   /** Parsed manifests keyed by path, reused while the file's mtime and
    * size are unchanged: edits still show up on the next call, but an
    * untouched suite is not re-parsed on every tool call. */
@@ -34638,9 +34677,77 @@ var FsSpecSource = class {
     const root = path.resolve(this.rawSpecsDir);
     const stat = await fs.stat(root).catch(() => null);
     if (!stat?.isDirectory()) {
+      const lock = await this.lock(root);
+      if (lock) {
+        throw new Error(
+          `SPECS_DIR does not exist: ${root} - this repository is pinned to ${lock.release}; run \`sysspec fetch\` to check that release out there`
+        );
+      }
       throw new Error(`SPECS_DIR does not exist: ${root}`);
     }
     return root;
+  }
+  /** The lock this tree is the fetch of: the one named, or the
+   * `contracts.lock` beside a `.contracts/` directory the specs are in. */
+  async lock(root) {
+    const fetched = path.dirname(root);
+    const file = this.lockFile ? path.resolve(this.lockFile) : path.basename(fetched) === ".contracts" ? path.join(path.dirname(fetched), "contracts.lock") : null;
+    if (file === null) return null;
+    let doc;
+    try {
+      doc = (0, import_yaml3.parse)(await fs.readFile(file, "utf-8")) ?? {};
+    } catch {
+      return null;
+    }
+    const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(doc.version ?? ""));
+    const commit = String(doc.sha ?? "");
+    if (!m || !/^[a-f0-9]{40}$/.test(commit)) return null;
+    return {
+      service: m[1],
+      version: m[2],
+      release: `${m[1]}/v${m[2]}`,
+      commit,
+      ...typeof doc.repo === "string" && doc.repo ? { repository: withoutCredentials(doc.repo) } : {},
+      ...typeof doc.client === "string" && doc.client ? { client: doc.client } : {}
+    };
+  }
+  pinned() {
+    return this.once("pinned", async () => {
+      if (!this.rawSpecsDir) return null;
+      const root = path.resolve(this.rawSpecsDir);
+      const pin = await this.lock(root);
+      if (!pin) return null;
+      const head = await fs.readFile(path.join(path.dirname(root), ".git", "HEAD"), "utf-8").then(
+        (t) => t.trim(),
+        () => null
+      );
+      if (head === pin.commit) return pin;
+      return {
+        ...pin,
+        stale: head && /^[a-f0-9]{40}$/.test(head) ? `What is fetched is commit ${head.slice(0, 12)}, not the pinned one: run \`sysspec fetch\`.` : "What is fetched could not be checked against the pin: run `sysspec fetch`."
+      };
+    });
+  }
+  async serving() {
+    const pin = await this.pinned();
+    if (pin) return { view: "pin", ...pin, note: pinnedNote(pin) };
+    const root = await this.specsDir();
+    const [commit, branch, tag, remote, changed] = await Promise.all([
+      git(root, "rev-parse", "HEAD"),
+      git(root, "symbolic-ref", "--short", "-q", "HEAD"),
+      git(root, "describe", "--tags", "--exact-match", "HEAD"),
+      git(root, "remote", "get-url", "origin"),
+      git(root, "status", "--porcelain", "--", ".")
+    ]);
+    return {
+      view: "suite",
+      specs_dir: root,
+      ...remote ? { repository: withoutCredentials(remote) } : {},
+      ...commit ? { commit } : {},
+      ...branch ?? tag ? { ref: branch ?? tag } : {},
+      ...commit && changed ? { uncommitted_changes: true } : {},
+      note: commit ? "The files under specs_dir as they are now: an edit shows on the next call." : "The files under specs_dir as they are now. They are not in a git repository, so there is no commit to name."
+    };
   }
   /** The directories under the specs root, sorted: a service, a client
    * or an external system each. Listed once for a call, whichever of
@@ -34855,7 +34962,10 @@ Serve the sysspec read-only MCP tools over stdio or HTTP.
                    e.g. mcp.example.com \u2014 requests carrying any other Host
                    are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS)
 
-SPECS_DIR must point at the spec tree to serve.`;
+SPECS_DIR must point at the spec tree to serve. Pointed at the fetch of a
+pinned release (.contracts/specs, as \`sysspec pin\` wires it), the tools
+answer for that one service at that release and say so; SYSSPEC_LOCK
+names the lock where it is not the contracts.lock beside .contracts/.`;
 function parseArgs(argv) {
   const opts = {
     transport: process.env.SYSSPEC_MCP_TRANSPORT ?? "stdio",
@@ -34888,7 +34998,7 @@ function parseArgs(argv) {
 }
 async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
-  const source = new FsSpecSource(process.env.SPECS_DIR);
+  const source = new FsSpecSource(process.env.SPECS_DIR, process.env.SYSSPEC_LOCK || void 0);
   if (opts.transport === "stdio") {
     await createServer(source).connect(new StdioServerTransport());
     return;

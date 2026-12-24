@@ -82,6 +82,11 @@ domain, event namespace (org), summary and hosted MCP endpoint, and
 (externals) the systems outside it that its services depend on: what
 each sends and offers, which services use it, and the team to ask.
 
+Also says what is being served (serving): where the specs are read
+from and the commit they are at - or, in a repository that builds
+against a pinned release, that this is the fetch of that one
+service's release and not the suite.
+
 A good first call for a plain-language question about the system as a
 whole; list_services then names its parts.
 ```
@@ -382,6 +387,57 @@ against and, in also_in, which others declare the name.
 ```
 
 {/* generated:mcp-descriptions:end - task site:reference */}
+
+## What is being served
+
+`get_system` says it, under `serving`: where the specs are read from and
+the commit they are at. A server reading files names the directory, the
+repository, the commit and the branch, and says when the files differ
+from that commit. A bundled deployment (a Worker, the catalog's Ask
+page) names the commit the bundle was built from.
+
+```json
+{ "view": "suite", "specs_dir": "/work/acme-specs/specs", "repository": "https://github.com/acme/specs", "commit": "0f6c4943...", "ref": "main" }
+```
+
+### In a repository that builds against a pin
+
+An implementation or a consumer builds against one release of one
+service, fetched into `.contracts/`. `sysspec pin` writes the
+`.mcp.json` that points the server at that fetch, so the tools answer
+from the release the build is held to and not from whatever the spec
+repo's `main` has become since:
+
+```json
+{
+  "mcpServers": {
+    "sysspec": {
+      "command": "npx",
+      "args": ["-y", "sysspec-mcp@<version>"],
+      "env": { "SPECS_DIR": ".contracts/specs" }
+    }
+  }
+}
+```
+
+The server sees the `contracts.lock` beside `.contracts/` and answers as
+a pinned view (`SYSSPEC_LOCK` names a lock kept elsewhere):
+
+```json
+{ "view": "pin", "service": "orders", "version": "5.3.0", "release": "orders/v5.3.0", "commit": "0f6c4943...", "repository": "acme/specs" }
+```
+
+A fetch holds one service and not the suite, so every answer of a
+pinned view leads with `pinned_view`: the release, the commit, and that
+other services, consumers, teams and domains are not visible. Where the
+answer would otherwise read as "nobody uses this" (`trace_channel`,
+`impact` for a message), it says instead that who uses it cannot be
+told from here. If what is under `.contracts/` is not the pinned commit,
+the same line says to run `sysspec fetch`.
+
+Questions about the rest of the system go to the suite itself: its
+hosted endpoint where it has one, whose `get_system` says which commit
+it is serving.
 
 ## Run it locally
 

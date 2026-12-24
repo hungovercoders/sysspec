@@ -587,8 +587,10 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
     data_contracts: records,
-    note:
-      consumers.length + clients.length === 0
+    note: (await source.pinned())
+      ? "Only this service is visible here, so who consumes this message's channels cannot be said: ask the suite itself " +
+        "(its hosted endpoint, or its repository) who a change reaches. A change still takes the version gates."
+      : consumers.length + clients.length === 0
         ? "No service or declared client consumes this message's channels; a change still takes the version gates."
         : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major ` +
           "channel (.vN) or their agreement, and a major service bump.",

@@ -75,4 +75,59 @@ export interface SpecSource {
    * in sorted order, each with `name` falling back to its directory;
    * empty when the suite declares none. */
   loadExternals(): Promise<Record<string, unknown>[]>;
+  /** The release this source is a fetch of, where it is one: a
+   * repository that builds against a pin serves `.contracts/specs`,
+   * which holds one service and not the suite. null for a suite. Cheap:
+   * it is asked on every call. */
+  pinned(): Promise<Pin | null>;
+  /** What is being served, for get_system: where the specs are, and the
+   * commit or release they are at. */
+  serving(): Promise<Serving>;
+}
+
+/** A fetch of one service's release (`sysspec pin`, `sysspec fetch`). */
+export interface Pin {
+  service: string;
+  version: string;
+  /** The release tag: `<service>/v<version>`. */
+  release: string;
+  /** The commit the lock names. */
+  commit: string;
+  repository?: string;
+  /** The client whose journeys the fetch brings, where the lock names one. */
+  client?: string;
+  /** Set when what is under .contracts/ is not the pinned commit. */
+  stale?: string;
+}
+
+export type Serving =
+  | {
+      view: "suite";
+      /** Where the specs are read from, for a server reading files. */
+      specs_dir?: string;
+      repository?: string;
+      commit?: string;
+      /** The branch, or the tag the commit is exactly at. */
+      ref?: string;
+      /** Files under the specs root differ from that commit. */
+      uncommitted_changes?: true;
+      /** For a bundle: when it was built. */
+      built_at?: string;
+      note?: string;
+    }
+  | ({ view: "pin"; note: string } & Pin);
+
+/** A remote's address without anything secret: a token or a password in
+ * an https URL is dropped. */
+export function withoutCredentials(remote: string): string {
+  return remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1");
+}
+
+/** What a pinned view says of itself on every answer. */
+export function pinnedNote(pin: Pin): string {
+  return (
+    `${pin.release} @ ${pin.commit.slice(0, 12)} only - the fetch of the release this repository is pinned to. ` +
+    "It holds one service, not the suite: other services, who consumes what, teams and domains are not visible here." +
+    (pin.stale ? ` ${pin.stale}` : "")
+  );
 }

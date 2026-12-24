@@ -10821,6 +10821,21 @@ function runData(specsDir, siteDir, mocksDir = "mocks", base = null) {
     }
   }
   const bundle = specsBundle(manifests, specsDir);
+  const at = (...args) => {
+    const res = run(["git", ...args]);
+    return res.status === 0 ? res.stdout.trim() || null : null;
+  };
+  const commit = at("rev-parse", "HEAD");
+  if (commit) {
+    const remote = at("remote", "get-url", "origin");
+    const ref = at("symbolic-ref", "--short", "-q", "HEAD");
+    bundle.builtFrom = {
+      // A token in an https remote is not for a published page.
+      ...remote ? { repository: remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1") } : {},
+      commit,
+      ...ref ? { ref } : {}
+    };
+  }
   writeFileSync3(path11.join(path11.dirname(dataFile), "specs-bundle.json"), JSON.stringify(bundle) + "\n");
   const partsDir = path11.join(path11.dirname(dataFile), "specs-bundle");
   rmSync2(partsDir, { recursive: true, force: true });
@@ -25666,7 +25681,47 @@ function ignore(dir) {
   if (missing.length === 0) return;
   appendFileSync(file, (have && !have.endsWith("\n") ? "\n" : "") + missing.join("\n") + "\n");
 }
-function pin(target, repoFlag, lockFile, clientFlag = null) {
+var MCP_FILE = ".mcp.json";
+function pinnedMcpServer(lockFile) {
+  const beside = path19.basename(lockFile) === "contracts.lock";
+  return {
+    command: "npx",
+    args: ["-y", SYSSPEC_MCP],
+    env: {
+      SPECS_DIR: `${CONTRACTS_DIR}/specs`,
+      // The server finds a lock beside .contracts/ by itself.
+      ...beside ? {} : { SYSSPEC_LOCK: path19.basename(lockFile) }
+    }
+  };
+}
+function writeMcpJson(lockFile) {
+  const file = path19.join(path19.dirname(lockFile), MCP_FILE);
+  const server = pinnedMcpServer(lockFile);
+  if (!existsSync(file)) {
+    writeFileSync8(file, JSON.stringify({ mcpServers: { sysspec: server } }, null, 2) + "\n");
+    console.log(`wrote ${file}: the sysspec MCP tools answer from the pinned release, once it is fetched (${CONTRACTS_DIR}/specs)`);
+    return;
+  }
+  let doc;
+  try {
+    doc = JSON.parse(readFileSync16(file, "utf-8"));
+  } catch {
+    doc = null;
+  }
+  if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
+    console.log(
+      `${file} is not a JSON object, so it is left as it is - to ask the pinned release, add this under mcpServers:
+` + JSON.stringify({ sysspec: server }, null, 2)
+    );
+    return;
+  }
+  const servers = doc.mcpServers;
+  const known = servers !== null && typeof servers === "object" && !Array.isArray(servers) ? servers : {};
+  if (known.sysspec !== void 0) return;
+  writeFileSync8(file, JSON.stringify({ ...doc, mcpServers: { ...known, sysspec: server } }, null, 2) + "\n");
+  console.log(`added the sysspec server to ${file}: the MCP tools answer from the pinned release, once it is fetched`);
+}
+function pin(target, repoFlag, lockFile, clientFlag = null, mcp = false) {
   if (clientFlag !== null && !SERVICE_RE.test(clientFlag)) {
     throw new Exit(`sysspec pin: '${clientFlag}' is not a client name`);
   }
@@ -25705,6 +25760,7 @@ function pin(target, repoFlag, lockFile, clientFlag = null) {
   writeFileSync8(lockFile, lockText(lock));
   ignore(path19.dirname(lockFile));
   console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
+  if (mcp) writeMcpJson(lockFile);
   const note = deprecationAt(repo, service, lock.sha);
   if (note !== null) warnDeprecated(service, note);
   return 0;
@@ -29059,7 +29115,9 @@ flags:
        sysspec pin --check
 
   Writes contracts.lock: the service's newest release tag (or the version
-  named) and the commit that tag names. Also keeps .contracts/ out of git.
+  named) and the commit that tag names. Also keeps .contracts/ out of git,
+  and writes .mcp.json beside the lock (or adds a sysspec server to the
+  one there) so the MCP tools answer from the pinned release.
 
 flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
@@ -29068,6 +29126,7 @@ flags:
   --client <name>       a client of the spec repo: fetch brings its
                         journeys (specs/<name>/) with the pin, and a
                         later pin keeps it
+  --no-mcp              leave .mcp.json alone
   --check               change nothing: fail unless the lock's sha is the
                         commit its tag names`,
   fetch: `usage: sysspec fetch [flags]
@@ -29404,13 +29463,13 @@ async function main(argv = process.argv.slice(2)) {
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check", "client");
+    args.only("repo", "lock", "check", "client", "no-mcp");
     const lock = args.get("lock", "contracts.lock");
     if (args.bool("check")) {
       if (sub) throw new Exit("sysspec pin --check: takes no service - it checks the lock as written");
       return checkPin(args.get("repo"), lock);
     }
-    return pin(sub, args.get("repo"), lock, args.get("client"));
+    return pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"));
   }
   if (command === "fetch") {
     args.only("repo", "lock", "dir");

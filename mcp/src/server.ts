@@ -20,7 +20,7 @@ import {
   searchSpecs,
   traceChannel,
 } from "./core.js";
-import { SpecSource } from "./source/types.js";
+import { Pin, pinnedNote, SpecSource } from "./source/types.js";
 import { Unreadable } from "./unreadable.js";
 
 type ToolResult = {
@@ -60,11 +60,30 @@ function fail(err: unknown): ToolResult {
 
 async function run(source: SpecSource, fn: () => Promise<unknown>): Promise<ToolResult> {
   source.begin?.();
+  // A fetch of one service's release says so on every answer: what it
+  // does not hold reads otherwise as "there is none".
+  let pin: Pin | null = null;
+  try {
+    pin = await source.pinned();
+  } catch {
+    // Said by the call itself.
+  }
   try {
     source.unreadable.begin();
-    return ok(await fn(), source.unreadable.list());
+    const result = await fn();
+    const plain = result !== null && typeof result === "object" && !Array.isArray(result);
+    // get_system says it in full, under `serving`.
+    if (!pin || (plain && "serving" in (result as object))) return ok(result, source.unreadable.list());
+    // An object leads with it, so that it is read before a long answer
+    // is; a list keeps its shape and is followed by it.
+    if (plain) return ok({ pinned_view: pinnedNote(pin), ...(result as object) }, source.unreadable.list());
+    const answer = ok(result, source.unreadable.list());
+    answer.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });
+    return answer;
   } catch (err) {
-    return fail(err);
+    const failed = fail(err);
+    if (pin) failed.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });
+    return failed;
   } finally {
     source.end?.();
   }
@@ -93,6 +112,10 @@ export function createServer(source: SpecSource): McpServer {
         "domain, event namespace (org), summary and hosted MCP endpoint, and\n" +
         "(externals) the systems outside it that its services depend on: what\n" +
         "each sends and offers, which services use it, and the team to ask.\n\n" +
+        "Also says what is being served (serving): where the specs are read\n" +
+        "from and the commit they are at - or, in a repository that builds\n" +
+        "against a pinned release, that this is the fetch of that one\n" +
+        "service's release and not the suite.\n\n" +
         "A good first call for a plain-language question about the system as a\n" +
         "whole; list_services then names its parts.",
       inputSchema: {},

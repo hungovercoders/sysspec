@@ -36,6 +36,12 @@ The **sha, not the tag, is what gets checked out**, so a re-cut tag cannot
 silently change what you build against. `sysspec pin --check` fails when
 the sha is no longer the commit the tag names.
 
+`pin` also writes a `.mcp.json` beside the lock, or adds a `sysspec`
+server to the one there, pointing the [MCP tools](/mcp/#in-a-repository-that-builds-against-a-pin)
+at the fetch: an agent in this repository then reads the release the
+build is held to. A `sysspec` server already in the file is left alone,
+and `--no-mcp` leaves the file alone.
+
 ## The fetch
 
 `sysspec fetch` checks out `specs/<service>` and `mocks/` at the pinned

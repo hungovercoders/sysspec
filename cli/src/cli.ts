@@ -258,7 +258,9 @@ flags:
        sysspec pin --check
 
   Writes contracts.lock: the service's newest release tag (or the version
-  named) and the commit that tag names. Also keeps .contracts/ out of git.
+  named) and the commit that tag names. Also keeps .contracts/ out of git,
+  and writes .mcp.json beside the lock (or adds a sysspec server to the
+  one there) so the MCP tools answer from the pinned release.
 
 flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
@@ -267,6 +269,7 @@ flags:
   --client <name>       a client of the spec repo: fetch brings its
                         journeys (specs/<name>/) with the pin, and a
                         later pin keeps it
+  --no-mcp              leave .mcp.json alone
   --check               change nothing: fail unless the lock's sha is the
                         commit its tag names`,
   fetch: `usage: sysspec fetch [flags]
@@ -626,13 +629,13 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check", "client");
+    args.only("repo", "lock", "check", "client", "no-mcp");
     const lock = args.get("lock", "contracts.lock")!;
     if (args.bool("check")) {
       if (sub) throw new Exit("sysspec pin --check: takes no service - it checks the lock as written");
       return contracts.checkPin(args.get("repo"), lock);
     }
-    return contracts.pin(sub, args.get("repo"), lock, args.get("client"));
+    return contracts.pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"));
   }
   if (command === "fetch") {
     args.only("repo", "lock", "dir");

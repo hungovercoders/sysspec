@@ -5,6 +5,7 @@
 // the server's "an undeclared file is not reachable" property at build
 // time. Raw YAML text is stored, not parsed docs, so bundled and
 // filesystem sources share one parse path at runtime.
+import { execFileSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -104,6 +105,26 @@ for (const entry of (await fs.readdir(specsDir, { withFileTypes: true })).filter
   }
 }
 
+// What the bundle is built from, so that the server can say what it
+// serves. A token in an https remote is left out.
+const at = (...args) => {
+  try {
+    return execFileSync("git", ["-C", specsDir, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim() || null;
+  } catch {
+    return null;
+  }
+};
+const commit = at("rev-parse", "HEAD");
+const remote = commit ? at("remote", "get-url", "origin") : null;
+const ref = commit ? at("symbolic-ref", "--short", "-q", "HEAD") : null;
+const builtFrom = commit
+  ? {
+      ...(remote ? { repository: remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1") } : {}),
+      commit,
+      ...(ref ? { ref } : {}),
+    }
+  : null;
+
 // Write-then-rename: a rename within one directory is atomic, so a reader
 // running alongside (parallel test files, a build) sees the old bundle or
 // the new one, never a half-written file.
@@ -118,6 +139,7 @@ try {
       ...(Object.keys(conceptsYaml).length ? { conceptsYaml } : {}),
       clients,
       ...(externals.length ? { externals } : {}),
+      ...(builtFrom ? { builtFrom } : {}),
     }));
   // Windows refuses to replace a file another process has open (EPERM /
   // EBUSY) - a parallel reader, briefly. Retry before giving up.

@@ -642,7 +642,9 @@ usage: sysspec pin <service>[@version] [flags]
        sysspec pin --check
 
   Writes contracts.lock: the service's newest release tag (or the version
-  named) and the commit that tag names. Also keeps .contracts/ out of git.
+  named) and the commit that tag names. Also keeps .contracts/ out of git,
+  and writes .mcp.json beside the lock (or adds a sysspec server to the
+  one there) so the MCP tools answer from the pinned release.
 
 flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
@@ -651,6 +653,7 @@ flags:
   --client <name>       a client of the spec repo: fetch brings its
                         journeys (specs/<name>/) with the pin, and a
                         later pin keeps it
+  --no-mcp              leave .mcp.json alone
   --check               change nothing: fail unless the lock's sha is the
                         commit its tag names
 ```

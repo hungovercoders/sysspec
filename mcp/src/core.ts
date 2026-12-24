@@ -945,12 +945,18 @@ export async function getSystem(source: SpecSource): Promise<object> {
   const system = await source.loadSystem();
   const services = await source.loadServices();
   const externals = await externalsInUse(source);
+  const serving = await source.serving();
   if (system === null) {
     return {
       present: false,
+      // A fetch holds one service and no system.yaml: that is not a suite without one.
+      ...(serving.view === "pin"
+        ? { note: `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.` }
+        : {}),
+      serving,
       service_count: services.size,
       ...(externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}),
-      note: "This suite has no system.yaml. Use list_services for what it contains.",
+      ...(serving.view === "pin" ? {} : { note: "This suite has no system.yaml. Use list_services for what it contains." }),
     };
   }
   return {
@@ -961,6 +967,8 @@ export async function getSystem(source: SpecSource): Promise<object> {
     org: system.org ?? null,
     mcp: system.mcp ?? null,
     summary: summaryOf(system.summary),
+    // Where these specs are read from, and the commit or release they are at.
+    serving,
     service_count: services.size,
     ...(externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}),
   };
@@ -1372,6 +1380,13 @@ export async function traceChannel(source: SpecSource, address: string): Promise
       `${sender.title} sends this, and it is an external system: the payload is not this suite's to change, ` +
       "and no contract of record for it is held here. " +
       (senderTeam ? `${senderTeam.title} manages the relationship.` : "Its owner manages the relationship.");
+  }
+  // A fetch of one service cannot say who else uses a channel.
+  const pin = await source.pinned();
+  if (pin) {
+    note =
+      `Only ${pin.service} is visible here, so this is not who produces and consumes the channel: ` +
+      "ask the suite itself (its hosted endpoint, or its repository) before changing the payload.";
   }
   const talk = await talkTo(source, pySorted(new Set([...producers, ...consumers])), clients);
   return {
