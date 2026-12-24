@@ -44,6 +44,10 @@
   font-size: 0.8125rem; color: var(--ss-text-3); margin: -0.25rem 0 1rem;
 }
 .sc-system-meta code { font-size: 0.78rem; color: var(--ss-text-2); }
+.sl-markdown-content .sc-unfilled p { margin: 0 0 0.4rem; }
+.sl-markdown-content .sc-unfilled ul { margin: 0; padding-left: 1.2rem; }
+.sl-markdown-content .sc-unfilled li { margin: 0.15rem 0; }
+.sl-markdown-content .sc-unfilled code { background: transparent; color: inherit; padding: 0; }
 .sc-summary { font-size: 1.0625rem; line-height: 1.6; color: var(--ss-text-2); max-width: 60ch; margin: 0 0 1.5rem; }
 .sl-markdown-content .sc-notice {
   padding: 0.75rem 1rem; border-radius: var(--ss-radius); line-height: 1.6;

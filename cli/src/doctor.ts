@@ -6,8 +6,10 @@
  * that changes an OpenAPI file. This says it on the first day. */
 
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { which } from "./docs-gen.js";
 import { type Behind, behind } from "./scaffold-drift.js";
+import { type Unfilled, unfilled } from "./starter-text.js";
 import { howToInstall, misePins, Tool, TOOLS } from "./tools.js";
 
 export interface ToolReport {
@@ -38,6 +40,9 @@ export interface DoctorReport {
    * not kept up with what this sysspec scaffolds: notes, never a
    * failure. null when the directory is not a scaffolded suite. */
   behind: Behind[] | null;
+  /** Text the scaffold wrote for the suite's owner to replace, that is
+   * still there: notes too. */
+  starter_text: Unfilled[];
 }
 
 /** Node's own minimum, as cli/package.json's engines says it. */
@@ -117,6 +122,7 @@ export function examine(dir = "."): DoctorReport {
     mise_file: misePins(dir)?.file ?? null,
     tools,
     behind: behind(dir),
+    starter_text: unfilled(path.join(dir, process.env.SPECS_DIR || "specs")),
   };
 }
 
@@ -147,6 +153,10 @@ export function runDoctor(format: "text" | "json"): number {
     }
   } else if (report.behind) {
     console.log("\nThis suite's Taskfile, workflows and Renovate config are what this sysspec scaffolds.");
+  }
+  if (report.starter_text.length) {
+    console.log("\nStill the scaffold's starter text, which the catalog marks as not filled in:");
+    for (const u of report.starter_text) console.log(`  ${u.file}: ${u.what} -> ${u.wants}`);
   }
   if (report.missing.length) {
     console.error(`\nsysspec doctor: MISSING ${report.missing.join(", ")} - the gates cannot all run without ${report.missing.length === 1 ? "it" : "them"}`);

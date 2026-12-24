@@ -610,7 +610,9 @@ not. `--format json` is the same answer for a script; exit 1 means a
 tool the gates need is missing. A command that finds one missing says
 the same, and exits 2. In a scaffolded suite it also says where the
 suite's own `Taskfile.yml`, workflows and Renovate config have not kept
-up with what this version scaffolds, as notes that change no exit code
+up with what this version scaffolds, and what in `system.yaml`,
+`teams.yaml` and `domains.yaml` is still the scaffold's starter text, as
+notes that change no exit code
 ([Upgrading](/upgrading/#what-the-suite-keeps)). See
 [`cli/README.md`](https://github.com/hungovercoders/sysspec/blob/main/cli/README.md)
 for the development loop.

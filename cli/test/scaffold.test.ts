@@ -173,11 +173,16 @@ test("a new suite has no concepts, and the README's starter file is one the lint
   // The README names the file after the suite's own domain and gives its content.
   const readme = readFileSync(path.join(target, "README.md"), "utf-8");
   expect(readme).toContain("`specs/concepts/commerce.yaml`");
-  const starter = /```yaml\n(  apiVersion: sysspec\/v1\n  kind: Concepts\n[\s\S]*?)  ```/.exec(readme);
+  const starter = /```yaml\n(apiVersion: sysspec\/v1\nkind: Concepts\n[\s\S]*?)```/.exec(readme);
   expect(starter).not.toBeNull();
+  // The README is where a newcomer starts: what to do first, the layout,
+  // and where each kind of file goes, with nothing left unsubstituted.
+  for (const heading of ["## First five things", "## Layout", "## Where each kind of file goes"]) expect(readme).toContain(heading);
+  expect(readme).not.toMatch(/__[A-Z_]+__/);
+  expect(readme).toContain("`task trace -- greeter.greeted.v1`");
   mkdirSync(path.join(specs, "concepts"));
   const file = path.join(specs, "concepts", "commerce.yaml");
-  writeFileSync(file, starter![1].replace(/^  /gm, ""));
+  writeFileSync(file, starter![1]);
   expect(runLint(null, specs)).toBe(0);
   // And it is held once it exists.
   const errs: string[] = [];

@@ -297,6 +297,10 @@ export const externalSenders: Record<string, External> = Object.fromEntries(
 export const edges = data.edges as { from: string; channel: string; to: string }[];
 export const unconsumed = data.unconsumed as { channel: string; producer: string }[];
 
+/** What the suite still has of the text it was scaffolded with: the
+ * home page says so, and none of it is shown as the suite's own words. */
+export const unfilled = ((data as { unfilled?: { file: string; what: string; wants: string }[] }).unfilled ?? []);
+
 /** Deterministic heading id for a channel address or stem (dots → dashes). */
 export const anchor = (address: string) => address.replaceAll('.', '-');
 
