@@ -795,6 +795,21 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
   };
 }
 
+/** How many services' files a part of the bundle holds. */
+export const BUNDLE_PART = 20;
+
+/** The bundle as sysspec-mcp reads one written in parts (its
+ * `splitBundle`): an index naming each service's part, and the parts. */
+export function bundleParts(bundle: Dict, size = BUNDLE_PART): { index: Dict; parts: Dict[] } {
+  const parts: Dict[] = [];
+  const services = (bundle.services as Dict[]).map((svc, i) => {
+    const part = Math.floor(i / size);
+    (parts[part] ??= {})[svc.dir] = svc.files ?? {};
+    return { dir: svc.dir, manifestYaml: svc.manifestYaml, part };
+  });
+  return { index: { ...bundle, services }, parts };
+}
+
 /** The change this build carries against its base, for the catalog's
  * "This change" page: present on a pull request's preview and on a
  * working tree with edits, absent on the trunk. A report that cannot be
@@ -836,10 +851,17 @@ export function runData(specsDir: string, siteDir: string, mocksDir = "mocks", b
 
   // The same tree as raw text, declared artifacts only: what the page's
   // tool explorer runs the MCP tools over, with no server to ask.
-  writeFileSync(
-    path.join(path.dirname(dataFile), "specs-bundle.json"),
-    JSON.stringify(specsBundle(manifests, specsDir)) + "\n",
-  );
+  const bundle = specsBundle(manifests, specsDir);
+  writeFileSync(path.join(path.dirname(dataFile), "specs-bundle.json"), JSON.stringify(bundle) + "\n");
+  // And in parts, for the page: the index is the bundle without the
+  // services' files, and a part holds the files of BUNDLE_PART services.
+  // A question about one service then reads one part, not the suite.
+  const partsDir = path.join(path.dirname(dataFile), "specs-bundle");
+  rmSync(partsDir, { recursive: true, force: true });
+  mkdirSync(partsDir, { recursive: true });
+  const { index, parts } = bundleParts(bundle);
+  writeFileSync(path.join(partsDir, "index.json"), JSON.stringify(index) + "\n");
+  parts.forEach((part, n) => writeFileSync(path.join(partsDir, `part-${n}.json`), JSON.stringify(part) + "\n"));
 
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;

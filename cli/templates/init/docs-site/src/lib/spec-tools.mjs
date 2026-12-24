@@ -9539,21 +9539,27 @@ function leafErrors(errors, schema4) {
 }
 
 // src/source/bundle.ts
+function splitBundle(bundle, size = 20) {
+  const parts = [];
+  const services = bundle.services.map((svc, i) => {
+    const part = Math.floor(i / size);
+    (parts[part] ??= {})[svc.dir] = svc.files ?? {};
+    return { dir: svc.dir, manifestYaml: svc.manifestYaml, part };
+  });
+  return { index: { ...bundle, services }, parts };
+}
 var BundledSpecSource = class {
-  services = /* @__PURE__ */ new Map();
-  files = /* @__PURE__ */ new Map();
-  system;
-  teams;
-  domains;
-  clients;
-  concepts = /* @__PURE__ */ new Map();
-  unreadable = new UnreadableLog();
-  constructor(bundle) {
+  constructor(bundle, loadPart) {
+    this.loadPart = loadPart;
     for (const svc of bundle.services) {
       const manifest = parse(svc.manifestYaml) ?? {};
       const name = manifest.name || svc.dir;
       this.services.set(name, { name, dir: svc.dir, manifest });
-      this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
+      if (svc.files === void 0 && svc.part !== void 0 && loadPart) {
+        this.partOf.set(name, { part: svc.part, dir: svc.dir, manifestYaml: svc.manifestYaml });
+      } else {
+        this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
+      }
     }
     this.system = bundle.systemYaml ? parse(bundle.systemYaml) ?? null : null;
     this.teams = bundle.teamsYaml ? parse(bundle.teamsYaml) ?? null : null;
@@ -9570,6 +9576,18 @@ var BundledSpecSource = class {
     }
     this.domains = bundle.domainsYaml ? parse(bundle.domainsYaml) ?? null : null;
   }
+  loadPart;
+  services = /* @__PURE__ */ new Map();
+  files = /* @__PURE__ */ new Map();
+  /** Where each service's files are, for those not in the bundle itself. */
+  partOf = /* @__PURE__ */ new Map();
+  loading = /* @__PURE__ */ new Map();
+  system;
+  teams;
+  domains;
+  clients;
+  concepts = /* @__PURE__ */ new Map();
+  unreadable = new UnreadableLog();
   async loadDomains() {
     return this.domains;
   }
@@ -9588,8 +9606,25 @@ var BundledSpecSource = class {
   async loadServices() {
     return new Map(this.services);
   }
+  /** A service's files: in the bundle, or in a part read once. A part
+   * that cannot be read is asked for again by the next call. */
+  async filesOf(name) {
+    const held = this.files.get(name);
+    const where = this.partOf.get(name);
+    if (held || !where) return held;
+    let pending = this.loading.get(where.part);
+    if (!pending) {
+      pending = this.loadPart(where.part);
+      this.loading.set(where.part, pending);
+      pending.catch(() => this.loading.delete(where.part));
+    }
+    const part = await pending;
+    const files = { ...part[where.dir] ?? {}, "service.yaml": where.manifestYaml };
+    this.files.set(name, files);
+    return files;
+  }
   async readFile(service2, relPath) {
-    const text = this.files.get(service2.name)?.[relPath];
+    const text = (await this.filesOf(service2.name))?.[relPath];
     if (text === void 0) {
       throw new ArtifactMissingError(`Declared but missing: ${relPath}`);
     }
@@ -9625,8 +9660,8 @@ function given(args) {
   }
   return out;
 }
-function createTools(bundle) {
-  const source = new BundledSpecSource(bundle);
+function createTools(bundle, loadPart) {
+  const source = new BundledSpecSource(bundle, loadPart);
   const table = {
     get_system: () => getSystem(source),
     list_services: (a) => listServices(source, a),
@@ -9664,5 +9699,6 @@ function createTools(bundle) {
 }
 export {
   TOOL_NAMES,
-  createTools
+  createTools,
+  splitBundle
 };

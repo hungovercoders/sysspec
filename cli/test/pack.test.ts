@@ -56,4 +56,5 @@ test("npm pack ships templates, lockfile and rulesets; excludes build junk", { t
   expect(files.some((f) => f.includes("node_modules"))).toBe(false);
   expect(files.some((f) => f.includes("/.astro/") || f.endsWith("/.astro"))).toBe(false);
   expect(files).not.toContain("templates/init/docs-site/src/data/specs.json");
+  expect(files.some((f) => f.includes("/src/data/specs-bundle"))).toBe(false);
 });

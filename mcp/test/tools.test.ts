@@ -27,7 +27,7 @@ import {
   searchSpecs,
   traceChannel,
 } from "../src/core.js";
-import { BundledSpecSource, SpecsBundle } from "../src/source/bundle.js";
+import { BundledSpecSource, SpecsBundle, splitBundle } from "../src/source/bundle.js";
 import { FsSpecSource } from "../src/source/fs.js";
 import { SpecSource } from "../src/source/types.js";
 
@@ -45,6 +45,16 @@ const sources: [string, () => SpecSource][] = [
         env: { ...process.env, SPECS_DIR: specsDir },
       });
       return new BundledSpecSource(JSON.parse(readFileSync(bundlePath, "utf-8")) as SpecsBundle);
+    },
+  ],
+  [
+    // The same bundle as the catalog's page reads it: an index, and a
+    // part for each service read when a call needs a file in it.
+    "bundle in parts",
+    () => {
+      const bundlePath = path.join(here, "..", "src", "generated", "specs-bundle.json");
+      const { index, parts } = splitBundle(JSON.parse(readFileSync(bundlePath, "utf-8")) as SpecsBundle, 1);
+      return new BundledSpecSource(index, async (part) => parts[part]);
     },
   ],
 ];

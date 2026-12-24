@@ -250,6 +250,52 @@ describe("the tools in a page (browser.ts)", () => {
     });
   });
 
+  test("reads a bundle in parts only as far as a call needs", async () => {
+    const { createTools, splitBundle } = await import("../src/browser.js");
+    const bundle = (await import("../src/generated/specs-bundle.json", { with: { type: "json" } })).default as any;
+    const { index, parts } = splitBundle(bundle, 1);
+    expect(parts.length).toBe(bundle.services.length);
+    expect(index.services.every((s: any) => s.files === undefined)).toBe(true);
+    const asked: number[] = [];
+    const tools = createTools(index, async (part) => {
+      asked.push(part);
+      return parts[part];
+    });
+    const whole = createTools(bundle);
+
+    // What the manifests answer needs no part.
+    expect(await tools.call("list_services")).toEqual(await whole.call("list_services"));
+    expect(await tools.call("get_system")).toEqual(await whole.call("get_system"));
+    expect(asked).toEqual([]);
+
+    // One service's contract reads that service's part, once.
+    const orders = index.services.findIndex((s: any) => s.dir === "orders");
+    const call = ["get_operation", { service: "orders" }] as const;
+    expect(await tools.call(...call)).toEqual(await whole.call(...call));
+    expect(await tools.call(...call)).toEqual(await whole.call(...call));
+    expect(asked).toEqual([orders]);
+
+    // A search reads them all, each once.
+    const search = ["search_specs", { query: "order" }] as const;
+    expect(await tools.call(...search)).toEqual(await whole.call(...search));
+    expect([...asked].sort()).toEqual(parts.map((_: unknown, i: number) => i));
+  });
+
+  test("asks again for a part that could not be read", async () => {
+    const { createTools, splitBundle } = await import("../src/browser.js");
+    const bundle = (await import("../src/generated/specs-bundle.json", { with: { type: "json" } })).default as any;
+    const { index, parts } = splitBundle(bundle, 100);
+    let down = true;
+    const tools = createTools(index, async (part) => {
+      if (down) throw new Error("offline");
+      return parts[part];
+    });
+    const refused = await tools.call("get_operation", { service: "orders" });
+    expect(refused).toEqual({ ok: false, error: "offline" });
+    down = false;
+    expect((await tools.call("get_operation", { service: "orders" })).ok).toBe(true);
+  });
+
   test("treats an empty form field as an argument not passed, and reports a refusal", async () => {
     const { createTools } = await import("../src/browser.js");
     const bundle = (await import("../src/generated/specs-bundle.json", { with: { type: "json" } })).default as any;

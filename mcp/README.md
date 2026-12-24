@@ -87,7 +87,9 @@ npm run build       # dist/ is committed; this repository's .mcp.json runs it di
 ```
 
 `dist/browser.mjs` is the tools with no server: `createTools(bundle).call(name, args)`
-over a bundled spec tree, with nothing from Node. The build copies it into the
+over a bundled spec tree, with nothing from Node. Given the bundle's index and
+a function that reads a part (`createTools(index, loadPart)`, as `splitBundle`
+divides one), it reads a service's files when a call needs them. The build copies it into the
 catalog template (`cli/templates/init/docs-site/src/lib/spec-tools.mjs`), where
 the "Ask these specs" page runs it; `task check:mcp:dist` fails when they differ.
 

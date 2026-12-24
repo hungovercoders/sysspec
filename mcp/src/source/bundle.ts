@@ -10,7 +10,11 @@ export interface SpecsBundle {
   services: {
     dir: string;
     manifestYaml: string;
-    files: Record<string, string>;
+    /** The service's declared artifacts, by path. Absent from a bundle
+     * written in parts, where `part` says which part holds them. */
+    files?: Record<string, string>;
+    /** The part that holds this service's files (see BundlePart). */
+    part?: number;
   }[];
   /** Raw text of the suite's system.yaml; absent in older bundles. */
   systemYaml?: string | null;
@@ -26,9 +30,30 @@ export interface SpecsBundle {
   clients?: { dir: string; manifestYaml: string; files?: Record<string, string> }[];
 }
 
+/** One part of a bundle written in parts: the files of some of its
+ * services, by service directory. A large suite's bundle is megabytes,
+ * and a question about one service needs one service's files: the index
+ * (the bundle without its files) answers what the manifests answer, and
+ * a part is read when a file in it is. */
+export type BundlePart = Record<string, Record<string, string>>;
+
+/** A bundle as an index and its parts, `size` services to a part. */
+export function splitBundle(bundle: SpecsBundle, size = 20): { index: SpecsBundle; parts: BundlePart[] } {
+  const parts: BundlePart[] = [];
+  const services = bundle.services.map((svc, i) => {
+    const part = Math.floor(i / size);
+    (parts[part] ??= {})[svc.dir] = svc.files ?? {};
+    return { dir: svc.dir, manifestYaml: svc.manifestYaml, part };
+  });
+  return { index: { ...bundle, services }, parts };
+}
+
 export class BundledSpecSource implements SpecSource {
   private readonly services = new Map<string, ServiceEntry>();
   private readonly files = new Map<string, Record<string, string>>();
+  /** Where each service's files are, for those not in the bundle itself. */
+  private readonly partOf = new Map<string, { part: number; dir: string; manifestYaml: string }>();
+  private readonly loading = new Map<number, Promise<BundlePart>>();
   private readonly system: Record<string, unknown> | null;
   private readonly teams: Record<string, unknown> | null;
   private readonly domains: Record<string, unknown> | null;
@@ -36,12 +61,20 @@ export class BundledSpecSource implements SpecSource {
   private readonly concepts = new Map<string, Record<string, unknown>>();
   readonly unreadable = new UnreadableLog();
 
-  constructor(bundle: SpecsBundle) {
+  constructor(
+    bundle: SpecsBundle,
+    /** Reads a part of a bundle written in parts. */
+    private readonly loadPart?: (part: number) => Promise<BundlePart>,
+  ) {
     for (const svc of bundle.services) {
       const manifest = (parse(svc.manifestYaml) ?? {}) as Manifest;
       const name = manifest.name || svc.dir;
       this.services.set(name, { name, dir: svc.dir, manifest });
-      this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
+      if (svc.files === undefined && svc.part !== undefined && loadPart) {
+        this.partOf.set(name, { part: svc.part, dir: svc.dir, manifestYaml: svc.manifestYaml });
+      } else {
+        this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
+      }
     }
     this.system = bundle.systemYaml
       ? ((parse(bundle.systemYaml) ?? null) as Record<string, unknown> | null)
@@ -92,8 +125,26 @@ export class BundledSpecSource implements SpecSource {
     return new Map(this.services);
   }
 
+  /** A service's files: in the bundle, or in a part read once. A part
+   * that cannot be read is asked for again by the next call. */
+  private async filesOf(name: string): Promise<Record<string, string> | undefined> {
+    const held = this.files.get(name);
+    const where = this.partOf.get(name);
+    if (held || !where) return held;
+    let pending = this.loading.get(where.part);
+    if (!pending) {
+      pending = this.loadPart!(where.part);
+      this.loading.set(where.part, pending);
+      pending.catch(() => this.loading.delete(where.part));
+    }
+    const part = await pending;
+    const files = { ...(part[where.dir] ?? {}), "service.yaml": where.manifestYaml };
+    this.files.set(name, files);
+    return files;
+  }
+
   async readFile(service: ServiceEntry, relPath: string): Promise<string> {
-    const text = this.files.get(service.name)?.[relPath];
+    const text = (await this.filesOf(service.name))?.[relPath];
     if (text === undefined) {
       throw new ArtifactMissingError(`Declared but missing: ${relPath}`);
     }
