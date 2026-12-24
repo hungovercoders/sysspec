@@ -125,28 +125,17 @@ stays contracts-only. Install the plugin (see
 your session, then ask for what you want ("implement orders", "build a UI
 against payments") and the matching skill drives the loop:
 
-- **`implement-service`** builds the real thing: a new repo that pins a
-  released `<service>/v<version>` tag in `contracts.lock` (`sysspec pin`),
-  fetches that surface read-only into `.contracts/` (`sysspec fetch`),
-  binds the feature files strictly, and proves itself with one command,
-  `sysspec verify` (wrapped as `task contracts:verify`), the same locally
-  and in CI.
+- **`implement-service`** builds the real thing, and proves it with one
+  command, `sysspec verify`, the same locally and in CI.
 - **`consume-service`** builds a consumer (a UI, client, or downstream
   system) against the pinned mocks, before or without the real service
   existing.
 
-Both start by asking about the things the contract leaves open (language,
-storage, transport), and both end wired for pull-based sync, so new
-release tags arrive as Renovate pin-bump PRs, green minors auto-merge
-untouched, and an agent only gets involved when the gates show code
-changes are needed.
-
-The full walkthroughs live in the skills themselves,
-[`plugin/skills/implement-service/SKILL.md`](plugin/skills/implement-service/SKILL.md)
-and [`plugin/skills/consume-service/SKILL.md`](plugin/skills/consume-service/SKILL.md).
-They are written to be read as documentation and executed as agent
-process: same steps, same commands, whether a human or an agent is
-driving.
+The steps of both (pin, fetch, build, verify, stay in step) are written
+down once, on [Implement or consume a service](https://sysspec.dev/implement-and-consume/).
+The skills carry them out:
+[`implement-service`](plugin/skills/implement-service/SKILL.md) and
+[`consume-service`](plugin/skills/consume-service/SKILL.md).
 
 ## The model
 

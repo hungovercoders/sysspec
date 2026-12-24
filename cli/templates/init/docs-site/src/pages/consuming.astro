@@ -1,6 +1,8 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Journey from '../components/Journey.astro';
 import Mermaid from '../components/Mermaid.astro';
+import { headingsOf, journey } from '../lib/journeys';
 import { withBase } from '../lib/specs';
 
 // The plugin and skills live in the sysspec repo, not this spec repo.
@@ -30,126 +32,38 @@ const flow = `flowchart TD
   tag -.->|"each new tag: Renovate re-pins"| lock`;
 
 
-// "On this page": the sections below, in order.
-const headings = [
-  { depth: 2, slug: '1-pin-and-fetch-exactly-like-an-implementation', text: '1. Pin and fetch, exactly like an implementation' },
-  { depth: 2, slug: '2-stand-up-the-pinned-mocks', text: '2. Stand up the pinned mocks' },
-  { depth: 2, slug: '3-build-against-them', text: '3. Build against them' },
-  { depth: 2, slug: '4-verify-the-consumer-s-definition-of-done', text: "4. Verify (the consumer's definition of done)" },
-  { depth: 2, slug: '5-stay-current', text: '5. Stay current' },
-];
+// The steps are said once, in src/lib/journeys.json: this page and
+// "Drive an implementation" read them from there.
+const consume = journey('consume');
+const headings = headingsOf(consume.steps);
 ---
 <StarlightPage headings={headings} frontmatter={{ title: 'Build a consumer' }}>
   <p>
     A consumer (a UI, client app, or downstream system) implements none of
-    these contracts; it relies on them. The Microcks stack stands in
-    for the real services, so a consumer can be built and demonstrated,
-    with data, before any implementation exists. This is what the mocks are
-    for: consumers, and the spec repo's own conformance checks. Holding a
-    real implementation to the contracts is a different job with a
-    different command, covered in <a href={withBase('/implementing/')}>Drive an implementation</a>.
+    these contracts; it relies on them. The mocks stand in for the real
+    services, so a consumer can be built and demonstrated, with data,
+    before any implementation exists. This is what the mocks are for:
+    consumers, and the spec repo's own conformance checks. Holding a real
+    implementation to the contracts is a different job with a different
+    command, covered in <a href={withBase('/implementing/')}>Drive an implementation</a>.
   </p>
   <p>
     The loop below is carried end-to-end by the
-    <code> consume-service</code> skill. Install the plugin
-    (<code> /plugin marketplace add {sysspecRepo}</code>, then
-    <code> /plugin install</code>) and ask to build against a service; the
+    <code>{consume.skill}</code> skill. Install the plugin
+    (<code>/plugin marketplace add {sysspecRepo}</code>, then
+    <code>/plugin install</code>) and ask to build against a service; the
     skill runs everything on this page, from interview to verified
     definition of done. What follows is the shape of that loop, so you can
     recognise it, review it, or run it by hand.
   </p>
   <Mermaid chart={flow} />
 
-  <h2 id="1-pin-and-fetch-exactly-like-an-implementation">1. Pin and fetch, exactly like an implementation</h2>
-  <p>
-    The consumer records which released surface it builds against in a
-    <code> contracts.lock</code> and fetches it read-only into
-    <code> .contracts/</code>, with the same <code>sysspec pin</code> and
-    <code> sysspec fetch</code> the implementation journey uses, mock
-    examples included, so the mocks a consumer sees are versioned by the
-    pin. A consumer of several services keeps a lock and a directory for
-    each (<code>--lock</code>, <code>--dir</code>).
-  </p>
+  <Journey journey={consume} />
 
-  <h2 id="2-stand-up-the-pinned-mocks">2. Stand up the pinned mocks</h2>
-  <pre tabindex="0" aria-label="Serving the pinned mocks"><code>{`sysspec mocks serve --specs-dir .contracts/specs --mocks-dir .contracts/mocks
-sysspec mocks watch --channel <Title>/<version>/<operation> \\
-  --async-minion-url http://localhost:8686`}</code></pre>
   <p>
-    <code>mocks serve</code> answers from the pinned examples and needs
-    nothing else running, Docker included. It refuses an example it cannot
-    answer exactly as Microcks would and says which; for those,
-    <code> sysspec mocks load</code> with the same two flags brings the
-    Microcks stack up instead (Docker; the same paths on
-    <code> http://localhost:8585</code> and <code>ws://localhost:8081</code>;
-    <code> sysspec mocks down</code> stops it).
-  </p>
-  <p>
-    Point the client at the mocks (title and version come from the spec's
-    <code> info</code> block):
-  </p>
-  <ul>
-    <li>
-      <strong>REST</strong> mocks answer at
-      <code> http://localhost:8686/rest/&lt;Title&gt;/&lt;version&gt;/…</code>
-      with fixture data included, so list and detail screens render
-      real-looking aggregates.
-    </li>
-    <li>
-      <strong>Events</strong> arrive on
-      <code> ws://localhost:8686/api/ws/&lt;Title&gt;/&lt;version&gt;/&lt;operation&gt;</code>,
-      which emits the example CloudEvents on a schedule.
-    </li>
-  </ul>
-
-  <h2 id="3-build-against-them">3. Build against them</h2>
-  <p>
-    Generate client types from the fetched OpenAPI and the AsyncAPI message
-    schemas; never hand-model a payload from memory or from observed mock
-    traffic. Honour the event conventions the features state: dedupe on the
-    CloudEvents envelope <code>id</code>, expect at-least-once delivery,
-    assume ordering only within an aggregate, and tolerate additive change,
-    because a minor bump must never break a consumer.
-  </p>
-
-  <h2 id="4-verify-the-consumer-s-definition-of-done">4. Verify (the consumer's definition of done)</h2>
-  <ol>
-    <li>
-      <strong>Client flows against the REST mocks.</strong> Every call the
-      consumer makes, with responses parsed through the generated types.
-    </li>
-    <li>
-      <strong>Event handling against real envelopes.</strong> Feed the
-      handler from the WS mock or the pinned example files, validating each
-      payload against the AsyncAPI schema before acting on it.
-    </li>
-    <li>
-      <strong>Idempotence.</strong> Replaying the same envelope
-      <code> id</code> must not double-apply. The features promise
-      at-least-once delivery, so this is contract rather than hygiene.
-    </li>
-    <li>
-      <strong>The null service.</strong>
-      <code> sysspec verify --against-mocks -- &lt;suite command&gt;</code> runs
-      the suite against the pinned mocks and then against the CLI's null
-      service, where it must fail. A check that stays green
-      against a service answering <code>200 {'{}'}</code> to everything
-      verifies nothing.
-    </li>
-  </ol>
-  <p>
-    Green proves the consumer satisfies the pinned surface's examples and
-    schemas. It does not prove the real service behaves; that is the
-    implementation's verification loop, on the other page.
-  </p>
-
-  <h2 id="5-stay-current">5. Stay current</h2>
-  <p>
-    The same as for an implementation: new release tags arrive as
-    Renovate pin-bump PRs, the suite above runs against the new pin with
-    new mocks and new fixtures, and green minors auto-merge with no human
-    and no agent. The <code>consume-service</code> skill
+    The <a href="https://sysspec.dev/implement-and-consume/">sysspec documentation</a>
+    has the same steps and a course that builds both by hand, and the skill
     (<a href={`https://github.com/${sysspecRepo}`}>{sysspecRepo}</a>)
-    carries the full walkthrough.
+    carries the full process an agent follows.
   </p>
 </StarlightPage>

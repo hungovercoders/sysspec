@@ -250,37 +250,35 @@ point the test at.
 
 What each check proves, in order:
 
-1. **Contract tests** (only with `REST_ENDPOINT`/`ASYNC_ENDPOINT`).
-   Microcks replays the mock examples against your service and validates
-   the real responses and emitted events against the schemas. (This
-   starts the Microcks stack; `sysspec mocks down` stops it.)
-2. **The bound feature suite, through the recording proxy.** Every
-   acceptance scenario passes against the running service, strict, with
-   no unbound steps, and every exchange is held to the contract as it
-   passes.
-3. **Evidence.** The run record must show every documented response
-   returned to a scenario, every published event seen and every received
-   message delivered, with no exchange that broke the contract. A response
-   no scenario reaches is a finding about the spec (a missing scenario, or
-   a response that cannot happen): report it, do not fake the call.
-4. **The null service.** The same suite is replayed against
-   a null service the CLI serves, which answers `200 {}` to every request
-   and emits no events (event awaits just time out). Red unless **zero**
-   scenarios pass, naming any that do. Green against your real service
-   means nothing unless the suite is also fully red against a service that
-   does nothing. Strict mode catches unbound steps, and this catches
-   bound-but-empty ones. A named scenario is either a hollow binding (fix
-   the glue) or a scenario that genuinely asserts nothing beyond a 200,
-   which is a spec finding to raise rather than a gate to exempt. The
-   response is deliberately a plausible 200 rather than an error so that
-   status-code-only bindings are flagged too. This proves the suite is
-   falsifiable, meaning every scenario *can* fail, not that its assertions
-   are deep.
-5. **Schema fuzz** (`schemathesis`). Declared-but-unexampled paths still
-   honour the schemas.
+<!-- generated:verify-checks:start - task site:reference -->
 
-Every check runs even when an earlier one is red, and the last lines say
-which passed. Loop on red until every one is green. Green means the repo demonstrably
+1. **Contract tests.** Only when asked for, with `--rest-endpoint` or `--async-endpoint`: the Microcks stack replays the mock examples against the implementation and holds what comes back to the schemas. It is the one check that needs Docker, and those two addresses are how the Microcks containers reach the implementation (`host.docker.internal`, not `localhost`).
+2. **The bound feature suite, through the recording proxy.** The suite command runs with `BASE_URL` set to a proxy in front of the implementation: every pinned scenario, strict. The proxy holds each exchange to the contract as it passes and writes the run record.
+3. **Evidence.** The run record must show every response the contract documents returned to a scenario, every event it says is published seen, and every message it says is received delivered. A scenario that names a response without reaching it fails here. What red looks like and how to fix it: https://sysspec.dev/gates/evidence-check/
+4. **The null service.** The same suite, replayed against a service that answers `200 {}` to everything and publishes nothing, must fail entirely. Strict binding catches a step with no code behind it; this catches a step whose code checks nothing. What red looks like and how to fix it: https://sysspec.dev/gates/null-run/
+5. **Schema fuzz.** For a service with an OpenAPI contract, generated requests check that paths no example covers still answer as the schemas say.
+
+<!-- generated:verify-checks:end - task site:reference -->
+
+That list is written from the file the suite's catalog and sysspec's
+documentation show, so all three say the same. What it leaves to you:
+
+- **Contract tests** start the Microcks stack; `sysspec mocks down` stops
+  it.
+- **Evidence:** a response no scenario reaches is a finding about the
+  spec (a missing scenario, or a response that cannot happen). Report
+  it; do not fake the call.
+- **The null service:** a scenario it names is either a hollow binding
+  (fix the glue) or a scenario that asserts nothing beyond a 200, which
+  is a spec finding to raise, never a gate to exempt. Event awaits just
+  time out there. It proves the suite is falsifiable, meaning every
+  scenario *can* fail, not that its assertions are deep.
+
+Every check runs even when an earlier one is red. The run ends with a
+table of which passed and one verdict line (`sysspec verify: ok - ...` or
+`sysspec verify: REFUSED - N of M checks failed ...`); each check that is
+a gate of its own ends with its verdict and a link to a page that says
+how to fix it. Loop on red until every one is green. Green means the repo demonstrably
 satisfies the surface named in `contracts.lock`. That is the claim the
 lock makes, and this is the command that backs it.
 
