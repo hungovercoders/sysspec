@@ -27,6 +27,7 @@ import { splitGherkin } from "./gherkin.js";
 import { resolvePointer } from "./pointer.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
 import { ArtifactMeta, ArtifactMissingError, ServiceEntry, SpecSource } from "./source/types.js";
+import { parseNamed, UnreadableError } from "./unreadable.js";
 
 export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
 export const SEARCH_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest", "concept"]);
@@ -51,9 +52,29 @@ export async function service(source: SpecSource, name: string): Promise<Service
   const services = await source.loadServices();
   const svc = services.get(name);
   if (!svc) {
+    const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
+    if (broken) throw new UnreadableError(broken.path, broken.error);
     throw new Error(`No service ${pyRepr(name)}. Available: ${pyList(pySorted(services.keys()))}`);
   }
   return svc;
+}
+
+/** A declared YAML artifact, parsed. A file that is not YAML is an error
+ * that names it. */
+export async function readYaml(source: SpecSource, svc: ServiceEntry, path: string): Promise<unknown> {
+  return parseNamed(await read(source, svc, path), `${svc.dir}/${path}`);
+}
+
+/** In a pass over many services: true when the error is one file's to
+ * skip - absent, or not YAML, which is noted for the result to name -
+ * and the pass goes on without it. */
+export function skippable(source: SpecSource, err: unknown): boolean {
+  if (err instanceof ArtifactMissingError) return true;
+  if (err instanceof UnreadableError) {
+    source.unreadable.note(err.path, err.reason);
+    return true;
+  }
+  return false;
 }
 
 /** Read a declared artifact, confined to the service directory. */
@@ -127,8 +148,9 @@ export async function serviceSlos(source: SpecSource, svc: ServiceEntry): Promis
   for (const a of artifacts(svc).filter((x) => x.kind === "slo")) {
     let doc: any;
     try {
-      doc = parse(await read(source, svc, a.path));
-    } catch {
+      doc = await readYaml(source, svc, a.path);
+    } catch (err) {
+      skippable(source, err);
       continue;
     }
     const spec = doc?.spec ?? {};
@@ -893,12 +915,12 @@ export async function getMessageSchema(
   const openapiSchemas: [ArtifactMeta, string, unknown][] = [];
   for (const a of artifacts(svc)) {
     if (a.kind === "asyncapi") {
-      const doc = (parse(await read(source, svc, a.path)) ?? {}) as Record<string, any>;
+      const doc = ((await readYaml(source, svc, a.path)) ?? {}) as Record<string, any>;
       for (const [name, body] of Object.entries(doc.components?.messages ?? {})) {
         asyncapiMessages.push([a, name, (body ?? {}) as Record<string, unknown>]);
       }
     } else if (a.kind === "openapi") {
-      const doc = (parse(await read(source, svc, a.path)) ?? {}) as Record<string, any>;
+      const doc = ((await readYaml(source, svc, a.path)) ?? {}) as Record<string, any>;
       for (const [name, body] of Object.entries(doc.components?.schemas ?? {})) {
         openapiSchemas.push([a, name, body]);
       }
@@ -922,7 +944,7 @@ export async function getMessageSchema(
   // The fields of the payload that mean a business concept, where the
   // suite declares any: pointers are into `payload`.
   const labelled = async (a: ArtifactMeta, at: string, payload: unknown) => {
-    const doc = (parse(await read(source, svc, a.path)) ?? {}) as Record<string, any>;
+    const doc = ((await readYaml(source, svc, a.path)) ?? {}) as Record<string, any>;
     const concepts = await conceptLabels(source, svc, doc, at, payload);
     return concepts.length ? { concepts } : {};
   };

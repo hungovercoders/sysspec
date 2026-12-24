@@ -33,7 +33,7 @@ import {
   type MockRoute,
   type MockService,
 } from "./mock-engine.js";
-import { Exit } from "./util.js";
+import { Exit, loadYaml } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -64,7 +64,7 @@ function examplesFor(mocksDir: string, service: string): Map<string, [string, Di
   }
   const index = new Map<string, [string, Dict]>();
   for (const file of files) {
-    const doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+    const doc = (loadYaml(file) ?? {}) as Dict;
     const meta: Dict = doc.metadata ?? {};
     if (!meta.name || !meta.version) {
       throw new Exit(`${file}: metadata.name and metadata.version are required`);

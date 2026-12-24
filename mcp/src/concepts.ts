@@ -10,7 +10,7 @@
  */
 
 import { parse } from "yaml";
-import { artifacts, clientIndex, Concept, conceptList, read, reach, talkTo, teamIndex } from "./core.js";
+import { artifacts, clientIndex, Concept, conceptList, read, readYaml, reach, skippable, talkTo, teamIndex } from "./core.js";
 import { splitGherkin } from "./gherkin.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
 import { ArtifactMissingError, ServiceEntry, SpecSource } from "./source/types.js";
@@ -167,10 +167,10 @@ async function contractDocs(source: SpecSource): Promise<{ svc: ServiceEntry; pa
   for (const svc of (await source.loadServices()).values()) {
     for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
       try {
-        const doc = parse(await read(source, svc, a.path));
+        const doc = await readYaml(source, svc, a.path);
         if (isRecord(doc)) out.push({ svc, path: a.path, doc });
       } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
+        if (skippable(source, err)) continue;
         throw err;
       }
     }

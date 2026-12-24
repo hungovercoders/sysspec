@@ -24,6 +24,7 @@ import {
   Exit,
   explain,
   isDigits,
+  loadYaml,
   mergeBase,
   missingBase,
   renamedSince,
@@ -179,7 +180,7 @@ export function asyncapiTokens(
 
 export function asyncapiAdded(baseFile: string, current: string): Set<string> {
   const channels =
-    ((parse(readFileSync(current, "utf-8")) ?? {}) as Record<string, any>).channels ?? {};
+    ((loadYaml(current) ?? {}) as Record<string, any>).channels ?? {};
   return asyncapiTokens(asyncapiChanges(baseFile, current), channels);
 }
 
@@ -224,8 +225,8 @@ export function odcsIndex(doc: Record<string, any>): {
 
 /** Added schema objects, columns and enum values, by name. */
 export function odcsAdded(baseFile: string, current: string): Set<string> {
-  const base = odcsIndex((parse(readFileSync(baseFile, "utf-8")) ?? {}) as Record<string, any>);
-  const head = odcsIndex((parse(readFileSync(current, "utf-8")) ?? {}) as Record<string, any>);
+  const base = odcsIndex((loadYaml(baseFile) ?? {}) as Record<string, any>);
+  const head = odcsIndex((loadYaml(current) ?? {}) as Record<string, any>);
   const tokens = new Set<string>();
   for (const [key, name] of head.names) {
     if (!base.names.has(key)) tokens.add(name);

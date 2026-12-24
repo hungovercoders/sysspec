@@ -13,7 +13,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { scenarios } from "./features.js";
 import { inline } from "./proxy.js";
-import { artifactFiles, Exit } from "./util.js";
+import { artifactFiles, Exit, loadYaml } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -77,12 +77,12 @@ const securedBy = (doc: Dict, op: Dict): boolean => {
 };
 
 export function outline(serviceDir: string): Outline {
-  const manifest = (parse(readFileSync(path.join(serviceDir, "service.yaml"), "utf-8")) ?? {}) as Dict;
+  const manifest = (loadYaml(path.join(serviceDir, "service.yaml")) ?? {}) as Dict;
   const tagged = allScenarios(serviceDir);
   const answering = (id: string) => tagged.filter((t) => t.operations.includes(id)).map((t) => t.scenario);
   const operations: OutlineOperation[] = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
-    const doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+    const doc = (loadYaml(file) ?? {}) as Dict;
     for (const [route, rawItem] of Object.entries<Dict>(doc.paths ?? {})) {
       const item = inline(doc, rawItem) as Dict;
       for (const method of METHODS.filter((m) => item?.[m])) {
@@ -102,7 +102,7 @@ export function outline(serviceDir: string): Outline {
     }
   }
   for (const file of artifactFiles(serviceDir, "asyncapi")) {
-    const doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+    const doc = (loadYaml(file) ?? {}) as Dict;
     for (const [id, op] of Object.entries<Dict>(doc.operations ?? {})) {
       if (op?.action !== "send" && op?.action !== "receive") continue;
       const channel = inline(doc, op.channel ?? {}) as Dict;
@@ -179,7 +179,7 @@ export function httpFile(serviceDir: string): { text: string; requests: number }
   const requests: string[] = [];
   const sources: string[] = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
-    const doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+    const doc = (loadYaml(file) ?? {}) as Dict;
     sources.push(relative(serviceDir, file));
     for (const [route, rawItem] of Object.entries<Dict>(doc.paths ?? {})) {
       const item = inline(doc, rawItem) as Dict;

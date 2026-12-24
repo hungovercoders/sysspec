@@ -1,4 +1,5 @@
 import { parse } from "yaml";
+import { UnreadableLog } from "../unreadable.js";
 import { ArtifactMissingError, Manifest, ServiceEntry, SpecSource } from "./types.js";
 
 /** The JSON written by scripts/bundle-specs.mjs: raw file text keyed by
@@ -33,6 +34,7 @@ export class BundledSpecSource implements SpecSource {
   private readonly domains: Record<string, unknown> | null;
   private readonly clients: Record<string, unknown>[];
   private readonly concepts = new Map<string, Record<string, unknown>>();
+  readonly unreadable = new UnreadableLog();
 
   constructor(bundle: SpecsBundle) {
     for (const svc of bundle.services) {

@@ -7,6 +7,8 @@
  * actually exists".
  */
 
+import { UnreadableLog } from "../unreadable.js";
+
 export interface ArtifactMeta {
   kind: string;
   path: string;
@@ -41,6 +43,10 @@ export interface ServiceEntry {
 export class ArtifactMissingError extends Error {}
 
 export interface SpecSource {
+  /** The files this source could not read as YAML and answered without:
+   * a malformed manifest, suite file or artifact. A tool's result names
+   * them, so a reader knows the answer is short of them. */
+  readonly unreadable: UnreadableLog;
   /** All services keyed by name, in sorted-directory order. Filesystem
    * sources re-read on every call so spec edits show up without a server
    * restart. */

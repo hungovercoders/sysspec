@@ -51,10 +51,12 @@ import {
   CONTRACT_PREFIX,
   contractName,
   CONTRACTS_SUBDIR,
+  Exit,
   explain,
   FEATURES_SUBDIR,
   isDir,
   isFile,
+  loadYaml,
   majorOf,
   operationTags,
   parseSemver,
@@ -73,7 +75,7 @@ const CHANNEL_RE = /"([a-z0-9]+(?:\.[a-z0-9-]+)*\.v\d+)"/g;
 const HTTP_METHODS = ["get", "put", "post", "delete", "patch", "head", "options"];
 
 function readYaml(file: string): Record<string, any> {
-  return (parse(readFileSync(file, "utf-8")) ?? {}) as Record<string, any>;
+  return (loadYaml(file) ?? {}) as Record<string, any>;
 }
 
 /** A manifest's produces/consumes as a list of strings: anything that is
@@ -95,7 +97,12 @@ function messageIndex(
   for (const d of dirs) {
     const names = new Set<string>();
     for (const spec of artifactFiles(d, "asyncapi")) {
-      const doc = readYaml(spec);
+      let doc: Record<string, any>;
+      try {
+        doc = readYaml(spec);
+      } catch {
+        continue; // not YAML: its own service's lint names it
+      }
       for (const name of Object.keys(doc.components?.messages ?? {})) names.add(name);
       for (const channel of Object.values(doc.channels ?? {}) as any[]) {
         const address = channel?.address;
@@ -632,11 +639,23 @@ function lintService(
 }
 
 export function runLint(only: string | null, specsDir: string): number {
-  const dirs = serviceDirs(specsDir);
-  if (dirs.length === 0) {
+  const found = serviceDirs(specsDir);
+  if (found.length === 0) {
     console.error(`no service manifests found under ${specsDir}/*/service.yaml`);
     return 1;
   }
+  // A manifest that is not YAML is reported and left out: one run names
+  // every such file, and still holds the services that can be read.
+  const unreadable: string[] = [];
+  const dirs = found.filter((d) => {
+    try {
+      loadYaml(path.join(d, "service.yaml"));
+      return true;
+    } catch (err) {
+      if (!only || path.basename(d) === only) unreadable.push((err as Error).message);
+      return false;
+    }
+  });
 
   // Owners per channel, keyed by service directory (the one identity two
   // services cannot share - a copied manifest can repeat a `name`). A set:
@@ -659,7 +678,7 @@ export function runLint(only: string | null, specsDir: string): number {
   const [messagesByAddress, ownMessages] = messageIndex(dirs);
 
   // Suite-wide, so only on a full run: `--service` scopes to one service.
-  const problems: string[] = only ? [] : lintSystem(specsDir);
+  const problems: string[] = [...unreadable, ...(only ? [] : lintSystem(specsDir))];
   // The teams file is suite-wide too; a service's own owner is held on
   // every run.
   const teams = readTeams(specsDir);
@@ -723,10 +742,16 @@ export function runLint(only: string | null, specsDir: string): number {
   for (const d of dirs) {
     if (only && path.basename(d) !== only) continue;
     checked += 1;
-    problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains));
+    try {
+      problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains));
+    } catch (err) {
+      // An artifact that is not YAML: named, and the next service is still held.
+      if (!(err instanceof Exit)) throw err;
+      problems.push((err as Exit).message);
+    }
   }
 
-  if (!checked) {
+  if (!checked && unreadable.length === 0) {
     console.error(`no such service: ${only}`);
     return 1;
   }
@@ -735,7 +760,15 @@ export function runLint(only: string | null, specsDir: string): number {
   const serviceNames = new Set(dirs.map((d) => path.basename(d)));
   let clients = 0;
   for (const d of clientDirs(specsDir)) {
-    if (only && !clientServices(readYaml(path.join(d, CLIENT_FILE)), producedBy).has(only)) continue;
+    if (only) {
+      let uses: Set<string>;
+      try {
+        uses = clientServices(readYaml(path.join(d, CLIENT_FILE)), producedBy);
+      } catch {
+        continue; // not YAML: a full run reports it
+      }
+      if (!uses.has(only)) continue;
+    }
     clients += 1;
     problems.push(...lintClient(d, specsDir, serviceNames, producedBy, teams.names, domains.names));
   }

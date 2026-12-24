@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
-import { isFile, pyRepr } from "./util.js";
+import { isFile, loadYaml, pyRepr } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -39,9 +39,9 @@ export function readTeams(specsDir: string): Teams {
   const problems: string[] = [];
   let doc: Dict;
   try {
-    doc = (parse(readFileSync(where, "utf-8")) ?? {}) as Dict;
+    doc = (loadYaml(where) ?? {}) as Dict;
   } catch (err) {
-    return { names, problems: [`${where}: not readable as YAML (${(err as Error).message.split("\n")[0]})`] };
+    return { names, problems: [(err as Error).message] };
   }
   if (doc.kind !== "Teams") problems.push(`${where}: kind must be 'Teams', got ${pyRepr(doc.kind ?? null)}`);
   if (doc.apiVersion !== "sysspec/v1") {
@@ -134,7 +134,7 @@ export function loadTeams(specsDir: string): Team[] {
   if (!isFile(where)) return [];
   let doc: Dict;
   try {
-    doc = (parse(readFileSync(where, "utf-8")) ?? {}) as Dict;
+    doc = (loadYaml(where) ?? {}) as Dict;
   } catch {
     return [];
   }

@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { DOMAINS_FILE } from "./domains.js";
-import { isDir, isFile, pyRepr, ruleTags } from "./util.js";
+import { isDir, isFile, loadYaml, pyRepr, ruleTags } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -140,7 +140,7 @@ export function readConcepts(
     if (!docs.has(file)) {
       let doc: unknown = null;
       try {
-        if (isFile(file)) doc = parse(readFileSync(file, "utf-8"));
+        if (isFile(file)) doc = loadYaml(file);
       } catch {
         doc = null; // an unreadable contract is the service lint's to report
       }
@@ -164,9 +164,9 @@ export function readConcepts(
     }
     let doc: Dict;
     try {
-      doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+      doc = (loadYaml(file) ?? {}) as Dict;
     } catch (err) {
-      problems.push(`${where}: not readable as YAML (${(err as Error).message.split("\n")[0]})`);
+      problems.push((err as Error).message);
       continue;
     }
     if (doc.kind !== "Concepts") problems.push(`${where}: kind must be 'Concepts', got ${pyRepr(doc.kind ?? null)}`);

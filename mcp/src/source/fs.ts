@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { reasonOf, UnreadableLog } from "../unreadable.js";
 import { ArtifactMissingError, Manifest, ServiceEntry, SpecSource } from "./types.js";
 
 export class FsSpecSource implements SpecSource {
@@ -8,6 +9,8 @@ export class FsSpecSource implements SpecSource {
    * size are unchanged: edits still show up on the next call, but an
    * untouched suite is not re-parsed on every tool call. */
   private readonly manifestCache = new Map<string, { mtimeMs: number; size: number; manifest: Manifest }>();
+
+  readonly unreadable = new UnreadableLog();
 
   constructor(private readonly rawSpecsDir: string | undefined) {}
 
@@ -33,6 +36,7 @@ export class FsSpecSource implements SpecSource {
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
+    this.unreadable.clear((p) => p.endsWith("/service.yaml"));
     for (const dir of entries) {
       const manifestPath = path.join(root, dir, "service.yaml");
       const stat = await fs.stat(manifestPath).catch(() => null);
@@ -48,7 +52,18 @@ export class FsSpecSource implements SpecSource {
         } catch {
           continue;
         }
-        manifest = (parse(text) ?? {}) as Manifest;
+        // A manifest that is not YAML is left out and named: the other
+        // services still answer.
+        try {
+          manifest = (parse(text) ?? {}) as Manifest;
+        } catch (err) {
+          this.unreadable.set(`${dir}/service.yaml`, reasonOf(err));
+          continue;
+        }
+        if (typeof manifest !== "object" || Array.isArray(manifest)) {
+          this.unreadable.set(`${dir}/service.yaml`, "not a YAML mapping");
+          continue;
+        }
         this.manifestCache.set(manifestPath, { mtimeMs: stat.mtimeMs, size: stat.size, manifest });
       }
       const name = manifest.name || dir;
@@ -78,12 +93,14 @@ export class FsSpecSource implements SpecSource {
     } catch {
       return out; // no concepts directory
     }
+    this.unreadable.clear((p) => p.startsWith("concepts/"));
     for (const name of names) {
       try {
         const doc = parse(await fs.readFile(path.join(dir, name), "utf-8"));
         if (doc && typeof doc === "object") out.set(name.replace(/\.ya?ml$/, ""), doc as Record<string, unknown>);
-      } catch {
-        // Unreadable: the lint reports it; the tools answer without it.
+      } catch (err) {
+        // The tools answer without it, and say so.
+        this.unreadable.set(`concepts/${name}`, reasonOf(err));
       }
     }
     return out;
@@ -96,6 +113,7 @@ export class FsSpecSource implements SpecSource {
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
+    this.unreadable.clear((p) => p.endsWith("/client.yaml"));
     for (const dir of dirs) {
       let text: string;
       try {
@@ -106,7 +124,8 @@ export class FsSpecSource implements SpecSource {
       let doc: unknown;
       try {
         doc = parse(text);
-      } catch {
+      } catch (err) {
+        this.unreadable.set(`${dir}/client.yaml`, reasonOf(err));
         continue;
       }
       if (!doc || typeof doc !== "object") continue;
@@ -136,7 +155,16 @@ export class FsSpecSource implements SpecSource {
     } catch {
       return null;
     }
-    return (parse(text) ?? null) as Record<string, unknown> | null;
+    // A suite file that is not YAML reads as absent, and is named: a
+    // broken teams.yaml must not stop get_service answering.
+    try {
+      const doc = (parse(text) ?? null) as Record<string, unknown> | null;
+      this.unreadable.set(name, null);
+      return doc;
+    } catch (err) {
+      this.unreadable.set(name, reasonOf(err));
+      return null;
+    }
   }
 
   async readFile(service: ServiceEntry, relPath: string): Promise<string> {

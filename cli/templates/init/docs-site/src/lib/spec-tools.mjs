@@ -7604,10 +7604,10 @@ async function contractDocs(source) {
   for (const svc of (await source.loadServices()).values()) {
     for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
       try {
-        const doc = parse(await read(source, svc, a.path));
+        const doc = await readYaml(source, svc, a.path);
         if (isRecord(doc)) out.push({ svc, path: a.path, doc });
       } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
+        if (skippable(source, err)) continue;
         throw err;
       }
     }
@@ -7806,6 +7806,52 @@ function isRecord2(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+// src/unreadable.ts
+var UnreadableError = class extends Error {
+  constructor(path, reason) {
+    super(`${path} is not readable YAML: ${reason}`);
+    this.path = path;
+    this.reason = reason;
+  }
+  path;
+  reason;
+};
+function reasonOf(err) {
+  const text = err instanceof Error ? err.message : String(err);
+  return text.split("\n")[0].replace(/:$/, "");
+}
+function parseNamed(text, path) {
+  try {
+    return parse(text);
+  } catch (err) {
+    throw new UnreadableError(path, reasonOf(err));
+  }
+}
+var UnreadableLog = class {
+  standing = /* @__PURE__ */ new Map();
+  passing = /* @__PURE__ */ new Map();
+  /** A manifest or suite file: unreadable until it next reads cleanly. */
+  set(path, error) {
+    if (error === null) this.standing.delete(path);
+    else this.standing.set(path, error);
+  }
+  /** Forget the standing entries under a prefix, before re-reading them. */
+  clear(match) {
+    for (const p of [...this.standing.keys()]) if (match(p)) this.standing.delete(p);
+  }
+  /** An artifact met while answering one call. */
+  note(path, error) {
+    this.passing.set(path, error);
+  }
+  /** A new call: what an earlier one met is not this one's to report. */
+  begin() {
+    this.passing.clear();
+  }
+  list() {
+    return [...this.standing, ...this.passing].map(([path, error]) => ({ path, error })).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  }
+};
+
 // src/core.ts
 var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
 var SEARCH_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest", "concept"]);
@@ -7826,9 +7872,22 @@ async function service(source, name) {
   const services = await source.loadServices();
   const svc = services.get(name);
   if (!svc) {
+    const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
+    if (broken) throw new UnreadableError(broken.path, broken.error);
     throw new Error(`No service ${pyRepr(name)}. Available: ${pyList(pySorted(services.keys()))}`);
   }
   return svc;
+}
+async function readYaml(source, svc, path) {
+  return parseNamed(await read(source, svc, path), `${svc.dir}/${path}`);
+}
+function skippable(source, err) {
+  if (err instanceof ArtifactMissingError) return true;
+  if (err instanceof UnreadableError) {
+    source.unreadable.note(err.path, err.reason);
+    return true;
+  }
+  return false;
 }
 async function read(source, svc, path) {
   artifactMeta(svc, path);
@@ -7874,8 +7933,9 @@ async function serviceSlos(source, svc) {
   for (const a of artifacts(svc).filter((x) => x.kind === "slo")) {
     let doc;
     try {
-      doc = parse(await read(source, svc, a.path));
-    } catch {
+      doc = await readYaml(source, svc, a.path);
+    } catch (err) {
+      skippable(source, err);
       continue;
     }
     const spec = doc?.spec ?? {};
@@ -8397,12 +8457,12 @@ async function getMessageSchema(source, serviceName, message, path) {
   const openapiSchemas = [];
   for (const a of artifacts(svc)) {
     if (a.kind === "asyncapi") {
-      const doc = parse(await read(source, svc, a.path)) ?? {};
+      const doc = await readYaml(source, svc, a.path) ?? {};
       for (const [name, body] of Object.entries(doc.components?.messages ?? {})) {
         asyncapiMessages.push([a, name, body ?? {}]);
       }
     } else if (a.kind === "openapi") {
-      const doc = parse(await read(source, svc, a.path)) ?? {};
+      const doc = await readYaml(source, svc, a.path) ?? {};
       for (const [name, body] of Object.entries(doc.components?.schemas ?? {})) {
         openapiSchemas.push([a, name, body]);
       }
@@ -8424,7 +8484,7 @@ async function getMessageSchema(source, serviceName, message, path) {
     };
   }
   const labelled = async (a, at, payload) => {
-    const doc = parse(await read(source, svc, a.path)) ?? {};
+    const doc = await readYaml(source, svc, a.path) ?? {};
     const concepts = await conceptLabels(source, svc, doc, at, payload);
     return concepts.length ? { concepts } : {};
   };
@@ -8786,7 +8846,7 @@ function isRecord3(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 async function yamlDoc(source, svc, a) {
-  return parse(await read(source, svc, a.path)) ?? {};
+  return await readYaml(source, svc, a.path) ?? {};
 }
 function resolveRefs(node, doc, stack = []) {
   if (Array.isArray(node)) return node.map((n) => resolveRefs(n, doc, stack));
@@ -9191,7 +9251,7 @@ async function columnImpact(source, svc, target) {
       try {
         doc = await yamlDoc(source, s, a);
       } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
+        if (skippable(source, err)) continue;
         throw err;
       }
       for (const t of doc.schema ?? []) {
@@ -9336,6 +9396,7 @@ var BundledSpecSource = class {
   domains;
   clients;
   concepts = /* @__PURE__ */ new Map();
+  unreadable = new UnreadableLog();
   constructor(bundle) {
     for (const svc of bundle.services) {
       const manifest = parse(svc.manifestYaml) ?? {};
