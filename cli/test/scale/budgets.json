@@ -36,8 +36,8 @@
       "catalog build": 19.6,
       "catalog size": 171,
       "mcp start": 0.1,
-      "mcp slowest call": 2.3,
-      "mcp largest response": 36
+      "mcp slowest call": 0.2,
+      "mcp largest response": 41
     },
     "300": {
       "lint manifest": 2.5,
@@ -53,8 +53,8 @@
       "catalog build": 86.4,
       "catalog size": 1291,
       "mcp start": 0.1,
-      "mcp slowest call": 6.4,
-      "mcp largest response": 109
+      "mcp slowest call": 0.4,
+      "mcp largest response": 41
     }
   },
   "budgets": {
@@ -72,8 +72,8 @@
       "catalog build": 55,
       "catalog size": 215,
       "mcp start": 3,
-      "mcp slowest call": 7,
-      "mcp largest response": 45
+      "mcp slowest call": 1,
+      "mcp largest response": 50
     },
     "300": {
       "lint manifest": 8,
@@ -89,8 +89,8 @@
       "catalog build": 315,
       "catalog size": 1615,
       "mcp start": 3,
-      "mcp slowest call": 25,
-      "mcp largest response": 137
+      "mcp slowest call": 2,
+      "mcp largest response": 50
     }
   }
 }

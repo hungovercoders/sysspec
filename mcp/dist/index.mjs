@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.6",
+  version: "1.15.7",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29880,6 +29880,7 @@ __export(core_exports3, {
   DEFAULT_MAX_BYTES: () => DEFAULT_MAX_BYTES,
   GATED_KINDS: () => GATED_KINDS,
   SEARCH_KINDS: () => SEARCH_KINDS,
+  SERVICES_PAGE: () => SERVICES_PAGE,
   alsoIn: () => alsoIn,
   artifactMeta: () => artifactMeta,
   artifacts: () => artifacts,
@@ -29905,11 +29906,14 @@ __export(core_exports3, {
   listDomains: () => listDomains,
   listServices: () => listServices,
   listTeams: () => listTeams,
+  nearest: () => nearest,
+  noSuch: () => noSuch,
   normalizeForSearch: () => normalizeForSearch,
   pointerAt: () => pointerAt,
   reach: () => reach,
   read: () => read,
   readYaml: () => readYaml,
+  restOf: () => restOf,
   searchSpecs: () => searchSpecs,
   service: () => service,
   serviceSlos: () => serviceSlos,
@@ -30434,13 +30438,38 @@ function artifactMeta(svc, path2) {
     `${pyRepr(path2)} is not declared by service ${pyRepr(svc.name)}. Declared artifacts: ${pyList(declared)}`
   );
 }
+var FEW = 30;
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+function nearest(wanted, names, count = 5) {
+  const w = wanted.toLowerCase();
+  return names.map((name) => {
+    const n = name.toLowerCase();
+    const within = w.length > 1 && (n.includes(w) || w.includes(n)) ? 0 : 1;
+    return { name, within, apart: distance(w, n) };
+  }).sort((a, b) => a.within - b.within || a.apart - b.apart || (a.name < b.name ? -1 : 1)).slice(0, count).map((x) => x.name);
+}
+function noSuch(what, wanted, names, label, lister) {
+  const all = pySorted(names);
+  if (all.length <= FEW) return `No ${what} ${pyRepr(wanted)}. ${label}: ${pyList(all)}`;
+  return `No ${what} ${pyRepr(wanted)}. Nearest of ${all.length}: ${pyList(nearest(wanted, all))}. ${lister} names them all.`;
+}
 async function service(source, name) {
   const services = await source.loadServices();
   const svc = services.get(name);
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
     if (broken) throw new UnreadableError(broken.path, broken.error);
-    throw new Error(`No service ${pyRepr(name)}. Available: ${pyList(pySorted(services.keys()))}`);
+    throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
   }
   return svc;
 }
@@ -30477,9 +30506,31 @@ function lifecycle(m) {
   const status = m.status === "draft" || m.status === "deprecated" ? m.status : "published";
   return status === "deprecated" ? { status, deprecation: summaryOf(m.deprecation) } : { status };
 }
-async function listServices(source) {
+var SERVICES_PAGE = 100;
+var SERVICES_PAGE_MAX = 500;
+var REST = /* @__PURE__ */ new WeakMap();
+function restOf(result) {
+  return result !== null && typeof result === "object" ? REST.get(result) : void 0;
+}
+async function listServices(source, args = {}) {
+  const { domain = null, team = null, status = null } = args;
+  const all = [...(await source.loadServices()).values()];
+  if (status !== null && !["draft", "published", "deprecated"].includes(status)) {
+    throw new Error(`Unknown status ${pyRepr(status)}. A service is draft, published or deprecated.`);
+  }
+  const named = (key, value, what, lister) => {
+    const inUse = new Set(all.map((s) => String(s.manifest[key] ?? "")).filter(Boolean));
+    if (!inUse.has(value)) throw new Error(noSuch(`service with ${what}`, value, inUse, `In use`, lister));
+  };
+  if (domain !== null) named("domain", domain, "the domain", "list_domains");
+  if (team !== null) named("owner", team, "the owner", "list_teams");
+  const limit = Math.max(1, Math.min(args.limit ?? SERVICES_PAGE, SERVICES_PAGE_MAX));
+  const offset = Math.max(0, args.offset ?? 0);
+  const matching = all.filter(
+    (s) => (domain === null || s.manifest.domain === domain) && (team === null || s.manifest.owner === team) && (status === null || lifecycle(s.manifest).status === status)
+  );
   const out = [];
-  for (const svc of (await source.loadServices()).values()) {
+  for (const svc of matching.slice(offset, offset + limit)) {
     const m = svc.manifest;
     out.push({
       name: svc.name,
@@ -30490,6 +30541,18 @@ async function listServices(source) {
       ...lifecycle(m),
       summary: summaryOf(m.summary),
       artifact_count: artifacts(svc).length
+    });
+  }
+  if (offset > 0 || offset + out.length < matching.length) {
+    const next = offset + out.length;
+    const more = next < matching.length;
+    REST.set(out, {
+      total: matching.length,
+      offset,
+      returned: out.length,
+      truncated: more,
+      ...more ? { next_offset: next } : {},
+      note: more ? `These are ${out.length} of ${matching.length} services. Pass offset=${next} for the next, or narrow with domain=, team= or status=. get_system and list_domains describe the whole in less.` : `These are the last ${out.length} of ${matching.length} services.`
     });
   }
   return out;
@@ -30704,7 +30767,7 @@ async function getClient(source, name, journey = null) {
   const clients = await clientIndex(source);
   const client = clients.get(name);
   if (!client) {
-    throw new Error(`No client ${pyRepr(name)}. Clients: ${pyList(pySorted([...clients.keys()]))}`);
+    throw new Error(noSuch("client", name, clients.keys(), "Clients", "list_clients"));
   }
   if (journey !== null) {
     const found = client.journeys.find((j) => j.path === journey);
@@ -30789,7 +30852,7 @@ async function getTeam(source, name) {
   if (teams === null) throw new Error(NO_TEAMS);
   const team = teams.get(name);
   if (!team) {
-    throw new Error(`No team ${pyRepr(name)}. Teams: ${pyList(pySorted([...teams.keys()]))}`);
+    throw new Error(noSuch("team", name, teams.keys(), "Teams", "list_teams"));
   }
   const services = await source.loadServices();
   const mine = [...services.values()].filter((s) => s.manifest.owner === team.name);
@@ -30875,7 +30938,7 @@ async function getDomain(source, name) {
   if (domains === null) throw new Error(NO_DOMAINS);
   const domain = domains.get(name);
   if (!domain) {
-    throw new Error(`No domain ${pyRepr(name)}. Domains: ${pyList(pySorted([...domains.keys()]))}`);
+    throw new Error(noSuch("domain", name, domains.keys(), "Domains", "list_domains"));
   }
   const all = [...(await source.loadServices()).values()];
   const inside = all.filter((s) => s.manifest.domain === domain.name);
@@ -31239,13 +31302,18 @@ function normalizeForSearch(text) {
   return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().replace(/[_\-./?!]+/g, " ").replace(/\s+/g, " ").trim();
 }
 function pointerAt(text, offset) {
-  let doc;
+  return pointerIn(yamlDocument(text), offset);
+}
+function yamlDocument(text) {
   try {
-    doc = (0, import_yaml2.parseDocument)(text);
+    const doc = (0, import_yaml2.parseDocument)(text);
+    return doc.errors.length ? null : doc;
   } catch {
     return null;
   }
-  if (doc.errors.length) return null;
+}
+function pointerIn(doc, offset) {
+  if (doc === null) return null;
   const tokens = [];
   let node = doc.contents;
   for (; ; ) {
@@ -31280,7 +31348,9 @@ function pointerAt(text, offset) {
 }
 async function searchSpecs(source, args) {
   const { query, kind = null, service: serviceName = null } = args;
-  let limit = args.limit ?? 20;
+  const asked = args.limit ?? 20;
+  const limit = Math.max(1, Math.min(asked, 100));
+  const offset = Math.max(0, args.offset ?? 0);
   if (!query || !query.trim()) {
     throw new Error("query must not be empty. Search for a message, field, channel or phrase.");
   }
@@ -31290,7 +31360,6 @@ async function searchSpecs(source, args) {
   if (serviceName !== null && serviceName !== void 0) {
     await service(source, serviceName);
   }
-  limit = Math.max(1, Math.min(limit, 100));
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
   const terms = [...new Set(phrase.split(" ").filter(Boolean))];
@@ -31353,11 +31422,11 @@ async function searchSpecs(source, args) {
       }
       const isYaml = /\.ya?ml$/.test(f.path);
       const lines = splitLines(text);
-      let offset = 0;
+      let offset2 = 0;
       const offsets = [];
       for (const line of lines) {
-        offsets.push(offset);
-        offset += line.length + 1;
+        offsets.push(offset2);
+        offset2 += line.length + 1;
       }
       for (let i = 0; i < lines.length; i++) {
         const points = score(lines[i]);
@@ -31372,26 +31441,36 @@ async function searchSpecs(source, args) {
         };
         if (isYaml) {
           const indent = lines[i].length - lines[i].trimStart().length;
-          hit.pointer = pointerAt(text, offsets[i] + indent);
+          hit.at = { text, offset: offsets[i] + indent };
         }
         hits.push(hit);
       }
     }
   }
+  const byScore = /* @__PURE__ */ new Map();
+  for (const h of hits) {
+    let queues = byScore.get(h.score);
+    if (!queues) byScore.set(h.score, queues = /* @__PURE__ */ new Map());
+    const queue = queues.get(h.service);
+    if (queue) queue.push(h);
+    else queues.set(h.service, [h]);
+  }
   const ranked = [];
-  for (const points of [...new Set(hits.map((h) => h.score))].sort((a, b) => b - a)) {
-    const queues = /* @__PURE__ */ new Map();
-    for (const h of hits.filter((x) => x.score === points)) {
-      queues.set(h.service, [...queues.get(h.service) ?? [], h]);
-    }
-    while ([...queues.values()].some((q) => q.length)) {
-      for (const q of queues.values()) {
-        const h = q.shift();
-        if (h) ranked.push(h);
-      }
+  for (const points of [...byScore.keys()].sort((a, b) => b - a)) {
+    const queues = [...byScore.get(points).values()];
+    const longest = Math.max(...queues.map((q) => q.length));
+    for (let turn = 0; turn < longest; turn++) {
+      for (const q of queues) if (turn < q.length) ranked.push(q[turn]);
     }
   }
-  const page = ranked.slice(0, limit);
+  const documents = /* @__PURE__ */ new Map();
+  const page = ranked.slice(offset, offset + limit).map(({ at, ...hit }) => {
+    if (!at) return hit;
+    if (!documents.has(at.text)) documents.set(at.text, yamlDocument(at.text));
+    return { ...hit, pointer: pointerIn(documents.get(at.text), at.offset) };
+  });
+  const next = offset + page.length;
+  const truncated = next < hits.length;
   return {
     query,
     kind: kind ?? null,
@@ -31402,7 +31481,10 @@ async function searchSpecs(source, args) {
     hits: page,
     total_matches: hits.length,
     returned: page.length,
-    truncated: hits.length > page.length
+    truncated,
+    ...offset > 0 ? { offset } : {},
+    ...truncated ? { next_offset: next } : {},
+    ...asked !== limit ? { limit_note: `limit is 1 to 100: ${asked} was read as ${limit}.` } : {}
   };
 }
 
@@ -32031,15 +32113,18 @@ function leafErrors(errors, schema) {
 
 // src/server.ts
 function ok(result, unreadable) {
-  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  const rest = restOf(result);
+  const after = rest ? [{ type: "text", text: JSON.stringify(rest) }] : [];
+  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }, ...after] };
   const note = "These files could not be read or used, so this answer is without them. Fix them, or run `sysspec lint manifest`, which reports each.";
   if (result !== null && typeof result === "object" && !Array.isArray(result)) {
-    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }, null, 2) }] };
+    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
   }
   return {
     content: [
-      { type: "text", text: JSON.stringify(result, null, 2) },
-      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }, null, 2) }
+      { type: "text", text: JSON.stringify(result) },
+      ...after,
+      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }) }
     ]
   };
 }
@@ -32048,11 +32133,14 @@ function fail(err) {
   return { content: [{ type: "text", text }], isError: true };
 }
 async function run(source, fn) {
+  source.begin?.();
   try {
     source.unreadable.begin();
     return ok(await fn(), source.unreadable.list());
   } catch (err) {
     return fail(err);
+  } finally {
+    source.end?.();
   }
 }
 var READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
@@ -32071,10 +32159,16 @@ function createServer(source) {
   registerTool(
     "list_services",
     {
-      description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.",
-      inputSchema: {}
+      description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.\n\nNarrow with domain=, team= (the owner) or status=. A call returns at\nmost 100 services (limit, up to 500); when there are more, a second\nblock gives total and next_offset - pass it as offset= for the rest.\nIn a large suite, get_system and list_domains describe the whole in\nless.",
+      inputSchema: {
+        domain: external_exports.string().nullable().optional(),
+        team: external_exports.string().nullable().optional(),
+        status: external_exports.string().nullable().optional(),
+        limit: external_exports.number().int().default(100),
+        offset: external_exports.number().int().default(0)
+      }
     },
-    async () => run(source, () => listServices(source))
+    async (args) => run(source, () => listServices(source, args))
   );
   registerTool(
     "get_service",
@@ -32203,12 +32297,13 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "search_specs",
     {
-      description: "Search artifact contents (and service manifests) across services.\n\nRanked: every word of the query counts, camelCase and snake_case are\nsplit, so 'order placed' finds order_placed_v2 and orders.placed.v2, and\nexact matches lead. Returns matching lines only (each capped at 200\nchars) with a score and, in YAML files, the JSON pointer of the line \u2014\npass it to get_artifact(section=...). Narrow with kind= (asyncapi,\nopenapi, data-contract, feature, doc, manifest) and service=; raise\nlimit (max 100) only if truncated is true and you need more.\n\nWhere a domain declares its business concepts, a query that names one\n(its name, title, identifier or one of its terms) also returns it under\nconcepts, ahead of the hits: what it is, the service that owns it (or\nthat it is external) and that service's team, the field that identifies\nit, its terms and its rules. That is the answer to 'what is a\nCustomer?'; a word two domains define returns both, each with its\ndomain. kind='concept' returns concepts only.",
+      description: "Search artifact contents (and service manifests) across services.\n\nRanked: every word of the query counts, camelCase and snake_case are\nsplit, so 'order placed' finds order_placed_v2 and orders.placed.v2, and\nexact matches lead. Returns matching lines only (each capped at 200\nchars) with a score and, in YAML files, the JSON pointer of the line \u2014\npass it to get_artifact(section=...). Narrow with kind= (asyncapi,\nopenapi, data-contract, feature, doc, manifest) and service=. When\ntruncated is true, next_offset is where the rest starts: pass it as\noffset=, or raise limit (1 to 100).\n\nWhere a domain declares its business concepts, a query that names one\n(its name, title, identifier or one of its terms) also returns it under\nconcepts, ahead of the hits: what it is, the service that owns it (or\nthat it is external) and that service's team, the field that identifies\nit, its terms and its rules. That is the answer to 'what is a\nCustomer?'; a word two domains define returns both, each with its\ndomain. kind='concept' returns concepts only.",
       inputSchema: {
         query: external_exports.string(),
         kind: external_exports.string().nullable().optional(),
         service: external_exports.string().nullable().optional(),
-        limit: external_exports.number().int().default(20)
+        limit: external_exports.number().int().default(20),
+        offset: external_exports.number().int().default(0)
       }
     },
     async (args) => run(source, () => searchSpecs(source, args))
@@ -34375,7 +34470,31 @@ var FsSpecSource = class {
    * size are unchanged: edits still show up on the next call, but an
    * untouched suite is not re-parsed on every tool call. */
   manifestCache = /* @__PURE__ */ new Map();
+  /** File text keyed by path, reused the same way. */
+  textCache = /* @__PURE__ */ new Map();
+  /** What the loaders returned in this tool call: a tool asks for the
+   * services several times over, and the tree is scanned once. Kept
+   * only while a call is running, and never for long. */
+  call = /* @__PURE__ */ new Map();
+  running = 0;
   unreadable = new UnreadableLog();
+  begin() {
+    if (this.running === 0) this.call.clear();
+    this.running += 1;
+  }
+  end() {
+    this.running = Math.max(0, this.running - 1);
+    if (this.running === 0) this.call.clear();
+  }
+  once(what, load) {
+    if (this.running === 0) return load();
+    const kept = this.call.get(what);
+    if (kept && Date.now() - kept.at < 2e3) return kept.got;
+    const got = load();
+    got.catch(() => this.call.delete(what));
+    this.call.set(what, { at: Date.now(), got });
+    return got;
+  }
   async specsDir() {
     if (!this.rawSpecsDir) {
       throw new Error(
@@ -34389,7 +34508,10 @@ var FsSpecSource = class {
     }
     return root;
   }
-  async loadServices() {
+  loadServices() {
+    return this.once("services", () => this.scanServices());
+  }
+  async scanServices() {
     const root = await this.specsDir();
     const services = /* @__PURE__ */ new Map();
     const entries = (await fs.readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
@@ -34440,16 +34562,19 @@ var FsSpecSource = class {
     }
     return services;
   }
-  async loadSystem() {
-    return this.suiteFile("system.yaml");
+  loadSystem() {
+    return this.once("system", () => this.suiteFile("system.yaml"));
   }
-  async loadTeams() {
-    return this.suiteFile("teams.yaml");
+  loadTeams() {
+    return this.once("teams", () => this.suiteFile("teams.yaml"));
   }
-  async loadDomains() {
-    return this.suiteFile("domains.yaml");
+  loadDomains() {
+    return this.once("domains", () => this.suiteFile("domains.yaml"));
   }
-  async loadConcepts() {
+  loadConcepts() {
+    return this.once("concepts", () => this.scanConcepts());
+  }
+  async scanConcepts() {
     const dir = path.join(await this.specsDir(), "concepts");
     const out = /* @__PURE__ */ new Map();
     let names;
@@ -34469,7 +34594,10 @@ var FsSpecSource = class {
     }
     return out;
   }
-  async loadClients() {
+  loadClients() {
+    return this.once("clients", () => this.scanClients());
+  }
+  async scanClients() {
     const root = await this.specsDir();
     const out = [];
     const dirs = (await fs.readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
@@ -34530,7 +34658,13 @@ var FsSpecSource = class {
       throw new Error(`Refusing to read outside ${service2.name}: ${relPath}`);
     }
     try {
-      return await fs.readFile(candidate, "utf-8");
+      const stat = await fs.stat(candidate);
+      const cached2 = this.textCache.get(candidate);
+      if (cached2 && cached2.mtimeMs === stat.mtimeMs && cached2.size === stat.size) return cached2.text;
+      const text = await fs.readFile(candidate, "utf-8");
+      if (this.textCache.size >= 2e4) this.textCache.clear();
+      this.textCache.set(candidate, { mtimeMs: stat.mtimeMs, size: stat.size, text });
+      return text;
     } catch {
       throw new ArtifactMissingError(`Declared but missing: ${relPath}`);
     }

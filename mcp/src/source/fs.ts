@@ -10,9 +10,39 @@ export class FsSpecSource implements SpecSource {
    * untouched suite is not re-parsed on every tool call. */
   private readonly manifestCache = new Map<string, { mtimeMs: number; size: number; manifest: Manifest }>();
 
+  /** File text keyed by path, reused the same way. */
+  private readonly textCache = new Map<string, { mtimeMs: number; size: number; text: string }>();
+
+  /** What the loaders returned in this tool call: a tool asks for the
+   * services several times over, and the tree is scanned once. Kept
+   * only while a call is running, and never for long. */
+  private readonly call = new Map<string, { at: number; got: Promise<unknown> }>();
+  private running = 0;
+
   readonly unreadable = new UnreadableLog();
 
   constructor(private readonly rawSpecsDir: string | undefined) {}
+
+  begin(): void {
+    if (this.running === 0) this.call.clear();
+    this.running += 1;
+  }
+
+  end(): void {
+    this.running = Math.max(0, this.running - 1);
+    if (this.running === 0) this.call.clear();
+  }
+
+  private once<T>(what: string, load: () => Promise<T>): Promise<T> {
+    if (this.running === 0) return load();
+    const kept = this.call.get(what);
+    if (kept && Date.now() - kept.at < 2000) return kept.got as Promise<T>;
+    const got = load();
+    // A failure is not kept: the next ask tries again.
+    got.catch(() => this.call.delete(what));
+    this.call.set(what, { at: Date.now(), got });
+    return got;
+  }
 
   private async specsDir(): Promise<string> {
     if (!this.rawSpecsDir) {
@@ -29,7 +59,11 @@ export class FsSpecSource implements SpecSource {
     return root;
   }
 
-  async loadServices(): Promise<Map<string, ServiceEntry>> {
+  loadServices(): Promise<Map<string, ServiceEntry>> {
+    return this.once("services", () => this.scanServices());
+  }
+
+  private async scanServices(): Promise<Map<string, ServiceEntry>> {
     const root = await this.specsDir();
     const services = new Map<string, ServiceEntry>();
     const entries = (await fs.readdir(root, { withFileTypes: true }))
@@ -93,19 +127,23 @@ export class FsSpecSource implements SpecSource {
     return services;
   }
 
-  async loadSystem(): Promise<Record<string, unknown> | null> {
-    return this.suiteFile("system.yaml");
+  loadSystem(): Promise<Record<string, unknown> | null> {
+    return this.once("system", () => this.suiteFile("system.yaml"));
   }
 
-  async loadTeams(): Promise<Record<string, unknown> | null> {
-    return this.suiteFile("teams.yaml");
+  loadTeams(): Promise<Record<string, unknown> | null> {
+    return this.once("teams", () => this.suiteFile("teams.yaml"));
   }
 
-  async loadDomains(): Promise<Record<string, unknown> | null> {
-    return this.suiteFile("domains.yaml");
+  loadDomains(): Promise<Record<string, unknown> | null> {
+    return this.once("domains", () => this.suiteFile("domains.yaml"));
   }
 
-  async loadConcepts(): Promise<Map<string, Record<string, unknown>>> {
+  loadConcepts(): Promise<Map<string, Record<string, unknown>>> {
+    return this.once("concepts", () => this.scanConcepts());
+  }
+
+  private async scanConcepts(): Promise<Map<string, Record<string, unknown>>> {
     const dir = path.join(await this.specsDir(), "concepts");
     const out = new Map<string, Record<string, unknown>>();
     let names: string[];
@@ -127,7 +165,11 @@ export class FsSpecSource implements SpecSource {
     return out;
   }
 
-  async loadClients(): Promise<Record<string, unknown>[]> {
+  loadClients(): Promise<Record<string, unknown>[]> {
+    return this.once("clients", () => this.scanClients());
+  }
+
+  private async scanClients(): Promise<Record<string, unknown>[]> {
     const root = await this.specsDir();
     const out: Record<string, unknown>[] = [];
     const dirs = (await fs.readdir(root, { withFileTypes: true }))
@@ -197,7 +239,15 @@ export class FsSpecSource implements SpecSource {
       throw new Error(`Refusing to read outside ${service.name}: ${relPath}`);
     }
     try {
-      return await fs.readFile(candidate, "utf-8");
+      // Read again only when the file has changed: an edit shows up on
+      // the next call, and a search does not read the whole suite twice.
+      const stat = await fs.stat(candidate);
+      const cached = this.textCache.get(candidate);
+      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.text;
+      const text = await fs.readFile(candidate, "utf-8");
+      if (this.textCache.size >= 20_000) this.textCache.clear();
+      this.textCache.set(candidate, { mtimeMs: stat.mtimeMs, size: stat.size, text });
+      return text;
     } catch {
       throw new ArtifactMissingError(`Declared but missing: ${relPath}`);
     }

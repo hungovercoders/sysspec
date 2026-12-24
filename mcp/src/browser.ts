@@ -14,6 +14,7 @@ import {
   getSystem,
   getTeam,
   listServices,
+  restOf,
   listClients,
   getClient,
   listDomains,
@@ -30,7 +31,9 @@ type Args = Record<string, any>;
 
 /** What a call came to: the tool's result, or the message it refused with
  * - the two shapes an MCP client is handed. */
-export type ToolOutcome = { ok: true; result: unknown } | { ok: false; error: string };
+export type ToolOutcome =
+  | { ok: true; result: unknown; /** What a list cut short left out, and how to get it. */ rest?: Record<string, unknown> }
+  | { ok: false; error: string };
 
 export const TOOL_NAMES = [
   "get_system",
@@ -71,7 +74,7 @@ export function createTools(bundle: SpecsBundle): {
   const source = new BundledSpecSource(bundle);
   const table: Record<ToolName, (a: Args) => Promise<unknown>> = {
     get_system: () => getSystem(source),
-    list_services: () => listServices(source),
+    list_services: (a) => listServices(source, a as any),
     get_service: (a) => getService(source, a.name),
     list_clients: () => listClients(source),
     get_client: (a) => getClient(source, a.name, a.journey ?? null),
@@ -95,7 +98,9 @@ export function createTools(bundle: SpecsBundle): {
       const fn = table[name as ToolName];
       if (!fn) return { ok: false, error: `No tool ${name}. Known: ${TOOL_NAMES.join(", ")}` };
       try {
-        return { ok: true, result: await fn(given(args)) };
+        const result = await fn(given(args));
+        const rest = restOf(result);
+        return rest ? { ok: true, result, rest } : { ok: true, result };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
       }

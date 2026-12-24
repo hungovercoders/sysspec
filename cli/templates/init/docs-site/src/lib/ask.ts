@@ -56,7 +56,14 @@ export const TOOLS: ToolSpec[] = [
     ],
   },
   { name: 'get_system', asks: 'What is this system, and what domain is it in?', args: [] },
-  { name: 'list_services', asks: 'What is in this system?', args: [] },
+  {
+    name: 'list_services',
+    asks: 'What is in this system?',
+    args: [
+      { name: 'domain', input: 'text', optional: true, hint: 'a domain name, to list its services alone' },
+      { name: 'team', input: 'text', optional: true, hint: 'a team name, to list what it owns' },
+    ],
+  },
   { name: 'get_service', asks: 'What does one service own, publish and depend on?', args: [{ name: 'name', from: 'service' }] },
   { name: 'list_clients', asks: 'What is built on this system - which UIs, partners, reports and jobs use it?', args: [] },
   { name: 'get_client', asks: 'What does one client use, and who is behind it?', args: [{ name: 'name', input: 'text', hint: 'a client name, as list_clients gives it' }] },
@@ -227,7 +234,7 @@ export async function workedAnswers(): Promise<Worked[]> {
   }
   await add(
     `Which services make up ${system.name ? system.title : 'this system'}, and who owns each one?`,
-    [['list_services', {}]],
+    [['list_services', { limit: 500 }]],
     ([r]) => r.map((s: any) => `${s.title} (v${s.version}) is owned by ${s.owner ?? 'nobody named'}: ${s.summary ?? ''}`),
   );
   if (channel && message) {

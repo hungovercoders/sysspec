@@ -47,6 +47,11 @@ export interface SpecSource {
    * a malformed manifest, suite file or artifact. A tool's result names
    * them, so a reader knows the answer is short of them. */
   readonly unreadable: UnreadableLog;
+  /** A tool call starts, and ends. Between the two each of the loaders
+   * reads once, however many times it is asked; outside a call every
+   * ask reads afresh. */
+  begin?(): void;
+  end?(): void;
   /** All services keyed by name, in sorted-directory order. Filesystem
    * sources re-read on every call so spec edits show up without a server
    * restart. */

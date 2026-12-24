@@ -35,7 +35,7 @@ down are written from the server's own tool definitions.
 | Tool | What it is for |
 | --- | --- |
 | `get_system()` | Describe the system these specs specify: its name, title, business domain, event namespace (org), summary and hosted MCP endpoint. |
-| `list_services()` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
+| `list_services(domain?, team?, status?, limit?, offset?)` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
 | `get_service(name)` | Describe one service: its artifact index, event dependencies, service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
 | `list_clients()` | List the clients of the system: what uses its contracts and publishes none of its own - a UI, a partner's integration, a report, a job. Each has its type, owner, domain and the services it uses; external marks one nobody here can change. |
 | `get_client(name, journey?)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to) - and its journeys: the gated feature files that say what its users do across those services, by scenario. |
@@ -47,7 +47,7 @@ down are written from the server's own tool definitions.
 | `get_message_schema(service, message?, path?)` | Return one named payload schema — an AsyncAPI message or, failing that, an OpenAPI component schema. |
 | `get_acceptance_criteria(service, path?, scenario?, operation?, names_only?, max_bytes?)` | Return Gherkin acceptance criteria for a service — narrowly. |
 | `trace_channel(address)` | Find which services produce and consume a channel address, and (talk_to) the team that owns each and how it is reached. |
-| `search_specs(query, kind?, service?, limit?)` | Search artifact contents (and service manifests) across services. |
+| `search_specs(query, kind?, service?, limit?, offset?)` | Search artifact contents (and service manifests) across services. |
 | `get_operation(service, operation_id?, method?, path?, max_bytes?)` | Return one OpenAPI operation with its $refs resolved: parameters (path-level included), request body and every response, inline. |
 | `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
 | `impact(service?, message?, column?, operation?, concept?, rule?, max_bytes?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream. Asked of a service that only receives the message, the answer says whose it is (copy_of) and to ask there; - operation= an operationId or AsyncAPI operation: where it is declared, exactly the scenarios tagged @operation:&lt;it> (scenarios), for an HTTP operation its callers and the client journeys that take it (journeys), for an event operation who produces the channel and who listens, and in each case who to talk to; - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, the clients that declare they read the contract (read_by_clients), and the scenarios that name it (features): the service's own naming the column, and any other naming it with its table; - concept= '&lt;domain>/&lt;name>', a business concept a domain declares: what represents it, every contract property that means it (carried_by: in its own domain, in consumers' copies of its messages, and in domains that refer to it), its rules with the scenarios holding each, and the teams to talk to; - rule= '&lt;domain>.&lt;concept>.&lt;rule>', one of a concept's rules: the scenarios tagged @rule:&lt;it>, the operations they are about, and who consumes or calls those. |
@@ -93,6 +93,12 @@ status is draft (not released, cannot be pinned), published, or
 deprecated (deprecation says what its consumers should do).
 
 Start here. Returns no artifact contents — use get_service next.
+
+Narrow with domain=, team= (the owner) or status=. A call returns at
+most 100 services (limit, up to 500); when there are more, a second
+block gives total and next_offset - pass it as offset= for the rest.
+In a large suite, get_system and list_domains describe the whole in
+less.
 ```
 
 ### get_service
@@ -272,8 +278,9 @@ split, so 'order placed' finds order_placed_v2 and orders.placed.v2, and
 exact matches lead. Returns matching lines only (each capped at 200
 chars) with a score and, in YAML files, the JSON pointer of the line —
 pass it to get_artifact(section=...). Narrow with kind= (asyncapi,
-openapi, data-contract, feature, doc, manifest) and service=; raise
-limit (max 100) only if truncated is true and you need more.
+openapi, data-contract, feature, doc, manifest) and service=. When
+truncated is true, next_offset is where the rest starts: pass it as
+offset=, or raise limit (1 to 100).
 
 Where a domain declares its business concepts, a query that names one
 (its name, title, identifier or one of its terms) also returns it under

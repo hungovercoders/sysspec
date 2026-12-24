@@ -34,7 +34,10 @@ Every `get_artifact` response tells you which class it is. Believe it.
 1. `list_services()` tells you what exists, and each service's `status`:
    a `draft` is not released and cannot be pinned; a `deprecated` one says
    in `deprecation` what its consumers should do, so do not build on it
-   without telling the user.
+   without telling the user. It returns at most 100 services a call and
+   says when there are more: in a large suite ask for what you need with
+   `domain=` or `team=`, or begin with `get_system()` and
+   `list_domains()`.
 2. `get_service(name)` gives the artifact index, the produce/consume
    edges and the service level objectives (`slos`: how available and how
    quick it must be). It returns no file contents, so it is cheap. When

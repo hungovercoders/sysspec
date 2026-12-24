@@ -124,6 +124,8 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
       if (r.note) box.append(el('p', {}, r.note));
     } else if (tool === 'list_services' && Array.isArray(r)) {
       box.append(rows(r.map((s: any) => [`${s.title} v${s.version}`, `${s.owner ?? ''} - ${s.summary ?? ''}`])));
+      // A list cut short says so, and how to see the rest.
+      if (out.rest?.note) box.append(el('p', {}, String(out.rest.note)));
     } else if (tool === 'list_teams' && Array.isArray(r.teams)) {
       if (r.teams.length) {
         box.append(
