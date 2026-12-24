@@ -5,7 +5,9 @@
  * explorer does, which is why what a reader sees there is exactly what
  * an agent is served.
  */
+import { getConcept, listConcepts } from "./concepts.js";
 import { getDataContract, getOperation, impact, validatePayload } from "./contracts.js";
+import { listChannels, listOperations } from "./indexes.js";
 import {
   getAcceptanceCriteria,
   getArtifact,
@@ -44,6 +46,10 @@ export const TOOL_NAMES = [
   "get_client",
   "list_domains",
   "get_domain",
+  "list_concepts",
+  "get_concept",
+  "list_channels",
+  "list_operations",
   "list_teams",
   "get_team",
   "get_artifact",
@@ -86,6 +92,10 @@ export function createTools(
     get_client: (a) => getClient(source, a.name, a.journey ?? null),
     list_domains: () => listDomains(source),
     get_domain: (a) => getDomain(source, a.name),
+    list_concepts: (a) => listConcepts(source, a.domain ?? null),
+    get_concept: (a) => getConcept(source, a.concept),
+    list_channels: (a) => listChannels(source, a as any),
+    list_operations: (a) => listOperations(source, a as any),
     list_teams: () => listTeams(source),
     get_team: (a) => getTeam(source, a.name),
     get_artifact: (a) => getArtifact(source, a as any),

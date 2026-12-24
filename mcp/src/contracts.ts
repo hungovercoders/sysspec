@@ -81,8 +81,9 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
     args;
   const svc = await service(source, args.service);
   const specs = artifacts(svc).filter((a) => a.kind === "openapi");
-  if (specs.length === 0) {
-    throw new Error(`Service ${pyRepr(svc.name)} declares no OpenAPI contract`);
+  const events = artifacts(svc).filter((a) => a.kind === "asyncapi");
+  if (specs.length === 0 && events.length === 0) {
+    throw new Error(`Service ${pyRepr(svc.name)} declares no OpenAPI or AsyncAPI contract, so it has no operations`);
   }
   if ((method === null) !== (route === null)) {
     throw new Error("method and path go together: pass both, or operation_id instead");
@@ -101,6 +102,7 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
           (method !== null && m === method.toLowerCase() && p === route);
         if (!hit) {
           index.push({
+            kind: "http",
             operation_id: op.operationId ?? null,
             method: m.toUpperCase(),
             path: p,
@@ -116,6 +118,7 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
         const resolved = resolveRefs(raw, doc) as Dict;
         const out: Dict = {
           service: svc.name,
+          kind: "http",
           artifact: a.path,
           contract_version: a.version ?? null,
           authority: "contract of record",
@@ -148,12 +151,86 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
       }
     }
   }
+  // An event operation: what the service sends or receives on a channel,
+  // with the messages it carries resolved the same way.
+  for (const a of events) {
+    const doc = await yamlDoc(source, svc, a);
+    for (const [id, op] of Object.entries((doc.operations ?? {}) as Dict)) {
+      if (!isRecord(op)) continue;
+      const channel = (doc.channels as Dict | undefined)?.[refName(op.channel)];
+      const address = isRecord(channel) && typeof channel.address === "string" ? channel.address : null;
+      const summary = summaryOf(op.summary ?? op.description);
+      if (operation_id !== id) {
+        index.push({ kind: "event", operation_id: id, action: op.action ?? null, channel: address, summary });
+        continue;
+      }
+      const refs: unknown[] = Array.isArray(op.messages)
+        ? op.messages
+        : Object.keys(isRecord(channel) && isRecord(channel.messages) ? channel.messages : {}).map((name) => ({
+            $ref: `#/components/messages/${name}`,
+          }));
+      const carried = (resolve: boolean) =>
+        refs.map((ref) => {
+          const body = resolveRefs(ref, doc) as Dict;
+          const payload = (doc.components as Dict | undefined)?.messages?.[refName(ref)]?.payload ?? body.payload ?? {};
+          return {
+            name: refName(ref),
+            ...(summaryOf(body.summary ?? body.title) ? { summary: summaryOf(body.summary ?? body.title) } : {}),
+            ...(typeof body.contentType === "string" ? { content_type: body.contentType } : {}),
+            payload: resolve ? resolveRefs(payload, doc) : payload,
+          };
+        });
+      const services = [...(await source.loadServices()).values()];
+      const on = (key: "produces" | "consumes") =>
+        address === null
+          ? []
+          : pySorted(
+              services
+                .filter((s) => s.name !== svc.name && ((s.manifest[key] ?? []) as string[]).includes(address))
+                .map((s) => s.name),
+            );
+      const out: Dict = {
+        service: svc.name,
+        kind: "event",
+        artifact: a.path,
+        contract_version: a.version ?? null,
+        authority: "contract of record",
+        operation_id: id,
+        action: op.action ?? null,
+        channel: address,
+        summary,
+        messages: carried(true),
+        refs_resolved: true,
+        truncated: false,
+        // Who is on the other end of the channel.
+        ...(op.action === "receive" ? { produced_by: on("produces") } : { consumed_by: on("consumes") }),
+      };
+      if (utf8Len(JSON.stringify(out)) > max_bytes) {
+        out.messages = carried(false);
+        out.refs_resolved = false;
+        out.truncated = true;
+        out.note =
+          `The resolved messages exceed ${max_bytes} bytes, so their payload $refs are ` +
+          "left as pointers - fetch one with get_message_schema or raise max_bytes.";
+      }
+      return out;
+    }
+  }
   if (operation_id === null && method === null) {
     return { service: svc.name, operations: index };
   }
   const wanted = operation_id !== null ? `operation_id ${pyRepr(operation_id)}` : `${method} ${route}`;
-  const known = index.map((o) => `${o.method} ${o.path} (${o.operation_id ?? "no operationId"})`);
+  const known = index.map((o) =>
+    o.kind === "event"
+      ? `${o.action} ${o.channel} (${o.operation_id})`
+      : `${o.method} ${o.path} (${o.operation_id ?? "no operationId"})`,
+  );
   throw new Error(`No operation ${wanted} on ${pyRepr(svc.name)}. Operations: ${pyList(known)}`);
+}
+
+/** The last segment of a $ref: the key it names. */
+function refName(ref: unknown): string {
+  return String((ref as Dict | undefined)?.$ref ?? "").split("/").pop() ?? "";
 }
 
 // --------------------------------------------------------------------------
@@ -754,7 +831,13 @@ export async function impact(source: SpecSource, args: ImpactArgs): Promise<obje
 
 export interface ValidatePayloadArgs {
   service: string;
-  message: string;
+  /** A named message or component schema; or operation_id. */
+  message?: string | null;
+  /** An operation: its request body, the response named by `response`,
+   * or the one message an event operation carries. */
+  operation_id?: string | null;
+  /** With operation_id: the status of the response to check against. */
+  response?: string | number | null;
   payload: unknown;
   /** The contract to validate against, where more than one declares the name. */
   path?: string | null;
@@ -772,8 +855,30 @@ function nullableToUnion(node: unknown): unknown {
   return out;
 }
 
+/** How many errors validate_payload lists: a payload wrong in ten
+ * thousand places is wrong in the same way throughout. */
+export const MAX_ERRORS = 50;
+
+/** The JSON body a request or a response declares, if any. */
+function jsonBody(content: unknown): unknown {
+  if (!isRecord(content)) return undefined;
+  const type = Object.keys(content).find((t) => /(^|[/+])json\b/.test(t));
+  return type ? (content[type] as Dict | undefined)?.schema : undefined;
+}
+
 export async function validatePayload(source: SpecSource, args: ValidatePayloadArgs): Promise<object> {
   const svc = await service(source, args.service);
+  const operationId = args.operation_id ?? null;
+  const response = args.response === null || args.response === undefined ? null : String(args.response);
+  if ((args.message === null || args.message === undefined) === (operationId === null)) {
+    throw new Error(
+      "Pass message= (a named message or schema) or operation_id= (the request body of an HTTP operation, " +
+        "a response of it with response=<status>, or the message of an event operation), and not both.",
+    );
+  }
+  if (response !== null && operationId === null) {
+    throw new Error("response= goes with operation_id=: it names which response of that operation to check against.");
+  }
   let payload = args.payload;
   if (typeof payload === "string") {
     try {
@@ -788,44 +893,132 @@ export async function validatePayload(source: SpecSource, args: ValidatePayloadA
   }
 
   const explicit = args.path !== null && args.path !== undefined;
-  const what = `${pyRepr(args.message)} on ${pyRepr(svc.name)}`;
+  const what = `${pyRepr(operationId ?? args.message ?? "")} on ${pyRepr(svc.name)}`;
   const known: string[] = [];
   // The contract named by path=, else an AsyncAPI message before an
   // OpenAPI schema of the same name, and within a kind the newest live
   // major.
-  const candidates: [ArtifactMeta, { kind: string; schema: unknown }][] = [];
+  type Found = { kind: string; schema: unknown; part?: string };
+  const candidates: [ArtifactMeta, Found][] = [];
   for (const kind of ["asyncapi", "openapi"]) {
     for (const a of artifacts(svc).filter((x) => x.kind === kind)) {
       const doc = await yamlDoc(source, svc, a);
-      const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
-      known.push(...Object.keys(pool));
-      if (!isRecord(pool[args.message])) continue;
-      const body = pool[args.message];
-      let schema = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
-      if (kind === "openapi") schema = nullableToUnion(schema);
-      candidates.push([a, { kind, schema }]);
+      if (operationId === null) {
+        const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
+        known.push(...Object.keys(pool));
+        if (!isRecord(pool[args.message!])) continue;
+        const body = pool[args.message!];
+        let schema = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
+        if (kind === "openapi") schema = nullableToUnion(schema);
+        candidates.push([a, { kind, schema }]);
+        continue;
+      }
+      if (kind === "asyncapi") {
+        // An event operation: the message it carries.
+        known.push(...Object.keys((doc.operations ?? {}) as Dict));
+        const op = (doc.operations as Dict | undefined)?.[operationId];
+        if (!isRecord(op)) continue;
+        if (response !== null) {
+          throw new Error(`${pyRepr(operationId)} is an event operation: it has messages, not responses. Leave response= out.`);
+        }
+        const channel = (doc.channels as Dict | undefined)?.[refName(op.channel)];
+        const names: string[] = Array.isArray(op.messages)
+          ? op.messages.map(refName)
+          : Object.keys(isRecord(channel) && isRecord(channel.messages) ? channel.messages : {});
+        if (names.length !== 1) {
+          throw new Error(
+            `${pyRepr(operationId)} carries ${names.length} messages (${pyList(names)}), so which one to check ` +
+              "against is not said. Pass message= instead.",
+          );
+        }
+        const body = (doc.components as Dict | undefined)?.messages?.[names[0]];
+        candidates.push([
+          a,
+          { kind, schema: resolveRefs(isRecord(body) ? body.payload ?? {} : {}, doc), part: `message ${names[0]}` },
+        ]);
+        continue;
+      }
+      for (const item of Object.values((doc.paths ?? {}) as Dict)) {
+        for (const m of HTTP_METHODS.filter((x) => isRecord(item) && isRecord(item[x]))) {
+          const op = (item as Dict)[m] as Dict;
+          if (typeof op.operationId === "string") known.push(op.operationId);
+          if (op.operationId !== operationId) continue;
+          let declared: unknown;
+          let part: string;
+          if (response === null) {
+            declared = jsonBody((resolveRefs(op.requestBody ?? {}, doc) as Dict).content);
+            part = "request body";
+            if (declared === undefined) {
+              throw new Error(
+                `${pyRepr(operationId)} takes no JSON request body. To check one of its responses pass ` +
+                  `response=<status>: ${pyList(Object.keys((op.responses ?? {}) as Dict))}`,
+              );
+            }
+          } else {
+            const responses = (op.responses ?? {}) as Dict;
+            if (!(response in responses)) {
+              throw new Error(
+                `${pyRepr(operationId)} declares no response ${pyRepr(response)}. Responses: ${pyList(Object.keys(responses))}`,
+              );
+            }
+            declared = jsonBody((resolveRefs(responses[response], doc) as Dict).content);
+            part = `response ${response}`;
+            if (declared === undefined) {
+              throw new Error(`Response ${pyRepr(response)} of ${pyRepr(operationId)} has no JSON body to check against.`);
+            }
+          }
+          candidates.push([a, { kind, schema: nullableToUnion(resolveRefs(declared, doc)), part }]);
+        }
+      }
     }
   }
-  const chosen: Chosen<{ kind: string; schema: unknown }> | null = chooseContract(candidates, args.path, what);
+  const chosen: Chosen<Found> | null = chooseContract(candidates, args.path, what);
   if (chosen === null) {
     throw new Error(
-      `No message or schema ${pyRepr(args.message)} on ${pyRepr(svc.name)}. ` +
-        `Known: ${pyList(pySorted(new Set(known)))}`,
+      operationId === null
+        ? `No message or schema ${pyRepr(args.message ?? "")} on ${pyRepr(svc.name)}. ` +
+            `Known: ${pyList(pySorted(new Set(known)))}`
+        : `No operation ${pyRepr(operationId)} on ${pyRepr(svc.name)}. Operations: ${pyList(pySorted(new Set(known)))}`,
     );
   }
   const schema = chosen.value.schema;
   const origin = chosen.value.kind;
   const version = chosen.artifact.version ?? null;
 
-  const result = new Validator(schema as Dict, "7", false).validate(payload);
+  let found: { valid: boolean; errors: Parameters<typeof leafErrors>[0] };
+  let partial = false;
+  try {
+    found = new Validator(schema as Dict, "7", false).validate(payload);
+  } catch (err) {
+    // A payload wrong in hundreds of thousands of places is more than
+    // the validator can list: stop at the first of them instead.
+    if (!(err instanceof RangeError)) throw err;
+    found = new Validator(schema as Dict, "7", true).validate(payload);
+    partial = true;
+  }
+  const errors = found.valid ? [] : leafErrors(found.errors, schema as Dict);
+  const cut = errors.length > MAX_ERRORS;
   return {
     service: svc.name,
-    message: args.message,
+    ...(operationId === null ? { message: args.message } : { operation_id: operationId, checked: chosen.value.part }),
     source: origin,
     path: chosen.artifact.path,
     contract_version: version,
-    valid: result.valid,
-    errors: result.valid ? [] : leafErrors(result.errors, schema as Dict),
+    valid: found.valid,
+    errors: cut ? errors.slice(0, MAX_ERRORS) : errors,
+    ...(cut
+      ? {
+          error_count: errors.length,
+          errors_truncated: true,
+          note: `The first ${MAX_ERRORS} of ${errors.length} errors. Fix those and validate again: the rest are usually the same mistake repeated.`,
+        }
+      : {}),
+    ...(partial
+      ? {
+          errors_truncated: true,
+          note: "The payload is too large to list every error in, so these are the first found. Validate a smaller sample of it for the rest.",
+        }
+      : {}),
     ...alsoIn(chosen, explicit),
   };
 }

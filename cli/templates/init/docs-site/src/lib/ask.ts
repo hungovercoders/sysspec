@@ -48,10 +48,12 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: 'validate_payload',
-    asks: 'Does this event meet the contract?',
+    asks: 'Does this event or request meet the contract?',
     args: [
       { name: 'service', from: 'service' },
-      { name: 'message', from: 'message' },
+      { name: 'message', from: 'message', optional: true, hint: 'a message, or an operation below' },
+      { name: 'operation_id', from: 'operation', optional: true, hint: 'its request body, or the message of an event operation' },
+      { name: 'response', input: 'text', optional: true, hint: 'with an operation: the status of the response to check, such as 201' },
       { name: 'payload', input: 'json' },
     ],
   },
@@ -69,6 +71,24 @@ export const TOOLS: ToolSpec[] = [
   { name: 'get_client', asks: 'What does one client use, and who is behind it?', args: [{ name: 'name', input: 'text', hint: 'a client name, as list_clients gives it' }] },
   { name: 'list_domains', asks: 'What business domains is this system divided into, and who owns each?', args: [] },
   { name: 'get_domain', asks: 'What is in one domain, and which domains does it depend on?', args: [{ name: 'name', input: 'text', hint: 'a domain name, as list_domains gives it' }] },
+  { name: 'list_concepts', asks: 'What does this business talk about?', args: [{ name: 'domain', input: 'text', optional: true, hint: 'a domain name, for its concepts alone' }] },
+  { name: 'get_concept', asks: 'What is this thing, and who owns it?', args: [{ name: 'concept', input: 'text', hint: '<domain>/<name>, as list_concepts gives it' }] },
+  {
+    name: 'list_channels',
+    asks: 'What events does this system have?',
+    args: [
+      { name: 'service', from: 'service', optional: true, hint: 'the channels one service is on' },
+      { name: 'domain', input: 'text', optional: true },
+    ],
+  },
+  {
+    name: 'list_operations',
+    asks: 'What can this system do?',
+    args: [
+      { name: 'service', from: 'service', optional: true, hint: 'leave empty for every service' },
+      { name: 'kind', input: 'text', optional: true, hint: 'http or event' },
+    ],
+  },
   { name: 'list_teams', asks: 'Who owns what, and how do I reach them?', args: [] },
   { name: 'get_team', asks: 'What does one team own, and who does it work with?', args: [{ name: 'name', input: 'text', hint: 'a team name, as list_teams gives it' }] },
   {
@@ -299,9 +319,8 @@ export async function workedAnswers(): Promise<Worked[]> {
     if (!concept) continue;
     await add(
       `What is ${/^[aeiou]/i.test(concept.title) ? 'an' : 'a'} ${concept.title}, and who owns it?`,
-      [['search_specs', { query: concept.name, kind: 'concept' }]],
-      ([r]) => {
-        const c = (r.concepts ?? []).find((x: any) => x.domain === d.name && x.name === concept.name);
+      [['get_concept', { concept: `${d.name}/${concept.name}` }]],
+      ([c]) => {
         if (!c) return [];
         return [
           c.definition,

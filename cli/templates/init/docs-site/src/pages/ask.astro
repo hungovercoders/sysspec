@@ -113,6 +113,10 @@ const tools = [
   ['get_client(name)', 'What does one client use, and who is behind it?'],
   ['list_domains()', 'What business domains is this system divided into, and who owns each?'],
   ['get_domain(name)', 'What is in one domain, and which domains does it depend on?'],
+  ['list_concepts()', 'What does this business talk about?'],
+  ['get_concept(concept)', 'What is this thing, and who owns it?'],
+  ['list_channels()', 'What events does this system have?'],
+  ['list_operations()', 'What can this system do?'],
   ['list_teams()', 'Who owns what, and how do I reach them?'],
   ['get_team(name)', 'What does one team own, and who does it work with?'],
   ['get_message_schema(service, message)', 'What is on this event?'],
@@ -122,7 +126,7 @@ const tools = [
   ['get_artifact(service, path)', 'Show me the contract itself.'],
   ['trace_channel(address)', 'Who publishes and who listens on this channel?'],
   ['impact(service, message)', 'Who do I break if I change this?'],
-  ['validate_payload(service, message, payload)', 'Does this event meet the contract?'],
+  ['validate_payload(service, message, payload)', 'Does this event or request meet the contract?'],
   ['search_specs(query)', 'Where is this idea defined?'],
 ];
 
@@ -329,7 +333,7 @@ const clients: { client: string; where: string; text: string }[] = [
 
   <h2 id="what-answers-and-what-it-will-not-do">What answers, and what it will not do</h2>
   <p>
-    Eighteen read-only tools serve the answers. There is no write tool: a
+    Twenty-two read-only tools serve the answers. There is no write tool: a
     conversation can never amend a contract, because changing one is a
     deliberate, versioned act with gates of its own. Reads are confined to
     artifacts a service manifest declares, so nothing is exposed by

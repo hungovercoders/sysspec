@@ -48,6 +48,7 @@ import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
 import { GitHistory } from "./git-history.js";
+import { GATED_KINDS } from "./versioning.js";
 import { Exit, pyJson, pyRepr, pySorted, run, splitLines } from "./util.js";
 
 /** A fenced ```mermaid block from docs-gen as a bare chart string. */
@@ -620,7 +621,9 @@ export function buildData(manifests: Dict[], specs: string, mocks: string): Dict
         path: a.path,
         stem: stem(a.path),
         version: a.version ?? null,
-        gated: "gated" in a && a.gated !== undefined ? a.gated : a.kind !== "doc",
+        // As the gates and the MCP tools have it: the gated kinds, and
+        // nothing else unless the manifest says so.
+        gated: "gated" in a && a.gated !== undefined ? a.gated : GATED_KINDS.has(a.kind),
         summary: a.summary ?? "",
         history: histories.get(a.path) ?? [],
       };

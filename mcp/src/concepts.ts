@@ -10,7 +10,20 @@
  */
 
 import { parse } from "yaml";
-import { artifacts, clientIndex, Concept, conceptList, read, readYaml, reach, skippable, talkTo, teamIndex } from "./core.js";
+import {
+  artifacts,
+  clientIndex,
+  Concept,
+  conceptEntry,
+  conceptList,
+  noSuch,
+  read,
+  readYaml,
+  reach,
+  skippable,
+  talkTo,
+  teamIndex,
+} from "./core.js";
 import { splitGherkin } from "./gherkin.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
 import { ArtifactMissingError, ServiceEntry, SpecSource } from "./source/types.js";
@@ -375,5 +388,66 @@ export async function ruleImpact(
     note:
       `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a ` +
       "minor on each feature file - and reaches whoever is listed against their operations.",
+  };
+}
+
+// --------------------------------------------------------------------------
+// list_concepts, get_concept
+// --------------------------------------------------------------------------
+
+export async function listConcepts(source: SpecSource, domain: string | null = null): Promise<object> {
+  const all = await conceptList(source);
+  if (all.length === 0) return { present: false, concepts: [], note: NO_CONCEPTS };
+  const domains = pySorted(new Set(all.map((c) => c.domain)));
+  if (domain !== null && !domains.includes(domain)) {
+    throw new Error(`No concepts are declared for the domain ${pyRepr(domain)}. Domains with concepts: ${pyList(domains)}`);
+  }
+  return {
+    present: true,
+    concepts: all
+      .filter((c) => domain === null || c.domain === domain)
+      .map((c) => ({
+        concept: `${c.domain}/${c.name}`,
+        domain: c.domain,
+        name: c.name,
+        title: c.title,
+        // The first sentence says what it is; get_concept has the rest.
+        definition: /^.*?[.!?](?=\s|$)/s.exec(c.definition)?.[0] ?? c.definition,
+        ...(c.external ? { external: true } : { owner: c.owner }),
+        ...(c.identified_by ? { identified_by: c.identified_by } : {}),
+        rules: c.rules.length,
+      })),
+  };
+}
+
+/** One concept by `<domain>/<name>`, or by its name or title alone where
+ * only one domain declares it. */
+export async function getConcept(source: SpecSource, ref: string): Promise<object> {
+  const all = await conceptList(source);
+  if (all.length === 0) throw new Error(NO_CONCEPTS);
+  const wanted = ref.trim();
+  const fold = (s: string) => s.toLowerCase();
+  let found = all.filter((c) => `${c.domain}/${c.name}` === wanted);
+  if (found.length === 0) {
+    found = all.filter(
+      (c) => fold(`${c.domain}/${c.name}`) === fold(wanted) || fold(c.name) === fold(wanted) || fold(c.title) === fold(wanted),
+    );
+  }
+  if (found.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is declared by more than one domain, and each means its own thing by it: ` +
+        `${pyList(found.map((c) => `${c.domain}/${c.name}`))}. Ask for one of those.`,
+    );
+  }
+  if (found.length === 0) {
+    throw new Error(noSuch("concept", ref, all.map((c) => `${c.domain}/${c.name}`), "Concepts", "list_concepts"));
+  }
+  const c = found[0];
+  return {
+    ...conceptEntry(c, await teamIndex(source), await source.loadServices()),
+    ...(c.represented_by.length ? { represented_by: c.represented_by } : {}),
+    next:
+      `impact(concept='${c.domain}/${c.name}') lists every contract property that means it and the scenarios ` +
+      "that hold its rules.",
   };
 }

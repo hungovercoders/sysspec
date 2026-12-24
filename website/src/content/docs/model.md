@@ -141,9 +141,10 @@ say what a field means wherever it is:
   commerce's Order because the payments file says
   `relationships: [{ to: commerce/order, as: settles }]`.
 
-The MCP tools answer from the files. `search_specs` returns a concept
-the query names, ahead of its hits: "what is a Customer?" has an
-answer. `impact(concept="commerce/order")` lists every contract property
+The MCP tools answer from the files. `list_concepts` lists them and
+`get_concept("commerce/customer")` gives one in full: "what is a
+Customer?" has an answer. `search_specs` returns a concept the query
+names, ahead of its hits. `impact(concept="commerce/order")` lists every contract property
 that means it, and `impact(rule="payments.payment.settles-once")` the
 scenarios that hold a rule and who their operations reach.
 `get_message_schema`, `get_operation` and `get_data_contract` say which

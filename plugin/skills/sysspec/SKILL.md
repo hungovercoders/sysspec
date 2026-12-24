@@ -67,7 +67,9 @@ Every `get_artifact` response tells you which class it is. Believe it.
      index; then `scenario="..."` or `path="..."` for just the ones you
      need. Omit all filters only when implementing the whole service.
    - `get_operation(service, operation_id="place_order_v5")` for one REST
-     operation with its request and responses resolved inline
+     operation with its request and responses resolved inline, or one
+     event operation (`publish_order_placed_v2`) with its channel and
+     message; with no `operation_id` it lists both kinds
    - `get_data_contract(service, table="...")` for one table of a data
      contract as columns, enums and relationships; with neither `table`
      nor `path` it lists the service's data contracts and their tables;

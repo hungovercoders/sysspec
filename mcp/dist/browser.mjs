@@ -1,1074 +1,3 @@
-// node_modules/@cfworker/json-schema/dist/esm/deep-compare-strict.js
-function deepCompareStrict(a, b) {
-  const typeofa = typeof a;
-  if (typeofa !== typeof b) {
-    return false;
-  }
-  if (Array.isArray(a)) {
-    if (!Array.isArray(b)) {
-      return false;
-    }
-    const length = a.length;
-    if (length !== b.length) {
-      return false;
-    }
-    for (let i = 0; i < length; i++) {
-      if (!deepCompareStrict(a[i], b[i])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  if (typeofa === "object") {
-    if (!a || !b) {
-      return a === b;
-    }
-    const aKeys = Object.keys(a);
-    const bKeys = Object.keys(b);
-    const length = aKeys.length;
-    if (length !== bKeys.length) {
-      return false;
-    }
-    for (const k of aKeys) {
-      if (!deepCompareStrict(a[k], b[k])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  return a === b;
-}
-
-// node_modules/@cfworker/json-schema/dist/esm/pointer.js
-function encodePointer(p) {
-  return encodeURI(escapePointer(p));
-}
-function escapePointer(p) {
-  return p.replace(/~/g, "~0").replace(/\//g, "~1");
-}
-
-// node_modules/@cfworker/json-schema/dist/esm/dereference.js
-var schemaArrayKeyword = {
-  prefixItems: true,
-  items: true,
-  allOf: true,
-  anyOf: true,
-  oneOf: true
-};
-var schemaMapKeyword = {
-  $defs: true,
-  definitions: true,
-  properties: true,
-  patternProperties: true,
-  dependentSchemas: true
-};
-var ignoredKeyword = {
-  id: true,
-  $id: true,
-  $ref: true,
-  $schema: true,
-  $anchor: true,
-  $vocabulary: true,
-  $comment: true,
-  default: true,
-  enum: true,
-  const: true,
-  required: true,
-  type: true,
-  maximum: true,
-  minimum: true,
-  exclusiveMaximum: true,
-  exclusiveMinimum: true,
-  multipleOf: true,
-  maxLength: true,
-  minLength: true,
-  pattern: true,
-  format: true,
-  maxItems: true,
-  minItems: true,
-  uniqueItems: true,
-  maxProperties: true,
-  minProperties: true
-};
-var initialBaseURI = typeof self !== "undefined" && self.location && self.location.origin !== "null" ? new URL(self.location.origin + self.location.pathname + location.search) : new URL("https://github.com/cfworker");
-function dereference(schema4, lookup = /* @__PURE__ */ Object.create(null), baseURI = initialBaseURI, basePointer = "") {
-  if (schema4 && typeof schema4 === "object" && !Array.isArray(schema4)) {
-    const id = schema4.$id || schema4.id;
-    if (id) {
-      const url = new URL(id, baseURI.href);
-      if (url.hash.length > 1) {
-        lookup[url.href] = schema4;
-      } else {
-        url.hash = "";
-        if (basePointer === "") {
-          baseURI = url;
-        } else {
-          dereference(schema4, lookup, baseURI);
-        }
-      }
-    }
-  } else if (schema4 !== true && schema4 !== false) {
-    return lookup;
-  }
-  const schemaURI = baseURI.href + (basePointer ? "#" + basePointer : "");
-  if (lookup[schemaURI] !== void 0) {
-    throw new Error(`Duplicate schema URI "${schemaURI}".`);
-  }
-  lookup[schemaURI] = schema4;
-  if (schema4 === true || schema4 === false) {
-    return lookup;
-  }
-  if (schema4.__absolute_uri__ === void 0) {
-    Object.defineProperty(schema4, "__absolute_uri__", {
-      enumerable: false,
-      value: schemaURI
-    });
-  }
-  if (schema4.$ref && schema4.__absolute_ref__ === void 0) {
-    const url = new URL(schema4.$ref, baseURI.href);
-    url.hash = url.hash;
-    Object.defineProperty(schema4, "__absolute_ref__", {
-      enumerable: false,
-      value: url.href
-    });
-  }
-  if (schema4.$recursiveRef && schema4.__absolute_recursive_ref__ === void 0) {
-    const url = new URL(schema4.$recursiveRef, baseURI.href);
-    url.hash = url.hash;
-    Object.defineProperty(schema4, "__absolute_recursive_ref__", {
-      enumerable: false,
-      value: url.href
-    });
-  }
-  if (schema4.$anchor) {
-    const url = new URL("#" + schema4.$anchor, baseURI.href);
-    lookup[url.href] = schema4;
-  }
-  for (let key in schema4) {
-    if (ignoredKeyword[key]) {
-      continue;
-    }
-    const keyBase = `${basePointer}/${encodePointer(key)}`;
-    const subSchema = schema4[key];
-    if (Array.isArray(subSchema)) {
-      if (schemaArrayKeyword[key]) {
-        const length = subSchema.length;
-        for (let i = 0; i < length; i++) {
-          dereference(subSchema[i], lookup, baseURI, `${keyBase}/${i}`);
-        }
-      }
-    } else if (schemaMapKeyword[key]) {
-      for (let subKey in subSchema) {
-        dereference(subSchema[subKey], lookup, baseURI, `${keyBase}/${encodePointer(subKey)}`);
-      }
-    } else {
-      dereference(subSchema, lookup, baseURI, keyBase);
-    }
-  }
-  return lookup;
-}
-
-// node_modules/@cfworker/json-schema/dist/esm/format.js
-var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
-var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
-var HOSTNAME = /^(?=.{1,253}\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[-0-9a-z]{0,61}[0-9a-z])?)*\.?$/i;
-var URIREF = /^(?:[a-z][a-z0-9+\-.]*:)?(?:\/?\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*@)?(?:\[(?:(?:(?:(?:[0-9a-f]{1,4}:){6}|::(?:[0-9a-f]{1,4}:){5}|(?:[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){4}|(?:(?:[0-9a-f]{1,4}:){0,1}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){3}|(?:(?:[0-9a-f]{1,4}:){0,2}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){2}|(?:(?:[0-9a-f]{1,4}:){0,3}[0-9a-f]{1,4})?::[0-9a-f]{1,4}:|(?:(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4})?::)(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?))|(?:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})?::[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})?::)|[Vv][0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+)\]|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)|(?:[a-z0-9\-._~!$&'"()*+,;=]|%[0-9a-f]{2})*)(?::\d*)?(?:\/(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})*)*|\/(?:(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})*)*)?|(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})*)*)?(?:\?(?:[a-z0-9\-._~!$&'"()*+,;=:@/?]|%[0-9a-f]{2})*)?(?:#(?:[a-z0-9\-._~!$&'"()*+,;=:@/?]|%[0-9a-f]{2})*)?$/i;
-var URITEMPLATE = /^(?:(?:[^\x00-\x20"'<>%\\^`{|}]|%[0-9a-f]{2})|\{[+#./;?&=,!@|]?(?:[a-z0-9_]|%[0-9a-f]{2})+(?::[1-9][0-9]{0,3}|\*)?(?:,(?:[a-z0-9_]|%[0-9a-f]{2})+(?::[1-9][0-9]{0,3}|\*)?)*\})*$/i;
-var URL_ = /^(?:(?:https?|ftp):\/\/)(?:\S+(?::\S*)?@)?(?:(?!10(?:\.\d{1,3}){3})(?!127(?:\.\d{1,3}){3})(?!169\.254(?:\.\d{1,3}){2})(?!192\.168(?:\.\d{1,3}){2})(?!172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2})(?:[1-9]\d?|1\d\d|2[01]\d|22[0-3])(?:\.(?:1?\d{1,2}|2[0-4]\d|25[0-5])){2}(?:\.(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-4]))|(?:(?:[a-z\u{00a1}-\u{ffff}0-9]+-?)*[a-z\u{00a1}-\u{ffff}0-9]+)(?:\.(?:[a-z\u{00a1}-\u{ffff}0-9]+-?)*[a-z\u{00a1}-\u{ffff}0-9]+)*(?:\.(?:[a-z\u{00a1}-\u{ffff}]{2,})))(?::\d{2,5})?(?:\/[^\s]*)?$/iu;
-var UUID = /^(?:urn:uuid:)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-var JSON_POINTER = /^(?:\/(?:[^~/]|~0|~1)*)*$/;
-var JSON_POINTER_URI_FRAGMENT = /^#(?:\/(?:[a-z0-9_\-.!$&'()*+,;:=@]|%[0-9a-f]{2}|~0|~1)*)*$/i;
-var RELATIVE_JSON_POINTER = /^(?:0|[1-9][0-9]*)(?:#|(?:\/(?:[^~/]|~0|~1)*)*)$/;
-var EMAIL = (input) => {
-  if (input[0] === '"')
-    return false;
-  const [name, host, ...rest] = input.split("@");
-  if (!name || !host || rest.length !== 0 || name.length > 64 || host.length > 253)
-    return false;
-  if (name[0] === "." || name.endsWith(".") || name.includes(".."))
-    return false;
-  if (!/^[a-z0-9.-]+$/i.test(host) || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(name))
-    return false;
-  return host.split(".").every((part) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(part));
-};
-var IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$/;
-var IPV6 = /^((([0-9a-f]{1,4}:){7}([0-9a-f]{1,4}|:))|(([0-9a-f]{1,4}:){6}(:[0-9a-f]{1,4}|((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-f]{1,4}:){5}(((:[0-9a-f]{1,4}){1,2})|:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-f]{1,4}:){4}(((:[0-9a-f]{1,4}){1,3})|((:[0-9a-f]{1,4})?:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-f]{1,4}:){3}(((:[0-9a-f]{1,4}){1,4})|((:[0-9a-f]{1,4}){0,2}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-f]{1,4}:){2}(((:[0-9a-f]{1,4}){1,5})|((:[0-9a-f]{1,4}){0,3}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-f]{1,4}:){1}(((:[0-9a-f]{1,4}){1,6})|((:[0-9a-f]{1,4}){0,4}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(:(((:[0-9a-f]{1,4}){1,7})|((:[0-9a-f]{1,4}){0,5}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:)))$/i;
-var DURATION = (input) => input.length > 1 && input.length < 80 && (/^P\d+([.,]\d+)?W$/.test(input) || /^P[\dYMDTHS]*(\d[.,]\d+)?[YMDHS]$/.test(input) && /^P([.,\d]+Y)?([.,\d]+M)?([.,\d]+D)?(T([.,\d]+H)?([.,\d]+M)?([.,\d]+S)?)?$/.test(input));
-function bind(r) {
-  return r.test.bind(r);
-}
-var format = {
-  date,
-  time: time.bind(void 0, false),
-  "date-time": date_time,
-  duration: DURATION,
-  uri,
-  "uri-reference": bind(URIREF),
-  "uri-template": bind(URITEMPLATE),
-  url: bind(URL_),
-  email: EMAIL,
-  hostname: bind(HOSTNAME),
-  ipv4: bind(IPV4),
-  ipv6: bind(IPV6),
-  regex,
-  uuid: bind(UUID),
-  "json-pointer": bind(JSON_POINTER),
-  "json-pointer-uri-fragment": bind(JSON_POINTER_URI_FRAGMENT),
-  "relative-json-pointer": bind(RELATIVE_JSON_POINTER)
-};
-function isLeapYear(year) {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-}
-function date(str2) {
-  const matches = str2.match(DATE);
-  if (!matches)
-    return false;
-  const year = +matches[1];
-  const month = +matches[2];
-  const day = +matches[3];
-  return month >= 1 && month <= 12 && day >= 1 && day <= (month == 2 && isLeapYear(year) ? 29 : DAYS[month]);
-}
-function time(full, str2) {
-  const matches = str2.match(TIME);
-  if (!matches)
-    return false;
-  const hour = +matches[1];
-  const minute = +matches[2];
-  const second = +matches[3];
-  const timeZone = !!matches[5];
-  return (hour <= 23 && minute <= 59 && second <= 59 || hour == 23 && minute == 59 && second == 60) && (!full || timeZone);
-}
-var DATE_TIME_SEPARATOR = /t|\s/i;
-function date_time(str2) {
-  const dateTime = str2.split(DATE_TIME_SEPARATOR);
-  return dateTime.length == 2 && date(dateTime[0]) && time(true, dateTime[1]);
-}
-var NOT_URI_FRAGMENT = /\/|:/;
-var URI_PATTERN = /^(?:[a-z][a-z0-9+\-.]*:)(?:\/?\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*@)?(?:\[(?:(?:(?:(?:[0-9a-f]{1,4}:){6}|::(?:[0-9a-f]{1,4}:){5}|(?:[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){4}|(?:(?:[0-9a-f]{1,4}:){0,1}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){3}|(?:(?:[0-9a-f]{1,4}:){0,2}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){2}|(?:(?:[0-9a-f]{1,4}:){0,3}[0-9a-f]{1,4})?::[0-9a-f]{1,4}:|(?:(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4})?::)(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?))|(?:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})?::[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})?::)|[Vv][0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+)\]|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)|(?:[a-z0-9\-._~!$&'()*+,;=]|%[0-9a-f]{2})*)(?::\d*)?(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*|\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)?|(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)(?:\?(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?(?:#(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?$/i;
-function uri(str2) {
-  return NOT_URI_FRAGMENT.test(str2) && URI_PATTERN.test(str2);
-}
-var Z_ANCHOR = /[^\\]\\Z/;
-function regex(str2) {
-  if (Z_ANCHOR.test(str2))
-    return false;
-  try {
-    new RegExp(str2, "u");
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
-// node_modules/@cfworker/json-schema/dist/esm/types.js
-var OutputFormat;
-(function(OutputFormat2) {
-  OutputFormat2[OutputFormat2["Flag"] = 1] = "Flag";
-  OutputFormat2[OutputFormat2["Basic"] = 2] = "Basic";
-  OutputFormat2[OutputFormat2["Detailed"] = 4] = "Detailed";
-})(OutputFormat || (OutputFormat = {}));
-
-// node_modules/@cfworker/json-schema/dist/esm/ucs2-length.js
-function ucs2length(s) {
-  let result = 0;
-  let length = s.length;
-  let index = 0;
-  let charCode;
-  while (index < length) {
-    result++;
-    charCode = s.charCodeAt(index++);
-    if (charCode >= 55296 && charCode <= 56319 && index < length) {
-      charCode = s.charCodeAt(index);
-      if ((charCode & 64512) == 56320) {
-        index++;
-      }
-    }
-  }
-  return result;
-}
-
-// node_modules/@cfworker/json-schema/dist/esm/validate.js
-function validate(instance, schema4, draft = "2019-09", lookup = dereference(schema4), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = /* @__PURE__ */ Object.create(null)) {
-  if (schema4 === true) {
-    return { valid: true, errors: [] };
-  }
-  if (schema4 === false) {
-    return {
-      valid: false,
-      errors: [
-        {
-          instanceLocation,
-          keyword: "false",
-          keywordLocation: instanceLocation,
-          error: "False boolean schema."
-        }
-      ]
-    };
-  }
-  const rawInstanceType = typeof instance;
-  let instanceType;
-  switch (rawInstanceType) {
-    case "boolean":
-    case "number":
-    case "string":
-      instanceType = rawInstanceType;
-      break;
-    case "object":
-      if (instance === null) {
-        instanceType = "null";
-      } else if (Array.isArray(instance)) {
-        instanceType = "array";
-      } else {
-        instanceType = "object";
-      }
-      break;
-    default:
-      throw new Error(`Instances of "${rawInstanceType}" type are not supported.`);
-  }
-  const { $ref, $recursiveRef, $recursiveAnchor, type: $type, const: $const, enum: $enum, required: $required, not: $not, anyOf: $anyOf, allOf: $allOf, oneOf: $oneOf, if: $if, then: $then, else: $else, format: $format, properties: $properties, patternProperties: $patternProperties, additionalProperties: $additionalProperties, unevaluatedProperties: $unevaluatedProperties, minProperties: $minProperties, maxProperties: $maxProperties, propertyNames: $propertyNames, dependentRequired: $dependentRequired, dependentSchemas: $dependentSchemas, dependencies: $dependencies, prefixItems: $prefixItems, items: $items, additionalItems: $additionalItems, unevaluatedItems: $unevaluatedItems, contains: $contains, minContains: $minContains, maxContains: $maxContains, minItems: $minItems, maxItems: $maxItems, uniqueItems: $uniqueItems, minimum: $minimum, maximum: $maximum, exclusiveMinimum: $exclusiveMinimum, exclusiveMaximum: $exclusiveMaximum, multipleOf: $multipleOf, minLength: $minLength, maxLength: $maxLength, pattern: $pattern, __absolute_ref__, __absolute_recursive_ref__ } = schema4;
-  const errors = [];
-  if ($recursiveAnchor === true && recursiveAnchor === null) {
-    recursiveAnchor = schema4;
-  }
-  if ($recursiveRef === "#") {
-    const refSchema = recursiveAnchor === null ? lookup[__absolute_recursive_ref__] : recursiveAnchor;
-    const keywordLocation = `${schemaLocation}/$recursiveRef`;
-    const result = validate(instance, recursiveAnchor === null ? schema4 : recursiveAnchor, draft, lookup, shortCircuit, refSchema, instanceLocation, keywordLocation, evaluated);
-    if (!result.valid) {
-      errors.push({
-        instanceLocation,
-        keyword: "$recursiveRef",
-        keywordLocation,
-        error: "A subschema had errors."
-      }, ...result.errors);
-    }
-  }
-  if ($ref !== void 0) {
-    const uri2 = __absolute_ref__ || $ref;
-    const refSchema = lookup[uri2];
-    if (refSchema === void 0) {
-      let message = `Unresolved $ref "${$ref}".`;
-      if (__absolute_ref__ && __absolute_ref__ !== $ref) {
-        message += `  Absolute URI "${__absolute_ref__}".`;
-      }
-      message += `
-Known schemas:
-- ${Object.keys(lookup).join("\n- ")}`;
-      throw new Error(message);
-    }
-    const keywordLocation = `${schemaLocation}/$ref`;
-    const result = validate(instance, refSchema, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, keywordLocation, evaluated);
-    if (!result.valid) {
-      errors.push({
-        instanceLocation,
-        keyword: "$ref",
-        keywordLocation,
-        error: "A subschema had errors."
-      }, ...result.errors);
-    }
-    if (draft === "4" || draft === "7") {
-      return { valid: errors.length === 0, errors };
-    }
-  }
-  if (Array.isArray($type)) {
-    let length = $type.length;
-    let valid = false;
-    for (let i = 0; i < length; i++) {
-      if (instanceType === $type[i] || $type[i] === "integer" && instanceType === "number" && instance % 1 === 0 && instance === instance) {
-        valid = true;
-        break;
-      }
-    }
-    if (!valid) {
-      errors.push({
-        instanceLocation,
-        keyword: "type",
-        keywordLocation: `${schemaLocation}/type`,
-        error: `Instance type "${instanceType}" is invalid. Expected "${$type.join('", "')}".`
-      });
-    }
-  } else if ($type === "integer") {
-    if (instanceType !== "number" || instance % 1 || instance !== instance) {
-      errors.push({
-        instanceLocation,
-        keyword: "type",
-        keywordLocation: `${schemaLocation}/type`,
-        error: `Instance type "${instanceType}" is invalid. Expected "${$type}".`
-      });
-    }
-  } else if ($type !== void 0 && instanceType !== $type) {
-    errors.push({
-      instanceLocation,
-      keyword: "type",
-      keywordLocation: `${schemaLocation}/type`,
-      error: `Instance type "${instanceType}" is invalid. Expected "${$type}".`
-    });
-  }
-  if ($const !== void 0) {
-    if (instanceType === "object" || instanceType === "array") {
-      if (!deepCompareStrict(instance, $const)) {
-        errors.push({
-          instanceLocation,
-          keyword: "const",
-          keywordLocation: `${schemaLocation}/const`,
-          error: `Instance does not match ${JSON.stringify($const)}.`
-        });
-      }
-    } else if (instance !== $const) {
-      errors.push({
-        instanceLocation,
-        keyword: "const",
-        keywordLocation: `${schemaLocation}/const`,
-        error: `Instance does not match ${JSON.stringify($const)}.`
-      });
-    }
-  }
-  if ($enum !== void 0) {
-    if (instanceType === "object" || instanceType === "array") {
-      if (!$enum.some((value) => deepCompareStrict(instance, value))) {
-        errors.push({
-          instanceLocation,
-          keyword: "enum",
-          keywordLocation: `${schemaLocation}/enum`,
-          error: `Instance does not match any of ${JSON.stringify($enum)}.`
-        });
-      }
-    } else if (!$enum.some((value) => instance === value)) {
-      errors.push({
-        instanceLocation,
-        keyword: "enum",
-        keywordLocation: `${schemaLocation}/enum`,
-        error: `Instance does not match any of ${JSON.stringify($enum)}.`
-      });
-    }
-  }
-  if ($not !== void 0) {
-    const keywordLocation = `${schemaLocation}/not`;
-    const result = validate(instance, $not, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, keywordLocation);
-    if (result.valid) {
-      errors.push({
-        instanceLocation,
-        keyword: "not",
-        keywordLocation,
-        error: 'Instance matched "not" schema.'
-      });
-    }
-  }
-  let subEvaluateds = [];
-  if ($anyOf !== void 0) {
-    const keywordLocation = `${schemaLocation}/anyOf`;
-    const errorsLength = errors.length;
-    let anyValid = false;
-    for (let i = 0; i < $anyOf.length; i++) {
-      const subSchema = $anyOf[i];
-      const subEvaluated = Object.create(evaluated);
-      const result = validate(instance, subSchema, draft, lookup, shortCircuit, $recursiveAnchor === true ? recursiveAnchor : null, instanceLocation, `${keywordLocation}/${i}`, subEvaluated);
-      errors.push(...result.errors);
-      anyValid = anyValid || result.valid;
-      if (result.valid) {
-        subEvaluateds.push(subEvaluated);
-      }
-    }
-    if (anyValid) {
-      errors.length = errorsLength;
-    } else {
-      errors.splice(errorsLength, 0, {
-        instanceLocation,
-        keyword: "anyOf",
-        keywordLocation,
-        error: "Instance does not match any subschemas."
-      });
-    }
-  }
-  if ($allOf !== void 0) {
-    const keywordLocation = `${schemaLocation}/allOf`;
-    const errorsLength = errors.length;
-    let allValid = true;
-    for (let i = 0; i < $allOf.length; i++) {
-      const subSchema = $allOf[i];
-      const subEvaluated = Object.create(evaluated);
-      const result = validate(instance, subSchema, draft, lookup, shortCircuit, $recursiveAnchor === true ? recursiveAnchor : null, instanceLocation, `${keywordLocation}/${i}`, subEvaluated);
-      errors.push(...result.errors);
-      allValid = allValid && result.valid;
-      if (result.valid) {
-        subEvaluateds.push(subEvaluated);
-      }
-    }
-    if (allValid) {
-      errors.length = errorsLength;
-    } else {
-      errors.splice(errorsLength, 0, {
-        instanceLocation,
-        keyword: "allOf",
-        keywordLocation,
-        error: `Instance does not match every subschema.`
-      });
-    }
-  }
-  if ($oneOf !== void 0) {
-    const keywordLocation = `${schemaLocation}/oneOf`;
-    const errorsLength = errors.length;
-    const matches = $oneOf.filter((subSchema, i) => {
-      const subEvaluated = Object.create(evaluated);
-      const result = validate(instance, subSchema, draft, lookup, shortCircuit, $recursiveAnchor === true ? recursiveAnchor : null, instanceLocation, `${keywordLocation}/${i}`, subEvaluated);
-      errors.push(...result.errors);
-      if (result.valid) {
-        subEvaluateds.push(subEvaluated);
-      }
-      return result.valid;
-    }).length;
-    if (matches === 1) {
-      errors.length = errorsLength;
-    } else {
-      errors.splice(errorsLength, 0, {
-        instanceLocation,
-        keyword: "oneOf",
-        keywordLocation,
-        error: `Instance does not match exactly one subschema (${matches} matches).`
-      });
-    }
-  }
-  if (instanceType === "object" || instanceType === "array") {
-    Object.assign(evaluated, ...subEvaluateds);
-  }
-  if ($if !== void 0) {
-    const keywordLocation = `${schemaLocation}/if`;
-    const conditionResult = validate(instance, $if, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, keywordLocation, evaluated).valid;
-    if (conditionResult) {
-      if ($then !== void 0) {
-        const thenResult = validate(instance, $then, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${schemaLocation}/then`, evaluated);
-        if (!thenResult.valid) {
-          errors.push({
-            instanceLocation,
-            keyword: "if",
-            keywordLocation,
-            error: `Instance does not match "then" schema.`
-          }, ...thenResult.errors);
-        }
-      }
-    } else if ($else !== void 0) {
-      const elseResult = validate(instance, $else, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${schemaLocation}/else`, evaluated);
-      if (!elseResult.valid) {
-        errors.push({
-          instanceLocation,
-          keyword: "if",
-          keywordLocation,
-          error: `Instance does not match "else" schema.`
-        }, ...elseResult.errors);
-      }
-    }
-  }
-  if (instanceType === "object") {
-    if ($required !== void 0) {
-      for (const key of $required) {
-        if (!(key in instance)) {
-          errors.push({
-            instanceLocation,
-            keyword: "required",
-            keywordLocation: `${schemaLocation}/required`,
-            error: `Instance does not have required property "${key}".`
-          });
-        }
-      }
-    }
-    const keys = Object.keys(instance);
-    if ($minProperties !== void 0 && keys.length < $minProperties) {
-      errors.push({
-        instanceLocation,
-        keyword: "minProperties",
-        keywordLocation: `${schemaLocation}/minProperties`,
-        error: `Instance does not have at least ${$minProperties} properties.`
-      });
-    }
-    if ($maxProperties !== void 0 && keys.length > $maxProperties) {
-      errors.push({
-        instanceLocation,
-        keyword: "maxProperties",
-        keywordLocation: `${schemaLocation}/maxProperties`,
-        error: `Instance does not have at least ${$maxProperties} properties.`
-      });
-    }
-    if ($propertyNames !== void 0) {
-      const keywordLocation = `${schemaLocation}/propertyNames`;
-      for (const key in instance) {
-        const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
-        const result = validate(key, $propertyNames, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, keywordLocation);
-        if (!result.valid) {
-          errors.push({
-            instanceLocation,
-            keyword: "propertyNames",
-            keywordLocation,
-            error: `Property name "${key}" does not match schema.`
-          }, ...result.errors);
-        }
-      }
-    }
-    if ($dependentRequired !== void 0) {
-      const keywordLocation = `${schemaLocation}/dependantRequired`;
-      for (const key in $dependentRequired) {
-        if (key in instance) {
-          const required = $dependentRequired[key];
-          for (const dependantKey of required) {
-            if (!(dependantKey in instance)) {
-              errors.push({
-                instanceLocation,
-                keyword: "dependentRequired",
-                keywordLocation,
-                error: `Instance has "${key}" but does not have "${dependantKey}".`
-              });
-            }
-          }
-        }
-      }
-    }
-    if ($dependentSchemas !== void 0) {
-      for (const key in $dependentSchemas) {
-        const keywordLocation = `${schemaLocation}/dependentSchemas`;
-        if (key in instance) {
-          const result = validate(instance, $dependentSchemas[key], draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${keywordLocation}/${encodePointer(key)}`, evaluated);
-          if (!result.valid) {
-            errors.push({
-              instanceLocation,
-              keyword: "dependentSchemas",
-              keywordLocation,
-              error: `Instance has "${key}" but does not match dependant schema.`
-            }, ...result.errors);
-          }
-        }
-      }
-    }
-    if ($dependencies !== void 0) {
-      const keywordLocation = `${schemaLocation}/dependencies`;
-      for (const key in $dependencies) {
-        if (key in instance) {
-          const propsOrSchema = $dependencies[key];
-          if (Array.isArray(propsOrSchema)) {
-            for (const dependantKey of propsOrSchema) {
-              if (!(dependantKey in instance)) {
-                errors.push({
-                  instanceLocation,
-                  keyword: "dependencies",
-                  keywordLocation,
-                  error: `Instance has "${key}" but does not have "${dependantKey}".`
-                });
-              }
-            }
-          } else {
-            const result = validate(instance, propsOrSchema, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${keywordLocation}/${encodePointer(key)}`);
-            if (!result.valid) {
-              errors.push({
-                instanceLocation,
-                keyword: "dependencies",
-                keywordLocation,
-                error: `Instance has "${key}" but does not match dependant schema.`
-              }, ...result.errors);
-            }
-          }
-        }
-      }
-    }
-    const thisEvaluated = /* @__PURE__ */ Object.create(null);
-    let stop = false;
-    if ($properties !== void 0) {
-      const keywordLocation = `${schemaLocation}/properties`;
-      for (const key in $properties) {
-        if (!(key in instance)) {
-          continue;
-        }
-        const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
-        const result = validate(instance[key], $properties[key], draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, `${keywordLocation}/${encodePointer(key)}`);
-        if (result.valid) {
-          evaluated[key] = thisEvaluated[key] = true;
-        } else {
-          stop = shortCircuit;
-          errors.push({
-            instanceLocation,
-            keyword: "properties",
-            keywordLocation,
-            error: `Property "${key}" does not match schema.`
-          }, ...result.errors);
-          if (stop)
-            break;
-        }
-      }
-    }
-    if (!stop && $patternProperties !== void 0) {
-      const keywordLocation = `${schemaLocation}/patternProperties`;
-      for (const pattern in $patternProperties) {
-        const regex2 = new RegExp(pattern, "u");
-        const subSchema = $patternProperties[pattern];
-        for (const key in instance) {
-          if (!regex2.test(key)) {
-            continue;
-          }
-          const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
-          const result = validate(instance[key], subSchema, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, `${keywordLocation}/${encodePointer(pattern)}`);
-          if (result.valid) {
-            evaluated[key] = thisEvaluated[key] = true;
-          } else {
-            stop = shortCircuit;
-            errors.push({
-              instanceLocation,
-              keyword: "patternProperties",
-              keywordLocation,
-              error: `Property "${key}" matches pattern "${pattern}" but does not match associated schema.`
-            }, ...result.errors);
-          }
-        }
-      }
-    }
-    if (!stop && $additionalProperties !== void 0) {
-      const keywordLocation = `${schemaLocation}/additionalProperties`;
-      for (const key in instance) {
-        if (thisEvaluated[key]) {
-          continue;
-        }
-        const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
-        const result = validate(instance[key], $additionalProperties, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, keywordLocation);
-        if (result.valid) {
-          evaluated[key] = true;
-        } else {
-          stop = shortCircuit;
-          errors.push({
-            instanceLocation,
-            keyword: "additionalProperties",
-            keywordLocation,
-            error: `Property "${key}" does not match additional properties schema.`
-          }, ...result.errors);
-        }
-      }
-    } else if (!stop && $unevaluatedProperties !== void 0) {
-      const keywordLocation = `${schemaLocation}/unevaluatedProperties`;
-      for (const key in instance) {
-        if (!evaluated[key]) {
-          const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
-          const result = validate(instance[key], $unevaluatedProperties, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, keywordLocation);
-          if (result.valid) {
-            evaluated[key] = true;
-          } else {
-            errors.push({
-              instanceLocation,
-              keyword: "unevaluatedProperties",
-              keywordLocation,
-              error: `Property "${key}" does not match unevaluated properties schema.`
-            }, ...result.errors);
-          }
-        }
-      }
-    }
-  } else if (instanceType === "array") {
-    if ($maxItems !== void 0 && instance.length > $maxItems) {
-      errors.push({
-        instanceLocation,
-        keyword: "maxItems",
-        keywordLocation: `${schemaLocation}/maxItems`,
-        error: `Array has too many items (${instance.length} > ${$maxItems}).`
-      });
-    }
-    if ($minItems !== void 0 && instance.length < $minItems) {
-      errors.push({
-        instanceLocation,
-        keyword: "minItems",
-        keywordLocation: `${schemaLocation}/minItems`,
-        error: `Array has too few items (${instance.length} < ${$minItems}).`
-      });
-    }
-    const length = instance.length;
-    let i = 0;
-    let stop = false;
-    if ($prefixItems !== void 0) {
-      const keywordLocation = `${schemaLocation}/prefixItems`;
-      const length2 = Math.min($prefixItems.length, length);
-      for (; i < length2; i++) {
-        const result = validate(instance[i], $prefixItems[i], draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, `${keywordLocation}/${i}`);
-        evaluated[i] = true;
-        if (!result.valid) {
-          stop = shortCircuit;
-          errors.push({
-            instanceLocation,
-            keyword: "prefixItems",
-            keywordLocation,
-            error: `Items did not match schema.`
-          }, ...result.errors);
-          if (stop)
-            break;
-        }
-      }
-    }
-    if ($items !== void 0) {
-      const keywordLocation = `${schemaLocation}/items`;
-      if (Array.isArray($items)) {
-        const length2 = Math.min($items.length, length);
-        for (; i < length2; i++) {
-          const result = validate(instance[i], $items[i], draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, `${keywordLocation}/${i}`);
-          evaluated[i] = true;
-          if (!result.valid) {
-            stop = shortCircuit;
-            errors.push({
-              instanceLocation,
-              keyword: "items",
-              keywordLocation,
-              error: `Items did not match schema.`
-            }, ...result.errors);
-            if (stop)
-              break;
-          }
-        }
-      } else {
-        for (; i < length; i++) {
-          const result = validate(instance[i], $items, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, keywordLocation);
-          evaluated[i] = true;
-          if (!result.valid) {
-            stop = shortCircuit;
-            errors.push({
-              instanceLocation,
-              keyword: "items",
-              keywordLocation,
-              error: `Items did not match schema.`
-            }, ...result.errors);
-            if (stop)
-              break;
-          }
-        }
-      }
-      if (!stop && $additionalItems !== void 0) {
-        const keywordLocation2 = `${schemaLocation}/additionalItems`;
-        for (; i < length; i++) {
-          const result = validate(instance[i], $additionalItems, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, keywordLocation2);
-          evaluated[i] = true;
-          if (!result.valid) {
-            stop = shortCircuit;
-            errors.push({
-              instanceLocation,
-              keyword: "additionalItems",
-              keywordLocation: keywordLocation2,
-              error: `Items did not match additional items schema.`
-            }, ...result.errors);
-          }
-        }
-      }
-    }
-    if ($contains !== void 0) {
-      if (length === 0 && $minContains === void 0) {
-        errors.push({
-          instanceLocation,
-          keyword: "contains",
-          keywordLocation: `${schemaLocation}/contains`,
-          error: `Array is empty. It must contain at least one item matching the schema.`
-        });
-      } else if ($minContains !== void 0 && length < $minContains) {
-        errors.push({
-          instanceLocation,
-          keyword: "minContains",
-          keywordLocation: `${schemaLocation}/minContains`,
-          error: `Array has less items (${length}) than minContains (${$minContains}).`
-        });
-      } else {
-        const keywordLocation = `${schemaLocation}/contains`;
-        const errorsLength = errors.length;
-        let contained = 0;
-        for (let j = 0; j < length; j++) {
-          const result = validate(instance[j], $contains, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${j}`, keywordLocation);
-          if (result.valid) {
-            evaluated[j] = true;
-            contained++;
-          } else {
-            errors.push(...result.errors);
-          }
-        }
-        if (contained >= ($minContains || 0)) {
-          errors.length = errorsLength;
-        }
-        if ($minContains === void 0 && $maxContains === void 0 && contained === 0) {
-          errors.splice(errorsLength, 0, {
-            instanceLocation,
-            keyword: "contains",
-            keywordLocation,
-            error: `Array does not contain item matching schema.`
-          });
-        } else if ($minContains !== void 0 && contained < $minContains) {
-          errors.push({
-            instanceLocation,
-            keyword: "minContains",
-            keywordLocation: `${schemaLocation}/minContains`,
-            error: `Array must contain at least ${$minContains} items matching schema. Only ${contained} items were found.`
-          });
-        } else if ($maxContains !== void 0 && contained > $maxContains) {
-          errors.push({
-            instanceLocation,
-            keyword: "maxContains",
-            keywordLocation: `${schemaLocation}/maxContains`,
-            error: `Array may contain at most ${$maxContains} items matching schema. ${contained} items were found.`
-          });
-        }
-      }
-    }
-    if (!stop && $unevaluatedItems !== void 0) {
-      const keywordLocation = `${schemaLocation}/unevaluatedItems`;
-      for (i; i < length; i++) {
-        if (evaluated[i]) {
-          continue;
-        }
-        const result = validate(instance[i], $unevaluatedItems, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, keywordLocation);
-        evaluated[i] = true;
-        if (!result.valid) {
-          errors.push({
-            instanceLocation,
-            keyword: "unevaluatedItems",
-            keywordLocation,
-            error: `Items did not match unevaluated items schema.`
-          }, ...result.errors);
-        }
-      }
-    }
-    if ($uniqueItems) {
-      for (let j = 0; j < length; j++) {
-        const a = instance[j];
-        const ao = typeof a === "object" && a !== null;
-        for (let k = 0; k < length; k++) {
-          if (j === k) {
-            continue;
-          }
-          const b = instance[k];
-          const bo = typeof b === "object" && b !== null;
-          if (a === b || ao && bo && deepCompareStrict(a, b)) {
-            errors.push({
-              instanceLocation,
-              keyword: "uniqueItems",
-              keywordLocation: `${schemaLocation}/uniqueItems`,
-              error: `Duplicate items at indexes ${j} and ${k}.`
-            });
-            j = Number.MAX_SAFE_INTEGER;
-            k = Number.MAX_SAFE_INTEGER;
-          }
-        }
-      }
-    }
-  } else if (instanceType === "number") {
-    if (draft === "4") {
-      if ($minimum !== void 0 && ($exclusiveMinimum === true && instance <= $minimum || instance < $minimum)) {
-        errors.push({
-          instanceLocation,
-          keyword: "minimum",
-          keywordLocation: `${schemaLocation}/minimum`,
-          error: `${instance} is less than ${$exclusiveMinimum ? "or equal to " : ""} ${$minimum}.`
-        });
-      }
-      if ($maximum !== void 0 && ($exclusiveMaximum === true && instance >= $maximum || instance > $maximum)) {
-        errors.push({
-          instanceLocation,
-          keyword: "maximum",
-          keywordLocation: `${schemaLocation}/maximum`,
-          error: `${instance} is greater than ${$exclusiveMaximum ? "or equal to " : ""} ${$maximum}.`
-        });
-      }
-    } else {
-      if ($minimum !== void 0 && instance < $minimum) {
-        errors.push({
-          instanceLocation,
-          keyword: "minimum",
-          keywordLocation: `${schemaLocation}/minimum`,
-          error: `${instance} is less than ${$minimum}.`
-        });
-      }
-      if ($maximum !== void 0 && instance > $maximum) {
-        errors.push({
-          instanceLocation,
-          keyword: "maximum",
-          keywordLocation: `${schemaLocation}/maximum`,
-          error: `${instance} is greater than ${$maximum}.`
-        });
-      }
-      if ($exclusiveMinimum !== void 0 && instance <= $exclusiveMinimum) {
-        errors.push({
-          instanceLocation,
-          keyword: "exclusiveMinimum",
-          keywordLocation: `${schemaLocation}/exclusiveMinimum`,
-          error: `${instance} is less than ${$exclusiveMinimum}.`
-        });
-      }
-      if ($exclusiveMaximum !== void 0 && instance >= $exclusiveMaximum) {
-        errors.push({
-          instanceLocation,
-          keyword: "exclusiveMaximum",
-          keywordLocation: `${schemaLocation}/exclusiveMaximum`,
-          error: `${instance} is greater than or equal to ${$exclusiveMaximum}.`
-        });
-      }
-    }
-    if ($multipleOf !== void 0) {
-      const remainder = instance % $multipleOf;
-      if (Math.abs(0 - remainder) >= 11920929e-14 && Math.abs($multipleOf - remainder) >= 11920929e-14) {
-        errors.push({
-          instanceLocation,
-          keyword: "multipleOf",
-          keywordLocation: `${schemaLocation}/multipleOf`,
-          error: `${instance} is not a multiple of ${$multipleOf}.`
-        });
-      }
-    }
-  } else if (instanceType === "string") {
-    const length = $minLength === void 0 && $maxLength === void 0 ? 0 : ucs2length(instance);
-    if ($minLength !== void 0 && length < $minLength) {
-      errors.push({
-        instanceLocation,
-        keyword: "minLength",
-        keywordLocation: `${schemaLocation}/minLength`,
-        error: `String is too short (${length} < ${$minLength}).`
-      });
-    }
-    if ($maxLength !== void 0 && length > $maxLength) {
-      errors.push({
-        instanceLocation,
-        keyword: "maxLength",
-        keywordLocation: `${schemaLocation}/maxLength`,
-        error: `String is too long (${length} > ${$maxLength}).`
-      });
-    }
-    if ($pattern !== void 0 && !new RegExp($pattern, "u").test(instance)) {
-      errors.push({
-        instanceLocation,
-        keyword: "pattern",
-        keywordLocation: `${schemaLocation}/pattern`,
-        error: `String does not match pattern.`
-      });
-    }
-    if ($format !== void 0 && format[$format] && !format[$format](instance)) {
-      errors.push({
-        instanceLocation,
-        keyword: "format",
-        keywordLocation: `${schemaLocation}/format`,
-        error: `String does not match format "${$format}".`
-      });
-    }
-  }
-  return { valid: errors.length === 0, errors };
-}
-
-// node_modules/@cfworker/json-schema/dist/esm/validator.js
-var Validator = class {
-  schema;
-  draft;
-  shortCircuit;
-  lookup;
-  constructor(schema4, draft = "2019-09", shortCircuit = true) {
-    this.schema = schema4;
-    this.draft = draft;
-    this.shortCircuit = shortCircuit;
-    this.lookup = dereference(schema4);
-  }
-  validate(instance) {
-    return validate(instance, this.schema, this.draft, this.lookup, this.shortCircuit);
-  }
-  addSchema(schema4, id) {
-    if (id) {
-      schema4 = { ...schema4, $id: id };
-    }
-    dereference(schema4, this.lookup);
-  }
-};
-
 // node_modules/yaml/browser/dist/nodes/identity.js
 var ALIAS = /* @__PURE__ */ Symbol.for("yaml.alias");
 var DOC = /* @__PURE__ */ Symbol.for("yaml.document");
@@ -7488,292 +6417,6 @@ function pySorted(items) {
   return [...items].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
 }
 
-// src/source/types.ts
-var ArtifactMissingError = class extends Error {
-};
-
-// src/concepts.ts
-var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var CONTRACT_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract"]);
-function ruleTags(block) {
-  const ids = [];
-  for (const line of block.split("\n")) {
-    const stripped = line.trim();
-    if (!stripped.startsWith("@")) {
-      if (stripped && !stripped.startsWith("#")) break;
-      continue;
-    }
-    for (const m of stripped.matchAll(/@rule:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
-  }
-  return ids;
-}
-async function meanings(source) {
-  const concepts = await conceptList(source);
-  const byRef = new Map(concepts.map((c) => [`${c.domain}/${c.name}`, c]));
-  const services = [...(await source.loadServices()).values()];
-  const producerOf = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address));
-  const inDomain = (domain, property) => {
-    const own = concepts.find((c) => c.domain === domain && c.identified_by === property);
-    if (own) return { concept: own, via: "domain" };
-    for (const c of concepts.filter((x) => x.domain === domain)) {
-      for (const r of c.relationships) {
-        const target = byRef.get(r.to);
-        if (target && target.domain !== domain && target.identified_by === property) {
-          return { concept: target, via: "reference" };
-        }
-      }
-    }
-    return null;
-  };
-  const speaker = (svc, doc, pointer) => {
-    const own = { domain: String(svc.manifest.domain ?? ""), copyOf: null };
-    const m = /^\/components\/messages\/([^/]+)/.exec(pointer);
-    if (!m || !isRecord(doc.operations)) return own;
-    const message = m[1].replace(/~1/g, "/").replace(/~0/g, "~");
-    let received = null;
-    for (const op of Object.values(doc.operations)) {
-      if (!isRecord(op)) continue;
-      const carries = (Array.isArray(op.messages) ? op.messages : []).some(
-        (x) => String(x?.$ref ?? "").split("/").pop() === message
-      );
-      if (!carries) continue;
-      if (op.action !== "receive") return own;
-      const key = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
-      const address = doc.channels?.[key]?.address;
-      const producer2 = typeof address === "string" ? producerOf(address) : void 0;
-      if (producer2 && producer2.name !== svc.name) received = producer2.name;
-    }
-    if (received === null) return own;
-    const producer = services.find((s) => s.name === received);
-    return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
-  };
-  const meaningOf = (svc, doc, pointer, property) => {
-    const who = speaker(svc, doc, pointer);
-    const found = inDomain(who.domain, property);
-    if (!found) return null;
-    return who.copyOf ? { concept: found.concept, via: "copy", from: who.copyOf } : found;
-  };
-  return { concepts, inDomain, speaker, meaningOf };
-}
-function propertyPlaces(doc) {
-  const out = [];
-  const esc = (k) => k.replaceAll("~", "~0").replaceAll("/", "~1");
-  const walk = (node, at) => {
-    if (Array.isArray(node)) {
-      node.forEach((n, i) => walk(n, `${at}/${i}`));
-      return;
-    }
-    if (!isRecord(node)) return;
-    for (const [key, value] of Object.entries(node)) {
-      const here = `${at}/${esc(key)}`;
-      if (key === "properties" && isRecord(value)) {
-        for (const name of Object.keys(value)) out.push({ name, pointer: `${here}/${esc(name)}` });
-      } else if ((key === "properties" || key === "parameters") && Array.isArray(value)) {
-        value.forEach((p, i) => {
-          if (isRecord(p) && typeof p.name === "string") out.push({ name: p.name, pointer: `${here}/${i}` });
-        });
-      }
-      walk(value, here);
-    }
-  };
-  walk(doc, "");
-  return out;
-}
-async function conceptLabels(source, svc, doc, at, node) {
-  const index = await meanings(source);
-  if (index.concepts.length === 0) return [];
-  const out = [];
-  for (const place of propertyPlaces(node)) {
-    const meaning = index.meaningOf(svc, doc, at, place.name);
-    if (!meaning) continue;
-    out.push({
-      property: place.name,
-      pointer: place.pointer,
-      concept: `${meaning.concept.domain}/${meaning.concept.name}`,
-      // domain: this service's own domain says so; copy: the producer's
-      // does, of a message this service receives; reference: its domain
-      // declares a relationship to another domain's concept.
-      via: meaning.via,
-      ...meaning.from ? { copy_of: meaning.from } : {}
-    });
-  }
-  return out;
-}
-async function contractDocs(source) {
-  const out = [];
-  for (const svc of (await source.loadServices()).values()) {
-    for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
-      try {
-        const doc = await readYaml(source, svc, a.path);
-        if (isRecord(doc)) out.push({ svc, path: a.path, doc });
-      } catch (err) {
-        if (skippable(source, err)) continue;
-        throw err;
-      }
-    }
-  }
-  return out;
-}
-async function ruleHolders(source) {
-  const out = /* @__PURE__ */ new Map();
-  const take = (text, where) => {
-    const { header, scenarios } = splitGherkin(text);
-    const featureRules = ruleTags(header);
-    for (const s of scenarios) {
-      for (const id of /* @__PURE__ */ new Set([...featureRules, ...ruleTags(s.gherkin)])) {
-        out.set(id, [...out.get(id) ?? [], { ...where, scenario: s.name, operations: s.operations }]);
-      }
-    }
-  };
-  for (const svc of (await source.loadServices()).values()) {
-    for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
-      try {
-        take(await read(source, svc, a.path), { service: svc.name, path: a.path });
-      } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
-        throw err;
-      }
-    }
-  }
-  for (const client of (await clientIndex(source)).values()) {
-    for (const j of client.journeys) if (j.text !== null) take(j.text, { client: client.name, path: j.path });
-  }
-  return out;
-}
-var NO_CONCEPTS = "This suite declares no business concepts (specs/concepts/<domain>.yaml), so nothing says what a field means beyond its contract.";
-function find(concepts, ref) {
-  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
-  const known = pySorted(concepts.map((c) => `${c.domain}/${c.name}`));
-  const matches = ref.includes("/") ? concepts.filter((c) => `${c.domain}/${c.name}` === ref) : concepts.filter((c) => c.name === ref);
-  if (matches.length === 1) return matches[0];
-  if (matches.length > 1) {
-    throw new Error(
-      `${pyRepr(ref)} is a concept in more than one domain: name it <domain>/<name> (${matches.map((c) => `${c.domain}/${c.name}`).join(", ")})`
-    );
-  }
-  throw new Error(`No concept ${pyRepr(ref)}. Concepts: ${pyList(known)}`);
-}
-async function conceptImpact(source, ref) {
-  const index = await meanings(source);
-  const concept = find(index.concepts, ref);
-  const full = `${concept.domain}/${concept.name}`;
-  const groups = /* @__PURE__ */ new Map();
-  if (concept.identified_by) {
-    for (const { svc, path, doc } of await contractDocs(source)) {
-      for (const place of propertyPlaces(doc)) {
-        if (place.name !== concept.identified_by) continue;
-        const meaning = index.meaningOf(svc, doc, place.pointer, place.name);
-        if (!meaning || meaning.concept !== concept) continue;
-        const key = `${svc.name}
-${path}
-${meaning.via}
-${meaning.from ?? ""}`;
-        const group = groups.get(key) ?? {
-          service: svc.name,
-          path,
-          // domain: a contract of its own domain; copy: a consumer's copy
-          // of a message that domain produces; reference: another domain
-          // that declares a relationship to it.
-          via: meaning.via,
-          ...meaning.from ? { copy_of: meaning.from } : {},
-          pointers: []
-        };
-        group.pointers.push(place.pointer);
-        const col = /^\/schema\/(\d+)\/properties\/\d+$/.exec(place.pointer);
-        const table = col ? doc.schema?.[Number(col[1])]?.name : void 0;
-        if (typeof table === "string") group.columns = [...group.columns ?? [], `${table}.${place.name}`];
-        groups.set(key, group);
-      }
-    }
-  }
-  const carriedBy = [...groups.values()];
-  const holders = await ruleHolders(source);
-  const rules = concept.rules.map((r) => ({
-    ...r,
-    scenarios: (holders.get(r.id) ?? []).map(({ operations: _ops, ...h }) => h)
-  }));
-  const relatedFrom = index.concepts.filter((c) => c !== concept).flatMap((c) => c.relationships.filter((r) => r.to === full).map((r) => ({ concept: `${c.domain}/${c.name}`, as: r.as })));
-  const carriers = pySorted(new Set(carriedBy.map((g) => g.service)));
-  const services = pySorted(/* @__PURE__ */ new Set([...concept.owner ? [concept.owner] : [], ...carriers]));
-  const talk = await talkTo(source, services);
-  return {
-    concept: full,
-    title: concept.title,
-    definition: concept.definition,
-    ...concept.external ? { external: true } : { owner: concept.owner },
-    ...concept.identified_by ? { identified_by: concept.identified_by } : {},
-    represented_by: concept.represented_by,
-    carried_by: carriedBy,
-    ...concept.relationships.length ? { relationships: concept.relationships } : {},
-    ...relatedFrom.length ? { related_from: relatedFrom } : {},
-    ...concept.terms.length ? { terms: concept.terms } : {},
-    rules,
-    services,
-    ...talk.length ? { talk_to: talk } : {},
-    note: (concept.identified_by ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, or to its identifier, reaches each of them.` : `${concept.title} has no identifier, so only what represents it is listed.`) + (rules.length ? " Each rule is held by the scenarios listed with it; impact(rule=<id>) says what a change to one reaches." : "")
-  };
-}
-async function ruleImpact(source, id, operationImpact2) {
-  const concepts = await conceptList(source);
-  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
-  const concept = concepts.find((c) => c.rules.some((r) => r.id === id));
-  if (!concept) {
-    throw new Error(
-      `No rule ${pyRepr(id)}. A rule is <domain>.<concept>.<rule>. Rules: ` + pyList(pySorted(concepts.flatMap((c) => c.rules.map((r) => r.id))))
-    );
-  }
-  const rule = concept.rules.find((r) => r.id === id);
-  const scenarios = (await ruleHolders(source)).get(id) ?? [];
-  const services = await source.loadServices();
-  const clients = await clientIndex(source);
-  const wanted = /* @__PURE__ */ new Map();
-  for (const s of scenarios) {
-    for (const operation of s.operations) {
-      const owners = s.service ? [s.service] : (clients.get(s.client)?.calls ?? []).filter((c) => c.operation === operation).map((c) => c.service);
-      for (const service2 of owners) wanted.set(`${service2}
-${operation}`, { service: service2, operation });
-    }
-  }
-  const operations = [];
-  const reached = /* @__PURE__ */ new Set();
-  const reachedClients = /* @__PURE__ */ new Set();
-  for (const { service: service2, operation } of wanted.values()) {
-    const svc = services.get(service2);
-    if (!svc) continue;
-    let found;
-    try {
-      found = await operationImpact2(svc, operation);
-    } catch {
-      continue;
-    }
-    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
-    operations.push(rest);
-    for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
-    for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
-    for (const j of found.journeys ?? []) if (typeof j?.client === "string") reachedClients.add(j.client);
-  }
-  const holders = pySorted(new Set(scenarios.flatMap((s) => s.service ? [s.service] : [])));
-  for (const s of scenarios) if (s.client) reachedClients.add(s.client);
-  const consumers = pySorted([...reached].filter((n) => !holders.includes(n)));
-  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...holders, ...consumers])), pySorted(reachedClients));
-  const team = concept.owner ? reach(await teamIndex(source), services.get(concept.owner)?.manifest.owner) : void 0;
-  return {
-    rule: id,
-    statement: rule.statement,
-    concept: `${concept.domain}/${concept.name}`,
-    ...concept.external ? { external: true } : { owner: concept.owner },
-    ...team ? { team } : {},
-    // The scenarios that hold it: change the rule and these change.
-    scenarios,
-    // The operations those scenarios are about, and who is on the far end.
-    operations,
-    consumers,
-    ...reachedClients.size ? { clients: pySorted(reachedClients) } : {},
-    ...talk.length ? { talk_to: talk } : {},
-    note: `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a minor on each feature file - and reaches whoever is listed against their operations.`
-  };
-}
-
 // src/pointer.ts
 function resolvePointer(doc, pointer) {
   if (!pointer.startsWith("/")) {
@@ -7785,13 +6428,13 @@ function resolvePointer(doc, pointer) {
   let resolved = "";
   for (const rawToken of pointer.slice(1).split("/")) {
     const token = rawToken.replaceAll("~1", "/").replaceAll("~0", "~");
-    if (isRecord2(node) && Object.hasOwn(node, token)) {
+    if (isRecord(node) && Object.hasOwn(node, token)) {
       node = node[token];
     } else if (Array.isArray(node) && /^\d+$/.test(token) && Number(token) < node.length) {
       node = node[Number(token)];
     } else {
       let available;
-      if (isRecord2(node)) available = pySorted(Object.keys(node));
+      if (isRecord(node)) available = pySorted(Object.keys(node));
       else if (Array.isArray(node)) available = [`indexes 0..${node.length - 1}`];
       else available = [];
       throw new Error(
@@ -7802,9 +6445,13 @@ function resolvePointer(doc, pointer) {
   }
   return node;
 }
-function isRecord2(v) {
+function isRecord(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
+
+// src/source/types.ts
+var ArtifactMissingError = class extends Error {
+};
 
 // src/unreadable.ts
 var UnreadableError = class extends Error {
@@ -7854,7 +6501,23 @@ var UnreadableLog = class {
 
 // src/core.ts
 var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
-var SEARCH_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest", "concept"]);
+var SEARCH_KINDS = /* @__PURE__ */ new Set([
+  "asyncapi",
+  "openapi",
+  "data-contract",
+  "feature",
+  "slo",
+  "doc",
+  "manifest",
+  "concept",
+  "client",
+  "team",
+  "domain",
+  "external"
+]);
+var STOP_WORDS = new Set(
+  "a an and are as at be by do does for from how in is it its of on or that the this to what when where which who why with".split(" ")
+);
 var DEFAULT_MAX_BYTES = 5e4;
 function artifacts(svc) {
   return svc.manifest.artifacts ?? [];
@@ -8045,6 +6708,8 @@ async function getService(source, name) {
     version: m.version != null ? String(m.version) : null,
     ...lifecycle(m),
     summary: summaryOf(m.summary),
+    // Where the code is, when the manifest says.
+    ...typeof m.implementationRepo === "string" && m.implementationRepo ? { implementation_repo: m.implementationRepo } : {},
     ...team ? { team } : {},
     ...declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {},
     produces: m.produces ?? [],
@@ -8381,6 +7046,23 @@ async function conceptList(source) {
     }
   }
   return out;
+}
+function conceptEntry(c, teams, services) {
+  const team = c.owner ? reach(teams, services.get(c.owner)?.manifest.owner) : void 0;
+  return {
+    concept: `${c.domain}/${c.name}`,
+    domain: c.domain,
+    name: c.name,
+    title: c.title,
+    definition: c.definition,
+    ...c.external ? { external: true } : { owner: c.owner },
+    ...team ? { team } : {},
+    ...c.identified_by ? { identified_by: c.identified_by } : {},
+    ...c.relationships.length ? { relationships: c.relationships } : {},
+    ...c.terms.length ? { terms: c.terms } : {},
+    ...c.rules.length ? { rules: c.rules } : {},
+    path: `concepts/${c.domain}.yaml`
+  };
 }
 var NO_DOMAINS = "This suite has no domains.yaml, so a service's domain is a bare label. list_services gives each service's domain.";
 async function listDomains(source) {
@@ -8878,11 +7560,18 @@ async function searchSpecs(source, args) {
   }
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
-  const terms = [...new Set(phrase.split(" ").filter(Boolean))];
+  const words = [...new Set(phrase.split(" ").filter(Boolean))];
+  const meaning = words.filter((w) => !STOP_WORDS.has(w));
+  const terms = meaning.length ? meaning : words;
+  const ignored = meaning.length ? words.filter((w) => STOP_WORDS.has(w)) : [];
+  const matchers = terms.map((t) => ({
+    term: t,
+    at: new RegExp(`(?:^| )${t.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}${t.length < 3 ? "(?: |$)" : ""}`)
+  }));
   const score = (line) => {
     const norm = normalizeForSearch(line);
     let points = 0;
-    for (const t of terms) if (norm.includes(t)) points += 1;
+    for (const m of matchers) if (norm.includes(m.term) && m.at.test(norm)) points += 1;
     if (points === 0) return 0;
     if (terms.length > 1 && norm.includes(phrase)) points += terms.length;
     if (line.toLowerCase().includes(needle)) points += terms.length + 1;
@@ -8893,34 +7582,52 @@ async function searchSpecs(source, args) {
     const teams = await teamIndex(source);
     const services = await source.loadServices();
     const scored = (await conceptList(source)).map((c) => {
-      const words = new Set(
+      const words2 = new Set(
         [c.name, c.title, ...c.terms.map((t) => t.name)].flatMap((w) => normalizeForSearch(w).split(" "))
       );
       const id = c.identified_by ? normalizeForSearch(c.identified_by) : "";
       const byId = id && ` ${phrase} `.includes(` ${id} `) ? id.split(" ").length : 0;
-      return { c, points: Math.max(terms.filter((t) => words.has(t)).length, byId) };
+      return { c, points: Math.max(terms.filter((t) => words2.has(t)).length, byId) };
     }).filter((x) => x.points > 0).filter((x) => !serviceName || x.c.owner === serviceName).sort((a, b) => b.points - a.points);
-    for (const { c } of scored) {
-      const team = c.owner ? reach(teams, services.get(c.owner)?.manifest.owner) : void 0;
-      concepts.push({
-        concept: `${c.domain}/${c.name}`,
-        domain: c.domain,
-        name: c.name,
-        title: c.title,
-        definition: c.definition,
-        ...c.external ? { external: true } : { owner: c.owner },
-        ...team ? { team } : {},
-        ...c.identified_by ? { identified_by: c.identified_by } : {},
-        ...c.relationships.length ? { relationships: c.relationships } : {},
-        ...c.terms.length ? { terms: c.terms } : {},
-        ...c.rules.length ? { rules: c.rules } : {},
-        path: `concepts/${c.domain}.yaml`
-      });
-    }
+    for (const { c } of scored) concepts.push(conceptEntry(c, teams, services));
   }
+  const entities = [];
   const hits = [];
+  if (!serviceName) {
+    const named = (what, see, e) => {
+      if (kind && kind !== what) return;
+      const label = normalizeForSearch(`${e.name} ${e.title}`);
+      const words2 = matchers.filter((m) => label.includes(m.term) && m.at.test(label)).length;
+      if (words2 > 0) entities.push({ kind: what, name: e.name, title: e.title, summary: e.summary, see, words: words2 });
+    };
+    for (const c of (await clientIndex(source)).values()) {
+      named("client", "get_client", c);
+      if (kind && kind !== "client") continue;
+      for (const j of c.journeys) {
+        splitLines2(j.text ?? "").forEach((line, i) => {
+          const points = score(line);
+          if (points === 0) return;
+          hits.push({
+            client: c.name,
+            kind: "journey",
+            path: j.path,
+            line: i + 1,
+            text: line.trim().slice(0, 200),
+            score: points,
+            see: "get_client"
+          });
+        });
+      }
+    }
+    for (const t of (await teamIndex(source) ?? /* @__PURE__ */ new Map()).values()) named("team", "get_team", t);
+    for (const d of (await domainIndex(source) ?? /* @__PURE__ */ new Map()).values()) named("domain", "get_domain", d);
+    for (const e of await externalList(source)) named("external", "get_system", e);
+    const most = Math.max(0, ...entities.map((e) => e.words));
+    entities.splice(0, entities.length, ...entities.filter((e) => e.words === most).map(({ words: _, ...e }) => e));
+  }
+  const ENTITY_KINDS = /* @__PURE__ */ new Set(["concept", "client", "team", "domain", "external"]);
   for (const svc of (await source.loadServices()).values()) {
-    if (kind === "concept") break;
+    if (kind && ENTITY_KINDS.has(kind)) break;
     if (serviceName && svc.name !== serviceName) continue;
     const files = artifacts(svc).map((a) => ({
       kind: a.kind,
@@ -8955,7 +7662,8 @@ async function searchSpecs(source, args) {
           text: lines[i].trim().slice(0, 200),
           score: points
         };
-        if (isYaml) {
+        if (f.kind === "manifest") hit.see = "get_service";
+        else if (isYaml) {
           const indent = lines[i].length - lines[i].trimStart().length;
           hit.at = { text, offset: offsets[i] + indent };
         }
@@ -8967,9 +7675,10 @@ async function searchSpecs(source, args) {
   for (const h of hits) {
     let queues = byScore.get(h.score);
     if (!queues) byScore.set(h.score, queues = /* @__PURE__ */ new Map());
-    const queue = queues.get(h.service);
+    const owner = h.service ?? `client ${h.client}`;
+    const queue = queues.get(owner);
     if (queue) queue.push(h);
-    else queues.set(h.service, [h]);
+    else queues.set(owner, [h]);
   }
   const ranked = [];
   for (const points of [...byScore.keys()].sort((a, b) => b - a)) {
@@ -8980,29 +7689,1432 @@ async function searchSpecs(source, args) {
     }
   }
   const documents = /* @__PURE__ */ new Map();
-  const page = ranked.slice(offset, offset + limit).map(({ at, ...hit }) => {
+  const page2 = ranked.slice(offset, offset + limit).map(({ at, ...hit }) => {
     if (!at) return hit;
     if (!documents.has(at.text)) documents.set(at.text, yamlDocument(at.text));
     return { ...hit, pointer: pointerIn(documents.get(at.text), at.offset) };
   });
-  const next = offset + page.length;
+  const next = offset + page2.length;
   const truncated = next < hits.length;
   return {
     query,
     kind: kind ?? null,
     service: serviceName ?? null,
     terms,
+    ...ignored.length ? { ignored_words: ignored } : {},
     // Only when the query names one, or concepts were asked for.
     ...concepts.length || kind === "concept" ? { concepts } : {},
-    hits: page,
+    ...entities.length || kind && ENTITY_KINDS.has(kind) && kind !== "concept" ? { entities } : {},
+    hits: page2,
     total_matches: hits.length,
-    returned: page.length,
+    returned: page2.length,
     truncated,
     ...offset > 0 ? { offset } : {},
     ...truncated ? { next_offset: next } : {},
     ...asked !== limit ? { limit_note: `limit is 1 to 100: ${asked} was read as ${limit}.` } : {}
   };
 }
+
+// src/concepts.ts
+var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var CONTRACT_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract"]);
+function ruleTags(block) {
+  const ids = [];
+  for (const line of block.split("\n")) {
+    const stripped = line.trim();
+    if (!stripped.startsWith("@")) {
+      if (stripped && !stripped.startsWith("#")) break;
+      continue;
+    }
+    for (const m of stripped.matchAll(/@rule:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids;
+}
+async function meanings(source) {
+  const concepts = await conceptList(source);
+  const byRef = new Map(concepts.map((c) => [`${c.domain}/${c.name}`, c]));
+  const services = [...(await source.loadServices()).values()];
+  const producerOf = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address));
+  const inDomain = (domain, property) => {
+    const own = concepts.find((c) => c.domain === domain && c.identified_by === property);
+    if (own) return { concept: own, via: "domain" };
+    for (const c of concepts.filter((x) => x.domain === domain)) {
+      for (const r of c.relationships) {
+        const target = byRef.get(r.to);
+        if (target && target.domain !== domain && target.identified_by === property) {
+          return { concept: target, via: "reference" };
+        }
+      }
+    }
+    return null;
+  };
+  const speaker = (svc, doc, pointer) => {
+    const own = { domain: String(svc.manifest.domain ?? ""), copyOf: null };
+    const m = /^\/components\/messages\/([^/]+)/.exec(pointer);
+    if (!m || !isRecord2(doc.operations)) return own;
+    const message = m[1].replace(/~1/g, "/").replace(/~0/g, "~");
+    let received = null;
+    for (const op of Object.values(doc.operations)) {
+      if (!isRecord2(op)) continue;
+      const carries = (Array.isArray(op.messages) ? op.messages : []).some(
+        (x) => String(x?.$ref ?? "").split("/").pop() === message
+      );
+      if (!carries) continue;
+      if (op.action !== "receive") return own;
+      const key = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
+      const address = doc.channels?.[key]?.address;
+      const producer2 = typeof address === "string" ? producerOf(address) : void 0;
+      if (producer2 && producer2.name !== svc.name) received = producer2.name;
+    }
+    if (received === null) return own;
+    const producer = services.find((s) => s.name === received);
+    return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
+  };
+  const meaningOf = (svc, doc, pointer, property) => {
+    const who = speaker(svc, doc, pointer);
+    const found = inDomain(who.domain, property);
+    if (!found) return null;
+    return who.copyOf ? { concept: found.concept, via: "copy", from: who.copyOf } : found;
+  };
+  return { concepts, inDomain, speaker, meaningOf };
+}
+function propertyPlaces(doc) {
+  const out = [];
+  const esc = (k) => k.replaceAll("~", "~0").replaceAll("/", "~1");
+  const walk = (node, at) => {
+    if (Array.isArray(node)) {
+      node.forEach((n, i) => walk(n, `${at}/${i}`));
+      return;
+    }
+    if (!isRecord2(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = `${at}/${esc(key)}`;
+      if (key === "properties" && isRecord2(value)) {
+        for (const name of Object.keys(value)) out.push({ name, pointer: `${here}/${esc(name)}` });
+      } else if ((key === "properties" || key === "parameters") && Array.isArray(value)) {
+        value.forEach((p, i) => {
+          if (isRecord2(p) && typeof p.name === "string") out.push({ name: p.name, pointer: `${here}/${i}` });
+        });
+      }
+      walk(value, here);
+    }
+  };
+  walk(doc, "");
+  return out;
+}
+async function conceptLabels(source, svc, doc, at, node) {
+  const index = await meanings(source);
+  if (index.concepts.length === 0) return [];
+  const out = [];
+  for (const place of propertyPlaces(node)) {
+    const meaning = index.meaningOf(svc, doc, at, place.name);
+    if (!meaning) continue;
+    out.push({
+      property: place.name,
+      pointer: place.pointer,
+      concept: `${meaning.concept.domain}/${meaning.concept.name}`,
+      // domain: this service's own domain says so; copy: the producer's
+      // does, of a message this service receives; reference: its domain
+      // declares a relationship to another domain's concept.
+      via: meaning.via,
+      ...meaning.from ? { copy_of: meaning.from } : {}
+    });
+  }
+  return out;
+}
+async function contractDocs(source) {
+  const out = [];
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
+      try {
+        const doc = await readYaml(source, svc, a.path);
+        if (isRecord2(doc)) out.push({ svc, path: a.path, doc });
+      } catch (err) {
+        if (skippable(source, err)) continue;
+        throw err;
+      }
+    }
+  }
+  return out;
+}
+async function ruleHolders(source) {
+  const out = /* @__PURE__ */ new Map();
+  const take = (text, where) => {
+    const { header, scenarios } = splitGherkin(text);
+    const featureRules = ruleTags(header);
+    for (const s of scenarios) {
+      for (const id of /* @__PURE__ */ new Set([...featureRules, ...ruleTags(s.gherkin)])) {
+        out.set(id, [...out.get(id) ?? [], { ...where, scenario: s.name, operations: s.operations }]);
+      }
+    }
+  };
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
+      try {
+        take(await read(source, svc, a.path), { service: svc.name, path: a.path });
+      } catch (err) {
+        if (err instanceof ArtifactMissingError) continue;
+        throw err;
+      }
+    }
+  }
+  for (const client of (await clientIndex(source)).values()) {
+    for (const j of client.journeys) if (j.text !== null) take(j.text, { client: client.name, path: j.path });
+  }
+  return out;
+}
+var NO_CONCEPTS = "This suite declares no business concepts (specs/concepts/<domain>.yaml), so nothing says what a field means beyond its contract.";
+function find(concepts, ref) {
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const known = pySorted(concepts.map((c) => `${c.domain}/${c.name}`));
+  const matches = ref.includes("/") ? concepts.filter((c) => `${c.domain}/${c.name}` === ref) : concepts.filter((c) => c.name === ref);
+  if (matches.length === 1) return matches[0];
+  if (matches.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is a concept in more than one domain: name it <domain>/<name> (${matches.map((c) => `${c.domain}/${c.name}`).join(", ")})`
+    );
+  }
+  throw new Error(`No concept ${pyRepr(ref)}. Concepts: ${pyList(known)}`);
+}
+async function conceptImpact(source, ref) {
+  const index = await meanings(source);
+  const concept = find(index.concepts, ref);
+  const full = `${concept.domain}/${concept.name}`;
+  const groups = /* @__PURE__ */ new Map();
+  if (concept.identified_by) {
+    for (const { svc, path, doc } of await contractDocs(source)) {
+      for (const place of propertyPlaces(doc)) {
+        if (place.name !== concept.identified_by) continue;
+        const meaning = index.meaningOf(svc, doc, place.pointer, place.name);
+        if (!meaning || meaning.concept !== concept) continue;
+        const key = `${svc.name}
+${path}
+${meaning.via}
+${meaning.from ?? ""}`;
+        const group = groups.get(key) ?? {
+          service: svc.name,
+          path,
+          // domain: a contract of its own domain; copy: a consumer's copy
+          // of a message that domain produces; reference: another domain
+          // that declares a relationship to it.
+          via: meaning.via,
+          ...meaning.from ? { copy_of: meaning.from } : {},
+          pointers: []
+        };
+        group.pointers.push(place.pointer);
+        const col = /^\/schema\/(\d+)\/properties\/\d+$/.exec(place.pointer);
+        const table = col ? doc.schema?.[Number(col[1])]?.name : void 0;
+        if (typeof table === "string") group.columns = [...group.columns ?? [], `${table}.${place.name}`];
+        groups.set(key, group);
+      }
+    }
+  }
+  const carriedBy = [...groups.values()];
+  const holders = await ruleHolders(source);
+  const rules = concept.rules.map((r) => ({
+    ...r,
+    scenarios: (holders.get(r.id) ?? []).map(({ operations: _ops, ...h }) => h)
+  }));
+  const relatedFrom = index.concepts.filter((c) => c !== concept).flatMap((c) => c.relationships.filter((r) => r.to === full).map((r) => ({ concept: `${c.domain}/${c.name}`, as: r.as })));
+  const carriers = pySorted(new Set(carriedBy.map((g) => g.service)));
+  const services = pySorted(/* @__PURE__ */ new Set([...concept.owner ? [concept.owner] : [], ...carriers]));
+  const talk = await talkTo(source, services);
+  return {
+    concept: full,
+    title: concept.title,
+    definition: concept.definition,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    ...concept.identified_by ? { identified_by: concept.identified_by } : {},
+    represented_by: concept.represented_by,
+    carried_by: carriedBy,
+    ...concept.relationships.length ? { relationships: concept.relationships } : {},
+    ...relatedFrom.length ? { related_from: relatedFrom } : {},
+    ...concept.terms.length ? { terms: concept.terms } : {},
+    rules,
+    services,
+    ...talk.length ? { talk_to: talk } : {},
+    note: (concept.identified_by ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, or to its identifier, reaches each of them.` : `${concept.title} has no identifier, so only what represents it is listed.`) + (rules.length ? " Each rule is held by the scenarios listed with it; impact(rule=<id>) says what a change to one reaches." : "")
+  };
+}
+async function ruleImpact(source, id, operationImpact2) {
+  const concepts = await conceptList(source);
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const concept = concepts.find((c) => c.rules.some((r) => r.id === id));
+  if (!concept) {
+    throw new Error(
+      `No rule ${pyRepr(id)}. A rule is <domain>.<concept>.<rule>. Rules: ` + pyList(pySorted(concepts.flatMap((c) => c.rules.map((r) => r.id))))
+    );
+  }
+  const rule = concept.rules.find((r) => r.id === id);
+  const scenarios = (await ruleHolders(source)).get(id) ?? [];
+  const services = await source.loadServices();
+  const clients = await clientIndex(source);
+  const wanted = /* @__PURE__ */ new Map();
+  for (const s of scenarios) {
+    for (const operation of s.operations) {
+      const owners = s.service ? [s.service] : (clients.get(s.client)?.calls ?? []).filter((c) => c.operation === operation).map((c) => c.service);
+      for (const service2 of owners) wanted.set(`${service2}
+${operation}`, { service: service2, operation });
+    }
+  }
+  const operations = [];
+  const reached = /* @__PURE__ */ new Set();
+  const reachedClients = /* @__PURE__ */ new Set();
+  for (const { service: service2, operation } of wanted.values()) {
+    const svc = services.get(service2);
+    if (!svc) continue;
+    let found;
+    try {
+      found = await operationImpact2(svc, operation);
+    } catch {
+      continue;
+    }
+    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
+    operations.push(rest);
+    for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
+    for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
+    for (const j of found.journeys ?? []) if (typeof j?.client === "string") reachedClients.add(j.client);
+  }
+  const holders = pySorted(new Set(scenarios.flatMap((s) => s.service ? [s.service] : [])));
+  for (const s of scenarios) if (s.client) reachedClients.add(s.client);
+  const consumers = pySorted([...reached].filter((n) => !holders.includes(n)));
+  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...holders, ...consumers])), pySorted(reachedClients));
+  const team = concept.owner ? reach(await teamIndex(source), services.get(concept.owner)?.manifest.owner) : void 0;
+  return {
+    rule: id,
+    statement: rule.statement,
+    concept: `${concept.domain}/${concept.name}`,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    ...team ? { team } : {},
+    // The scenarios that hold it: change the rule and these change.
+    scenarios,
+    // The operations those scenarios are about, and who is on the far end.
+    operations,
+    consumers,
+    ...reachedClients.size ? { clients: pySorted(reachedClients) } : {},
+    ...talk.length ? { talk_to: talk } : {},
+    note: `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a minor on each feature file - and reaches whoever is listed against their operations.`
+  };
+}
+async function listConcepts(source, domain = null) {
+  const all = await conceptList(source);
+  if (all.length === 0) return { present: false, concepts: [], note: NO_CONCEPTS };
+  const domains = pySorted(new Set(all.map((c) => c.domain)));
+  if (domain !== null && !domains.includes(domain)) {
+    throw new Error(`No concepts are declared for the domain ${pyRepr(domain)}. Domains with concepts: ${pyList(domains)}`);
+  }
+  return {
+    present: true,
+    concepts: all.filter((c) => domain === null || c.domain === domain).map((c) => ({
+      concept: `${c.domain}/${c.name}`,
+      domain: c.domain,
+      name: c.name,
+      title: c.title,
+      // The first sentence says what it is; get_concept has the rest.
+      definition: /^.*?[.!?](?=\s|$)/s.exec(c.definition)?.[0] ?? c.definition,
+      ...c.external ? { external: true } : { owner: c.owner },
+      ...c.identified_by ? { identified_by: c.identified_by } : {},
+      rules: c.rules.length
+    }))
+  };
+}
+async function getConcept(source, ref) {
+  const all = await conceptList(source);
+  if (all.length === 0) throw new Error(NO_CONCEPTS);
+  const wanted = ref.trim();
+  const fold = (s) => s.toLowerCase();
+  let found = all.filter((c2) => `${c2.domain}/${c2.name}` === wanted);
+  if (found.length === 0) {
+    found = all.filter(
+      (c2) => fold(`${c2.domain}/${c2.name}`) === fold(wanted) || fold(c2.name) === fold(wanted) || fold(c2.title) === fold(wanted)
+    );
+  }
+  if (found.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is declared by more than one domain, and each means its own thing by it: ${pyList(found.map((c2) => `${c2.domain}/${c2.name}`))}. Ask for one of those.`
+    );
+  }
+  if (found.length === 0) {
+    throw new Error(noSuch("concept", ref, all.map((c2) => `${c2.domain}/${c2.name}`), "Concepts", "list_concepts"));
+  }
+  const c = found[0];
+  return {
+    ...conceptEntry(c, await teamIndex(source), await source.loadServices()),
+    ...c.represented_by.length ? { represented_by: c.represented_by } : {},
+    next: `impact(concept='${c.domain}/${c.name}') lists every contract property that means it and the scenarios that hold its rules.`
+  };
+}
+
+// node_modules/@cfworker/json-schema/dist/esm/deep-compare-strict.js
+function deepCompareStrict(a, b) {
+  const typeofa = typeof a;
+  if (typeofa !== typeof b) {
+    return false;
+  }
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b)) {
+      return false;
+    }
+    const length = a.length;
+    if (length !== b.length) {
+      return false;
+    }
+    for (let i = 0; i < length; i++) {
+      if (!deepCompareStrict(a[i], b[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (typeofa === "object") {
+    if (!a || !b) {
+      return a === b;
+    }
+    const aKeys = Object.keys(a);
+    const bKeys = Object.keys(b);
+    const length = aKeys.length;
+    if (length !== bKeys.length) {
+      return false;
+    }
+    for (const k of aKeys) {
+      if (!deepCompareStrict(a[k], b[k])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a === b;
+}
+
+// node_modules/@cfworker/json-schema/dist/esm/pointer.js
+function encodePointer(p) {
+  return encodeURI(escapePointer(p));
+}
+function escapePointer(p) {
+  return p.replace(/~/g, "~0").replace(/\//g, "~1");
+}
+
+// node_modules/@cfworker/json-schema/dist/esm/dereference.js
+var schemaArrayKeyword = {
+  prefixItems: true,
+  items: true,
+  allOf: true,
+  anyOf: true,
+  oneOf: true
+};
+var schemaMapKeyword = {
+  $defs: true,
+  definitions: true,
+  properties: true,
+  patternProperties: true,
+  dependentSchemas: true
+};
+var ignoredKeyword = {
+  id: true,
+  $id: true,
+  $ref: true,
+  $schema: true,
+  $anchor: true,
+  $vocabulary: true,
+  $comment: true,
+  default: true,
+  enum: true,
+  const: true,
+  required: true,
+  type: true,
+  maximum: true,
+  minimum: true,
+  exclusiveMaximum: true,
+  exclusiveMinimum: true,
+  multipleOf: true,
+  maxLength: true,
+  minLength: true,
+  pattern: true,
+  format: true,
+  maxItems: true,
+  minItems: true,
+  uniqueItems: true,
+  maxProperties: true,
+  minProperties: true
+};
+var initialBaseURI = typeof self !== "undefined" && self.location && self.location.origin !== "null" ? new URL(self.location.origin + self.location.pathname + location.search) : new URL("https://github.com/cfworker");
+function dereference(schema4, lookup = /* @__PURE__ */ Object.create(null), baseURI = initialBaseURI, basePointer = "") {
+  if (schema4 && typeof schema4 === "object" && !Array.isArray(schema4)) {
+    const id = schema4.$id || schema4.id;
+    if (id) {
+      const url = new URL(id, baseURI.href);
+      if (url.hash.length > 1) {
+        lookup[url.href] = schema4;
+      } else {
+        url.hash = "";
+        if (basePointer === "") {
+          baseURI = url;
+        } else {
+          dereference(schema4, lookup, baseURI);
+        }
+      }
+    }
+  } else if (schema4 !== true && schema4 !== false) {
+    return lookup;
+  }
+  const schemaURI = baseURI.href + (basePointer ? "#" + basePointer : "");
+  if (lookup[schemaURI] !== void 0) {
+    throw new Error(`Duplicate schema URI "${schemaURI}".`);
+  }
+  lookup[schemaURI] = schema4;
+  if (schema4 === true || schema4 === false) {
+    return lookup;
+  }
+  if (schema4.__absolute_uri__ === void 0) {
+    Object.defineProperty(schema4, "__absolute_uri__", {
+      enumerable: false,
+      value: schemaURI
+    });
+  }
+  if (schema4.$ref && schema4.__absolute_ref__ === void 0) {
+    const url = new URL(schema4.$ref, baseURI.href);
+    url.hash = url.hash;
+    Object.defineProperty(schema4, "__absolute_ref__", {
+      enumerable: false,
+      value: url.href
+    });
+  }
+  if (schema4.$recursiveRef && schema4.__absolute_recursive_ref__ === void 0) {
+    const url = new URL(schema4.$recursiveRef, baseURI.href);
+    url.hash = url.hash;
+    Object.defineProperty(schema4, "__absolute_recursive_ref__", {
+      enumerable: false,
+      value: url.href
+    });
+  }
+  if (schema4.$anchor) {
+    const url = new URL("#" + schema4.$anchor, baseURI.href);
+    lookup[url.href] = schema4;
+  }
+  for (let key in schema4) {
+    if (ignoredKeyword[key]) {
+      continue;
+    }
+    const keyBase = `${basePointer}/${encodePointer(key)}`;
+    const subSchema = schema4[key];
+    if (Array.isArray(subSchema)) {
+      if (schemaArrayKeyword[key]) {
+        const length = subSchema.length;
+        for (let i = 0; i < length; i++) {
+          dereference(subSchema[i], lookup, baseURI, `${keyBase}/${i}`);
+        }
+      }
+    } else if (schemaMapKeyword[key]) {
+      for (let subKey in subSchema) {
+        dereference(subSchema[subKey], lookup, baseURI, `${keyBase}/${encodePointer(subKey)}`);
+      }
+    } else {
+      dereference(subSchema, lookup, baseURI, keyBase);
+    }
+  }
+  return lookup;
+}
+
+// node_modules/@cfworker/json-schema/dist/esm/format.js
+var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
+var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+var TIME = /^(\d\d):(\d\d):(\d\d)(\.\d+)?(z|[+-]\d\d(?::?\d\d)?)?$/i;
+var HOSTNAME = /^(?=.{1,253}\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[-0-9a-z]{0,61}[0-9a-z])?)*\.?$/i;
+var URIREF = /^(?:[a-z][a-z0-9+\-.]*:)?(?:\/?\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*@)?(?:\[(?:(?:(?:(?:[0-9a-f]{1,4}:){6}|::(?:[0-9a-f]{1,4}:){5}|(?:[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){4}|(?:(?:[0-9a-f]{1,4}:){0,1}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){3}|(?:(?:[0-9a-f]{1,4}:){0,2}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){2}|(?:(?:[0-9a-f]{1,4}:){0,3}[0-9a-f]{1,4})?::[0-9a-f]{1,4}:|(?:(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4})?::)(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?))|(?:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})?::[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})?::)|[Vv][0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+)\]|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)|(?:[a-z0-9\-._~!$&'"()*+,;=]|%[0-9a-f]{2})*)(?::\d*)?(?:\/(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})*)*|\/(?:(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})*)*)?|(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'"()*+,;=:@]|%[0-9a-f]{2})*)*)?(?:\?(?:[a-z0-9\-._~!$&'"()*+,;=:@/?]|%[0-9a-f]{2})*)?(?:#(?:[a-z0-9\-._~!$&'"()*+,;=:@/?]|%[0-9a-f]{2})*)?$/i;
+var URITEMPLATE = /^(?:(?:[^\x00-\x20"'<>%\\^`{|}]|%[0-9a-f]{2})|\{[+#./;?&=,!@|]?(?:[a-z0-9_]|%[0-9a-f]{2})+(?::[1-9][0-9]{0,3}|\*)?(?:,(?:[a-z0-9_]|%[0-9a-f]{2})+(?::[1-9][0-9]{0,3}|\*)?)*\})*$/i;
+var URL_ = /^(?:(?:https?|ftp):\/\/)(?:\S+(?::\S*)?@)?(?:(?!10(?:\.\d{1,3}){3})(?!127(?:\.\d{1,3}){3})(?!169\.254(?:\.\d{1,3}){2})(?!192\.168(?:\.\d{1,3}){2})(?!172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2})(?:[1-9]\d?|1\d\d|2[01]\d|22[0-3])(?:\.(?:1?\d{1,2}|2[0-4]\d|25[0-5])){2}(?:\.(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-4]))|(?:(?:[a-z\u{00a1}-\u{ffff}0-9]+-?)*[a-z\u{00a1}-\u{ffff}0-9]+)(?:\.(?:[a-z\u{00a1}-\u{ffff}0-9]+-?)*[a-z\u{00a1}-\u{ffff}0-9]+)*(?:\.(?:[a-z\u{00a1}-\u{ffff}]{2,})))(?::\d{2,5})?(?:\/[^\s]*)?$/iu;
+var UUID = /^(?:urn:uuid:)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+var JSON_POINTER = /^(?:\/(?:[^~/]|~0|~1)*)*$/;
+var JSON_POINTER_URI_FRAGMENT = /^#(?:\/(?:[a-z0-9_\-.!$&'()*+,;:=@]|%[0-9a-f]{2}|~0|~1)*)*$/i;
+var RELATIVE_JSON_POINTER = /^(?:0|[1-9][0-9]*)(?:#|(?:\/(?:[^~/]|~0|~1)*)*)$/;
+var EMAIL = (input) => {
+  if (input[0] === '"')
+    return false;
+  const [name, host, ...rest] = input.split("@");
+  if (!name || !host || rest.length !== 0 || name.length > 64 || host.length > 253)
+    return false;
+  if (name[0] === "." || name.endsWith(".") || name.includes(".."))
+    return false;
+  if (!/^[a-z0-9.-]+$/i.test(host) || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(name))
+    return false;
+  return host.split(".").every((part) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(part));
+};
+var IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$/;
+var IPV6 = /^((([0-9a-f]{1,4}:){7}([0-9a-f]{1,4}|:))|(([0-9a-f]{1,4}:){6}(:[0-9a-f]{1,4}|((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-f]{1,4}:){5}(((:[0-9a-f]{1,4}){1,2})|:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-f]{1,4}:){4}(((:[0-9a-f]{1,4}){1,3})|((:[0-9a-f]{1,4})?:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-f]{1,4}:){3}(((:[0-9a-f]{1,4}){1,4})|((:[0-9a-f]{1,4}){0,2}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-f]{1,4}:){2}(((:[0-9a-f]{1,4}){1,5})|((:[0-9a-f]{1,4}){0,3}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-f]{1,4}:){1}(((:[0-9a-f]{1,4}){1,6})|((:[0-9a-f]{1,4}){0,4}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(:(((:[0-9a-f]{1,4}){1,7})|((:[0-9a-f]{1,4}){0,5}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:)))$/i;
+var DURATION = (input) => input.length > 1 && input.length < 80 && (/^P\d+([.,]\d+)?W$/.test(input) || /^P[\dYMDTHS]*(\d[.,]\d+)?[YMDHS]$/.test(input) && /^P([.,\d]+Y)?([.,\d]+M)?([.,\d]+D)?(T([.,\d]+H)?([.,\d]+M)?([.,\d]+S)?)?$/.test(input));
+function bind(r) {
+  return r.test.bind(r);
+}
+var format = {
+  date,
+  time: time.bind(void 0, false),
+  "date-time": date_time,
+  duration: DURATION,
+  uri,
+  "uri-reference": bind(URIREF),
+  "uri-template": bind(URITEMPLATE),
+  url: bind(URL_),
+  email: EMAIL,
+  hostname: bind(HOSTNAME),
+  ipv4: bind(IPV4),
+  ipv6: bind(IPV6),
+  regex,
+  uuid: bind(UUID),
+  "json-pointer": bind(JSON_POINTER),
+  "json-pointer-uri-fragment": bind(JSON_POINTER_URI_FRAGMENT),
+  "relative-json-pointer": bind(RELATIVE_JSON_POINTER)
+};
+function isLeapYear(year) {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+function date(str2) {
+  const matches = str2.match(DATE);
+  if (!matches)
+    return false;
+  const year = +matches[1];
+  const month = +matches[2];
+  const day = +matches[3];
+  return month >= 1 && month <= 12 && day >= 1 && day <= (month == 2 && isLeapYear(year) ? 29 : DAYS[month]);
+}
+function time(full, str2) {
+  const matches = str2.match(TIME);
+  if (!matches)
+    return false;
+  const hour = +matches[1];
+  const minute = +matches[2];
+  const second = +matches[3];
+  const timeZone = !!matches[5];
+  return (hour <= 23 && minute <= 59 && second <= 59 || hour == 23 && minute == 59 && second == 60) && (!full || timeZone);
+}
+var DATE_TIME_SEPARATOR = /t|\s/i;
+function date_time(str2) {
+  const dateTime = str2.split(DATE_TIME_SEPARATOR);
+  return dateTime.length == 2 && date(dateTime[0]) && time(true, dateTime[1]);
+}
+var NOT_URI_FRAGMENT = /\/|:/;
+var URI_PATTERN = /^(?:[a-z][a-z0-9+\-.]*:)(?:\/?\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*@)?(?:\[(?:(?:(?:(?:[0-9a-f]{1,4}:){6}|::(?:[0-9a-f]{1,4}:){5}|(?:[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){4}|(?:(?:[0-9a-f]{1,4}:){0,1}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){3}|(?:(?:[0-9a-f]{1,4}:){0,2}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){2}|(?:(?:[0-9a-f]{1,4}:){0,3}[0-9a-f]{1,4})?::[0-9a-f]{1,4}:|(?:(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4})?::)(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?))|(?:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})?::[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})?::)|[Vv][0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+)\]|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)|(?:[a-z0-9\-._~!$&'()*+,;=]|%[0-9a-f]{2})*)(?::\d*)?(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*|\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)?|(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)(?:\?(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?(?:#(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?$/i;
+function uri(str2) {
+  return NOT_URI_FRAGMENT.test(str2) && URI_PATTERN.test(str2);
+}
+var Z_ANCHOR = /[^\\]\\Z/;
+function regex(str2) {
+  if (Z_ANCHOR.test(str2))
+    return false;
+  try {
+    new RegExp(str2, "u");
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// node_modules/@cfworker/json-schema/dist/esm/types.js
+var OutputFormat;
+(function(OutputFormat2) {
+  OutputFormat2[OutputFormat2["Flag"] = 1] = "Flag";
+  OutputFormat2[OutputFormat2["Basic"] = 2] = "Basic";
+  OutputFormat2[OutputFormat2["Detailed"] = 4] = "Detailed";
+})(OutputFormat || (OutputFormat = {}));
+
+// node_modules/@cfworker/json-schema/dist/esm/ucs2-length.js
+function ucs2length(s) {
+  let result = 0;
+  let length = s.length;
+  let index = 0;
+  let charCode;
+  while (index < length) {
+    result++;
+    charCode = s.charCodeAt(index++);
+    if (charCode >= 55296 && charCode <= 56319 && index < length) {
+      charCode = s.charCodeAt(index);
+      if ((charCode & 64512) == 56320) {
+        index++;
+      }
+    }
+  }
+  return result;
+}
+
+// node_modules/@cfworker/json-schema/dist/esm/validate.js
+function validate(instance, schema4, draft = "2019-09", lookup = dereference(schema4), shortCircuit = true, recursiveAnchor = null, instanceLocation = "#", schemaLocation = "#", evaluated = /* @__PURE__ */ Object.create(null)) {
+  if (schema4 === true) {
+    return { valid: true, errors: [] };
+  }
+  if (schema4 === false) {
+    return {
+      valid: false,
+      errors: [
+        {
+          instanceLocation,
+          keyword: "false",
+          keywordLocation: instanceLocation,
+          error: "False boolean schema."
+        }
+      ]
+    };
+  }
+  const rawInstanceType = typeof instance;
+  let instanceType;
+  switch (rawInstanceType) {
+    case "boolean":
+    case "number":
+    case "string":
+      instanceType = rawInstanceType;
+      break;
+    case "object":
+      if (instance === null) {
+        instanceType = "null";
+      } else if (Array.isArray(instance)) {
+        instanceType = "array";
+      } else {
+        instanceType = "object";
+      }
+      break;
+    default:
+      throw new Error(`Instances of "${rawInstanceType}" type are not supported.`);
+  }
+  const { $ref, $recursiveRef, $recursiveAnchor, type: $type, const: $const, enum: $enum, required: $required, not: $not, anyOf: $anyOf, allOf: $allOf, oneOf: $oneOf, if: $if, then: $then, else: $else, format: $format, properties: $properties, patternProperties: $patternProperties, additionalProperties: $additionalProperties, unevaluatedProperties: $unevaluatedProperties, minProperties: $minProperties, maxProperties: $maxProperties, propertyNames: $propertyNames, dependentRequired: $dependentRequired, dependentSchemas: $dependentSchemas, dependencies: $dependencies, prefixItems: $prefixItems, items: $items, additionalItems: $additionalItems, unevaluatedItems: $unevaluatedItems, contains: $contains, minContains: $minContains, maxContains: $maxContains, minItems: $minItems, maxItems: $maxItems, uniqueItems: $uniqueItems, minimum: $minimum, maximum: $maximum, exclusiveMinimum: $exclusiveMinimum, exclusiveMaximum: $exclusiveMaximum, multipleOf: $multipleOf, minLength: $minLength, maxLength: $maxLength, pattern: $pattern, __absolute_ref__, __absolute_recursive_ref__ } = schema4;
+  const errors = [];
+  if ($recursiveAnchor === true && recursiveAnchor === null) {
+    recursiveAnchor = schema4;
+  }
+  if ($recursiveRef === "#") {
+    const refSchema = recursiveAnchor === null ? lookup[__absolute_recursive_ref__] : recursiveAnchor;
+    const keywordLocation = `${schemaLocation}/$recursiveRef`;
+    const result = validate(instance, recursiveAnchor === null ? schema4 : recursiveAnchor, draft, lookup, shortCircuit, refSchema, instanceLocation, keywordLocation, evaluated);
+    if (!result.valid) {
+      errors.push({
+        instanceLocation,
+        keyword: "$recursiveRef",
+        keywordLocation,
+        error: "A subschema had errors."
+      }, ...result.errors);
+    }
+  }
+  if ($ref !== void 0) {
+    const uri2 = __absolute_ref__ || $ref;
+    const refSchema = lookup[uri2];
+    if (refSchema === void 0) {
+      let message = `Unresolved $ref "${$ref}".`;
+      if (__absolute_ref__ && __absolute_ref__ !== $ref) {
+        message += `  Absolute URI "${__absolute_ref__}".`;
+      }
+      message += `
+Known schemas:
+- ${Object.keys(lookup).join("\n- ")}`;
+      throw new Error(message);
+    }
+    const keywordLocation = `${schemaLocation}/$ref`;
+    const result = validate(instance, refSchema, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, keywordLocation, evaluated);
+    if (!result.valid) {
+      errors.push({
+        instanceLocation,
+        keyword: "$ref",
+        keywordLocation,
+        error: "A subschema had errors."
+      }, ...result.errors);
+    }
+    if (draft === "4" || draft === "7") {
+      return { valid: errors.length === 0, errors };
+    }
+  }
+  if (Array.isArray($type)) {
+    let length = $type.length;
+    let valid = false;
+    for (let i = 0; i < length; i++) {
+      if (instanceType === $type[i] || $type[i] === "integer" && instanceType === "number" && instance % 1 === 0 && instance === instance) {
+        valid = true;
+        break;
+      }
+    }
+    if (!valid) {
+      errors.push({
+        instanceLocation,
+        keyword: "type",
+        keywordLocation: `${schemaLocation}/type`,
+        error: `Instance type "${instanceType}" is invalid. Expected "${$type.join('", "')}".`
+      });
+    }
+  } else if ($type === "integer") {
+    if (instanceType !== "number" || instance % 1 || instance !== instance) {
+      errors.push({
+        instanceLocation,
+        keyword: "type",
+        keywordLocation: `${schemaLocation}/type`,
+        error: `Instance type "${instanceType}" is invalid. Expected "${$type}".`
+      });
+    }
+  } else if ($type !== void 0 && instanceType !== $type) {
+    errors.push({
+      instanceLocation,
+      keyword: "type",
+      keywordLocation: `${schemaLocation}/type`,
+      error: `Instance type "${instanceType}" is invalid. Expected "${$type}".`
+    });
+  }
+  if ($const !== void 0) {
+    if (instanceType === "object" || instanceType === "array") {
+      if (!deepCompareStrict(instance, $const)) {
+        errors.push({
+          instanceLocation,
+          keyword: "const",
+          keywordLocation: `${schemaLocation}/const`,
+          error: `Instance does not match ${JSON.stringify($const)}.`
+        });
+      }
+    } else if (instance !== $const) {
+      errors.push({
+        instanceLocation,
+        keyword: "const",
+        keywordLocation: `${schemaLocation}/const`,
+        error: `Instance does not match ${JSON.stringify($const)}.`
+      });
+    }
+  }
+  if ($enum !== void 0) {
+    if (instanceType === "object" || instanceType === "array") {
+      if (!$enum.some((value) => deepCompareStrict(instance, value))) {
+        errors.push({
+          instanceLocation,
+          keyword: "enum",
+          keywordLocation: `${schemaLocation}/enum`,
+          error: `Instance does not match any of ${JSON.stringify($enum)}.`
+        });
+      }
+    } else if (!$enum.some((value) => instance === value)) {
+      errors.push({
+        instanceLocation,
+        keyword: "enum",
+        keywordLocation: `${schemaLocation}/enum`,
+        error: `Instance does not match any of ${JSON.stringify($enum)}.`
+      });
+    }
+  }
+  if ($not !== void 0) {
+    const keywordLocation = `${schemaLocation}/not`;
+    const result = validate(instance, $not, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, keywordLocation);
+    if (result.valid) {
+      errors.push({
+        instanceLocation,
+        keyword: "not",
+        keywordLocation,
+        error: 'Instance matched "not" schema.'
+      });
+    }
+  }
+  let subEvaluateds = [];
+  if ($anyOf !== void 0) {
+    const keywordLocation = `${schemaLocation}/anyOf`;
+    const errorsLength = errors.length;
+    let anyValid = false;
+    for (let i = 0; i < $anyOf.length; i++) {
+      const subSchema = $anyOf[i];
+      const subEvaluated = Object.create(evaluated);
+      const result = validate(instance, subSchema, draft, lookup, shortCircuit, $recursiveAnchor === true ? recursiveAnchor : null, instanceLocation, `${keywordLocation}/${i}`, subEvaluated);
+      errors.push(...result.errors);
+      anyValid = anyValid || result.valid;
+      if (result.valid) {
+        subEvaluateds.push(subEvaluated);
+      }
+    }
+    if (anyValid) {
+      errors.length = errorsLength;
+    } else {
+      errors.splice(errorsLength, 0, {
+        instanceLocation,
+        keyword: "anyOf",
+        keywordLocation,
+        error: "Instance does not match any subschemas."
+      });
+    }
+  }
+  if ($allOf !== void 0) {
+    const keywordLocation = `${schemaLocation}/allOf`;
+    const errorsLength = errors.length;
+    let allValid = true;
+    for (let i = 0; i < $allOf.length; i++) {
+      const subSchema = $allOf[i];
+      const subEvaluated = Object.create(evaluated);
+      const result = validate(instance, subSchema, draft, lookup, shortCircuit, $recursiveAnchor === true ? recursiveAnchor : null, instanceLocation, `${keywordLocation}/${i}`, subEvaluated);
+      errors.push(...result.errors);
+      allValid = allValid && result.valid;
+      if (result.valid) {
+        subEvaluateds.push(subEvaluated);
+      }
+    }
+    if (allValid) {
+      errors.length = errorsLength;
+    } else {
+      errors.splice(errorsLength, 0, {
+        instanceLocation,
+        keyword: "allOf",
+        keywordLocation,
+        error: `Instance does not match every subschema.`
+      });
+    }
+  }
+  if ($oneOf !== void 0) {
+    const keywordLocation = `${schemaLocation}/oneOf`;
+    const errorsLength = errors.length;
+    const matches = $oneOf.filter((subSchema, i) => {
+      const subEvaluated = Object.create(evaluated);
+      const result = validate(instance, subSchema, draft, lookup, shortCircuit, $recursiveAnchor === true ? recursiveAnchor : null, instanceLocation, `${keywordLocation}/${i}`, subEvaluated);
+      errors.push(...result.errors);
+      if (result.valid) {
+        subEvaluateds.push(subEvaluated);
+      }
+      return result.valid;
+    }).length;
+    if (matches === 1) {
+      errors.length = errorsLength;
+    } else {
+      errors.splice(errorsLength, 0, {
+        instanceLocation,
+        keyword: "oneOf",
+        keywordLocation,
+        error: `Instance does not match exactly one subschema (${matches} matches).`
+      });
+    }
+  }
+  if (instanceType === "object" || instanceType === "array") {
+    Object.assign(evaluated, ...subEvaluateds);
+  }
+  if ($if !== void 0) {
+    const keywordLocation = `${schemaLocation}/if`;
+    const conditionResult = validate(instance, $if, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, keywordLocation, evaluated).valid;
+    if (conditionResult) {
+      if ($then !== void 0) {
+        const thenResult = validate(instance, $then, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${schemaLocation}/then`, evaluated);
+        if (!thenResult.valid) {
+          errors.push({
+            instanceLocation,
+            keyword: "if",
+            keywordLocation,
+            error: `Instance does not match "then" schema.`
+          }, ...thenResult.errors);
+        }
+      }
+    } else if ($else !== void 0) {
+      const elseResult = validate(instance, $else, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${schemaLocation}/else`, evaluated);
+      if (!elseResult.valid) {
+        errors.push({
+          instanceLocation,
+          keyword: "if",
+          keywordLocation,
+          error: `Instance does not match "else" schema.`
+        }, ...elseResult.errors);
+      }
+    }
+  }
+  if (instanceType === "object") {
+    if ($required !== void 0) {
+      for (const key of $required) {
+        if (!(key in instance)) {
+          errors.push({
+            instanceLocation,
+            keyword: "required",
+            keywordLocation: `${schemaLocation}/required`,
+            error: `Instance does not have required property "${key}".`
+          });
+        }
+      }
+    }
+    const keys = Object.keys(instance);
+    if ($minProperties !== void 0 && keys.length < $minProperties) {
+      errors.push({
+        instanceLocation,
+        keyword: "minProperties",
+        keywordLocation: `${schemaLocation}/minProperties`,
+        error: `Instance does not have at least ${$minProperties} properties.`
+      });
+    }
+    if ($maxProperties !== void 0 && keys.length > $maxProperties) {
+      errors.push({
+        instanceLocation,
+        keyword: "maxProperties",
+        keywordLocation: `${schemaLocation}/maxProperties`,
+        error: `Instance does not have at least ${$maxProperties} properties.`
+      });
+    }
+    if ($propertyNames !== void 0) {
+      const keywordLocation = `${schemaLocation}/propertyNames`;
+      for (const key in instance) {
+        const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
+        const result = validate(key, $propertyNames, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, keywordLocation);
+        if (!result.valid) {
+          errors.push({
+            instanceLocation,
+            keyword: "propertyNames",
+            keywordLocation,
+            error: `Property name "${key}" does not match schema.`
+          }, ...result.errors);
+        }
+      }
+    }
+    if ($dependentRequired !== void 0) {
+      const keywordLocation = `${schemaLocation}/dependantRequired`;
+      for (const key in $dependentRequired) {
+        if (key in instance) {
+          const required = $dependentRequired[key];
+          for (const dependantKey of required) {
+            if (!(dependantKey in instance)) {
+              errors.push({
+                instanceLocation,
+                keyword: "dependentRequired",
+                keywordLocation,
+                error: `Instance has "${key}" but does not have "${dependantKey}".`
+              });
+            }
+          }
+        }
+      }
+    }
+    if ($dependentSchemas !== void 0) {
+      for (const key in $dependentSchemas) {
+        const keywordLocation = `${schemaLocation}/dependentSchemas`;
+        if (key in instance) {
+          const result = validate(instance, $dependentSchemas[key], draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${keywordLocation}/${encodePointer(key)}`, evaluated);
+          if (!result.valid) {
+            errors.push({
+              instanceLocation,
+              keyword: "dependentSchemas",
+              keywordLocation,
+              error: `Instance has "${key}" but does not match dependant schema.`
+            }, ...result.errors);
+          }
+        }
+      }
+    }
+    if ($dependencies !== void 0) {
+      const keywordLocation = `${schemaLocation}/dependencies`;
+      for (const key in $dependencies) {
+        if (key in instance) {
+          const propsOrSchema = $dependencies[key];
+          if (Array.isArray(propsOrSchema)) {
+            for (const dependantKey of propsOrSchema) {
+              if (!(dependantKey in instance)) {
+                errors.push({
+                  instanceLocation,
+                  keyword: "dependencies",
+                  keywordLocation,
+                  error: `Instance has "${key}" but does not have "${dependantKey}".`
+                });
+              }
+            }
+          } else {
+            const result = validate(instance, propsOrSchema, draft, lookup, shortCircuit, recursiveAnchor, instanceLocation, `${keywordLocation}/${encodePointer(key)}`);
+            if (!result.valid) {
+              errors.push({
+                instanceLocation,
+                keyword: "dependencies",
+                keywordLocation,
+                error: `Instance has "${key}" but does not match dependant schema.`
+              }, ...result.errors);
+            }
+          }
+        }
+      }
+    }
+    const thisEvaluated = /* @__PURE__ */ Object.create(null);
+    let stop = false;
+    if ($properties !== void 0) {
+      const keywordLocation = `${schemaLocation}/properties`;
+      for (const key in $properties) {
+        if (!(key in instance)) {
+          continue;
+        }
+        const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
+        const result = validate(instance[key], $properties[key], draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, `${keywordLocation}/${encodePointer(key)}`);
+        if (result.valid) {
+          evaluated[key] = thisEvaluated[key] = true;
+        } else {
+          stop = shortCircuit;
+          errors.push({
+            instanceLocation,
+            keyword: "properties",
+            keywordLocation,
+            error: `Property "${key}" does not match schema.`
+          }, ...result.errors);
+          if (stop)
+            break;
+        }
+      }
+    }
+    if (!stop && $patternProperties !== void 0) {
+      const keywordLocation = `${schemaLocation}/patternProperties`;
+      for (const pattern in $patternProperties) {
+        const regex2 = new RegExp(pattern, "u");
+        const subSchema = $patternProperties[pattern];
+        for (const key in instance) {
+          if (!regex2.test(key)) {
+            continue;
+          }
+          const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
+          const result = validate(instance[key], subSchema, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, `${keywordLocation}/${encodePointer(pattern)}`);
+          if (result.valid) {
+            evaluated[key] = thisEvaluated[key] = true;
+          } else {
+            stop = shortCircuit;
+            errors.push({
+              instanceLocation,
+              keyword: "patternProperties",
+              keywordLocation,
+              error: `Property "${key}" matches pattern "${pattern}" but does not match associated schema.`
+            }, ...result.errors);
+          }
+        }
+      }
+    }
+    if (!stop && $additionalProperties !== void 0) {
+      const keywordLocation = `${schemaLocation}/additionalProperties`;
+      for (const key in instance) {
+        if (thisEvaluated[key]) {
+          continue;
+        }
+        const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
+        const result = validate(instance[key], $additionalProperties, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, keywordLocation);
+        if (result.valid) {
+          evaluated[key] = true;
+        } else {
+          stop = shortCircuit;
+          errors.push({
+            instanceLocation,
+            keyword: "additionalProperties",
+            keywordLocation,
+            error: `Property "${key}" does not match additional properties schema.`
+          }, ...result.errors);
+        }
+      }
+    } else if (!stop && $unevaluatedProperties !== void 0) {
+      const keywordLocation = `${schemaLocation}/unevaluatedProperties`;
+      for (const key in instance) {
+        if (!evaluated[key]) {
+          const subInstancePointer = `${instanceLocation}/${encodePointer(key)}`;
+          const result = validate(instance[key], $unevaluatedProperties, draft, lookup, shortCircuit, recursiveAnchor, subInstancePointer, keywordLocation);
+          if (result.valid) {
+            evaluated[key] = true;
+          } else {
+            errors.push({
+              instanceLocation,
+              keyword: "unevaluatedProperties",
+              keywordLocation,
+              error: `Property "${key}" does not match unevaluated properties schema.`
+            }, ...result.errors);
+          }
+        }
+      }
+    }
+  } else if (instanceType === "array") {
+    if ($maxItems !== void 0 && instance.length > $maxItems) {
+      errors.push({
+        instanceLocation,
+        keyword: "maxItems",
+        keywordLocation: `${schemaLocation}/maxItems`,
+        error: `Array has too many items (${instance.length} > ${$maxItems}).`
+      });
+    }
+    if ($minItems !== void 0 && instance.length < $minItems) {
+      errors.push({
+        instanceLocation,
+        keyword: "minItems",
+        keywordLocation: `${schemaLocation}/minItems`,
+        error: `Array has too few items (${instance.length} < ${$minItems}).`
+      });
+    }
+    const length = instance.length;
+    let i = 0;
+    let stop = false;
+    if ($prefixItems !== void 0) {
+      const keywordLocation = `${schemaLocation}/prefixItems`;
+      const length2 = Math.min($prefixItems.length, length);
+      for (; i < length2; i++) {
+        const result = validate(instance[i], $prefixItems[i], draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, `${keywordLocation}/${i}`);
+        evaluated[i] = true;
+        if (!result.valid) {
+          stop = shortCircuit;
+          errors.push({
+            instanceLocation,
+            keyword: "prefixItems",
+            keywordLocation,
+            error: `Items did not match schema.`
+          }, ...result.errors);
+          if (stop)
+            break;
+        }
+      }
+    }
+    if ($items !== void 0) {
+      const keywordLocation = `${schemaLocation}/items`;
+      if (Array.isArray($items)) {
+        const length2 = Math.min($items.length, length);
+        for (; i < length2; i++) {
+          const result = validate(instance[i], $items[i], draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, `${keywordLocation}/${i}`);
+          evaluated[i] = true;
+          if (!result.valid) {
+            stop = shortCircuit;
+            errors.push({
+              instanceLocation,
+              keyword: "items",
+              keywordLocation,
+              error: `Items did not match schema.`
+            }, ...result.errors);
+            if (stop)
+              break;
+          }
+        }
+      } else {
+        for (; i < length; i++) {
+          const result = validate(instance[i], $items, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, keywordLocation);
+          evaluated[i] = true;
+          if (!result.valid) {
+            stop = shortCircuit;
+            errors.push({
+              instanceLocation,
+              keyword: "items",
+              keywordLocation,
+              error: `Items did not match schema.`
+            }, ...result.errors);
+            if (stop)
+              break;
+          }
+        }
+      }
+      if (!stop && $additionalItems !== void 0) {
+        const keywordLocation2 = `${schemaLocation}/additionalItems`;
+        for (; i < length; i++) {
+          const result = validate(instance[i], $additionalItems, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, keywordLocation2);
+          evaluated[i] = true;
+          if (!result.valid) {
+            stop = shortCircuit;
+            errors.push({
+              instanceLocation,
+              keyword: "additionalItems",
+              keywordLocation: keywordLocation2,
+              error: `Items did not match additional items schema.`
+            }, ...result.errors);
+          }
+        }
+      }
+    }
+    if ($contains !== void 0) {
+      if (length === 0 && $minContains === void 0) {
+        errors.push({
+          instanceLocation,
+          keyword: "contains",
+          keywordLocation: `${schemaLocation}/contains`,
+          error: `Array is empty. It must contain at least one item matching the schema.`
+        });
+      } else if ($minContains !== void 0 && length < $minContains) {
+        errors.push({
+          instanceLocation,
+          keyword: "minContains",
+          keywordLocation: `${schemaLocation}/minContains`,
+          error: `Array has less items (${length}) than minContains (${$minContains}).`
+        });
+      } else {
+        const keywordLocation = `${schemaLocation}/contains`;
+        const errorsLength = errors.length;
+        let contained = 0;
+        for (let j = 0; j < length; j++) {
+          const result = validate(instance[j], $contains, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${j}`, keywordLocation);
+          if (result.valid) {
+            evaluated[j] = true;
+            contained++;
+          } else {
+            errors.push(...result.errors);
+          }
+        }
+        if (contained >= ($minContains || 0)) {
+          errors.length = errorsLength;
+        }
+        if ($minContains === void 0 && $maxContains === void 0 && contained === 0) {
+          errors.splice(errorsLength, 0, {
+            instanceLocation,
+            keyword: "contains",
+            keywordLocation,
+            error: `Array does not contain item matching schema.`
+          });
+        } else if ($minContains !== void 0 && contained < $minContains) {
+          errors.push({
+            instanceLocation,
+            keyword: "minContains",
+            keywordLocation: `${schemaLocation}/minContains`,
+            error: `Array must contain at least ${$minContains} items matching schema. Only ${contained} items were found.`
+          });
+        } else if ($maxContains !== void 0 && contained > $maxContains) {
+          errors.push({
+            instanceLocation,
+            keyword: "maxContains",
+            keywordLocation: `${schemaLocation}/maxContains`,
+            error: `Array may contain at most ${$maxContains} items matching schema. ${contained} items were found.`
+          });
+        }
+      }
+    }
+    if (!stop && $unevaluatedItems !== void 0) {
+      const keywordLocation = `${schemaLocation}/unevaluatedItems`;
+      for (i; i < length; i++) {
+        if (evaluated[i]) {
+          continue;
+        }
+        const result = validate(instance[i], $unevaluatedItems, draft, lookup, shortCircuit, recursiveAnchor, `${instanceLocation}/${i}`, keywordLocation);
+        evaluated[i] = true;
+        if (!result.valid) {
+          errors.push({
+            instanceLocation,
+            keyword: "unevaluatedItems",
+            keywordLocation,
+            error: `Items did not match unevaluated items schema.`
+          }, ...result.errors);
+        }
+      }
+    }
+    if ($uniqueItems) {
+      for (let j = 0; j < length; j++) {
+        const a = instance[j];
+        const ao = typeof a === "object" && a !== null;
+        for (let k = 0; k < length; k++) {
+          if (j === k) {
+            continue;
+          }
+          const b = instance[k];
+          const bo = typeof b === "object" && b !== null;
+          if (a === b || ao && bo && deepCompareStrict(a, b)) {
+            errors.push({
+              instanceLocation,
+              keyword: "uniqueItems",
+              keywordLocation: `${schemaLocation}/uniqueItems`,
+              error: `Duplicate items at indexes ${j} and ${k}.`
+            });
+            j = Number.MAX_SAFE_INTEGER;
+            k = Number.MAX_SAFE_INTEGER;
+          }
+        }
+      }
+    }
+  } else if (instanceType === "number") {
+    if (draft === "4") {
+      if ($minimum !== void 0 && ($exclusiveMinimum === true && instance <= $minimum || instance < $minimum)) {
+        errors.push({
+          instanceLocation,
+          keyword: "minimum",
+          keywordLocation: `${schemaLocation}/minimum`,
+          error: `${instance} is less than ${$exclusiveMinimum ? "or equal to " : ""} ${$minimum}.`
+        });
+      }
+      if ($maximum !== void 0 && ($exclusiveMaximum === true && instance >= $maximum || instance > $maximum)) {
+        errors.push({
+          instanceLocation,
+          keyword: "maximum",
+          keywordLocation: `${schemaLocation}/maximum`,
+          error: `${instance} is greater than ${$exclusiveMaximum ? "or equal to " : ""} ${$maximum}.`
+        });
+      }
+    } else {
+      if ($minimum !== void 0 && instance < $minimum) {
+        errors.push({
+          instanceLocation,
+          keyword: "minimum",
+          keywordLocation: `${schemaLocation}/minimum`,
+          error: `${instance} is less than ${$minimum}.`
+        });
+      }
+      if ($maximum !== void 0 && instance > $maximum) {
+        errors.push({
+          instanceLocation,
+          keyword: "maximum",
+          keywordLocation: `${schemaLocation}/maximum`,
+          error: `${instance} is greater than ${$maximum}.`
+        });
+      }
+      if ($exclusiveMinimum !== void 0 && instance <= $exclusiveMinimum) {
+        errors.push({
+          instanceLocation,
+          keyword: "exclusiveMinimum",
+          keywordLocation: `${schemaLocation}/exclusiveMinimum`,
+          error: `${instance} is less than ${$exclusiveMinimum}.`
+        });
+      }
+      if ($exclusiveMaximum !== void 0 && instance >= $exclusiveMaximum) {
+        errors.push({
+          instanceLocation,
+          keyword: "exclusiveMaximum",
+          keywordLocation: `${schemaLocation}/exclusiveMaximum`,
+          error: `${instance} is greater than or equal to ${$exclusiveMaximum}.`
+        });
+      }
+    }
+    if ($multipleOf !== void 0) {
+      const remainder = instance % $multipleOf;
+      if (Math.abs(0 - remainder) >= 11920929e-14 && Math.abs($multipleOf - remainder) >= 11920929e-14) {
+        errors.push({
+          instanceLocation,
+          keyword: "multipleOf",
+          keywordLocation: `${schemaLocation}/multipleOf`,
+          error: `${instance} is not a multiple of ${$multipleOf}.`
+        });
+      }
+    }
+  } else if (instanceType === "string") {
+    const length = $minLength === void 0 && $maxLength === void 0 ? 0 : ucs2length(instance);
+    if ($minLength !== void 0 && length < $minLength) {
+      errors.push({
+        instanceLocation,
+        keyword: "minLength",
+        keywordLocation: `${schemaLocation}/minLength`,
+        error: `String is too short (${length} < ${$minLength}).`
+      });
+    }
+    if ($maxLength !== void 0 && length > $maxLength) {
+      errors.push({
+        instanceLocation,
+        keyword: "maxLength",
+        keywordLocation: `${schemaLocation}/maxLength`,
+        error: `String is too long (${length} > ${$maxLength}).`
+      });
+    }
+    if ($pattern !== void 0 && !new RegExp($pattern, "u").test(instance)) {
+      errors.push({
+        instanceLocation,
+        keyword: "pattern",
+        keywordLocation: `${schemaLocation}/pattern`,
+        error: `String does not match pattern.`
+      });
+    }
+    if ($format !== void 0 && format[$format] && !format[$format](instance)) {
+      errors.push({
+        instanceLocation,
+        keyword: "format",
+        keywordLocation: `${schemaLocation}/format`,
+        error: `String does not match format "${$format}".`
+      });
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+// node_modules/@cfworker/json-schema/dist/esm/validator.js
+var Validator = class {
+  schema;
+  draft;
+  shortCircuit;
+  lookup;
+  constructor(schema4, draft = "2019-09", shortCircuit = true) {
+    this.schema = schema4;
+    this.draft = draft;
+    this.shortCircuit = shortCircuit;
+    this.lookup = dereference(schema4);
+  }
+  validate(instance) {
+    return validate(instance, this.schema, this.draft, this.lookup, this.shortCircuit);
+  }
+  addSchema(schema4, id) {
+    if (id) {
+      schema4 = { ...schema4, $id: id };
+    }
+    dereference(schema4, this.lookup);
+  }
+};
 
 // src/contracts.ts
 var HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
@@ -9028,8 +9140,9 @@ async function getOperation(source, args) {
   const { operation_id = null, method = null, path: route = null, max_bytes = DEFAULT_MAX_BYTES } = args;
   const svc = await service(source, args.service);
   const specs = artifacts(svc).filter((a) => a.kind === "openapi");
-  if (specs.length === 0) {
-    throw new Error(`Service ${pyRepr(svc.name)} declares no OpenAPI contract`);
+  const events = artifacts(svc).filter((a) => a.kind === "asyncapi");
+  if (specs.length === 0 && events.length === 0) {
+    throw new Error(`Service ${pyRepr(svc.name)} declares no OpenAPI or AsyncAPI contract, so it has no operations`);
   }
   if (method === null !== (route === null)) {
     throw new Error("method and path go together: pass both, or operation_id instead");
@@ -9045,6 +9158,7 @@ async function getOperation(source, args) {
         const hit = operation_id !== null && op.operationId === operation_id || method !== null && m === method.toLowerCase() && p === route;
         if (!hit) {
           index.push({
+            kind: "http",
             operation_id: op.operationId ?? null,
             method: m.toUpperCase(),
             path: p,
@@ -9060,6 +9174,7 @@ async function getOperation(source, args) {
         const resolved = resolveRefs(raw, doc);
         const out = {
           service: svc.name,
+          kind: "http",
           artifact: a.path,
           contract_version: a.version ?? null,
           authority: "contract of record",
@@ -9088,12 +9203,70 @@ async function getOperation(source, args) {
       }
     }
   }
+  for (const a of events) {
+    const doc = await yamlDoc(source, svc, a);
+    for (const [id, op] of Object.entries(doc.operations ?? {})) {
+      if (!isRecord3(op)) continue;
+      const channel = doc.channels?.[refName(op.channel)];
+      const address = isRecord3(channel) && typeof channel.address === "string" ? channel.address : null;
+      const summary = summaryOf(op.summary ?? op.description);
+      if (operation_id !== id) {
+        index.push({ kind: "event", operation_id: id, action: op.action ?? null, channel: address, summary });
+        continue;
+      }
+      const refs = Array.isArray(op.messages) ? op.messages : Object.keys(isRecord3(channel) && isRecord3(channel.messages) ? channel.messages : {}).map((name) => ({
+        $ref: `#/components/messages/${name}`
+      }));
+      const carried = (resolve) => refs.map((ref) => {
+        const body = resolveRefs(ref, doc);
+        const payload = doc.components?.messages?.[refName(ref)]?.payload ?? body.payload ?? {};
+        return {
+          name: refName(ref),
+          ...summaryOf(body.summary ?? body.title) ? { summary: summaryOf(body.summary ?? body.title) } : {},
+          ...typeof body.contentType === "string" ? { content_type: body.contentType } : {},
+          payload: resolve ? resolveRefs(payload, doc) : payload
+        };
+      });
+      const services = [...(await source.loadServices()).values()];
+      const on = (key) => address === null ? [] : pySorted(
+        services.filter((s) => s.name !== svc.name && (s.manifest[key] ?? []).includes(address)).map((s) => s.name)
+      );
+      const out = {
+        service: svc.name,
+        kind: "event",
+        artifact: a.path,
+        contract_version: a.version ?? null,
+        authority: "contract of record",
+        operation_id: id,
+        action: op.action ?? null,
+        channel: address,
+        summary,
+        messages: carried(true),
+        refs_resolved: true,
+        truncated: false,
+        // Who is on the other end of the channel.
+        ...op.action === "receive" ? { produced_by: on("produces") } : { consumed_by: on("consumes") }
+      };
+      if (utf8Len(JSON.stringify(out)) > max_bytes) {
+        out.messages = carried(false);
+        out.refs_resolved = false;
+        out.truncated = true;
+        out.note = `The resolved messages exceed ${max_bytes} bytes, so their payload $refs are left as pointers - fetch one with get_message_schema or raise max_bytes.`;
+      }
+      return out;
+    }
+  }
   if (operation_id === null && method === null) {
     return { service: svc.name, operations: index };
   }
   const wanted = operation_id !== null ? `operation_id ${pyRepr(operation_id)}` : `${method} ${route}`;
-  const known = index.map((o) => `${o.method} ${o.path} (${o.operation_id ?? "no operationId"})`);
+  const known = index.map(
+    (o) => o.kind === "event" ? `${o.action} ${o.channel} (${o.operation_id})` : `${o.method} ${o.path} (${o.operation_id ?? "no operationId"})`
+  );
   throw new Error(`No operation ${wanted} on ${pyRepr(svc.name)}. Operations: ${pyList(known)}`);
+}
+function refName(ref) {
+  return String(ref?.$ref ?? "").split("/").pop() ?? "";
 }
 function column(p) {
   const out = {
@@ -9547,8 +9720,24 @@ function nullableToUnion(node) {
   delete out.nullable;
   return out;
 }
+var MAX_ERRORS = 50;
+function jsonBody(content) {
+  if (!isRecord3(content)) return void 0;
+  const type = Object.keys(content).find((t) => /(^|[/+])json\b/.test(t));
+  return type ? content[type]?.schema : void 0;
+}
 async function validatePayload(source, args) {
   const svc = await service(source, args.service);
+  const operationId = args.operation_id ?? null;
+  const response = args.response === null || args.response === void 0 ? null : String(args.response);
+  if ((args.message === null || args.message === void 0) === (operationId === null)) {
+    throw new Error(
+      "Pass message= (a named message or schema) or operation_id= (the request body of an HTTP operation, a response of it with response=<status>, or the message of an event operation), and not both."
+    );
+  }
+  if (response !== null && operationId === null) {
+    throw new Error("response= goes with operation_id=: it names which response of that operation to check against.");
+  }
   let payload = args.payload;
   if (typeof payload === "string") {
     try {
@@ -9561,39 +9750,113 @@ async function validatePayload(source, args) {
     throw new Error("payload is required: the JSON value to validate, as an object or a JSON string.");
   }
   const explicit = args.path !== null && args.path !== void 0;
-  const what = `${pyRepr(args.message)} on ${pyRepr(svc.name)}`;
+  const what = `${pyRepr(operationId ?? args.message ?? "")} on ${pyRepr(svc.name)}`;
   const known = [];
   const candidates = [];
   for (const kind of ["asyncapi", "openapi"]) {
     for (const a of artifacts(svc).filter((x) => x.kind === kind)) {
       const doc = await yamlDoc(source, svc, a);
-      const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
-      known.push(...Object.keys(pool));
-      if (!isRecord3(pool[args.message])) continue;
-      const body = pool[args.message];
-      let schema5 = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
-      if (kind === "openapi") schema5 = nullableToUnion(schema5);
-      candidates.push([a, { kind, schema: schema5 }]);
+      if (operationId === null) {
+        const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
+        known.push(...Object.keys(pool));
+        if (!isRecord3(pool[args.message])) continue;
+        const body = pool[args.message];
+        let schema5 = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
+        if (kind === "openapi") schema5 = nullableToUnion(schema5);
+        candidates.push([a, { kind, schema: schema5 }]);
+        continue;
+      }
+      if (kind === "asyncapi") {
+        known.push(...Object.keys(doc.operations ?? {}));
+        const op = doc.operations?.[operationId];
+        if (!isRecord3(op)) continue;
+        if (response !== null) {
+          throw new Error(`${pyRepr(operationId)} is an event operation: it has messages, not responses. Leave response= out.`);
+        }
+        const channel = doc.channels?.[refName(op.channel)];
+        const names = Array.isArray(op.messages) ? op.messages.map(refName) : Object.keys(isRecord3(channel) && isRecord3(channel.messages) ? channel.messages : {});
+        if (names.length !== 1) {
+          throw new Error(
+            `${pyRepr(operationId)} carries ${names.length} messages (${pyList(names)}), so which one to check against is not said. Pass message= instead.`
+          );
+        }
+        const body = doc.components?.messages?.[names[0]];
+        candidates.push([
+          a,
+          { kind, schema: resolveRefs(isRecord3(body) ? body.payload ?? {} : {}, doc), part: `message ${names[0]}` }
+        ]);
+        continue;
+      }
+      for (const item of Object.values(doc.paths ?? {})) {
+        for (const m of HTTP_METHODS.filter((x) => isRecord3(item) && isRecord3(item[x]))) {
+          const op = item[m];
+          if (typeof op.operationId === "string") known.push(op.operationId);
+          if (op.operationId !== operationId) continue;
+          let declared;
+          let part;
+          if (response === null) {
+            declared = jsonBody(resolveRefs(op.requestBody ?? {}, doc).content);
+            part = "request body";
+            if (declared === void 0) {
+              throw new Error(
+                `${pyRepr(operationId)} takes no JSON request body. To check one of its responses pass response=<status>: ${pyList(Object.keys(op.responses ?? {}))}`
+              );
+            }
+          } else {
+            const responses = op.responses ?? {};
+            if (!(response in responses)) {
+              throw new Error(
+                `${pyRepr(operationId)} declares no response ${pyRepr(response)}. Responses: ${pyList(Object.keys(responses))}`
+              );
+            }
+            declared = jsonBody(resolveRefs(responses[response], doc).content);
+            part = `response ${response}`;
+            if (declared === void 0) {
+              throw new Error(`Response ${pyRepr(response)} of ${pyRepr(operationId)} has no JSON body to check against.`);
+            }
+          }
+          candidates.push([a, { kind, schema: nullableToUnion(resolveRefs(declared, doc)), part }]);
+        }
+      }
     }
   }
   const chosen = chooseContract(candidates, args.path, what);
   if (chosen === null) {
     throw new Error(
-      `No message or schema ${pyRepr(args.message)} on ${pyRepr(svc.name)}. Known: ${pyList(pySorted(new Set(known)))}`
+      operationId === null ? `No message or schema ${pyRepr(args.message ?? "")} on ${pyRepr(svc.name)}. Known: ${pyList(pySorted(new Set(known)))}` : `No operation ${pyRepr(operationId)} on ${pyRepr(svc.name)}. Operations: ${pyList(pySorted(new Set(known)))}`
     );
   }
   const schema4 = chosen.value.schema;
   const origin = chosen.value.kind;
   const version = chosen.artifact.version ?? null;
-  const result = new Validator(schema4, "7", false).validate(payload);
+  let found;
+  let partial = false;
+  try {
+    found = new Validator(schema4, "7", false).validate(payload);
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;
+    found = new Validator(schema4, "7", true).validate(payload);
+    partial = true;
+  }
+  const errors = found.valid ? [] : leafErrors(found.errors, schema4);
+  const cut = errors.length > MAX_ERRORS;
   return {
     service: svc.name,
-    message: args.message,
+    ...operationId === null ? { message: args.message } : { operation_id: operationId, checked: chosen.value.part },
     source: origin,
     path: chosen.artifact.path,
     contract_version: version,
-    valid: result.valid,
-    errors: result.valid ? [] : leafErrors(result.errors, schema4),
+    valid: found.valid,
+    errors: cut ? errors.slice(0, MAX_ERRORS) : errors,
+    ...cut ? {
+      error_count: errors.length,
+      errors_truncated: true,
+      note: `The first ${MAX_ERRORS} of ${errors.length} errors. Fix those and validate again: the rest are usually the same mistake repeated.`
+    } : {},
+    ...partial ? {
+      errors_truncated: true,
+      note: "The payload is too large to list every error in, so these are the first found. Validate a smaller sample of it for the rest."
+    } : {},
     ...alsoIn(chosen, explicit)
   };
 }
@@ -9625,6 +9888,135 @@ function leafErrors(errors, schema4) {
     out.push({ path, message });
   }
   return out;
+}
+
+// src/indexes.ts
+var isRecord4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var HTTP_METHODS2 = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+var INDEX_PAGE = 100;
+var INDEX_PAGE_MAX = 500;
+function page(all, args, key, narrow) {
+  const limit = Math.max(1, Math.min(args.limit ?? INDEX_PAGE, INDEX_PAGE_MAX));
+  const offset = Math.max(0, args.offset ?? 0);
+  const items = all.slice(offset, offset + limit);
+  const next = offset + items.length;
+  const more = next < all.length;
+  return {
+    [key]: items,
+    total: all.length,
+    returned: items.length,
+    truncated: more,
+    ...offset > 0 ? { offset } : {},
+    ...more ? { next_offset: next, note: `These are ${items.length} of ${all.length}. Pass offset=${next} for the next, or narrow with ${narrow}.` } : {}
+  };
+}
+async function scoped(source, args) {
+  const all = [...(await source.loadServices()).values()];
+  if (args.service) return [await service(source, args.service)];
+  if (args.domain) {
+    const inUse = new Set(all.map((s) => String(s.manifest.domain ?? "")).filter(Boolean));
+    const declared = await domainIndex(source);
+    if (!inUse.has(args.domain) && !declared?.has(args.domain)) {
+      throw new Error(noSuch("domain", args.domain, /* @__PURE__ */ new Set([...inUse, ...declared?.keys() ?? []]), "Domains", "list_domains"));
+    }
+    return all.filter((s) => s.manifest.domain === args.domain);
+  }
+  return all;
+}
+async function listChannels(source, args = {}) {
+  const all = [...(await source.loadServices()).values()];
+  const within = new Set((await scoped(source, args)).map((s) => s.name));
+  const narrowed = Boolean(args.service || args.domain);
+  const channels = /* @__PURE__ */ new Map();
+  const at = (address) => {
+    let c = channels.get(address);
+    if (!c) channels.set(address, c = { produced_by: [], consumed_by: [], inScope: false });
+    return c;
+  };
+  for (const svc of all) {
+    for (const key of ["produces", "consumes"]) {
+      for (const address of Array.isArray(svc.manifest[key]) ? svc.manifest[key] : []) {
+        if (typeof address !== "string") continue;
+        const c = at(address);
+        (key === "produces" ? c.produced_by : c.consumed_by).push(svc.name);
+        if (within.has(svc.name)) c.inScope = true;
+      }
+    }
+  }
+  const clients = /* @__PURE__ */ new Map();
+  for (const client of (await clientIndex(source)).values()) {
+    for (const address of client.consumes) clients.set(address, [...clients.get(address) ?? [], client.name]);
+  }
+  const senders = /* @__PURE__ */ new Map();
+  for (const e of await externalList(source)) for (const c of e.channels) senders.set(c.address, e.name);
+  const list = pySorted(channels.keys()).filter((address) => !narrowed || channels.get(address).inScope).map((address) => {
+    const c = channels.get(address);
+    return {
+      address,
+      produced_by: pySorted(c.produced_by),
+      consumed_by: pySorted(c.consumed_by),
+      consumed_by_clients: pySorted(clients.get(address) ?? []),
+      // A channel no service produces may come from outside the suite.
+      ...c.produced_by.length === 0 && senders.has(address) ? { sent_by_external: senders.get(address) } : {}
+    };
+  });
+  return page(list, args, "channels", "service= or domain=");
+}
+function brief(op) {
+  const text = summaryOf(op.summary) || summaryOf(op.description);
+  const line = text.split("\n")[0];
+  return line.length > 160 ? `${line.slice(0, 157)}...` : line;
+}
+async function listOperations(source, args = {}) {
+  const kind = args.kind ?? null;
+  if (kind !== null && kind !== "http" && kind !== "event") {
+    throw new Error(`Unknown kind ${pyRepr(kind)}. An operation is http (in an OpenAPI contract) or event (in an AsyncAPI one).`);
+  }
+  const out = [];
+  for (const svc of await scoped(source, args)) {
+    for (const a of artifacts(svc)) {
+      if (a.kind !== "openapi" && a.kind !== "asyncapi") continue;
+      if (kind !== null && kind === "http" !== (a.kind === "openapi")) continue;
+      let doc;
+      try {
+        doc = await readYaml(source, svc, a.path) ?? {};
+      } catch (err) {
+        if (!skippable(source, err)) throw err;
+        continue;
+      }
+      if (a.kind === "openapi") {
+        for (const [route, item] of Object.entries(doc.paths ?? {})) {
+          for (const method of HTTP_METHODS2) {
+            const op = isRecord4(item) ? item[method] : void 0;
+            if (!isRecord4(op)) continue;
+            out.push({
+              service: svc.name,
+              kind: "http",
+              operation_id: op.operationId ?? null,
+              method: method.toUpperCase(),
+              path: route,
+              summary: brief(op),
+              ...op.deprecated === true ? { deprecated: true } : {}
+            });
+          }
+        }
+        continue;
+      }
+      for (const [id, op] of Object.entries(doc.operations ?? {})) {
+        if (!isRecord4(op)) continue;
+        const channel = doc.channels?.[String(op.channel?.$ref ?? "").split("/").pop() ?? ""];
+        out.push({
+          service: svc.name,
+          kind: "event",
+          operation_id: id,
+          action: op.action ?? null,
+          channel: isRecord4(channel) && typeof channel.address === "string" ? channel.address : null,
+          summary: brief(op)
+        });
+      }
+    }
+  }
+  return page(out, args, "operations", "service=, domain= or kind=");
 }
 
 // src/source/bundle.ts
@@ -9765,6 +10157,10 @@ var TOOL_NAMES = [
   "get_client",
   "list_domains",
   "get_domain",
+  "list_concepts",
+  "get_concept",
+  "list_channels",
+  "list_operations",
   "list_teams",
   "get_team",
   "get_artifact",
@@ -9794,6 +10190,10 @@ function createTools(bundle, loadPart) {
     get_client: (a) => getClient(source, a.name, a.journey ?? null),
     list_domains: () => listDomains(source),
     get_domain: (a) => getDomain(source, a.name),
+    list_concepts: (a) => listConcepts(source, a.domain ?? null),
+    get_concept: (a) => getConcept(source, a.concept),
+    list_channels: (a) => listChannels(source, a),
+    list_operations: (a) => listOperations(source, a),
     list_teams: () => listTeams(source),
     get_team: (a) => getTeam(source, a.name),
     get_artifact: (a) => getArtifact(source, a),

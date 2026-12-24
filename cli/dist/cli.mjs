@@ -10606,7 +10606,9 @@ function buildData(manifests, specs2, mocks) {
         path: a.path,
         stem: stem(a.path),
         version: a.version ?? null,
-        gated: "gated" in a && a.gated !== void 0 ? a.gated : a.kind !== "doc",
+        // As the gates and the MCP tools have it: the gated kinds, and
+        // nothing else unless the manifest says so.
+        gated: "gated" in a && a.gated !== void 0 ? a.gated : GATED_KINDS.has(a.kind),
         summary: a.summary ?? "",
         history: histories.get(a.path) ?? []
       };
@@ -10861,6 +10863,7 @@ var init_docs_data = __esm({
     init_domains();
     init_teams();
     init_git_history();
+    init_versioning();
     init_util();
     import_yaml7 = __toESM(require_dist(), 1);
     stem = (p) => path11.basename(p).replace(/\.[^.]*$/, "");

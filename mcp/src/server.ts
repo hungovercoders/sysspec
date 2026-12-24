@@ -1,7 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../package.json" with { type: "json" };
+import { getConcept, listConcepts } from "./concepts.js";
 import { getDataContract, getOperation, impact, validatePayload } from "./contracts.js";
+import { listChannels, listOperations } from "./indexes.js";
 import {
   DEFAULT_MAX_BYTES,
   getAcceptanceCriteria,
@@ -18,6 +20,7 @@ import {
   getDomain,
   listTeams,
   searchSpecs,
+  SEARCH_KINDS,
   traceChannel,
 } from "./core.js";
 import { Pin, pinnedNote, SpecSource } from "./source/types.js";
@@ -153,7 +156,8 @@ export function createServer(source: SpecSource): McpServer {
     {
       description:
         "Describe one service: its artifact index, event dependencies, what\n" +
-        "it uses of systems outside the suite (uses_external),\n" +
+        "it uses of systems outside the suite (uses_external), where its code\n" +
+        "is when the manifest says (implementation_repo),\n" +
         "service level objectives (how available and how quick it must be)\n" +
         "and, when the suite declares its teams, the owning team and how it\n" +
         "is reached.\n\n" +
@@ -224,12 +228,91 @@ export function createServer(source: SpecSource): McpServer {
         "(consumed_by_domains read what this domain publishes;\n" +
         "depends_on_domains publish what it reads).\n\n" +
         "Where the domain declares its business concepts they are listed by\n" +
-        "name; search_specs(query=<name>, kind='concept') gives one in full.\n\n" +
+        "name; get_concept gives one in full.\n\n" +
         "name is the domain's name as a service's domain gives it (list_domains\n" +
         "lists them).",
       inputSchema: { name: z.string() },
     },
     async ({ name }) => run(source, () => getDomain(source, name)),
+  );
+
+  registerTool(
+    "list_concepts",
+    {
+      description:
+        "List the business concepts the suite declares: for each, the domain\n" +
+        "that defines it, what it is in a sentence, the service that is its\n" +
+        "source of truth (or that it is external), the field that identifies it\n" +
+        "and how many rules it has.\n\n" +
+        "Use for 'what does this business talk about'. Narrow with domain=.\n" +
+        "present is false when the suite declares none; get_concept gives one\n" +
+        "in full.",
+      inputSchema: { domain: z.string().nullable().optional() },
+    },
+    async ({ domain }) => run(source, () => listConcepts(source, domain ?? null)),
+  );
+
+  registerTool(
+    "get_concept",
+    {
+      description:
+        "Describe one business concept: its definition, the service that owns\n" +
+        "it and that service's team, the field that identifies it, how it\n" +
+        "relates to other concepts, its terms, its rules, and the contracts\n" +
+        "that represent it.\n\n" +
+        "The answer to 'what is a Customer?'. concept is '<domain>/<name>' as\n" +
+        "list_concepts gives it; a name or title alone works where one domain\n" +
+        "declares it, and where two do the error names both. impact(concept=)\n" +
+        "then lists every contract property that means it.",
+      inputSchema: { concept: z.string() },
+    },
+    async ({ concept }) => run(source, () => getConcept(source, concept)),
+  );
+
+  registerTool(
+    "list_channels",
+    {
+      description:
+        "List every channel in the system: its address, the services that\n" +
+        "produce and consume it, the clients that consume it, and the external\n" +
+        "system that sends it where no service does.\n\n" +
+        "Use for 'what events does this system have' and to find a channel\n" +
+        "by what is on it; trace_channel then says who to talk to. Narrow with\n" +
+        "service= (channels it produces or consumes) or domain=. A call returns\n" +
+        "at most 100 (limit, up to 500); when truncated, pass next_offset as\n" +
+        "offset=.",
+      inputSchema: {
+        service: z.string().nullable().optional(),
+        domain: z.string().nullable().optional(),
+        limit: z.number().int().default(100),
+        offset: z.number().int().default(0),
+      },
+    },
+    async (args) => run(source, () => listChannels(source, args)),
+  );
+
+  registerTool(
+    "list_operations",
+    {
+      description:
+        "List the operations of the system, or of one service or domain: each\n" +
+        "HTTP operation (operation_id, method, path) and each event operation\n" +
+        "(operation_id, action send or receive, channel), with a one-line\n" +
+        "summary.\n\n" +
+        "Use for 'what can this system do' and to find an operation's id;\n" +
+        "get_operation then gives one in full. Narrow with service=, domain=\n" +
+        "or kind= (http, event). A call returns at most 100 (limit, up to\n" +
+        "500); when truncated, pass next_offset as offset=. Across a large\n" +
+        "suite this reads every contract: narrow it where you can.",
+      inputSchema: {
+        service: z.string().nullable().optional(),
+        domain: z.string().nullable().optional(),
+        kind: z.enum(["http", "event"]).nullable().optional(),
+        limit: z.number().int().default(100),
+        offset: z.number().int().default(0),
+      },
+    },
+    async (args) => run(source, () => listOperations(source, args)),
   );
 
   registerTool(
@@ -364,15 +447,24 @@ export function createServer(source: SpecSource): McpServer {
     "search_specs",
     {
       description:
-        "Search artifact contents (and service manifests) across services.\n\n" +
+        "Search the specs: artifact contents, service manifests and clients'\n" +
+        "journeys, line by line, and the clients, teams, domains and external\n" +
+        "systems the query names.\n\n" +
         "Ranked: every word of the query counts, camelCase and snake_case are\n" +
         "split, so 'order placed' finds order_placed_v2 and orders.placed.v2, and\n" +
-        "exact matches lead. Returns matching lines only (each capped at 200\n" +
-        "chars) with a score and, in YAML files, the JSON pointer of the line —\n" +
-        "pass it to get_artifact(section=...). Narrow with kind= (asyncapi,\n" +
-        "openapi, data-contract, feature, doc, manifest) and service=. When\n" +
-        "truncated is true, next_offset is where the rest starts: pass it as\n" +
-        "offset=, or raise limit (1 to 100).\n\n" +
+        "exact matches lead. A word matches where a word of the line starts\n" +
+        "with it; the words a question is asked with (what, is, the, ...) are\n" +
+        "left out and named in ignored_words. Returns matching lines only (each\n" +
+        "capped at 200 chars) with a score and, in a YAML artifact, the JSON\n" +
+        "pointer of the line — pass it to get_artifact(section=...). A hit in\n" +
+        "a file that is not a declared artifact says which tool reads it (see):\n" +
+        "a manifest is get_service's, a journey get_client's. Narrow with kind=\n" +
+        "(asyncapi, openapi, data-contract, feature, slo, doc, manifest) and\n" +
+        "service=. When truncated is true, next_offset is where the rest\n" +
+        "starts: pass it as offset=, or raise limit (1 to 100).\n\n" +
+        "A client, team, domain or external system the query names comes back\n" +
+        "under entities, each with the tool that describes it (see); kind=\n" +
+        "client, team, domain or external returns those only.\n\n" +
         "Where a domain declares its business concepts, a query that names one\n" +
         "(its name, title, identifier or one of its terms) also returns it under\n" +
         "concepts, ahead of the hits: what it is, the service that owns it (or\n" +
@@ -382,7 +474,7 @@ export function createServer(source: SpecSource): McpServer {
         "domain. kind='concept' returns concepts only.",
       inputSchema: {
         query: z.string(),
-        kind: z.string().nullable().optional(),
+        kind: z.enum([...SEARCH_KINDS] as [string, ...string[]]).nullable().optional(),
         service: z.string().nullable().optional(),
         limit: z.number().int().default(20),
         offset: z.number().int().default(0),
@@ -395,11 +487,16 @@ export function createServer(source: SpecSource): McpServer {
     "get_operation",
     {
       description:
-        "Return one OpenAPI operation with its $refs resolved: parameters\n" +
-        "(path-level included), request body and every response, inline.\n\n" +
-        "Address it by operation_id, or by method + path ('POST', '/orders').\n" +
-        "Call with neither to list the service's operations. Cheaper and more\n" +
-        "complete than get_artifact on the paths section.\n\n" +
+        "Return one operation with its $refs resolved. An HTTP operation\n" +
+        "(kind http, from the OpenAPI contract): parameters (path-level\n" +
+        "included), request body and every response, inline. An event\n" +
+        "operation (kind event, from the AsyncAPI contract): whether the\n" +
+        "service sends or receives, the channel, each message it carries with\n" +
+        "its payload, and who is on the other end of the channel.\n\n" +
+        "Address it by operation_id, or an HTTP one by method + path ('POST',\n" +
+        "'/orders'). Call with neither to list the service's operations of\n" +
+        "both kinds. Cheaper and more complete than get_artifact on the paths\n" +
+        "section.\n\n" +
         "Where the suite declares business concepts, concepts lists the\n" +
         "parameters and fields that mean one (pointer into operation).",
       inputSchema: {
@@ -488,18 +585,26 @@ export function createServer(source: SpecSource): McpServer {
     "validate_payload",
     {
       description:
-        "Validate a JSON payload against a message schema — an AsyncAPI\n" +
-        "message's payload or, failing that, an OpenAPI component schema —\n" +
-        "with $refs resolved.\n\n" +
-        "Returns valid plus leaf errors (instance path and message). Use it to\n" +
-        "check an example, a fixture or a captured event against the contract\n" +
-        "of record; a failure is a finding about the payload, not the schema.\n\n" +
+        "Validate a JSON payload against the contract, with $refs resolved.\n" +
+        "Name what it should meet one of two ways:\n" +
+        "- message= a named schema: an AsyncAPI message's payload or, failing\n" +
+        "  that, an OpenAPI component schema;\n" +
+        "- operation_id= an operation: the request body of an HTTP operation,\n" +
+        "  or with response=<status> ('201', 'default') that response's body,\n" +
+        "  or the message an event operation carries. checked says which.\n\n" +
+        "Returns valid plus leaf errors (instance path and message), at most\n" +
+        "50 of them: error_count and errors_truncated say when there were\n" +
+        "more. Use it to check an example, a fixture, a request or a captured\n" +
+        "event against the contract of record; a failure is a finding about\n" +
+        "the payload, not the schema.\n\n" +
         "Where two live majors declare the name, the newest answers unless\n" +
         "path names the contract; the result says which file it validated\n" +
         "against and, in also_in, which others declare the name.",
       inputSchema: {
         service: z.string(),
-        message: z.string(),
+        message: z.string().nullable().optional(),
+        operation_id: z.string().nullable().optional(),
+        response: z.union([z.string(), z.number()]).nullable().optional(),
         payload: z.unknown(),
         path: z.string().nullable().optional(),
       },
