@@ -46,6 +46,7 @@ import { EXTERNAL_FILE, externalCallList, externalDirs, loadExternals } from "./
 import { buildChange, type ChangeReport } from "./change.js";
 import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
+import { isStarterText, unfilled } from "./starter-text.js";
 import { loadTeams } from "./teams.js";
 import { GitHistory } from "./git-history.js";
 import { GATED_KINDS } from "./versioning.js";
@@ -877,6 +878,17 @@ export function runData(specsDir: string, siteDir: string, mocksDir = "mocks", b
   // The schema first: the site that reads the file checks it before
   // anything else.
   const data: Dict = { schema: CATALOG_SCHEMA, ...buildData(manifests, specsDir, mocksDir) };
+  // What the scaffold wrote to be replaced is not published as if the
+  // suite had said it: the summaries are left out, and the home page
+  // lists what is still to be filled in.
+  const starter = unfilled(specsDir);
+  if (starter.length) {
+    if (isStarterText(data.system?.summary)) data.system.summary = "";
+    for (const entry of [...(data.teams ?? []), ...(data.domains ?? [])]) {
+      if (isStarterText(entry.summary)) entry.summary = "";
+    }
+    data.unfilled = starter;
+  }
   const change = changeAgainst(base, specsDir);
   if (change) data.change = change;
   const dataFile = path.join(siteDir, "src", "data", "specs.json");

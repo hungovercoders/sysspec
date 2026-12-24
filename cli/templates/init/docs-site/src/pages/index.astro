@@ -4,7 +4,7 @@ import SystemGraph from '../components/SystemGraph';
 import GraphLegend from '../components/GraphLegend.astro';
 import GraphTable from '../components/GraphTable.astro';
 import { allReleases, domainHref, externals, graphData, graphRows, manyServices, services, servicesByDomain, system, teamByName,
-  unconsumed, withBase } from '../lib/specs';
+  unconsumed, unfilled, withBase } from '../lib/specs';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -48,6 +48,16 @@ const headings = [
     </p>
   )}
   {system.summary && <p class="sc-summary">{system.summary}</p>}
+  {unfilled.length > 0 && (
+    <div class="sc-notice sc-unfilled" role="note">
+      <p><strong>Not filled in yet.</strong> This suite still has some of the text it was scaffolded with, and it is left out of these pages until someone says what belongs there:</p>
+      <ul>
+        {unfilled.map((u) => (
+          <li><code>{u.file}</code>: {u.what}. It wants {u.wants}.</li>
+        ))}
+      </ul>
+    </div>
+  )}
   <p>
     {system.name ? (
       <>The specs of record for <strong>{system.title}</strong>, saying what it</>

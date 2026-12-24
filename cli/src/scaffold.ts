@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type AddOptions, runAdd } from "./add.js";
 import { SYSSPEC_MCP } from "./pins.js";
+import { DOMAIN_SUMMARY, TEAM_SUMMARY } from "./starter-text.js";
 import { Exit, ORG_RE, Usage } from "./util.js";
 
 const RENAMES: Record<string, string> = {
@@ -160,14 +161,8 @@ export function runInit(
     __STARTER_TEAM__: `team-${service}`,
     __STARTER_EVENT__: starter.service === null ? "greeter.greeted.v1" : `${service}.created.v1`,
     __STARTER__: service,
-    __DOMAIN_SUMMARY__:
-      starter.service === null
-        ? "Holds the starter service. Replace it with your first real business domain."
-        : "The business problem this domain is, in a sentence. Replace this.",
-    __TEAM_SUMMARY__:
-      starter.service === null
-        ? "Owns the starter service. Replace it with your first real team."
-        : `Owns ${service}. Say what the team is responsible for, and how it is reached.`,
+    __DOMAIN_SUMMARY__: starter.service === null ? DOMAIN_SUMMARY.starter : DOMAIN_SUMMARY.named,
+    __TEAM_SUMMARY__: starter.service === null ? TEAM_SUMMARY.starter : TEAM_SUMMARY.named(service),
     __CONCEPT_TITLE__: titled(thing).replaceAll(" ", ""),
     __CONCEPT_DEFINITION__:
       starter.service === null
@@ -210,16 +205,18 @@ export function runInit(
     `\nscaffolded ${written.length} file(s) into ${target} ` +
       `(sysspec ${version}, org ${org}, system ${systemTitle})\n\n` +
       "Next steps:\n" +
-      "  git init\n" +
-      "  mise install && task setup  # pinned toolchain + the pre-commit hook\n" +
+      "  git init -b main\n" +
+      "  mise install && task setup  # pinned toolchain + the git hooks\n" +
       "  git add -A && git commit -m 'chore: scaffold specs'   # through the hook\n" +
-      "  task ci                     # gates + mock checks, green from the start\n" +
+      "  task ci                     # every gate, the catalog and the mocks: green from the start, no Docker\n" +
       (starter.service !== null
         ? `  Replace the starter contracts of ${starter.service} with what it does,\n` +
           "  and the placeholder contact in specs/teams.yaml with a real one.\n"
         : "  Replace the greeter starter service with your first real one.\n") +
-      "  Fill in specs/system.yaml - it annotates every catalog page.\n" +
-      "  Enable Renovate and GitHub Pages on the repository.",
+      "  Say what the system, its team and its domain are, in specs/system.yaml,\n" +
+      "  teams.yaml and domains.yaml: sysspec doctor lists what is still starter text.\n" +
+      "  On GitHub: enable Renovate and Pages, and require the 'ci green' check on main.\n" +
+      "  The README has where each kind of file goes.",
   );
   return 0;
 }

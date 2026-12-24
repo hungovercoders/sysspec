@@ -1,26 +1,124 @@
 ---
 title: Getting started
-description: Scaffold a suite that is green from the first commit.
+description: The one first step - what to install, a suite scaffolded and green with no Docker, and a first question answered.
 ---
 
-Start a suite of your own (a suite is all the specs of one system; the
-[glossary](/glossary/) has every term, a line each):
+This is the first step, and the only one: from nothing to a suite that
+is green and has answered a question. Everything else on this site
+starts from what it leaves you with. A suite is all the specs of one
+system; the [glossary](/glossary/) has every term, a line each.
 
-```bash
-npx -y sysspec init my-specs --org com.acme \
-  --system "Acme Commerce" --domain Commerce
+## Before you start
+
+You need three things installed:
+
+- **Node 20 or later**, which brings `npx`.
+- **git**.
+- **[mise](https://mise.jdx.dev)**, which installs the rest at the
+  versions the suite pins: [Task](https://taskfile.dev), `oasdiff`, `uv`.
+
+Docker is not needed. `npx -y sysspec doctor` says which of the tools
+this machine has, and how to get the rest.
+
+## 1. Scaffold it
+
+```bash title="anywhere: this creates the spec repo"
+npx -y sysspec init my-specs --org com.acme
 cd my-specs
-git init
+git init -b main
 mise install && task setup   # pinned toolchain + the git hooks
 git add -A && git commit -m "chore: scaffold specs"   # runs the hook
-task ci                      # every gate, the catalog and the mocks: green from the first commit
 ```
 
-`mise install` covers the toolchain, and `task ci` needs no Docker: the
-mocks it checks are served by sysspec itself. `task ci:microcks` runs
-them on the Microcks stack as well, and that one needs a running Docker
-daemon. `npx -y sysspec doctor` says which of the tools this machine
-has, and how to get the rest.
+`--org` is the reverse-DNS name every event type in the system starts
+with. The suite has one starter service, `greeter`, which is the one
+[the course](/course/) works on. For a suite named for your own system
+from the first commit, say so: `--system "Acme Commerce" --domain Sales
+--service orders --thing order` gives the same starter under those
+names.
+
+## 2. See it green
+
+```bash title="in the spec repo"
+task ci
+```
+
+That is every lint, the diff gates, the catalog built and checked in a
+browser, and the mocks served and asked for every example. It ends:
+
+```text
+  ok       sysspec lint
+  ok       sysspec check
+  ok       sysspec codeowners --check
+  ok       sysspec catalog build
+  ok       sysspec catalog diagrams
+  ok       sysspec site check --dir site --base-path / --sample
+  ok       sysspec mocks test --serve
+
+note: 4 things in specs/system.yaml, specs/teams.yaml and specs/domains.yaml are still the scaffold's starter text - sysspec doctor lists them
+sysspec ci (all): ok - 7 of 7 check(s) passed
+```
+
+`task ci` is the definition of green, the same here and in CI, and it
+needs no Docker: the mocks it checks are served by sysspec itself.
+(`task ci:microcks` runs them on the Microcks stack as well, for a suite
+that wants a second engine's word. That one needs a running Docker
+daemon.)
+
+The note is the scaffold being honest: it wrote a sentence where the
+system's summary goes, and one for the team and the domain, and they
+are yours to replace. Until you do, the catalog leaves them out and
+says so on its home page.
+
+## 3. Ask it a question
+
+The specs are data, and the suite answers questions about them. Who
+publishes `greeter.greeted.v1`, who listens, and who do I talk to?
+
+```bash title="in the spec repo"
+task trace -- greeter.greeted.v1
+```
+
+```text
+greeter.greeted.v1
+  produced by: greeter
+  consumed by: -
+  in greeter: message greeter_greeted_v1, operation publish_greeter_greeted_v1 (send), type com.acme.greeter.greeted.v1
+  talk to:
+    greeter: team-greeter (email:team-greeter@example.com)
+```
+
+`task list` is what the suite has, `task impact` is who a change would
+reach, and `task tool` is every tool of the MCP server at a terminal.
+An agent gets the same answers: the scaffold's `.mcp.json` wires them,
+so opening the repository in Claude Code or any MCP client is enough.
+[Ask the specs](/ask-the-specs/) has the rest.
+
+## 4. Make a first change
+
+[Lesson 1 of the course](/tutorial/) starts here, in this repository: it
+adds a field to the event, watches a gate refuse it, says what the field
+is for and goes green, in about ten minutes. The course then carries the
+same suite on to a second service, a breaking change, an implementation
+held to a pinned release and a consumer of it.
+
+## When it has a remote
+
+Three settings on the repository, once, and none of them is in a file:
+
+- **Require the `ci green` check on `main`** (Settings, Branches or
+  Rulesets). The `ci` workflow runs `task ci` as parallel jobs, and
+  `ci green` is the one check that stands for all of them.
+- **Pages: set the source to GitHub Actions** (Settings, Pages). The
+  `pages` workflow publishes the catalog on every merge to `main`.
+- **Enable Renovate** on the repository. It moves the sysspec pins, and
+  merges the minors and patches that are green.
+
+Merges to `main` publish each changed service as a `<service>/v<version>`
+git tag, which is the release an
+[implementation or a consumer](/implement-and-consume/) pins.
+
+## What arrives by reference
 
 The scaffold owns its specs, and a thin layer that says how sysspec is
 run on them: a `Taskfile.yml` whose tasks each call the CLI, five short
@@ -36,10 +134,6 @@ anything:
 | Agent skills | Claude Code plugin | `/plugin marketplace update` |
 
 [Upgrading](/upgrading/) says what a new version brings and what a suite keeps.
-
-Merges to main publish each changed service as a `<service>/v<version>` git
-tag, which is the release hook the
-[implement/consume journeys](/implement-and-consume/) pin against.
 
 ## What you get
 
@@ -68,8 +162,10 @@ tag, which is the release hook the
   when the site is built, the tools to try in the page with no client, a
   payload checker, and how to connect an MCP client, so colleagues who
   will never open the repo can still [interrogate it](/ask-the-specs/).
-- The Microcks stack, loaded from your contracts, so consumers can build
-  against mocks before any implementation exists.
+- Mock example files under `mocks/`, one for each API: sysspec serves
+  them, so consumers can build against mocks before any implementation
+  exists, and holds each example to its contract. Every contract needs
+  one ([mock example files](/mocks-examples/)).
 - Renovate wiring, so sysspec updates arrive as pin-bump PRs and green minors
   auto-merge.
 - An `AGENTS.md` (and a `CLAUDE.md` that imports it), so a coding agent
@@ -103,12 +199,6 @@ task add -- client storefront --type ui --summary "The shop customers buy from."
   concepts file starts with one concept and its definition
   (`task add -- concepts payments --concept payment --definition "..." --owner payments`).
 - `task add -- --help` lists every flag.
-
-New to this? The [tutorial](/tutorial/) takes one change through the
-gates, red then green, in about ten minutes. It is the first lesson of
-[the course](/course/), which carries the same suite on to a second
-service, a breaking change, a service a pinned release accepts and a
-consumer of it.
 
 ## Where to next
 

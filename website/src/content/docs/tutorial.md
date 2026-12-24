@@ -1,35 +1,24 @@
 ---
 title: 'Tutorial: your first gated change'
-description: Scaffold a suite, add a field, watch a gate refuse it, state the behaviour, go green, then ask the specs about it. Ten minutes.
+description: In the suite Getting started leaves you with - add a field, watch a gate refuse it, state the behaviour, go green, then ask the specs about it. Ten minutes.
 ---
 
-This walks one change through a suite from nothing: a new field on
-an event. You will see a gate go red, fix it the way the gate asks, and
-then ask the specs about what you wrote. Every command is run in the
-spec repo unless it says otherwise, and every output shown is what
-the command prints.
+This walks one change through a suite: a new field on an event. You
+will see a gate go red, fix it the way the gate asks, and then ask the
+specs about what you wrote. Every command is run in the spec repo unless
+it says otherwise, and every output shown is what the command prints.
 
-You need Node 20 or later, git and [mise](https://mise.jdx.dev). Docker
-is not needed for this tutorial.
+## 1. The suite
 
-## 1. Scaffold a suite
+Start in `my-specs`, the suite [Getting started](/getting-started/)
+leaves you with: scaffolded with `--org com.acme`, committed on `main`,
+and green under `task ci`. If you have not made it, that page is five
+commands and what to install first.
 
-```bash title="anywhere: this creates the spec repo"
-npx -y sysspec init my-specs --org com.acme
-cd my-specs
-git init -b main
-mise install && task setup
-git add -A && git commit -m "chore: scaffold specs"
-```
-
-You now have one starter service, `greeter`, with an OpenAPI contract, an
-AsyncAPI contract, a data contract and a feature file. It greets a name over HTTP
-(`greet_v1`, `get_greeting_v1`) and publishes one event,
-`greeter_greeted_v1`, on `greeter.greeted.v1`. Everything passes:
-
-```bash title="in the spec repo"
-task check
-```
+It has one starter service, `greeter`, with an OpenAPI contract, an
+AsyncAPI contract, a data contract and a feature file. It greets a name
+over HTTP (`greet_v1`, `get_greeting_v1`) and publishes one event,
+`greeter_greeted_v1`, on `greeter.greeted.v1`.
 
 ## 2. Add a field
 
@@ -145,11 +134,11 @@ major.
 ## 6. Green
 
 ```bash title="in the spec repo"
-task check
+task ci
 ```
 
-It runs the linters, the three diff gates and the docs build. From the
-gates:
+It runs the linters, the three diff gates, the catalog build and the
+mocks. From the gates:
 
 ```text
 ok: specs/greeter/contracts/asyncapi.v1.yaml 1.0.0 -> 1.1.0

@@ -12,6 +12,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { unfilled, unfilledLine } from "./starter-text.js";
 import { Usage } from "./util.js";
 
 export interface CiOptions {
@@ -126,6 +127,10 @@ export function runCi(group: string | undefined, before: string | null, opts: Ci
   for (const r of results) {
     console.error(`  ${r.code === null ? "not run" : r.code === 0 ? "ok     " : r.code === 2 ? "COULD NOT RUN" : "REFUSED"}  ${r.name}`);
   }
+  // Not a check, and said once a run: what the scaffold wrote for the
+  // suite's owner to replace is still there.
+  const starter = unfilledLine(unfilled(opts.specsDir ?? process.env.SPECS_DIR ?? "specs"));
+  if (starter && worst === 0) console.error(`\n${starter}`);
   console.log(`sysspec ci (${what}): ${worst === 0 ? "ok" : worst === 2 ? "COULD NOT RUN" : "REFUSED"} - ${results.filter((r) => r.code === 0).length} of ${results.length} check(s) passed`);
   return worst;
 }
