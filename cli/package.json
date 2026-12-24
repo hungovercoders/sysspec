@@ -1,6 +1,6 @@
 {
   "name": "sysspec",
-  "version": "0.65.40",
+  "version": "0.65.41",
   "description": "System specs first: enforceable system intent (contracts + gherkin) with deterministic gates, a generated catalog and mocks. The MCP server is the companion package sysspec-mcp.",
   "license": "MIT",
   "repository": {
@@ -29,7 +29,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsup && node ../scripts/third-party-notices.mjs --title \"the sysspec CLI (dist/cli.mjs)\" --bundle dist/cli.mjs --out dist/THIRD_PARTY_NOTICES.txt",
+    "build": "tsup && node scripts/copy-mcp.mjs && node ../scripts/third-party-notices.mjs --title \"the sysspec CLI (dist/cli.mjs)\" --bundle dist/cli.mjs --out dist/THIRD_PARTY_NOTICES.txt",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

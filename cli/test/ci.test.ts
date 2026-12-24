@@ -148,9 +148,10 @@ test("Renovate sees every sysspec pin the scaffold writes", () => {
   };
   walk("");
   const pinned = (dep: string) => files.filter((f) => new RegExp(`(^|[^a-z-])${dep}@\\d`).test(readFileSync(path.join(repo, f), "utf-8")));
-  expect(pinned("sysspec").sort()).toEqual([".github/workflows/teams.yml", "Taskfile.yml"]);
-  expect(pinned("sysspec-mcp")).toEqual([".mcp.json"]);
-  for (const dep of ["sysspec", "sysspec-mcp"]) {
+  expect(pinned("sysspec").sort()).toEqual([".github/workflows/teams.yml", ".mcp.json", "Taskfile.yml"]);
+  // The MCP server ships with the CLI: there is one package to move.
+  expect(pinned("sysspec-mcp")).toEqual([]);
+  for (const dep of ["sysspec"]) {
     for (const file of pinned(dep)) {
       expect(patterns(dep).some((p) => p.test(file)), `${file} pins ${dep}@, and no Renovate manager for ${dep} matches it`).toBe(true);
     }

@@ -29,9 +29,9 @@ specs, or does not exist.
 
 | Repository | Its tools |
 | --- | --- |
-| A spec repo from `sysspec init` | Already wired, pinned: `.mcp.json` runs `sysspec-mcp` over `specs/` |
+| A spec repo from `sysspec init` | Already wired, pinned: `.mcp.json` runs `sysspec mcp` over `specs/`, at the version the Taskfile pins |
 | Any other suite | [Register the server](/mcp/) with `SPECS_DIR` set to it |
-| An implementation or a client | `sysspec pin` writes `.mcp.json`: `sysspec-mcp` over the fetch (`.contracts/specs`), so the tools answer for the pinned release and [say so](/mcp/#in-a-repository-that-builds-against-a-pin). For the rest of the system, the suite's hosted endpoint, where it has one (`mcp:` in its `system.yaml`) |
+| An implementation or a client | `sysspec pin` writes `.mcp.json`: `sysspec mcp` over the fetch (`.contracts/specs`), so the tools answer for the pinned release and [say so](/mcp/#in-a-repository-that-builds-against-a-pin). For the rest of the system, the suite's hosted endpoint, where it has one (`mcp:` in its `system.yaml`) |
 
 Verify with `/mcp` and then `get_system()`, which names the suite the
 tools are answering about and, under `serving`, the commit or the pinned

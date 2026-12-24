@@ -17,7 +17,10 @@ import { createServer } from "./server.js";
 import { hostsFor, LOOPBACK, makeHttpServer } from "./http.js";
 import { FsSpecSource } from "./source/fs.js";
 
-const USAGE = `usage: sysspec-mcp [--transport stdio|http] [--host HOST] [--port PORT]
+/** The command this was started as: `sysspec mcp` runs the same server. */
+const NAME = process.env.SYSSPEC_MCP_AS || "sysspec-mcp";
+
+const USAGE = `usage: ${NAME} [--transport stdio|http] [--host HOST] [--port PORT]
                    [--path PATH] [--allowed-hosts HOSTS] [--rate-limit N]
                    [--client-address-header NAME]
 

@@ -31,6 +31,7 @@ commands:
   impact --service <name> --message|--operation-id|--column <it>   who and what a change would reach
   trace <channel address>                who produces a channel, who listens, who to talk to
   tool [<name>]                          any of the MCP server's tools, at a terminal
+  mcp [--transport stdio|http]           the MCP server, over the suite in the working directory
   release [--dry-run] [--push]           the release tags a commit owes
   mocks up|down|load|test|watch|serve|bundle
   contract test
@@ -519,6 +520,16 @@ sysspec trace orders.placed.v2
 sysspec impact --service orders --message order_placed_v2
 sysspec tool validate_payload --service orders --message order_placed_v2 --payload @event.json
 ```
+
+### `mcp`
+
+`sysspec mcp` is the [MCP server](/mcp/), from the CLI: the same server
+the `sysspec-mcp` package publishes, at the version this sysspec was
+built with. It serves `specs/` in the working directory over stdio, and
+`--transport http` over a URL; `--specs-dir` or `SPECS_DIR` names
+another suite, and every other flag is the server's own
+(`sysspec mcp --help`). A scaffolded suite's `.mcp.json` runs it at the
+version the Taskfile pins, so there is one package for Renovate to move.
 
 ### `release`
 
@@ -1137,6 +1148,50 @@ usage: sysspec tool                       the tools there are
 
     sysspec tool get_service --service orders
     sysspec tool validate_payload --service orders --message order_placed_v2 --payload @event.json
+```
+
+### sysspec mcp
+
+```text
+usage: sysspec mcp [--transport stdio|http] [--host HOST] [--port PORT]
+                   [--path PATH] [--allowed-hosts HOSTS] [--rate-limit N]
+                   [--client-address-header NAME]
+
+Serve the sysspec read-only MCP tools over stdio or HTTP.
+
+  --transport      stdio for local clients (default); http for a
+                   URL-addressable server (env: SYSSPEC_MCP_TRANSPORT)
+  --host           http only: interface to bind, e.g. 0.0.0.0 in a
+                   container (default 127.0.0.1; env: HOST)
+  --port           http only: port to bind (default 8080; env: PORT)
+  --path           http only: URL path of the MCP endpoint
+                   (default /mcp; env: SYSSPEC_MCP_PATH)
+  --allowed-hosts  http only: comma-separated Host header values to accept,
+                   e.g. mcp.example.com — requests carrying any other Host
+                   are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS). Bound to
+                   this machine alone (127.0.0.1, localhost, ::1) and given
+                   none, only those names at the port are accepted
+  --rate-limit     http only: requests a minute one client may make; over
+                   it the answer is 429 with Retry-After (default 0, no
+                   limit; env: SYSSPEC_MCP_RATE_LIMIT)
+  --client-address-header
+                   http only: the request header your proxy puts the
+                   client's address in, e.g. x-forwarded-for — without it,
+                   behind a proxy, the rate limit is one limit for every
+                   client (env: SYSSPEC_MCP_CLIENT_ADDRESS_HEADER)
+
+Whatever is in front of it, the server reads no request body over 1 MiB,
+answers no call with more than 1 MiB, and bounds what each tool is asked.
+
+SPECS_DIR must point at the suite to serve. Pointed at the fetch of a
+pinned release (.contracts/specs, as `sysspec pin` wires it), the tools
+answer for that one service at that release and say so; SYSSPEC_LOCK
+names the lock where it is not the contracts.lock beside .contracts/.
+
+  --specs-dir      the suite to serve (default specs; env: SPECS_DIR)
+
+The server is the one the sysspec-mcp package publishes, at the version
+this sysspec was built with.
 ```
 
 ### sysspec release

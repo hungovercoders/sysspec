@@ -100,6 +100,15 @@ export function behind(dir = "."): Behind[] | null {
     });
   }
 
+  const mcp = path.join(dir, ".mcp.json");
+  if (existsSync(mcp) && /sysspec-mcp@\d/.test(readFileSync(mcp, "utf-8"))) {
+    out.push({
+      where: ".mcp.json",
+      what: "runs the MCP server as a package of its own, pinned apart from the CLI, so the tools an agent is served can be older than the ones sysspec tool runs",
+      fix: `run the one the pinned sysspec ships - "args": ["-y", "sysspec@<pin>", "mcp"]: ${UPGRADING}#the-mcp-server`,
+    });
+  }
+
   const workflows = path.join(dir, ".github", "workflows");
   const mine = existsSync(workflows) ? readdirSync(workflows) : [];
   const theirs = readdirSync(path.join(templates(), "github", "workflows"));

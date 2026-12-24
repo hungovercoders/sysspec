@@ -31,6 +31,7 @@ import { runAdd } from "./add.js";
 import { runImpact, runList, runTool, runTrace } from "./ask.js";
 import { catalogDir, runCatalogBuild, runCatalogEject, runCatalogServe } from "./catalog.js";
 import { runCi } from "./ci.js";
+import { runMcp } from "./mcp-cmd.js";
 import { runBaseline } from "./baseline-cmd.js";
 import { runImport } from "./import.js";
 import { runRelease } from "./release.js";
@@ -65,6 +66,7 @@ commands:
   impact --service <name> --message|--operation-id|--column <it>   who and what a change would reach
   trace <channel address>                who produces a channel, who listens, who to talk to
   tool [<name>]                          any of the MCP server's tools, at a terminal
+  mcp [--transport stdio|http]           the MCP server, over the suite in the working directory
   release [--dry-run] [--push]           the release tags a commit owes
   mocks up|down|load|test|watch|serve|bundle
   contract test
@@ -756,6 +758,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
 }
 
 async function dispatch(argv: string[]): Promise<number> {
+  // Everything after `mcp` is the server's own.
+  if (argv[0] === "mcp") return runMcp(argv.slice(1), specsDefault());
   let tail: string[] = [];
   const split = argv.indexOf("--");
   if (split !== -1) {

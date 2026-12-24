@@ -12,7 +12,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type AddOptions, runAdd } from "./add.js";
-import { SYSSPEC_MCP } from "./pins.js";
 import { DOMAIN_SUMMARY, TEAM_SUMMARY } from "./starter-text.js";
 import { Exit, ORG_RE, Usage } from "./util.js";
 
@@ -202,7 +201,6 @@ export function runInit(
     __DOMAIN_NAME__: systemName(systemDomain),
     __KIT_VERSION__: version,
     __KIT_MAJOR__: `v${version.split(".")[0]}`,
-    __MCP_VERSION__: SYSSPEC_MCP.split("@")[1],
     __SYSSPEC_REPO_SLUG__: sysspecRepo,
   };
   // The longest key first: one placeholder may begin as another does.

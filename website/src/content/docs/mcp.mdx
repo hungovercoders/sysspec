@@ -1,18 +1,27 @@
 ---
-title: MCP server (sysspec-mcp)
+title: MCP server
 description: Twenty-two read-only tools over any suite, stdio locally and streamable HTTP behind a URL.
 ---
 
 import { DEMO_MCP_URL } from '../../lib/links';
 
-The [`sysspec-mcp` package](https://www.npmjs.com/package/sysspec-mcp) gives
-read-only MCP access to a suite, both to agents building against it and
+The MCP server gives read-only access to a suite, both to agents building against it and
 to anyone who would rather ask the system a question than go looking for
 the file. One TypeScript implementation sits behind every route in,
 whether that is stdio for a local client or stateless streamable HTTP for a
 hosted URL. There is no
 write tool, and reads are confined to artifacts a service manifest
 declares, so dropping a file into the tree does not silently expose it.
+
+It comes two ways, and they are the same server:
+
+- **`sysspec mcp`**, from the CLI. A suite's `.mcp.json` runs it at the
+  version its Taskfile pins, so there is one package to move and the
+  tools an agent is served are the ones `sysspec tool` runs at a
+  terminal.
+- **The [`sysspec-mcp` package](https://www.npmjs.com/package/sysspec-mcp)**,
+  by itself: for a container that only serves the tools, or a client
+  pointed at a checkout that has no Taskfile.
 
 The server is a generic engine. The specs are per-repo data, pointed at
 with `SPECS_DIR`.
@@ -652,7 +661,7 @@ repo's `main` has become since:
   "mcpServers": {
     "sysspec": {
       "command": "npx",
-      "args": ["-y", "sysspec-mcp@<version>"],
+      "args": ["-y", "sysspec@<version>", "mcp"],
       "env": { "SPECS_DIR": ".contracts/specs" }
     }
   }
@@ -681,12 +690,18 @@ it is serving.
 ## Run it locally
 
 ```bash
-# stdio (what a repository's .mcp.json wires up)
-SPECS_DIR=./specs npx -y sysspec-mcp
+# stdio (what a repository's .mcp.json wires up), over ./specs
+npx -y sysspec mcp
 
 # streamable HTTP on a port
-SPECS_DIR=./specs npx -y sysspec-mcp --transport http --host 0.0.0.0 --port 8080
+npx -y sysspec mcp --transport http --host 0.0.0.0 --port 8080
+
+# the package by itself: the same flags, and SPECS_DIR says which suite
+SPECS_DIR=./specs npx -y sysspec-mcp
 ```
+
+`sysspec mcp` serves `specs/` in the working directory; `--specs-dir` or
+`SPECS_DIR` names another.
 
 Every flag has a container-friendly env equivalent: `SYSSPEC_MCP_TRANSPORT`,
 `HOST`, `PORT`, `SYSSPEC_MCP_PATH` (the endpoint path, default `/mcp`),

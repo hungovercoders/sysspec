@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { CI_GROUPS } from "../src/ci.js";
-import { SYSSPEC_MCP } from "../src/pins.js";
 import { runLint } from "../src/manifest-lint.js";
 import { runInit } from "../src/scaffold.js";
 import { compareVersions } from "../src/util.js";
@@ -52,8 +51,7 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   expect(taskfile).not.toContain("__KIT_VERSION__");
 
   const mcp = readFileSync(path.join(target, ".mcp.json"), "utf-8");
-  expect(mcp).toContain("sysspec-mcp@");
-  expect(mcp).not.toContain("__MCP_VERSION__");
+  expect(mcp).not.toContain("__");
   expect(JSON.parse(mcp).mcpServers.sysspec.env.SPECS_DIR).toBe("specs");
 
   const workflows = readFileSync(path.join(target, ".github", "workflows", "ci.yml"), "utf-8");
@@ -182,13 +180,15 @@ test("in a repository with files of the scaffold's names, nothing is written unt
   expect(() => runInit(target, "com.example", "o/r")).toThrow("nothing was written");
 });
 
-test("the scaffolded sysspec-mcp pin never runs ahead of the server package", () => {
-  // Scaffolds pin a *published* release; a pin above mcp/package.json names
-  // a version that cannot exist yet, and every adopter's .mcp.json breaks.
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const mcpPkg = JSON.parse(readFileSync(path.join(here, "..", "..", "mcp", "package.json"), "utf-8"));
-  const pinned = SYSSPEC_MCP.split("@")[1];
-  expect(compareVersions(pinned, mcpPkg.version), `${SYSSPEC_MCP} vs ${mcpPkg.version}`).toBeLessThanOrEqual(0);
+test("the scaffold's .mcp.json runs the MCP server of the sysspec its Taskfile pins", () => {
+  // One version to move: the tools an agent is served are never behind
+  // the gates, and there is no second package whose pin can go stale.
+  const target = path.join(tmp, "one-pin");
+  runInit(target, "com.example", "o/r");
+  const pin = /sysspec@([0-9.]+)/.exec(readFileSync(path.join(target, "Taskfile.yml"), "utf-8"))![1];
+  const server = JSON.parse(readFileSync(path.join(target, ".mcp.json"), "utf-8")).mcpServers.sysspec;
+  expect(server.command).toBe("npx");
+  expect(server.args).toEqual(["-y", `sysspec@${pin}`, "mcp"]);
 });
 
 test("a new suite has no concepts, and the README's starter file is one the lint accepts", () => {

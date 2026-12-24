@@ -82,11 +82,19 @@ test("a copy of the catalog's source, a workflow that is not there and a pin Ren
   expect(report.verdict).toBe(report.missing.length ? "missing" : "ok");
 });
 
+test("a .mcp.json that runs the server as a package of its own is named", () => {
+  rewrite(path.join(repo, ".mcp.json"), /"sysspec@[0-9.]+", "mcp"/, '"sysspec-mcp@1.0.3"');
+  const found = behind(repo)!;
+  expect(found.map((b) => b.where)).toEqual([".mcp.json"]);
+  expect(found[0].what).toContain("pinned apart from the CLI");
+  expect(found[0].fix).toContain('"sysspec@<pin>", "mcp"');
+});
+
 test("the anchors the notes link are headings of the Upgrading page", () => {
   const page = readFileSync(path.join(__dirname, "..", "..", "website", "src", "content", "docs", "upgrading.md"), "utf-8");
   const slug = (h: string) => h.toLowerCase().replace(/[`"']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const anchors = [...page.matchAll(/^## (.+)$/gm)].map((m) => slug(m[1]));
-  for (const want of ["what-the-suite-keeps", "a-suite-with-a-docs-site", "a-suite-whose-taskfile-lists-its-checks", "a-pin-renovate-does-not-move"]) {
+  for (const want of ["what-the-suite-keeps", "a-suite-with-a-docs-site", "a-suite-whose-taskfile-lists-its-checks", "a-pin-renovate-does-not-move", "the-mcp-server"]) {
     expect(anchors).toContain(want);
   }
 });

@@ -129,7 +129,7 @@ anything:
 | Piece | Reference | Updates via |
 | --- | --- | --- |
 | Gates, mocks, the catalog | `sysspec@X` pin in `Taskfile.yml` | Renovate (npm), minor/patch automerge |
-| MCP server | `sysspec-mcp@X` pin in `.mcp.json` | Renovate (npm), minor/patch automerge |
+| MCP server | the same `sysspec@X`, in `.mcp.json` (`sysspec mcp`) | with the CLI: one pin |
 | CI / Pages / release tagging | `uses: hungovercoders/sysspec/.github/workflows/sysspec-*.yml@v<major>` | floating major tag |
 | Agent skills | Claude Code plugin | `/plugin marketplace update` |
 

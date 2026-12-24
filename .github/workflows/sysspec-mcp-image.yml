@@ -4,10 +4,11 @@
 # Any container platform (Coolify, AWS App Runner/ECS, Cloud Run,
 # Cloudflare Containers, a VPS) then runs the image by reference.
 #
-# By default the image runs the published sysspec-mcp package at the
-# version the repo's .mcp.json pins (Renovate keeps that pin current), so a
-# scaffolded spec repo needs no Dockerfile of its own. Pass `dockerfile`
-# to build from your own instead.
+# By default the image runs the server the repo's .mcp.json pins
+# (Renovate keeps that pin current), so a scaffolded spec repo needs no
+# Dockerfile of its own: `sysspec mcp` at the pinned sysspec, or the
+# sysspec-mcp package where a suite still pins that. Pass `dockerfile` to
+# build from your own instead.
 #
 # Consumers (the caller must grant the permissions):
 #   permissions: { contents: read, packages: write }
@@ -24,7 +25,7 @@ on:
         type: string
         default: ""
       mcp-version:
-        description: sysspec-mcp version for the default image; defaults to the .mcp.json pin
+        description: sysspec-mcp version for the default image; defaults to what .mcp.json pins
         type: string
         default: ""
       specs-path:
@@ -70,15 +71,24 @@ jobs:
           SPECS_PATH: ${{ inputs.specs-path }}
         run: |
           version="$MCP_VERSION"
+          package=sysspec-mcp
+          cmd='["sysspec-mcp"]'
           if [ -z "$version" ]; then
             version=$(grep -oE 'sysspec-mcp@[0-9]+\.[0-9]+\.[0-9]+' .mcp.json 2>/dev/null | head -1 | cut -d@ -f2)
           fi
-          [ -n "$version" ] || { echo "::error::no sysspec-mcp pin in .mcp.json - pass mcp-version"; exit 1; }
+          if [ -z "$version" ]; then
+            # The server ships with the CLI: a suite scaffolded since then
+            # pins sysspec itself, and runs `sysspec mcp`.
+            version=$(grep -oE '"sysspec@[0-9]+\.[0-9]+\.[0-9]+"' .mcp.json 2>/dev/null | head -1 | tr -d '"' | cut -d@ -f2)
+            package=sysspec
+            cmd='["sysspec", "mcp"]'
+          fi
+          [ -n "$version" ] || { echo "::error::no sysspec or sysspec-mcp pin in .mcp.json - pass mcp-version"; exit 1; }
           [ -d "$SPECS_PATH" ] || { echo "::error::no specs directory at $SPECS_PATH"; exit 1; }
           mkdir -p "$RUNNER_TEMP/mcp-image"
           cat > "$RUNNER_TEMP/mcp-image/Dockerfile" <<DOCKERFILE
           FROM node:24-slim
-          RUN npm install -g --no-audit --no-fund sysspec-mcp@${version}
+          RUN npm install -g --no-audit --no-fund ${package}@${version}
           WORKDIR /app
           COPY ${SPECS_PATH} ./specs
           # Host-allowlist hardening for a public hostname is opt-in:
@@ -86,10 +96,10 @@ jobs:
           ENV SPECS_DIR=/app/specs SYSSPEC_MCP_TRANSPORT=http HOST=0.0.0.0 PORT=8080
           EXPOSE 8080
           USER node
-          CMD ["sysspec-mcp"]
+          CMD ${cmd}
           DOCKERFILE
           echo "DOCKERFILE=$RUNNER_TEMP/mcp-image/Dockerfile" >> "$GITHUB_ENV"
-          echo "sysspec-mcp@${version} with specs from ${SPECS_PATH}"
+          echo "${package}@${version} with specs from ${SPECS_PATH}"
       - name: Build and push
         env:
           IMAGE: ${{ steps.ref.outputs.image }}
