@@ -148,7 +148,7 @@ consumer breaks when a team is renamed, so there is no release to make.
 ## 6. Ask
 
 `task docs:serve`, then **Ask these specs**, and run `get_domain` with
-the name `recognition`:
+the domain `recognition`:
 
 ```json
 {
@@ -161,6 +161,8 @@ the name `recognition`:
                  { "kind": "email", "address": "team-badges@example.com" }] },
   "services": [{ "name": "badges", "title": "Badges", "owner": "team-badges",
                  "version": "1.0.0", "status": "published" }],
+  "clients": [],
+  "concepts": [],
   "produces": ["badges.awarded.v1"],
   "consumes": ["greeter.greeted.v1"],
   "consumed_by_domains": [],

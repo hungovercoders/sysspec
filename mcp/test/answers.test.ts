@@ -137,7 +137,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       kind: "http",
       operation_id: "place_order_v5",
       method: "POST",
-      path: "/v5/orders",
+      route: "/v5/orders",
       summary: "Place an order",
     });
     expect(orders.operations).toContainEqual({
@@ -145,7 +145,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       kind: "event",
       operation_id: "publish_order_placed_v2",
       action: "send",
-      channel: "orders.placed.v2",
+      address: "orders.placed.v2",
       summary: "Emitted when an order is accepted and persisted.",
     });
   });
@@ -168,10 +168,10 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out).toMatchObject({
       service: "orders",
       kind: "event",
-      artifact: "contracts/asyncapi.v4.yaml",
+      path: "contracts/asyncapi.v4.yaml",
       authority: "contract of record",
       action: "send",
-      channel: "orders.placed.v2",
+      address: "orders.placed.v2",
       refs_resolved: true,
       consumed_by: ["fulfilment", "notifications", "payments"],
     });
@@ -183,7 +183,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
 
   test("a receive operation says who sends, and the listing has both kinds", async () => {
     const out: any = await getOperation(source, { service: "orders", operation_id: "receive_payment_settled_v2" });
-    expect(out).toMatchObject({ action: "receive", channel: "payments.settled.v2", produced_by: ["payments"] });
+    expect(out).toMatchObject({ action: "receive", address: "payments.settled.v2", produced_by: ["payments"] });
     expect("consumed_by" in out).toBe(false);
     const index: any = await getOperation(source, { service: "orders" });
     expect(index.operations.map((o: any) => [o.kind, o.operation_id])).toEqual([

@@ -5,7 +5,6 @@
  * explorer does, which is why what a reader sees there is exactly what
  * an agent is served.
  */
-import { restOf } from "./core.js";
 import { callTool, TOOL_NAMES, TOOLS } from "./tools.js";
 import { BundledSpecSource, splitBundle, type BundlePart, type SpecsBundle } from "./source/bundle.js";
 
@@ -17,7 +16,7 @@ type Args = Record<string, any>;
 /** What a call came to: the tool's result, or the message it refused with
  * - the two shapes an MCP client is handed. */
 export type ToolOutcome =
-  | { ok: true; result: unknown; /** What a list cut short left out, and how to get it. */ rest?: Record<string, unknown> }
+  | { ok: true; result: unknown }
   | { ok: false; error: string };
 
 export { TOOL_NAMES, TOOLS };
@@ -39,9 +38,7 @@ export function createTools(
     names: TOOL_NAMES,
     async call(name, args = {}) {
       try {
-        const result = await callTool(source, name, args);
-        const rest = restOf(result);
-        return rest ? { ok: true, result, rest } : { ok: true, result };
+        return { ok: true, result: await callTool(source, name, args) };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
       }

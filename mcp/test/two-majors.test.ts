@@ -64,7 +64,7 @@ describe("two live majors of one contract", () => {
   test("get_message_schema answers from the newest major, and says so", async () => {
     const out: any = await getMessageSchema(source, "orders", "Order");
     expect(out.path).toBe(V6);
-    expect(out.contract_version).toBe("6.0.0");
+    expect(out.version).toBe("6.0.0");
     expect(out.payload.properties).not.toHaveProperty("total_pence");
     expect(out.also_in.map((o: any) => o.path)).toEqual([V5]);
     expect(out.note).toContain("path=");

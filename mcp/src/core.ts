@@ -23,6 +23,7 @@
 import { isMap, isScalar, isSeq, parse, parseDocument, stringify } from "yaml";
 import { bounded } from "./bounded.js";
 import { conceptLabels } from "./concepts.js";
+import { eventsNamed, eventsOf, identifiers, oneOf } from "./events.js";
 import { splitGherkin } from "./gherkin.js";
 import { resolvePointer } from "./pointer.js";
 import { pyList, pyRepr, pySorted } from "./pyformat.js";
@@ -110,8 +111,47 @@ export function noSuch(what: string, wanted: string, names: Iterable<string>, la
   );
 }
 
-export async function service(source: SpecSource, name: string): Promise<ServiceEntry> {
+/** The name as the suite spells it: the name itself, or the one name
+ * that differs from it only in case. */
+export function spelled(wanted: string, names: Iterable<string>): string | undefined {
+  const all = [...names];
+  if (all.includes(wanted)) return wanted;
+  const same = all.filter((n) => n.toLowerCase() === wanted.toLowerCase());
+  return same.length === 1 ? same[0] : undefined;
+}
+
+type Named = "service" | "client" | "domain" | "team";
+
+const GETTER: Record<Named, string> = {
+  service: "get_service(service=",
+  client: "get_client(client=",
+  domain: "get_domain(domain=",
+  team: "get_team(team=",
+};
+
+/** A name that is not a `kind`, where it is the name of something else:
+ * the error that says what it is and which tool describes it. A client
+ * asked for as a service is the commonest miss, and "no such service"
+ * with a list of services sends a reader the wrong way. */
+export async function otherKind(source: SpecSource, name: string, kind: Named): Promise<string | undefined> {
+  const article = (k: string) => (k === "external system" ? "an" : "a");
+  const found: [string, string, string][] = [];
+  const hit = (k: Named, names: Iterable<string>) => {
+    const as = k === kind ? undefined : spelled(name, names);
+    if (as) found.push([k, as, `${GETTER[k]}${pyRepr(as)}) describes it.`]);
+  };
+  hit("service", (await source.loadServices()).keys());
+  hit("client", (await clientIndex(source)).keys());
+  hit("domain", (await domainIndex(source))?.keys() ?? []);
+  hit("team", (await teamIndex(source))?.keys() ?? []);
+  if (found.length === 0) return undefined;
+  const [k, as, see] = found[0]!;
+  return `${pyRepr(as)} is ${article(k)} ${k}, not ${article(kind)} ${kind}: ${see}`;
+}
+
+export async function service(source: SpecSource, wanted: string): Promise<ServiceEntry> {
   const services = await source.loadServices();
+  const name = spelled(wanted, services.keys()) ?? wanted;
   const svc = services.get(name);
   if (!svc) {
     const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
@@ -126,7 +166,9 @@ export async function service(source: SpecSource, name: string): Promise<Service
           "get_system lists what the services use of it, and who here to talk to.",
       );
     }
-    throw new Error(noSuch("service", name, services.keys(), "Available", "list_services"));
+    const other = await otherKind(source, name, "service");
+    if (other) throw new Error(other);
+    throw new Error(noSuch("service", name, services.keys(), "Services", "list_services"));
   }
   return svc;
 }
@@ -197,15 +239,7 @@ export interface ListServicesArgs {
 export const SERVICES_PAGE = 100;
 const SERVICES_PAGE_MAX = 500;
 
-/** What a list that was cut short left out, kept beside the list so its
- * shape stays a list. The server sends it as a second block. */
-const REST = new WeakMap<object, Record<string, unknown>>();
-
-export function restOf(result: unknown): Record<string, unknown> | undefined {
-  return result !== null && typeof result === "object" ? REST.get(result) : undefined;
-}
-
-export async function listServices(source: SpecSource, args: ListServicesArgs = {}): Promise<object[]> {
+export async function listServices(source: SpecSource, args: ListServicesArgs = {}): Promise<object> {
   const { domain = null, team = null, status = null } = args;
   const all = [...(await source.loadServices()).values()];
   if (status !== null && !["draft", "published", "deprecated"].includes(status)) {
@@ -240,22 +274,25 @@ export async function listServices(source: SpecSource, args: ListServicesArgs = 
       artifact_count: artifacts(svc).length,
     });
   }
-  if (offset > 0 || offset + out.length < matching.length) {
-    const next = offset + out.length;
-    const more = next < matching.length;
-    REST.set(out, {
-      total: matching.length,
-      offset,
-      returned: out.length,
-      truncated: more,
-      ...(more ? { next_offset: next } : {}),
-      note: more
-        ? `These are ${out.length} of ${matching.length} services. Pass offset=${next} for the next, ` +
-          "or narrow with domain=, team= or status=. get_system and list_domains describe the whole in less."
-        : `These are the last ${out.length} of ${matching.length} services.`,
-    });
-  }
-  return out;
+  // The same envelope as every list: what is here, of how many, and
+  // where the next page starts.
+  const next = offset + out.length;
+  const more = next < matching.length;
+  return {
+    services: out,
+    total: matching.length,
+    returned: out.length,
+    truncated: more,
+    ...(offset > 0 ? { offset } : {}),
+    ...(more
+      ? {
+          next_offset: next,
+          note:
+            `These are ${out.length} of ${matching.length} services. Pass offset=${next} for the next, ` +
+            "or narrow with domain=, team= or status=. get_system and list_domains describe the whole in less.",
+        }
+      : {}),
+  };
 }
 
 export interface SloSummary {
@@ -332,16 +369,16 @@ export async function getService(source: SpecSource, name: string): Promise<obje
     summary: summaryOf(m.summary),
     // Where the code is, when the manifest says.
     ...(typeof m.implementationRepo === "string" && m.implementationRepo ? { implementation_repo: m.implementationRepo } : {}),
-    ...(team ? { team } : {}),
-    ...(declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {}),
+    team: team ?? null,
+    in_domain: declared ? { name: declared.name, title: declared.title, owner: declared.owner } : null,
     produces: m.produces ?? [],
     consumes: m.consumes ?? [],
     // The HTTP operations it uses of other services, and who uses it.
-    ...(callsOf(m).length ? { calls: callsOf(m) } : {}),
+    calls: callsOf(m),
     // What it takes from, and calls on, systems outside the suite.
-    ...(outside.length ? { uses_external: outside } : {}),
-    ...(used.called_by.length ? { called_by: used.called_by } : {}),
-    ...(used.clients.length ? { clients: used.clients } : {}),
+    uses_external: outside,
+    called_by: used.called_by,
+    clients: used.clients,
     artifacts: artifacts(svc).map((a) => ({
       kind: a.kind,
       path: a.path,
@@ -349,7 +386,7 @@ export async function getService(source: SpecSource, name: string): Promise<obje
       gated: isGated(a),
       summary: summaryOf(a.summary),
     })),
-    ...(slos.length ? { slos } : {}),
+    slos,
   };
 }
 
@@ -414,7 +451,7 @@ export async function talkTo(
   const out: Record<string, unknown>[] = [];
   for (const name of names) {
     const team = reach(teams, services.get(name)?.manifest.owner);
-    if (team) out.push({ service: name, team: team.name, title: team.title, contacts: team.contacts });
+    if (team) out.push({ service: name, team });
   }
   if (clientNames.length) {
     const clients = await clientIndex(source);
@@ -425,9 +462,7 @@ export async function talkTo(
         out.push({
           client: name,
           ...(client.external ? { external: true } : {}),
-          team: team.name,
-          title: team.title,
-          contacts: team.contacts,
+          team,
         });
       }
     }
@@ -643,10 +678,13 @@ export async function listClients(source: SpecSource): Promise<object> {
   };
 }
 
-export async function getClient(source: SpecSource, name: string, journey: string | null = null): Promise<object> {
+export async function getClient(source: SpecSource, wanted: string, journey: string | null = null): Promise<object> {
   const clients = await clientIndex(source);
+  const name = spelled(wanted, clients.keys()) ?? wanted;
   const client = clients.get(name);
   if (!client) {
+    const other = await otherKind(source, name, "client");
+    if (other) throw new Error(other);
     throw new Error(noSuch("client", name, clients.keys(), "Clients", "list_clients"));
   }
   if (journey !== null) {
@@ -673,14 +711,15 @@ export async function getClient(source: SpecSource, name: string, journey: strin
   }
   const team = reach(await teamIndex(source), client.owner);
   const services = [...(await source.loadServices()).values()];
-  const from = (address: string) => services.find((s) => ((s.manifest.produces ?? []) as string[]).includes(address))?.name ?? null;
+  const from = (address: string) =>
+    pySorted(services.filter((s) => ((s.manifest.produces ?? []) as string[]).includes(address)).map((s) => s.name));
   const dependsOn = pySorted(
     new Set(
       [
         ...client.calls.map((c) => c.service),
         ...client.reads.map((r) => r.service),
-        ...client.consumes.map(from),
-      ].filter((s): s is string => s !== null),
+        ...client.consumes.flatMap(from),
+      ],
     ),
   );
   const talk = await talkTo(source, dependsOn);
@@ -692,24 +731,20 @@ export async function getClient(source: SpecSource, name: string, journey: strin
     owner: client.owner,
     domain: client.domain,
     summary: client.summary,
-    ...(team ? { team } : {}),
+    team: team ?? null,
     calls: client.calls,
     consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
     reads: client.reads,
     // Its journeys, by scenario; get_client(client, journey=path) gives one in full.
-    ...(client.journeys.length
-      ? {
-          journeys: client.journeys.map((j) => ({
-            path: j.path,
-            version: j.version,
-            summary: j.summary,
-            scenarios: j.scenarios,
-          })),
-        }
-      : {}),
+    journeys: client.journeys.map((j) => ({
+      path: j.path,
+      version: j.version,
+      summary: j.summary,
+      scenarios: j.scenarios,
+    })),
     depends_on: dependsOn,
     // The teams behind what it uses: who it hears from when a contract changes.
-    ...(talk.length ? { talk_to: talk } : {}),
+    talk_to: talk,
     note:
       "A client publishes no contract. Everything it uses is listed here; a change to any of " +
       "it reaches this client.",
@@ -740,11 +775,14 @@ export async function listTeams(source: SpecSource): Promise<object> {
   return { present: true, teams: out };
 }
 
-export async function getTeam(source: SpecSource, name: string): Promise<object> {
+export async function getTeam(source: SpecSource, wanted: string): Promise<object> {
   const teams = await teamIndex(source);
   if (teams === null) throw new Error(NO_TEAMS);
+  const name = spelled(wanted, teams.keys()) ?? wanted;
   const team = teams.get(name);
   if (!team) {
+    const other = await otherKind(source, name, "team");
+    if (other) throw new Error(other);
     throw new Error(noSuch("team", name, teams.keys(), "Teams", "list_teams"));
   }
   const services = await source.loadServices();
@@ -772,9 +810,9 @@ export async function getTeam(source: SpecSource, name: string): Promise<object>
       version: s.manifest.version != null ? String(s.manifest.version) : null,
       ...lifecycle(s.manifest),
     })),
-    ...(ownedClients.length ? { clients: ownedClients } : {}),
+    clients: ownedClients,
     // The systems outside the suite whose relationship this team manages.
-    ...(managed.length ? { externals: managed } : {}),
+    externals: managed,
     produces,
     consumes,
     // Who reads what this team publishes, and whose events it reads.
@@ -876,11 +914,11 @@ export function conceptEntry(
     title: c.title,
     definition: c.definition,
     ...(c.external ? { external: true } : { owner: c.owner }),
-    ...(team ? { team } : {}),
+    team: team ?? null,
     ...(c.identified_by ? { identified_by: c.identified_by } : {}),
-    ...(c.relationships.length ? { relationships: c.relationships } : {}),
-    ...(c.terms.length ? { terms: c.terms } : {}),
-    ...(c.rules.length ? { rules: c.rules } : {}),
+    relationships: c.relationships,
+    terms: c.terms,
+    rules: c.rules,
     path: `concepts/${c.domain}.yaml`,
   };
 }
@@ -902,11 +940,14 @@ export async function listDomains(source: SpecSource): Promise<object> {
   };
 }
 
-export async function getDomain(source: SpecSource, name: string): Promise<object> {
+export async function getDomain(source: SpecSource, wanted: string): Promise<object> {
   const domains = await domainIndex(source);
   if (domains === null) throw new Error(NO_DOMAINS);
+  const name = spelled(wanted, domains.keys()) ?? wanted;
   const domain = domains.get(name);
   if (!domain) {
+    const other = await otherKind(source, name, "domain");
+    if (other) throw new Error(other);
     throw new Error(noSuch("domain", name, domains.keys(), "Domains", "list_domains"));
   }
   const all = [...(await source.loadServices()).values()];
@@ -929,7 +970,7 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
   const concepts = (await conceptList(source)).filter((c) => c.domain === domain.name);
   return {
     ...domain,
-    ...(team ? { team } : {}),
+    team: team ?? null,
     services: inside.map((s) => ({
       name: s.name,
       title: s.manifest.title ?? s.name,
@@ -937,10 +978,10 @@ export async function getDomain(source: SpecSource, name: string): Promise<objec
       version: s.manifest.version != null ? String(s.manifest.version) : null,
       ...lifecycle(s.manifest),
     })),
-    ...(domainClients.length ? { clients: domainClients } : {}),
+    clients: domainClients,
     // The domain's own language, where it has a concepts file:
     // search_specs(kind="concept") gives each in full.
-    ...(concepts.length ? { concepts: concepts.map((c) => ({ name: c.name, title: c.title })) } : {}),
+    concepts: concepts.map((c) => ({ name: c.name, title: c.title })),
     produces,
     consumes,
     // Who reads what this domain publishes, and whose events it reads.
@@ -968,14 +1009,14 @@ async function externalsInUse(source: SpecSource): Promise<object[]> {
       summary: e.summary,
       owner: e.owner,
       ...(e.contact ? { contact: e.contact } : {}),
-      ...(team ? { team } : {}),
+      team: team ?? null,
       sends: e.channels.map((c) => ({
         address: c.address,
         summary: c.summary,
         consumed_by: pySorted(services.filter((s) => ((s.manifest.consumes ?? []) as string[]).includes(c.address)).map((s) => s.name)),
       })),
       offers: e.operations.map((o) => ({
-        operation: o.id,
+        operation_id: o.id,
         summary: o.summary,
         called_by: pySorted(
           services
@@ -1001,7 +1042,8 @@ export async function getSystem(source: SpecSource): Promise<object> {
         : {}),
       serving,
       service_count: services.size,
-      ...(externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}),
+      externals,
+      ...(externals.length ? { externals_note: EXTERNALS_NOTE } : {}),
       ...(serving.view === "pin" ? {} : { note: "This suite has no system.yaml. Use list_services for what it contains." }),
     };
   }
@@ -1016,7 +1058,8 @@ export async function getSystem(source: SpecSource): Promise<object> {
     // Where these specs are read from, and the commit or release they are at.
     serving,
     service_count: services.size,
-    ...(externals.length ? { externals, externals_note: EXTERNALS_NOTE } : {}),
+    externals,
+    ...(externals.length ? { externals_note: EXTERNALS_NOTE } : {}),
   };
 }
 
@@ -1144,7 +1187,7 @@ export function chooseContract<T>(
 export function alsoIn(chosen: Chosen<unknown>, explicit: boolean): Record<string, unknown> {
   if (chosen.others.length === 0) return {};
   return {
-    also_in: chosen.others.map((a) => ({ path: a.path, contract_version: a.version ?? null })),
+    also_in: chosen.others.map((a) => ({ path: a.path, version: a.version ?? null })),
     ...(explicit
       ? {}
       : {
@@ -1183,12 +1226,12 @@ export async function getMessageSchema(
       messages: asyncapiMessages.map(([a, name]) => ({
         name,
         path: a.path,
-        contract_version: a.version ?? null,
+        version: a.version ?? null,
       })),
       schemas: openapiSchemas.map(([a, name]) => ({
         name,
         path: a.path,
-        contract_version: a.version ?? null,
+        version: a.version ?? null,
       })),
     };
   }
@@ -1216,11 +1259,19 @@ export async function getMessageSchema(
       message,
       source: a.kind,
       path: a.path,
-      contract_version: a.version ?? null,
+      version: a.version ?? null,
+      // The other names an event goes by: its channel, its operation, its CloudEvents type.
+      ...(a.kind === "asyncapi"
+        ? { identifiers: identifiers((await eventsOf(source, svc)).filter((e) => e.message === message)) }
+        : {}),
       payload: chosen.value,
       ...(await labelled(a, `/components/${pool}/${message}`, chosen.value)),
       ...alsoIn(chosen, explicit),
     };
+  }
+  const name = oneOf(await eventsOf(source, svc), message, "message", pyRepr(svc.name));
+  if (name && name !== message) {
+    return { asked_as: message, ...(await getMessageSchema(source, serviceName, name, path)) };
   }
   throw new Error(
     `No message or schema ${pyRepr(message)} on service ${pyRepr(serviceName)}. ` +
@@ -1304,7 +1355,8 @@ export async function getAcceptanceCriteria(
       }
     };
     if (names_only) {
-      namesIndex({});
+      // Asked for one operation's, a feature with none of them is not listed.
+      if (!byOperation || scenarios.length) namesIndex({});
       continue;
     }
     if (scenario !== null && scenario !== undefined) {
@@ -1367,7 +1419,7 @@ export async function getAcceptanceCriteria(
     budget -= utf8Len(text);
     out.features.push({ path: a.path, summary, gherkin: text });
   }
-  if (byOperation && !names_only && out.features.length === 0) {
+  if (byOperation && out.features.length === 0) {
     const tagged = new Set<string>();
     for (const a of features) {
       for (const x of splitGherkin(await read(source, svc, a.path)).scenarios) {
@@ -1402,19 +1454,57 @@ export async function getAcceptanceCriteria(
 // Graph queries
 // --------------------------------------------------------------------------
 
+/** Every address the suite names: what its services produce and consume,
+ * what its clients listen to, and what systems outside it send. */
+async function addresses(source: SpecSource): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of [...((svc.manifest.produces ?? []) as string[]), ...((svc.manifest.consumes ?? []) as string[])]) out.add(a);
+  }
+  for (const client of (await clientIndex(source)).values()) for (const a of client.consumes) out.add(a);
+  for (const e of await externalList(source)) for (const c of e.channels) out.add(c.address);
+  return out;
+}
+
 export async function traceChannel(source: SpecSource, address: string): Promise<object> {
+  const all = await source.loadServices();
+  const known = await addresses(source);
+  if (!known.has(address)) {
+    // Asked by another of an event's names: a message, an operation's
+    // id or a CloudEvents type. Only a miss reads the contracts for it.
+    const found = new Set<string>();
+    for (const svc of all.values()) {
+      let events;
+      try {
+        events = await eventsOf(source, svc);
+      } catch (err) {
+        if (!skippable(source, err)) throw err;
+        continue;
+      }
+      for (const e of eventsNamed(events, address)) if (e.address !== null) found.add(e.address);
+    }
+    if (found.size === 1) return { asked_as: address, ...(await traceChannel(source, [...found][0]!)) };
+    if (found.size > 1) {
+      throw new Error(`${pyRepr(address)} names ${found.size} channels: ${pyList(pySorted(found))}. Pass one of them.`);
+    }
+    throw new Error(noSuch("channel", address, known, "Channels", "list_channels"));
+  }
   const producers: string[] = [];
   const consumers: string[] = [];
-  for (const svc of (await source.loadServices()).values()) {
+  for (const svc of all.values()) {
     if ((svc.manifest.produces ?? []).includes(address)) producers.push(svc.name);
     if ((svc.manifest.consumes ?? []).includes(address)) consumers.push(svc.name);
   }
   let note = "Changing this payload breaks the consumers listed above.";
-  if (producers.length === 0 && consumers.length === 0) {
-    note =
-      "No service produces or consumes this address. Check the spelling " +
-      "against get_service(...)['produces'/'consumes'] — addresses are " +
-      "dotted lowercase like 'orders.placed.v2'.";
+  // What the event is called where it is declared: by whoever produces it.
+  const named: Record<string, unknown>[] = [];
+  for (const name of pySorted(producers)) {
+    try {
+      const events = (await eventsOf(source, all.get(name)!)).filter((e) => e.address === address);
+      named.push(...events.map((e) => ({ service: e.service, ...identifiers([e])[0] })));
+    } catch (err) {
+      if (!skippable(source, err)) throw err;
+    }
   }
   const clients = await clientsConsuming(source, address);
   if (clients.length && producers.length) note = "Changing this payload breaks the consumers and clients listed above.";
@@ -1445,14 +1535,16 @@ export async function traceChannel(source: SpecSource, address: string): Promise
             title: sender.title,
             owner: sender.owner,
             summary: sender.channels.find((c) => c.address === address)?.summary ?? "",
-            ...(senderTeam ? { team: senderTeam } : {}),
+            team: senderTeam ?? null,
           },
         }
       : {}),
     consumed_by: pySorted(consumers),
-    ...(clients.length ? { consumed_by_clients: clients } : {}),
+    consumed_by_clients: clients,
+    // The message, operation and CloudEvents type it is declared under.
+    identifiers: named,
     // Who owns each end, and how they are reached.
-    ...(talk.length ? { talk_to: talk } : {}),
+    talk_to: talk,
     note,
   };
 }

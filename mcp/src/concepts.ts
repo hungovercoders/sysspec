@@ -304,12 +304,12 @@ export async function conceptImpact(source: SpecSource, ref: string): Promise<ob
     ...(concept.identified_by ? { identified_by: concept.identified_by } : {}),
     represented_by: concept.represented_by,
     carried_by: carriedBy,
-    ...(concept.relationships.length ? { relationships: concept.relationships } : {}),
-    ...(relatedFrom.length ? { related_from: relatedFrom } : {}),
-    ...(concept.terms.length ? { terms: concept.terms } : {}),
+    relationships: concept.relationships,
+    related_from: relatedFrom,
+    terms: concept.terms,
     rules,
     services,
-    ...(talk.length ? { talk_to: talk } : {}),
+    talk_to: talk,
     note:
       (concept.identified_by
         ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, ` +
@@ -377,14 +377,14 @@ export async function ruleImpact(
     statement: rule.statement,
     concept: `${concept.domain}/${concept.name}`,
     ...(concept.external ? { external: true } : { owner: concept.owner }),
-    ...(team ? { team } : {}),
+    team: team ?? null,
     // The scenarios that hold it: change the rule and these change.
     scenarios,
     // The operations those scenarios are about, and who is on the far end.
     operations,
     consumers,
-    ...(reachedClients.size ? { clients: pySorted(reachedClients) } : {}),
-    ...(talk.length ? { talk_to: talk } : {}),
+    clients: pySorted(reachedClients),
+    talk_to: talk,
     note:
       `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a ` +
       "minor on each feature file - and reaches whoever is listed against their operations.",
@@ -445,7 +445,7 @@ export async function getConcept(source: SpecSource, ref: string): Promise<objec
   const c = found[0];
   return {
     ...conceptEntry(c, await teamIndex(source), await source.loadServices()),
-    ...(c.represented_by.length ? { represented_by: c.represented_by } : {}),
+    represented_by: c.represented_by,
     next:
       `impact(concept='${c.domain}/${c.name}') lists every contract property that means it and the scenarios ` +
       "that hold its rules.",

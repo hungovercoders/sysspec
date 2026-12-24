@@ -22,8 +22,8 @@ Try the tools → impact**, with service `greeter` and message
 ```json
 "consumers": ["badges"],
 "talk_to": [
-  { "service": "badges", "team": "team-badges", "title": "Badges",
-    "contacts": [{ "kind": "email", "address": "team-badges@example.com" }] }
+  { "service": "badges", "team": { "name": "team-badges", "title": "Badges",
+    "contacts": [{ "kind": "email", "address": "team-badges@example.com" }] } }
 ],
 …
 "note": "A breaking change to greeter_greeted_v1 breaks badges: it needs a new major channel (.vN) or their agreement, and a major service bump."

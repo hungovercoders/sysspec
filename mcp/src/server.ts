@@ -1,7 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../package.json" with { type: "json" };
-import { restOf } from "./core.js";
 import { ArgSpec, callTool, INSTRUCTIONS, TOOLS } from "./tools.js";
 import { Pin, pinnedNote, SpecSource } from "./source/types.js";
 import { Unreadable } from "./unreadable.js";
@@ -16,24 +15,14 @@ type ToolResult = {
  * the other services' answers down with it. */
 // Answers are JSON on one line: a model reads it as well, and the
 // indentation was a sixth of a large answer.
-function ok(result: unknown, unreadable: Unreadable[]): ToolResult {
-  // A list that was cut short says so in a block of its own, after it.
-  const rest = restOf(result);
-  const after = rest ? [{ type: "text" as const, text: JSON.stringify(rest) }] : [];
-  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }, ...after] };
+// Every answer is one object in one block: a list is under a key of it,
+// with how many there are, so nothing about an answer is beside it.
+function ok(result: object, unreadable: Unreadable[]): ToolResult {
+  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }] };
   const note =
     "These files could not be read or used, so this answer is without them. " +
     "Fix them, or run `sysspec lint manifest`, which reports each.";
-  if (result !== null && typeof result === "object" && !Array.isArray(result)) {
-    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
-  }
-  return {
-    content: [
-      { type: "text", text: JSON.stringify(result) },
-      ...after,
-      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }) },
-    ],
-  };
+  return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
 }
 
 function fail(err: unknown): ToolResult {
@@ -53,16 +42,11 @@ async function run(source: SpecSource, fn: () => Promise<unknown>): Promise<Tool
   }
   try {
     source.unreadable.begin();
-    const result = await fn();
-    const plain = result !== null && typeof result === "object" && !Array.isArray(result);
+    const result = (await fn()) as object;
     // get_system says it in full, under `serving`.
-    if (!pin || (plain && "serving" in (result as object))) return ok(result, source.unreadable.list());
-    // An object leads with it, so that it is read before a long answer
-    // is; a list keeps its shape and is followed by it.
-    if (plain) return ok({ pinned_view: pinnedNote(pin), ...(result as object) }, source.unreadable.list());
-    const answer = ok(result, source.unreadable.list());
-    answer.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });
-    return answer;
+    if (!pin || "serving" in result) return ok(result, source.unreadable.list());
+    // The answer leads with it, so that it is read before a long one is.
+    return ok({ pinned_view: pinnedNote(pin), ...result }, source.unreadable.list());
   } catch (err) {
     const failed = fail(err);
     if (pin) failed.content.push({ type: "text", text: JSON.stringify({ pinned_view: pinnedNote(pin) }) });

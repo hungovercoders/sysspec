@@ -137,9 +137,11 @@ and run `impact` for the service `badges` and the operation
 ```json
 {
   "service": "badges",
-  "operation": "get_badge_v1",
+  "operation_id": "get_badge_v1",
+  "kind": "http",
+  "path": "contracts/openapi.v1.yaml",
   "method": "GET",
-  "path": "/v1/badges/{badge_id}",
+  "route": "/v1/badges/{badge_id}",
   "responses": ["200", "404"],
   "called_by": [],
   "called_by_clients": ["kiosk"],
@@ -148,10 +150,10 @@ and run `impact` for the service `badges` and the operation
       "scenarios": ["A visitor is greeted and shown their badge"] }
   ],
   "talk_to": [
-    { "client": "kiosk", "team": "team-greeter", "title": "Greeter",
-      "contacts": [{ "kind": "email", "address": "team-greeter@example.com" }] }
+    { "client": "kiosk", "team": { "name": "team-greeter", "title": "Greeter",
+      "contacts": [{ "kind": "email", "address": "team-greeter@example.com" }] } }
   ],
-  "features": [ … ]
+  "scenarios": [ … ]
 }
 ```
 
