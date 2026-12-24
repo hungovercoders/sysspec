@@ -28,6 +28,8 @@ import { runOutline } from "./outline.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
 import { ownVersion, runInit } from "./scaffold.js";
 import { runAdd } from "./add.js";
+import { runImpact, runList, runTool, runTrace } from "./ask.js";
+import { runRelease } from "./release.js";
 import { runSiteCheck } from "./site-check.js";
 import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
@@ -52,6 +54,11 @@ commands:
   doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>] [--service <name>]
   add service|client|team|domain|concepts <name>   one more of them, in a suite that exists
+  list [services|clients|domains|teams|channels|operations|concepts]   what the suite has
+  impact --service <name> --message|--operation-id|--column <it>   who and what a change would reach
+  trace <channel address>                who produces a channel, who listens, who to talk to
+  tool [<name>]                          any of the MCP server's tools, at a terminal
+  release [--dry-run] [--push]           the release tags a commit owes
   mocks up|down|load|test|watch|serve|bundle
   contract test
   null run --results <file> -- <suite command>
@@ -350,6 +357,70 @@ flags:
   --definition <text>      concepts: what it is (required)
   --specs-dir <dir>        specs root (default specs)
   --mocks-dir <dir>        mock examples (default mocks)`,
+  list: `usage: sysspec list [services|clients|domains|teams|channels|operations|concepts] [flags]
+
+  What the suite in this directory has, as a table: services with their
+  domain, owner, version and status unless another kind is named. It is
+  the answer of the MCP server's list tool of that name, from the same
+  code, so the filters are that tool's.
+
+  --domain <name>          services, channels, operations, concepts: of one domain
+  --team <name>            services: of one team
+  --status <status>        services: draft, published or deprecated
+  --service <name>         channels, operations: of one service
+  --kind <kind>            operations: http or event
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --format <text|json>     json is one document on stdout`,
+  impact: `usage: sysspec impact --service <name> (--message <name> | --operation-id <id> | --column <table>.<column>)
+       sysspec impact --concept <domain>/<name> [--rule <id>]
+
+  Who and what a change would reach: the consumers of a message and the
+  team behind each, the callers of an operation and the scenarios tagged
+  with it, what points at a column, what carries a concept. It is the
+  answer of the MCP server's impact tool, from the same code.
+  'sysspec change' asks the same of the change in the working tree.
+
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --max-bytes <n>          the most to print
+  --format <text|json>     text is the answer as YAML; json as the tool gives it`,
+  trace: `usage: sysspec trace <channel address> [flags]
+
+  Who produces a channel, who consumes it, what the event is called where
+  it is declared, and the team to talk to for each. The answer of the MCP
+  server's trace_channel tool, from the same code.
+
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --format <text|json>     json as the tool gives it`,
+  tool: `usage: sysspec tool                       the tools there are
+       sysspec tool <name> --help           one tool's arguments
+       sysspec tool <name> [--<argument> <value> ...] [--specs-dir <dir>]
+
+  Any tool of the MCP server, over the suite in this directory, with the
+  answer as the JSON an agent is handed. An argument is a flag of its own
+  name, with - for _ (operation_id is --operation-id); one that is JSON
+  is written out, or @<file> to read it from a file:
+
+    sysspec tool get_service --service orders
+    sysspec tool validate_payload --service orders --message order_placed_v2 --payload @event.json`,
+  release: `usage: sysspec release [flags]
+
+  The release tags a commit owes. A service's release is the git tag
+  <service>/v<version>, which is what 'sysspec pin' resolves. For every
+  service whose manifest, at the commit, has a version that no tag names
+  yet, the tag is created on that commit. A draft is not released. The
+  manifests are read at the commit, not from the working tree.
+
+  --dry-run                create nothing: say what would be released
+  --push                   push each tag created to the remote
+  --remote <name>          the remote whose tags count as released
+                           (default: this clone's own tags; origin with
+                           --push)
+  --ref <commit>           the commit to release (default HEAD)
+  --specs-dir <dir>        default $SPECS_DIR, else specs
+  --format <text|json>     json is one document on stdout
+
+  Exit 1 when a service could not be released - its manifest has no
+  semantic version - after the others were.`,
   mocks: `usage: sysspec mocks up|down|load|test|watch|serve|bundle [flags]
 
   up, down   start or stop the Microcks stack
@@ -586,11 +657,13 @@ async function dispatch(argv: string[]): Promise<number> {
     return 0;
   }
   const helpOf = (word: string | undefined) => HELP[word === "docs" ? "catalog" : (word ?? "")] ?? USAGE;
+  // A tool's own help is its arguments: `sysspec tool impact --help`.
+  const toolHelp = argv[0] === "tool" && argv[1] !== undefined && !argv[1].startsWith("-");
   if (argv[0] === "help") {
     console.log(helpOf(argv[1]));
     return 0;
   }
-  if (argv.length === 0 || argv.includes("--help") || argv.includes("-h")) {
+  if (argv.length === 0 || ((argv.includes("--help") || argv.includes("-h")) && !toolHelp)) {
     console.log(helpOf(argv.find((a) => !a.startsWith("-"))));
     return 0;
   }
@@ -670,6 +743,29 @@ async function dispatch(argv: string[]): Promise<number> {
     const format = args.get("format", "text")!;
     if (format !== "text" && format !== "json") throw new Usage(`sysspec doctor: --format is text or json, got '${format}'`);
     return runDoctor(format);
+  }
+  if (command === "list" || command === "trace" || command === "tool") {
+    const specsDir = args.get("specs-dir", specsDefault())!;
+    if (command === "list") return runList(sub, args, specsDir);
+    if (command === "trace") return runTrace(sub, args, specsDir);
+    return runTool(sub, args, specsDir);
+  }
+  if (command === "impact") {
+    if (sub) throw new Usage(`sysspec impact: unexpected argument '${sub}' - what is asked about is a flag: --message, --operation-id, --column or --concept`);
+    return runImpact(args, args.get("specs-dir", specsDefault())!);
+  }
+  if (command === "release") {
+    if (sub) throw new Usage(`sysspec release: unexpected argument '${sub}'`);
+    args.only("specs-dir", "ref", "dry-run", "push", "remote", "format");
+    const format = args.get("format", "text")!;
+    if (format !== "text" && format !== "json") throw new Usage(`sysspec release: --format is text or json, got '${format}'`);
+    return runRelease(args.get("specs-dir", specsDefault())!, {
+      ref: args.get("ref", "HEAD")!,
+      dryRun: args.bool("dry-run"),
+      push: args.bool("push"),
+      remote: args.get("remote"),
+      format,
+    });
   }
   if (command === "codeowners") {
     if (sub) extra.unshift(sub);

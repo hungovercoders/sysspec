@@ -80,6 +80,31 @@ tasks:
     cmds:
       - npx -y {{.SYSSPEC}} add {{.CLI_ARGS}}
 
+  list:
+    desc: 'What the suite has, as a table - task list, or task list -- channels (also clients, domains, teams, operations, concepts)'
+    cmds:
+      - npx -y {{.SYSSPEC}} list {{.CLI_ARGS}}
+
+  impact:
+    desc: 'Who and what a change to one thing would reach - task impact -- --service orders --message order_placed_v2 (task change asks it of the change in front of you)'
+    cmds:
+      - npx -y {{.SYSSPEC}} impact {{.CLI_ARGS}}
+
+  trace:
+    desc: 'Who produces a channel, who listens and who to talk to - task trace -- orders.placed.v2'
+    cmds:
+      - npx -y {{.SYSSPEC}} trace {{.CLI_ARGS}}
+
+  tool:
+    desc: 'Any tool of the MCP server, at a terminal - task tool lists them, task tool -- get_service --service orders runs one'
+    cmds:
+      - npx -y {{.SYSSPEC}} tool {{.CLI_ARGS}}
+
+  release:plan:
+    desc: 'What merging this commit would release - a <service>/v<version> tag for each service whose version no tag names yet (the release-tags workflow makes them; task release:plan -- --remote origin asks the remote)'
+    cmds:
+      - npx -y {{.SYSSPEC}} release --dry-run {{.CLI_ARGS}}
+
   bump:
     desc: 'Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file'
     cmds:
