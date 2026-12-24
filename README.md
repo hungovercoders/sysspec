@@ -230,17 +230,17 @@ Twenty-two read-only tools, the same ones behind both uses above:
 | --- | --- |
 | `get_system()` | The system as a whole: name, domain, event namespace, summary. |
 | `list_services()` | Discovery, with the version each service is pinned at and its lifecycle status. Start here. |
-| `get_service(name)` | Artifact index, produce/consume edges, service level objectives, the owning team and where the code is. No file contents. |
+| `get_service(service)` | Artifact index, produce/consume edges, service level objectives, the owning team and where the code is. No file contents. |
 | `list_channels()` | Every channel, with who produces and consumes it. |
 | `list_operations()` | Every HTTP and event operation, of the system, a domain or one service. |
 | `list_clients()` | What uses the system and publishes nothing: UIs, partner integrations, reports, jobs. |
-| `get_client(name)` | One client: everything it calls, consumes and reads, and the teams behind it. |
+| `get_client(client)` | One client: everything it calls, consumes and reads, and the teams behind it. |
 | `list_domains()` | The business domains: the problem each is, the team that owns it and the services in it. |
-| `get_domain(name)` | One domain: its owner, services and channels, and the domains on the far end of them. |
+| `get_domain(domain)` | One domain: its owner, services and channels, and the domains on the far end of them. |
 | `list_concepts()` | The business concepts the suite declares, each in a sentence. |
 | `get_concept(concept)` | What one concept is: its owner, identifier, terms, rules and the contracts that represent it. |
 | `list_teams()` | The teams that own the services: what each owns and how it is reached. |
-| `get_team(name)` | One team: its contacts, services and channels, and the teams on the far end of them. |
+| `get_team(team)` | One team: its contacts, services and channels, and the teams on the far end of them. |
 | `get_message_schema(service, message)` | One event payload, the cheap call. |
 | `get_operation(service, operation_id)` | One HTTP or event operation, `$ref`s resolved. |
 | `get_data_contract(service, table)` | An ODCS contract as tables, columns and reader context. |

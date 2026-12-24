@@ -30,32 +30,47 @@ first one.
 An argument marked `?` is optional. The table and the descriptions further
 down are written from the server's own tool definitions.
 
+An argument is named for the thing it names, and means one thing in
+every tool: `service` is a service's name, `path` an artifact's path
+within its service, `operation_id` an operation's id, and `get_service`,
+`get_client`, `get_domain` and `get_team` each take the thing they get
+(`service`, `client`, `domain`, `team`). The names some had before
+(`name`, `operation`, and `path` for an HTTP route) are still read. An
+argument left empty is one not passed. A tool refuses an argument it
+does not take, by name, with the ones it does: a mistyped name is not
+quietly ignored.
+
+The tools are one table (`mcp/src/tools.ts`): the server registers them
+from it and the catalog's Ask page calls through it, so a call is read
+and refused the same way in both. The server also tells a client that
+connects where to start (its `instructions`).
+
 {/* generated:mcp-tools:start - task site:reference */}
 
 | Tool | What it is for |
 | --- | --- |
 | `get_system()` | Describe the system these specs specify: its name, title, business domain, event namespace (org), summary and hosted MCP endpoint, and (externals) the systems outside it that its services depend on: what each sends and offers, which services use it, and the team to ask. |
 | `list_services(domain?, team?, status?, limit?, offset?)` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
-| `get_service(name)` | Describe one service: its artifact index, event dependencies, what it uses of systems outside the suite (uses_external), where its code is when the manifest says (implementation_repo), service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
+| `get_service(service)` | Describe one service: its artifact index, event dependencies, what it uses of systems outside the suite (uses_external), where its code is when the manifest says (implementation_repo), service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
 | `list_clients()` | List the clients of the system: what uses its contracts and publishes none of its own - a UI, a partner's integration, a report, a job. Each has its type, owner, domain and the services it uses; external marks one nobody here can change. |
-| `get_client(name, journey?)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to) - and its journeys: the gated feature files that say what its users do across those services, by scenario. |
+| `get_client(client, journey?)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to) - and its journeys: the gated feature files that say what its users do across those services, by scenario. |
 | `list_domains()` | List the business domains the system is divided into: each domain's title, the business problem it is (summary), the team that owns it and the services in it. |
-| `get_domain(name)` | Describe one business domain: the problem it is, the team that owns it and how that team is reached, the services in it (each with its own owner, which may be another team), the channels those produce and consume, and the other domains on the far end of them (consumed_by_domains read what this domain publishes; depends_on_domains publish what it reads). |
+| `get_domain(domain)` | Describe one business domain: the problem it is, the team that owns it and how that team is reached, the services in it (each with its own owner, which may be another team), the channels those produce and consume, and the other domains on the far end of them (consumed_by_domains read what this domain publishes; depends_on_domains publish what it reads). |
 | `list_concepts(domain?)` | List the business concepts the suite declares: for each, the domain that defines it, what it is in a sentence, the service that is its source of truth (or that it is external), the field that identifies it and how many rules it has. |
 | `get_concept(concept)` | Describe one business concept: its definition, the service that owns it and that service's team, the field that identifies it, how it relates to other concepts, its terms, its rules, and the contracts that represent it. |
 | `list_channels(service?, domain?, limit?, offset?)` | List every channel in the system: its address, the services that produce and consume it, the clients that consume it, and the external system that sends it where no service does. |
 | `list_operations(service?, domain?, kind?, limit?, offset?)` | List the operations of the system, or of one service or domain: each HTTP operation (operation_id, method, path) and each event operation (operation_id, action send or receive, channel), with a one-line summary. |
 | `list_teams()` | List the teams that own the system's services: each team's title, how it is reached (contacts: slack, email, ...) and the services it owns. |
-| `get_team(name)` | Describe one team: how it is reached, its links, the services it owns, the channels those produce and consume, and the other teams on the far end of them (consumed_by_teams read what this team publishes; depends_on_teams publish what it reads). |
+| `get_team(team)` | Describe one team: how it is reached, its links, the services it owns, the channels those produce and consume, and the other teams on the far end of them (consumed_by_teams read what this team publishes; depends_on_teams publish what it reads). |
 | `get_artifact(service, path, section?, max_bytes?)` | Fetch one declared artifact, or one section of it. |
 | `get_message_schema(service, message?, path?)` | Return one named payload schema — an AsyncAPI message or, failing that, an OpenAPI component schema. |
-| `get_acceptance_criteria(service, path?, scenario?, operation?, names_only?, max_bytes?)` | Return Gherkin acceptance criteria for a service — narrowly. |
+| `get_acceptance_criteria(service, path?, scenario?, operation_id?, names_only?, max_bytes?)` | Return Gherkin acceptance criteria for a service — narrowly. |
 | `trace_channel(address)` | Find which services produce and consume a channel address, and (talk_to) the team that owns each and how it is reached. A channel that comes from outside the suite names the external system that sends it (sent_by_external). |
 | `search_specs(query, kind?, service?, limit?, offset?)` | Search the specs: artifact contents, service manifests and clients' journeys, line by line, and the clients, teams, domains and external systems the query names. |
-| `get_operation(service, operation_id?, method?, path?, max_bytes?)` | Return one operation with its $refs resolved. An HTTP operation (kind http, from the OpenAPI contract): parameters (path-level included), request body and every response, inline. An event operation (kind event, from the AsyncAPI contract): whether the service sends or receives, the channel, each message it carries with its payload, and who is on the other end of the channel. |
+| `get_operation(service, operation_id?, method?, route?, max_bytes?)` | Return one operation with its $refs resolved. An HTTP operation (kind http, from the OpenAPI contract): parameters (path-level included), request body and every response, inline. An event operation (kind event, from the AsyncAPI contract): whether the service sends or receives, the channel, each message it carries with its payload, and who is on the other end of the channel. |
 | `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
-| `impact(service?, message?, column?, operation?, concept?, rule?, max_bytes?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream. Asked of a service that only receives the message, the answer says whose it is (copy_of) and to ask there; - operation= an operationId or AsyncAPI operation: where it is declared, exactly the scenarios tagged @operation:&lt;it> (scenarios), for an HTTP operation its callers and the client journeys that take it (journeys), for an event operation who produces the channel and who listens, and in each case who to talk to; - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, the clients that declare they read the contract (read_by_clients), and the scenarios that name it (features): the service's own naming the column, and any other naming it with its table; - concept= '&lt;domain>/&lt;name>', a business concept a domain declares: what represents it, every contract property that means it (carried_by: in its own domain, in consumers' copies of its messages, and in domains that refer to it), its rules with the scenarios holding each, and the teams to talk to; - rule= '&lt;domain>.&lt;concept>.&lt;rule>', one of a concept's rules: the scenarios tagged @rule:&lt;it>, the operations they are about, and who consumes or calls those. |
-| `validate_payload(service, message?, operation_id?, response?, payload?, path?)` | Validate a JSON payload against the contract, with $refs resolved. Name what it should meet one of two ways: - message= a named schema: an AsyncAPI message's payload or, failing that, an OpenAPI component schema; - operation_id= an operation: the request body of an HTTP operation, or with response=&lt;status> ('201', 'default') that response's body, or the message an event operation carries. checked says which. |
+| `impact(service?, message?, column?, operation_id?, concept?, rule?, max_bytes?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream. Asked of a service that only receives the message, the answer says whose it is (copy_of) and to ask there; - operation_id= an operationId or AsyncAPI operation: where it is declared, exactly the scenarios tagged @operation:&lt;it> (scenarios), for an HTTP operation its callers and the client journeys that take it (journeys), for an event operation who produces the channel and who listens, and in each case who to talk to; - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, the clients that declare they read the contract (read_by_clients), and the scenarios that name it (features): the service's own naming the column, and any other naming it with its table; - concept= '&lt;domain>/&lt;name>', a business concept a domain declares: what represents it, every contract property that means it (carried_by: in its own domain, in consumers' copies of its messages, and in domains that refer to it), its rules with the scenarios holding each, and the teams to talk to; - rule= '&lt;domain>.&lt;concept>.&lt;rule>', one of a concept's rules: the scenarios tagged @rule:&lt;it>, the operations they are about, and who consumes or calls those. |
+| `validate_payload(service, message?, operation_id?, response?, payload, path?)` | Validate a JSON payload against the contract, with $refs resolved. Name what it should meet one of two ways: - message= a named schema: an AsyncAPI message's payload or, failing that, an OpenAPI component schema; - operation_id= an operation: the request body of an HTTP operation, or with response=&lt;status> ('201', 'default') that response's body, or the message an event operation carries. checked says which. |
 
 {/* generated:mcp-tools:end - task site:reference */}
 
@@ -112,6 +127,12 @@ In a large suite, get_system and list_domains describe the whole in
 less.
 ```
 
+- `domain`: Only the services of this domain, by its name as list_domains gives it.
+- `team`: Only the services this team owns, by its name as list_teams gives it.
+- `status`: Only services at this point in their life.
+- `limit`: How many to return: 1 to 500. Default 100.
+- `offset`: Where to start, for the page after a truncated one: its next_offset. Default 0.
+
 ### get_service
 
 ```text
@@ -127,6 +148,8 @@ get_message_schema for one payload, get_acceptance_criteria with
 names_only/scenario/path filters, or get_artifact with section=,
 before pulling any whole file.
 ```
+
+- `service` (required): The service's name, as list_services gives it.
 
 ### list_clients
 
@@ -150,9 +173,12 @@ services (talk_to) - and its journeys: the gated feature files that say
 what its users do across those services, by scenario.
 
 Use before building or changing a client: it may use only what it
-declares. name is as list_clients gives it. Pass journey (a path from
-journeys) for that journey's Gherkin in full.
+declares. Pass journey (a path from journeys) for that journey's
+Gherkin in full.
 ```
+
+- `client` (required): The client's name, as list_clients gives it.
+- `journey`: The path of one of its journeys, for that feature file in full.
 
 ### list_domains
 
@@ -179,9 +205,10 @@ depends_on_domains publish what it reads).
 Where the domain declares its business concepts they are listed by
 name; get_concept gives one in full.
 
-name is the domain's name as a service's domain gives it (list_domains
-lists them).
+domain is the name a service's domain gives (list_domains lists them).
 ```
+
+- `domain` (required): The domain's name, as list_domains gives it.
 
 ### list_concepts
 
@@ -195,6 +222,8 @@ Use for 'what does this business talk about'. Narrow with domain=.
 present is false when the suite declares none; get_concept gives one
 in full.
 ```
+
+- `domain`: Only the concepts this domain declares.
 
 ### get_concept
 
@@ -210,6 +239,8 @@ declares it, and where two do the error names both. impact(concept=)
 then lists every contract property that means it.
 ```
 
+- `concept` (required): The concept as '&lt;domain>/&lt;name>'; or its name or title alone where one domain declares it.
+
 ### list_channels
 
 ```text
@@ -223,6 +254,11 @@ service= (channels it produces or consumes) or domain=. A call returns
 at most 100 (limit, up to 500); when truncated, pass next_offset as
 offset=.
 ```
+
+- `service`: Only the channels this service produces or consumes.
+- `domain`: Only the channels a service of this domain is on.
+- `limit`: How many to return: 1 to 500. Default 100.
+- `offset`: Where to start, for the page after a truncated one: its next_offset. Default 0.
 
 ### list_operations
 
@@ -238,6 +274,12 @@ or kind= (http, event). A call returns at most 100 (limit, up to
 500); when truncated, pass next_offset as offset=. Across a large
 suite this reads every contract: narrow it where you can.
 ```
+
+- `service`: Only this service's operations.
+- `domain`: Only the operations of this domain's services.
+- `kind`: Only HTTP operations, or only event operations.
+- `limit`: How many to return: 1 to 500. Default 100.
+- `offset`: Where to start, for the page after a truncated one: its next_offset. Default 0.
 
 ### list_teams
 
@@ -258,9 +300,11 @@ owns, the channels those produce and consume, and the other teams on
 the far end of them (consumed_by_teams read what this team publishes;
 depends_on_teams publish what it reads).
 
-name is the team's name as a service's owner gives it (list_teams
-lists them). Teams, not people: membership is behind a team's links.
+team is the name a service's owner gives (list_teams lists them).
+Teams, not people: membership is behind a team's links.
 ```
+
+- `team` (required): The team's name, as list_teams gives it.
 
 ### get_artifact
 
@@ -278,6 +322,11 @@ Gated artifacts (asyncapi, openapi, data-contract, feature, slo) are the
 record. If the implementation disagrees with a gated artifact, the
 implementation is wrong — do not edit the artifact to make it pass.
 ```
+
+- `service` (required): The service that declares the artifact.
+- `path` (required): The artifact's path within the service, as get_service lists it.
+- `section`: An RFC 6901 JSON pointer to one part of a YAML artifact, such as '/components/schemas/Order'.
+- `max_bytes`: The most content to return, in bytes. Default 50000.
 
 ### get_message_schema
 
@@ -301,6 +350,10 @@ of the payload that mean one (pointer into payload, the concept as
 message, or a reference to another domain's concept).
 ```
 
+- `service` (required): The service that declares the message or schema.
+- `message`: The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names.
+- `path`: The contract to read it from, where two live majors declare the name.
+
 ### get_acceptance_criteria
 
 ```text
@@ -308,7 +361,7 @@ Return Gherkin acceptance criteria for a service — narrowly.
 
 Start with names_only=true to see the scenario index, then fetch one
 scenario (scenario="substring of its title"), one file (path=...) or
-the scenarios of one operation (operation="place_order_v5": exactly
+the scenarios of one operation (operation_id="place_order_v5": exactly
 those tagged @operation:<it>; get_operation lists the ids).
 Only omit all filters when you are about to implement the whole service.
 
@@ -327,6 +380,13 @@ These are binding acceptance criteria. Implement toward them. If a
 scenario looks wrong, say so and stop rather than adjusting it.
 ```
 
+- `service` (required): The service whose feature files to read.
+- `path`: Only this feature file, by its path as get_service lists it.
+- `scenario`: Only scenarios whose title contains this, ignoring case.
+- `operation_id`: Only the scenarios tagged @operation:&lt;this id>.
+- `names_only`: Scenario titles only, with no Gherkin. Default false.
+- `max_bytes`: The most to return, in bytes. Default 50000.
+
 ### trace_channel
 
 ```text
@@ -338,6 +398,8 @@ sends it (sent_by_external).
 Use before changing a message shape: the consumers listed are what
 you will break.
 ```
+
+- `address` (required): The channel's address, such as 'orders.placed.v2'.
 
 ### search_specs
 
@@ -372,6 +434,12 @@ Customer?'; a word two domains define returns both, each with its
 domain. kind='concept' returns concepts only.
 ```
 
+- `query` (required): What to look for: a name, a field, a channel or a phrase.
+- `kind`: Only files, or only things, of this kind.
+- `service`: Only this service's files.
+- `limit`: How many hits to return: 1 to 100. Default 20.
+- `offset`: Where to start, for the page after a truncated one: its next_offset. Default 0.
+
 ### get_operation
 
 ```text
@@ -382,7 +450,7 @@ operation (kind event, from the AsyncAPI contract): whether the
 service sends or receives, the channel, each message it carries with
 its payload, and who is on the other end of the channel.
 
-Address it by operation_id, or an HTTP one by method + path ('POST',
+Address it by operation_id, or an HTTP one by method + route ('POST',
 '/orders'). Call with neither to list the service's operations of
 both kinds. Cheaper and more complete than get_artifact on the paths
 section.
@@ -390,6 +458,12 @@ section.
 Where the suite declares business concepts, concepts lists the
 parameters and fields that mean one (pointer into operation).
 ```
+
+- `service` (required): The service that declares the operation.
+- `operation_id`: The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them.
+- `method`: With route: the HTTP method, such as 'POST'.
+- `route`: With method: the HTTP path as the contract writes it, such as '/v5/orders/&#123;order_id}'.
+- `max_bytes`: The most to return, in bytes. Past it, $refs are left as pointers. Default 50000.
 
 ### get_data_contract
 
@@ -405,6 +479,10 @@ answering questions about the data. Where the suite declares business
 concepts, a column that means one carries concept: <domain>/<name>.
 ```
 
+- `service` (required): The service that declares the data contract.
+- `path`: One contract, by its path as the index gives it.
+- `table`: One table of it, by name.
+
 ### impact
 
 ```text
@@ -416,7 +494,7 @@ Who and what a change would reach. Pass exactly one of:
   its channel (features), and the data contracts that record the
   stream. Asked of a service that only receives the message, the
   answer says whose it is (copy_of) and to ask there;
-- operation= an operationId or AsyncAPI operation: where it is
+- operation_id= an operationId or AsyncAPI operation: where it is
   declared, exactly the scenarios tagged @operation:<it> (scenarios),
   for an HTTP operation its callers and the client journeys that take
   it (journeys), for an event operation who produces the channel and
@@ -435,8 +513,8 @@ Who and what a change would reach. Pass exactly one of:
   scenarios tagged @rule:<it>, the operations they are about, and who
   consumes or calls those.
 
-service= is required with message, operation and column, and not used
-with concept and rule (search_specs finds a concept by name).
+service= is required with message, operation_id and column, and not
+used with concept and rule (list_concepts names the concepts).
 
 Everywhere, scenarios are the ones tagged with an operation and
 features are scenarios whose text names the thing. The answer is
@@ -445,6 +523,14 @@ how many of how many it kept.
 
 Use before changing a contract: what is listed is what you break.
 ```
+
+- `service`: The service that declares the thing. Needed with message, operation_id and column.
+- `message`: An AsyncAPI message of that service.
+- `column`: A column of one of its data contracts, as '&lt;table>.&lt;column>'.
+- `operation_id`: An HTTP or event operation of that service.
+- `concept`: A business concept, as '&lt;domain>/&lt;name>'.
+- `rule`: One of a concept's rules, as '&lt;domain>.&lt;concept>.&lt;rule>'.
+- `max_bytes`: The most to return, in bytes. Lists cut to fit are named in truncated. Default 50000.
 
 ### validate_payload
 
@@ -467,6 +553,13 @@ Where two live majors declare the name, the newest answers unless
 path names the contract; the result says which file it validated
 against and, in also_in, which others declare the name.
 ```
+
+- `service` (required): The service whose contract the payload should meet.
+- `message`: A named AsyncAPI message or OpenAPI component schema. Give this or operation_id.
+- `operation_id`: An operation: its request body, the response named by response, or the message an event operation carries.
+- `response`: With operation_id: the status of the response to check against, such as '201' or 'default'.
+- `payload` (required): The JSON value to validate, as a value or as a JSON string.
+- `path`: The contract to validate against, where two live majors declare the name.
 
 {/* generated:mcp-descriptions:end - task site:reference */}
 

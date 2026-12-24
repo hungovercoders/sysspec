@@ -68,11 +68,24 @@ function mcpTools() {
 const cell = (text) => text.replace(/\|/g, '\\|').replace(/</g, '&lt;').replace(/\{/g, '&#123;').replace(/\s+/g, ' ').trim();
 const fence = (text) => '```text\n' + text + '\n```';
 
-const signature = (tool) => {
-  const required = new Set(tool.inputSchema?.required ?? []);
-  const args = Object.keys(tool.inputSchema?.properties ?? {}).map((a) => (required.has(a) ? a : `${a}?`));
-  return `${tool.name}(${args.join(', ')})`;
-};
+// A tool's arguments as it describes them: its own say which are required,
+// and a name an argument used to have is described as that and left out.
+const argsOf = (tool) =>
+  Object.entries(tool.inputSchema?.properties ?? {})
+    .map(([name, schema]) => ({ name, description: schema.description ?? '' }))
+    .filter((a) => !a.description.startsWith('Deprecated:'))
+    .map((a) => ({
+      name: a.name,
+      required: a.description.startsWith('Required. '),
+      description: a.description.replace(/^Required\. /, ''),
+    }));
+
+const signature = (tool) => `${tool.name}(${argsOf(tool).map((a) => (a.required ? a.name : `${a.name}?`)).join(', ')})`;
+
+const argumentList = (tool) =>
+  argsOf(tool)
+    .map((a) => `- \`${a.name}\`${a.required ? ' (required)' : ''}: ${cell(a.description)}`)
+    .join('\n');
 
 async function generated() {
   const usage = help();
@@ -89,7 +102,9 @@ async function generated() {
     '| --- | --- |',
     ...tools.map((t) => `| \`${signature(t)}\` | ${cell(t.description.split(/\n\s*\n/)[0])} |`),
   ];
-  const descriptions = tools.map((t) => `### ${t.name}\n\n${fence(t.description.trim())}`);
+  const descriptions = tools.map(
+    (t) => `### ${t.name}\n\n${fence(t.description.trim())}` + (argsOf(t).length ? `\n\n${argumentList(t)}` : ''),
+  );
 
   const taskfile = parse(readFileSync(path.join(repo, 'cli', 'templates', 'init', 'Taskfile.yml'), 'utf8'));
   const tasks = [
@@ -182,7 +197,8 @@ async function named() {
     const subs = new Set(lines.flatMap((l) => (l.split(' ')[0].match(/^[a-z|]+$/) ? l.split(' ')[0].split('|') : [])));
     commands.set(name, { text, subs });
   }
-  const tools = new Map((await mcpTools()).map((t) => [t.name, new Set(Object.keys(t.inputSchema?.properties ?? {}))]));
+  // The names its arguments have now: one they used to have is not for a page to teach.
+  const tools = new Map((await mcpTools()).map((t) => [t.name, new Set(argsOf(t).map((a) => a.name))]));
   const taskfile = parse(readFileSync(path.join(repo, 'cli', 'templates', 'init', 'Taskfile.yml'), 'utf8'));
   const tasks = new Set([...Object.keys(taskfile.tasks), ...THEIR_TASKS]);
   const groups = new Set([...tasks].filter((t) => t.includes(':')).map((t) => t.split(':')[0]));

@@ -92,7 +92,7 @@ something, say so and get a yes.
 
 ## Workflow
 
-1. **Understand what exists.** `list_services()`, then `get_service(name)`
+1. **Understand what exists.** `list_services()`, then `get_service(service)`
    if the service is there. A service with releases has consumers: this is
    a change, so read [Changing a published spec](#changing-a-published-spec)
    first. A new service starts as a directory under `specs/` with a
@@ -193,7 +193,7 @@ the summary. A target written down is one an implementation must alarm on.
 A released contract has consumers who pinned it.
 
 1. **Ask who is affected before touching anything**: `impact(service,
-   message=...)`, or `operation=` or `column=`. Tell the user the list.
+   message=...)`, or `operation_id=` or `column=`. Tell the user the list.
 2. **Additive changes** (a new optional field, a new operation, a new
    scenario) are made in place: the scenario first, then the contract,
    then `task bump`.

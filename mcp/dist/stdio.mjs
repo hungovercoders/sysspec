@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.11",
+  version: "1.16.0",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29044,6 +29044,346 @@ function pySorted(items) {
   return [...items].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
 }
 
+// src/source/types.ts
+var ArtifactMissingError = class extends Error {
+};
+function withoutCredentials(remote) {
+  return remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1");
+}
+function pinnedNote(pin) {
+  return `${pin.release} @ ${pin.commit.slice(0, 12)} only - the fetch of the release this repository is pinned to. It holds one service, not the suite: other services, who consumes what, teams and domains are not visible here.` + (pin.stale ? ` ${pin.stale}` : "");
+}
+
+// src/concepts.ts
+var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var CONTRACT_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract"]);
+function ruleTags(block) {
+  const ids = [];
+  for (const line of block.split("\n")) {
+    const stripped = line.trim();
+    if (!stripped.startsWith("@")) {
+      if (stripped && !stripped.startsWith("#")) break;
+      continue;
+    }
+    for (const m of stripped.matchAll(/@rule:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids;
+}
+async function meanings(source) {
+  const concepts = await conceptList(source);
+  const byRef = new Map(concepts.map((c) => [`${c.domain}/${c.name}`, c]));
+  const services = [...(await source.loadServices()).values()];
+  const producerOf = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address));
+  const inDomain = (domain, property) => {
+    const own = concepts.find((c) => c.domain === domain && c.identified_by === property);
+    if (own) return { concept: own, via: "domain" };
+    for (const c of concepts.filter((x) => x.domain === domain)) {
+      for (const r of c.relationships) {
+        const target = byRef.get(r.to);
+        if (target && target.domain !== domain && target.identified_by === property) {
+          return { concept: target, via: "reference" };
+        }
+      }
+    }
+    return null;
+  };
+  const speaker = (svc, doc, pointer) => {
+    const own = { domain: String(svc.manifest.domain ?? ""), copyOf: null };
+    const m = /^\/components\/messages\/([^/]+)/.exec(pointer);
+    if (!m || !isRecord(doc.operations)) return own;
+    const message = m[1].replace(/~1/g, "/").replace(/~0/g, "~");
+    let received = null;
+    for (const op of Object.values(doc.operations)) {
+      if (!isRecord(op)) continue;
+      const carries = (Array.isArray(op.messages) ? op.messages : []).some(
+        (x) => String(x?.$ref ?? "").split("/").pop() === message
+      );
+      if (!carries) continue;
+      if (op.action !== "receive") return own;
+      const key = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
+      const address = doc.channels?.[key]?.address;
+      const producer2 = typeof address === "string" ? producerOf(address) : void 0;
+      if (producer2 && producer2.name !== svc.name) received = producer2.name;
+    }
+    if (received === null) return own;
+    const producer = services.find((s) => s.name === received);
+    return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
+  };
+  const meaningOf = (svc, doc, pointer, property) => {
+    const who = speaker(svc, doc, pointer);
+    const found = inDomain(who.domain, property);
+    if (!found) return null;
+    return who.copyOf ? { concept: found.concept, via: "copy", from: who.copyOf } : found;
+  };
+  return { concepts, inDomain, speaker, meaningOf };
+}
+function propertyPlaces(doc) {
+  const out = [];
+  const esc2 = (k) => k.replaceAll("~", "~0").replaceAll("/", "~1");
+  const walk = (node, at) => {
+    if (Array.isArray(node)) {
+      node.forEach((n, i) => walk(n, `${at}/${i}`));
+      return;
+    }
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = `${at}/${esc2(key)}`;
+      if (key === "properties" && isRecord(value)) {
+        for (const name of Object.keys(value)) out.push({ name, pointer: `${here}/${esc2(name)}` });
+      } else if ((key === "properties" || key === "parameters") && Array.isArray(value)) {
+        value.forEach((p, i) => {
+          if (isRecord(p) && typeof p.name === "string") out.push({ name: p.name, pointer: `${here}/${i}` });
+        });
+      }
+      walk(value, here);
+    }
+  };
+  walk(doc, "");
+  return out;
+}
+async function conceptLabels(source, svc, doc, at, node) {
+  const index = await meanings(source);
+  if (index.concepts.length === 0) return [];
+  const out = [];
+  for (const place of propertyPlaces(node)) {
+    const meaning = index.meaningOf(svc, doc, at, place.name);
+    if (!meaning) continue;
+    out.push({
+      property: place.name,
+      pointer: place.pointer,
+      concept: `${meaning.concept.domain}/${meaning.concept.name}`,
+      // domain: this service's own domain says so; copy: the producer's
+      // does, of a message this service receives; reference: its domain
+      // declares a relationship to another domain's concept.
+      via: meaning.via,
+      ...meaning.from ? { copy_of: meaning.from } : {}
+    });
+  }
+  return out;
+}
+async function contractDocs(source) {
+  const out = [];
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
+      try {
+        const doc = await readYaml(source, svc, a.path);
+        if (isRecord(doc)) out.push({ svc, path: a.path, doc });
+      } catch (err) {
+        if (skippable(source, err)) continue;
+        throw err;
+      }
+    }
+  }
+  return out;
+}
+async function ruleHolders(source) {
+  const out = /* @__PURE__ */ new Map();
+  const take = (text, where) => {
+    const { header, scenarios } = splitGherkin(text);
+    const featureRules = ruleTags(header);
+    for (const s of scenarios) {
+      for (const id of /* @__PURE__ */ new Set([...featureRules, ...ruleTags(s.gherkin)])) {
+        out.set(id, [...out.get(id) ?? [], { ...where, scenario: s.name, operations: s.operations }]);
+      }
+    }
+  };
+  for (const svc of (await source.loadServices()).values()) {
+    for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
+      try {
+        take(await read(source, svc, a.path), { service: svc.name, path: a.path });
+      } catch (err) {
+        if (err instanceof ArtifactMissingError) continue;
+        throw err;
+      }
+    }
+  }
+  for (const client of (await clientIndex(source)).values()) {
+    for (const j of client.journeys) if (j.text !== null) take(j.text, { client: client.name, path: j.path });
+  }
+  return out;
+}
+var NO_CONCEPTS = "This suite declares no business concepts (specs/concepts/<domain>.yaml), so nothing says what a field means beyond its contract.";
+function find(concepts, ref) {
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const known = pySorted(concepts.map((c) => `${c.domain}/${c.name}`));
+  const matches = ref.includes("/") ? concepts.filter((c) => `${c.domain}/${c.name}` === ref) : concepts.filter((c) => c.name === ref);
+  if (matches.length === 1) return matches[0];
+  if (matches.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is a concept in more than one domain: name it <domain>/<name> (${matches.map((c) => `${c.domain}/${c.name}`).join(", ")})`
+    );
+  }
+  throw new Error(`No concept ${pyRepr(ref)}. Concepts: ${pyList(known)}`);
+}
+async function conceptImpact(source, ref) {
+  const index = await meanings(source);
+  const concept = find(index.concepts, ref);
+  const full = `${concept.domain}/${concept.name}`;
+  const groups = /* @__PURE__ */ new Map();
+  if (concept.identified_by) {
+    for (const { svc, path: path2, doc } of await contractDocs(source)) {
+      for (const place of propertyPlaces(doc)) {
+        if (place.name !== concept.identified_by) continue;
+        const meaning = index.meaningOf(svc, doc, place.pointer, place.name);
+        if (!meaning || meaning.concept !== concept) continue;
+        const key = `${svc.name}
+${path2}
+${meaning.via}
+${meaning.from ?? ""}`;
+        const group = groups.get(key) ?? {
+          service: svc.name,
+          path: path2,
+          // domain: a contract of its own domain; copy: a consumer's copy
+          // of a message that domain produces; reference: another domain
+          // that declares a relationship to it.
+          via: meaning.via,
+          ...meaning.from ? { copy_of: meaning.from } : {},
+          pointers: []
+        };
+        group.pointers.push(place.pointer);
+        const col = /^\/schema\/(\d+)\/properties\/\d+$/.exec(place.pointer);
+        const table = col ? doc.schema?.[Number(col[1])]?.name : void 0;
+        if (typeof table === "string") group.columns = [...group.columns ?? [], `${table}.${place.name}`];
+        groups.set(key, group);
+      }
+    }
+  }
+  const carriedBy = [...groups.values()];
+  const holders = await ruleHolders(source);
+  const rules = concept.rules.map((r) => ({
+    ...r,
+    scenarios: (holders.get(r.id) ?? []).map(({ operations: _ops, ...h }) => h)
+  }));
+  const relatedFrom = index.concepts.filter((c) => c !== concept).flatMap((c) => c.relationships.filter((r) => r.to === full).map((r) => ({ concept: `${c.domain}/${c.name}`, as: r.as })));
+  const carriers = pySorted(new Set(carriedBy.map((g) => g.service)));
+  const services = pySorted(/* @__PURE__ */ new Set([...concept.owner ? [concept.owner] : [], ...carriers]));
+  const talk = await talkTo(source, services);
+  return {
+    concept: full,
+    title: concept.title,
+    definition: concept.definition,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    ...concept.identified_by ? { identified_by: concept.identified_by } : {},
+    represented_by: concept.represented_by,
+    carried_by: carriedBy,
+    ...concept.relationships.length ? { relationships: concept.relationships } : {},
+    ...relatedFrom.length ? { related_from: relatedFrom } : {},
+    ...concept.terms.length ? { terms: concept.terms } : {},
+    rules,
+    services,
+    ...talk.length ? { talk_to: talk } : {},
+    note: (concept.identified_by ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, or to its identifier, reaches each of them.` : `${concept.title} has no identifier, so only what represents it is listed.`) + (rules.length ? " Each rule is held by the scenarios listed with it; impact(rule=<id>) says what a change to one reaches." : "")
+  };
+}
+async function ruleImpact(source, id, operationImpact2) {
+  const concepts = await conceptList(source);
+  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
+  const concept = concepts.find((c) => c.rules.some((r) => r.id === id));
+  if (!concept) {
+    throw new Error(
+      `No rule ${pyRepr(id)}. A rule is <domain>.<concept>.<rule>. Rules: ` + pyList(pySorted(concepts.flatMap((c) => c.rules.map((r) => r.id))))
+    );
+  }
+  const rule = concept.rules.find((r) => r.id === id);
+  const scenarios = (await ruleHolders(source)).get(id) ?? [];
+  const services = await source.loadServices();
+  const clients = await clientIndex(source);
+  const wanted = /* @__PURE__ */ new Map();
+  for (const s of scenarios) {
+    for (const operation of s.operations) {
+      const owners = s.service ? [s.service] : (clients.get(s.client)?.calls ?? []).filter((c) => c.operation === operation).map((c) => c.service);
+      for (const service2 of owners) wanted.set(`${service2}
+${operation}`, { service: service2, operation });
+    }
+  }
+  const operations = [];
+  const reached = /* @__PURE__ */ new Set();
+  const reachedClients = /* @__PURE__ */ new Set();
+  for (const { service: service2, operation } of wanted.values()) {
+    const svc = services.get(service2);
+    if (!svc) continue;
+    let found;
+    try {
+      found = await operationImpact2(svc, operation);
+    } catch {
+      continue;
+    }
+    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
+    operations.push(rest);
+    for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
+    for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
+    for (const j of found.journeys ?? []) if (typeof j?.client === "string") reachedClients.add(j.client);
+  }
+  const holders = pySorted(new Set(scenarios.flatMap((s) => s.service ? [s.service] : [])));
+  for (const s of scenarios) if (s.client) reachedClients.add(s.client);
+  const consumers = pySorted([...reached].filter((n) => !holders.includes(n)));
+  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...holders, ...consumers])), pySorted(reachedClients));
+  const team = concept.owner ? reach(await teamIndex(source), services.get(concept.owner)?.manifest.owner) : void 0;
+  return {
+    rule: id,
+    statement: rule.statement,
+    concept: `${concept.domain}/${concept.name}`,
+    ...concept.external ? { external: true } : { owner: concept.owner },
+    ...team ? { team } : {},
+    // The scenarios that hold it: change the rule and these change.
+    scenarios,
+    // The operations those scenarios are about, and who is on the far end.
+    operations,
+    consumers,
+    ...reachedClients.size ? { clients: pySorted(reachedClients) } : {},
+    ...talk.length ? { talk_to: talk } : {},
+    note: `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a minor on each feature file - and reaches whoever is listed against their operations.`
+  };
+}
+async function listConcepts(source, domain = null) {
+  const all = await conceptList(source);
+  if (all.length === 0) return { present: false, concepts: [], note: NO_CONCEPTS };
+  const domains = pySorted(new Set(all.map((c) => c.domain)));
+  if (domain !== null && !domains.includes(domain)) {
+    throw new Error(`No concepts are declared for the domain ${pyRepr(domain)}. Domains with concepts: ${pyList(domains)}`);
+  }
+  return {
+    present: true,
+    concepts: all.filter((c) => domain === null || c.domain === domain).map((c) => ({
+      concept: `${c.domain}/${c.name}`,
+      domain: c.domain,
+      name: c.name,
+      title: c.title,
+      // The first sentence says what it is; get_concept has the rest.
+      definition: /^.*?[.!?](?=\s|$)/s.exec(c.definition)?.[0] ?? c.definition,
+      ...c.external ? { external: true } : { owner: c.owner },
+      ...c.identified_by ? { identified_by: c.identified_by } : {},
+      rules: c.rules.length
+    }))
+  };
+}
+async function getConcept(source, ref) {
+  const all = await conceptList(source);
+  if (all.length === 0) throw new Error(NO_CONCEPTS);
+  const wanted = ref.trim();
+  const fold = (s) => s.toLowerCase();
+  let found = all.filter((c2) => `${c2.domain}/${c2.name}` === wanted);
+  if (found.length === 0) {
+    found = all.filter(
+      (c2) => fold(`${c2.domain}/${c2.name}`) === fold(wanted) || fold(c2.name) === fold(wanted) || fold(c2.title) === fold(wanted)
+    );
+  }
+  if (found.length > 1) {
+    throw new Error(
+      `${pyRepr(ref)} is declared by more than one domain, and each means its own thing by it: ${pyList(found.map((c2) => `${c2.domain}/${c2.name}`))}. Ask for one of those.`
+    );
+  }
+  if (found.length === 0) {
+    throw new Error(noSuch("concept", ref, all.map((c2) => `${c2.domain}/${c2.name}`), "Concepts", "list_concepts"));
+  }
+  const c = found[0];
+  return {
+    ...conceptEntry(c, await teamIndex(source), await source.loadServices()),
+    ...c.represented_by.length ? { represented_by: c.represented_by } : {},
+    next: `impact(concept='${c.domain}/${c.name}') lists every contract property that means it and the scenarios that hold its rules.`
+  };
+}
+
 // src/pointer.ts
 function resolvePointer(doc, pointer) {
   if (!pointer.startsWith("/")) {
@@ -29055,13 +29395,13 @@ function resolvePointer(doc, pointer) {
   let resolved = "";
   for (const rawToken of pointer.slice(1).split("/")) {
     const token = rawToken.replaceAll("~1", "/").replaceAll("~0", "~");
-    if (isRecord(node) && Object.hasOwn(node, token)) {
+    if (isRecord2(node) && Object.hasOwn(node, token)) {
       node = node[token];
     } else if (Array.isArray(node) && /^\d+$/.test(token) && Number(token) < node.length) {
       node = node[Number(token)];
     } else {
       let available;
-      if (isRecord(node)) available = pySorted(Object.keys(node));
+      if (isRecord2(node)) available = pySorted(Object.keys(node));
       else if (Array.isArray(node)) available = [`indexes 0..${node.length - 1}`];
       else available = [];
       throw new Error(
@@ -29072,18 +29412,8 @@ function resolvePointer(doc, pointer) {
   }
   return node;
 }
-function isRecord(v) {
+function isRecord2(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-// src/source/types.ts
-var ArtifactMissingError = class extends Error {
-};
-function withoutCredentials(remote) {
-  return remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1");
-}
-function pinnedNote(pin) {
-  return `${pin.release} @ ${pin.commit.slice(0, 12)} only - the fetch of the release this repository is pinned to. It holds one service, not the suite: other services, who consumes what, teams and domains are not visible here.` + (pin.stale ? ` ${pin.stale}` : "");
 }
 
 // src/unreadable.ts
@@ -29571,7 +29901,7 @@ async function getClient(source, name, journey = null) {
     calls: client.calls,
     consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
     reads: client.reads,
-    // Its journeys, by scenario; get_client(name, journey=path) gives one in full.
+    // Its journeys, by scenario; get_client(client, journey=path) gives one in full.
     ...client.journeys.length ? {
       journeys: client.journeys.map((j) => ({
         path: j.path,
@@ -30346,336 +30676,6 @@ async function searchSpecs(source, args) {
     ...offset > 0 ? { offset } : {},
     ...truncated ? { next_offset: next } : {},
     ...asked !== limit ? { limit_note: `limit is 1 to 100: ${asked} was read as ${limit}.` } : {}
-  };
-}
-
-// src/concepts.ts
-var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var CONTRACT_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract"]);
-function ruleTags(block) {
-  const ids = [];
-  for (const line of block.split("\n")) {
-    const stripped = line.trim();
-    if (!stripped.startsWith("@")) {
-      if (stripped && !stripped.startsWith("#")) break;
-      continue;
-    }
-    for (const m of stripped.matchAll(/@rule:([\w.-]+)/g)) if (!ids.includes(m[1])) ids.push(m[1]);
-  }
-  return ids;
-}
-async function meanings(source) {
-  const concepts = await conceptList(source);
-  const byRef = new Map(concepts.map((c) => [`${c.domain}/${c.name}`, c]));
-  const services = [...(await source.loadServices()).values()];
-  const producerOf = (address) => services.find((s) => (s.manifest.produces ?? []).includes(address));
-  const inDomain = (domain, property) => {
-    const own = concepts.find((c) => c.domain === domain && c.identified_by === property);
-    if (own) return { concept: own, via: "domain" };
-    for (const c of concepts.filter((x) => x.domain === domain)) {
-      for (const r of c.relationships) {
-        const target = byRef.get(r.to);
-        if (target && target.domain !== domain && target.identified_by === property) {
-          return { concept: target, via: "reference" };
-        }
-      }
-    }
-    return null;
-  };
-  const speaker = (svc, doc, pointer) => {
-    const own = { domain: String(svc.manifest.domain ?? ""), copyOf: null };
-    const m = /^\/components\/messages\/([^/]+)/.exec(pointer);
-    if (!m || !isRecord2(doc.operations)) return own;
-    const message = m[1].replace(/~1/g, "/").replace(/~0/g, "~");
-    let received = null;
-    for (const op of Object.values(doc.operations)) {
-      if (!isRecord2(op)) continue;
-      const carries = (Array.isArray(op.messages) ? op.messages : []).some(
-        (x) => String(x?.$ref ?? "").split("/").pop() === message
-      );
-      if (!carries) continue;
-      if (op.action !== "receive") return own;
-      const key = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
-      const address = doc.channels?.[key]?.address;
-      const producer2 = typeof address === "string" ? producerOf(address) : void 0;
-      if (producer2 && producer2.name !== svc.name) received = producer2.name;
-    }
-    if (received === null) return own;
-    const producer = services.find((s) => s.name === received);
-    return { domain: String(producer.manifest.domain ?? ""), copyOf: producer.name };
-  };
-  const meaningOf = (svc, doc, pointer, property) => {
-    const who = speaker(svc, doc, pointer);
-    const found = inDomain(who.domain, property);
-    if (!found) return null;
-    return who.copyOf ? { concept: found.concept, via: "copy", from: who.copyOf } : found;
-  };
-  return { concepts, inDomain, speaker, meaningOf };
-}
-function propertyPlaces(doc) {
-  const out = [];
-  const esc2 = (k) => k.replaceAll("~", "~0").replaceAll("/", "~1");
-  const walk = (node, at) => {
-    if (Array.isArray(node)) {
-      node.forEach((n, i) => walk(n, `${at}/${i}`));
-      return;
-    }
-    if (!isRecord2(node)) return;
-    for (const [key, value] of Object.entries(node)) {
-      const here = `${at}/${esc2(key)}`;
-      if (key === "properties" && isRecord2(value)) {
-        for (const name of Object.keys(value)) out.push({ name, pointer: `${here}/${esc2(name)}` });
-      } else if ((key === "properties" || key === "parameters") && Array.isArray(value)) {
-        value.forEach((p, i) => {
-          if (isRecord2(p) && typeof p.name === "string") out.push({ name: p.name, pointer: `${here}/${i}` });
-        });
-      }
-      walk(value, here);
-    }
-  };
-  walk(doc, "");
-  return out;
-}
-async function conceptLabels(source, svc, doc, at, node) {
-  const index = await meanings(source);
-  if (index.concepts.length === 0) return [];
-  const out = [];
-  for (const place of propertyPlaces(node)) {
-    const meaning = index.meaningOf(svc, doc, at, place.name);
-    if (!meaning) continue;
-    out.push({
-      property: place.name,
-      pointer: place.pointer,
-      concept: `${meaning.concept.domain}/${meaning.concept.name}`,
-      // domain: this service's own domain says so; copy: the producer's
-      // does, of a message this service receives; reference: its domain
-      // declares a relationship to another domain's concept.
-      via: meaning.via,
-      ...meaning.from ? { copy_of: meaning.from } : {}
-    });
-  }
-  return out;
-}
-async function contractDocs(source) {
-  const out = [];
-  for (const svc of (await source.loadServices()).values()) {
-    for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
-      try {
-        const doc = await readYaml(source, svc, a.path);
-        if (isRecord2(doc)) out.push({ svc, path: a.path, doc });
-      } catch (err) {
-        if (skippable(source, err)) continue;
-        throw err;
-      }
-    }
-  }
-  return out;
-}
-async function ruleHolders(source) {
-  const out = /* @__PURE__ */ new Map();
-  const take = (text, where) => {
-    const { header, scenarios } = splitGherkin(text);
-    const featureRules = ruleTags(header);
-    for (const s of scenarios) {
-      for (const id of /* @__PURE__ */ new Set([...featureRules, ...ruleTags(s.gherkin)])) {
-        out.set(id, [...out.get(id) ?? [], { ...where, scenario: s.name, operations: s.operations }]);
-      }
-    }
-  };
-  for (const svc of (await source.loadServices()).values()) {
-    for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
-      try {
-        take(await read(source, svc, a.path), { service: svc.name, path: a.path });
-      } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
-        throw err;
-      }
-    }
-  }
-  for (const client of (await clientIndex(source)).values()) {
-    for (const j of client.journeys) if (j.text !== null) take(j.text, { client: client.name, path: j.path });
-  }
-  return out;
-}
-var NO_CONCEPTS = "This suite declares no business concepts (specs/concepts/<domain>.yaml), so nothing says what a field means beyond its contract.";
-function find(concepts, ref) {
-  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
-  const known = pySorted(concepts.map((c) => `${c.domain}/${c.name}`));
-  const matches = ref.includes("/") ? concepts.filter((c) => `${c.domain}/${c.name}` === ref) : concepts.filter((c) => c.name === ref);
-  if (matches.length === 1) return matches[0];
-  if (matches.length > 1) {
-    throw new Error(
-      `${pyRepr(ref)} is a concept in more than one domain: name it <domain>/<name> (${matches.map((c) => `${c.domain}/${c.name}`).join(", ")})`
-    );
-  }
-  throw new Error(`No concept ${pyRepr(ref)}. Concepts: ${pyList(known)}`);
-}
-async function conceptImpact(source, ref) {
-  const index = await meanings(source);
-  const concept = find(index.concepts, ref);
-  const full = `${concept.domain}/${concept.name}`;
-  const groups = /* @__PURE__ */ new Map();
-  if (concept.identified_by) {
-    for (const { svc, path: path2, doc } of await contractDocs(source)) {
-      for (const place of propertyPlaces(doc)) {
-        if (place.name !== concept.identified_by) continue;
-        const meaning = index.meaningOf(svc, doc, place.pointer, place.name);
-        if (!meaning || meaning.concept !== concept) continue;
-        const key = `${svc.name}
-${path2}
-${meaning.via}
-${meaning.from ?? ""}`;
-        const group = groups.get(key) ?? {
-          service: svc.name,
-          path: path2,
-          // domain: a contract of its own domain; copy: a consumer's copy
-          // of a message that domain produces; reference: another domain
-          // that declares a relationship to it.
-          via: meaning.via,
-          ...meaning.from ? { copy_of: meaning.from } : {},
-          pointers: []
-        };
-        group.pointers.push(place.pointer);
-        const col = /^\/schema\/(\d+)\/properties\/\d+$/.exec(place.pointer);
-        const table = col ? doc.schema?.[Number(col[1])]?.name : void 0;
-        if (typeof table === "string") group.columns = [...group.columns ?? [], `${table}.${place.name}`];
-        groups.set(key, group);
-      }
-    }
-  }
-  const carriedBy = [...groups.values()];
-  const holders = await ruleHolders(source);
-  const rules = concept.rules.map((r) => ({
-    ...r,
-    scenarios: (holders.get(r.id) ?? []).map(({ operations: _ops, ...h }) => h)
-  }));
-  const relatedFrom = index.concepts.filter((c) => c !== concept).flatMap((c) => c.relationships.filter((r) => r.to === full).map((r) => ({ concept: `${c.domain}/${c.name}`, as: r.as })));
-  const carriers = pySorted(new Set(carriedBy.map((g) => g.service)));
-  const services = pySorted(/* @__PURE__ */ new Set([...concept.owner ? [concept.owner] : [], ...carriers]));
-  const talk = await talkTo(source, services);
-  return {
-    concept: full,
-    title: concept.title,
-    definition: concept.definition,
-    ...concept.external ? { external: true } : { owner: concept.owner },
-    ...concept.identified_by ? { identified_by: concept.identified_by } : {},
-    represented_by: concept.represented_by,
-    carried_by: carriedBy,
-    ...concept.relationships.length ? { relationships: concept.relationships } : {},
-    ...relatedFrom.length ? { related_from: relatedFrom } : {},
-    ...concept.terms.length ? { terms: concept.terms } : {},
-    rules,
-    services,
-    ...talk.length ? { talk_to: talk } : {},
-    note: (concept.identified_by ? `${carriers.length} service(s) carry ${concept.title} as ${concept.identified_by}: a change to what it is, or to its identifier, reaches each of them.` : `${concept.title} has no identifier, so only what represents it is listed.`) + (rules.length ? " Each rule is held by the scenarios listed with it; impact(rule=<id>) says what a change to one reaches." : "")
-  };
-}
-async function ruleImpact(source, id, operationImpact2) {
-  const concepts = await conceptList(source);
-  if (concepts.length === 0) throw new Error(NO_CONCEPTS);
-  const concept = concepts.find((c) => c.rules.some((r) => r.id === id));
-  if (!concept) {
-    throw new Error(
-      `No rule ${pyRepr(id)}. A rule is <domain>.<concept>.<rule>. Rules: ` + pyList(pySorted(concepts.flatMap((c) => c.rules.map((r) => r.id))))
-    );
-  }
-  const rule = concept.rules.find((r) => r.id === id);
-  const scenarios = (await ruleHolders(source)).get(id) ?? [];
-  const services = await source.loadServices();
-  const clients = await clientIndex(source);
-  const wanted = /* @__PURE__ */ new Map();
-  for (const s of scenarios) {
-    for (const operation of s.operations) {
-      const owners = s.service ? [s.service] : (clients.get(s.client)?.calls ?? []).filter((c) => c.operation === operation).map((c) => c.service);
-      for (const service2 of owners) wanted.set(`${service2}
-${operation}`, { service: service2, operation });
-    }
-  }
-  const operations = [];
-  const reached = /* @__PURE__ */ new Set();
-  const reachedClients = /* @__PURE__ */ new Set();
-  for (const { service: service2, operation } of wanted.values()) {
-    const svc = services.get(service2);
-    if (!svc) continue;
-    let found;
-    try {
-      found = await operationImpact2(svc, operation);
-    } catch {
-      continue;
-    }
-    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
-    operations.push(rest);
-    for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
-    for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
-    for (const j of found.journeys ?? []) if (typeof j?.client === "string") reachedClients.add(j.client);
-  }
-  const holders = pySorted(new Set(scenarios.flatMap((s) => s.service ? [s.service] : [])));
-  for (const s of scenarios) if (s.client) reachedClients.add(s.client);
-  const consumers = pySorted([...reached].filter((n) => !holders.includes(n)));
-  const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...holders, ...consumers])), pySorted(reachedClients));
-  const team = concept.owner ? reach(await teamIndex(source), services.get(concept.owner)?.manifest.owner) : void 0;
-  return {
-    rule: id,
-    statement: rule.statement,
-    concept: `${concept.domain}/${concept.name}`,
-    ...concept.external ? { external: true } : { owner: concept.owner },
-    ...team ? { team } : {},
-    // The scenarios that hold it: change the rule and these change.
-    scenarios,
-    // The operations those scenarios are about, and who is on the far end.
-    operations,
-    consumers,
-    ...reachedClients.size ? { clients: pySorted(reachedClients) } : {},
-    ...talk.length ? { talk_to: talk } : {},
-    note: `${scenarios.length} scenario(s) hold this rule. Changing it changes them - a behaviour change, at least a minor on each feature file - and reaches whoever is listed against their operations.`
-  };
-}
-async function listConcepts(source, domain = null) {
-  const all = await conceptList(source);
-  if (all.length === 0) return { present: false, concepts: [], note: NO_CONCEPTS };
-  const domains = pySorted(new Set(all.map((c) => c.domain)));
-  if (domain !== null && !domains.includes(domain)) {
-    throw new Error(`No concepts are declared for the domain ${pyRepr(domain)}. Domains with concepts: ${pyList(domains)}`);
-  }
-  return {
-    present: true,
-    concepts: all.filter((c) => domain === null || c.domain === domain).map((c) => ({
-      concept: `${c.domain}/${c.name}`,
-      domain: c.domain,
-      name: c.name,
-      title: c.title,
-      // The first sentence says what it is; get_concept has the rest.
-      definition: /^.*?[.!?](?=\s|$)/s.exec(c.definition)?.[0] ?? c.definition,
-      ...c.external ? { external: true } : { owner: c.owner },
-      ...c.identified_by ? { identified_by: c.identified_by } : {},
-      rules: c.rules.length
-    }))
-  };
-}
-async function getConcept(source, ref) {
-  const all = await conceptList(source);
-  if (all.length === 0) throw new Error(NO_CONCEPTS);
-  const wanted = ref.trim();
-  const fold = (s) => s.toLowerCase();
-  let found = all.filter((c2) => `${c2.domain}/${c2.name}` === wanted);
-  if (found.length === 0) {
-    found = all.filter(
-      (c2) => fold(`${c2.domain}/${c2.name}`) === fold(wanted) || fold(c2.name) === fold(wanted) || fold(c2.title) === fold(wanted)
-    );
-  }
-  if (found.length > 1) {
-    throw new Error(
-      `${pyRepr(ref)} is declared by more than one domain, and each means its own thing by it: ${pyList(found.map((c2) => `${c2.domain}/${c2.name}`))}. Ask for one of those.`
-    );
-  }
-  if (found.length === 0) {
-    throw new Error(noSuch("concept", ref, all.map((c2) => `${c2.domain}/${c2.name}`), "Concepts", "list_concepts"));
-  }
-  const c = found[0];
-  return {
-    ...conceptEntry(c, await teamIndex(source), await source.loadServices()),
-    ...c.represented_by.length ? { represented_by: c.represented_by } : {},
-    next: `impact(concept='${c.domain}/${c.name}') lists every contract property that means it and the scenarios that hold its rules.`
   };
 }
 
@@ -31779,7 +31779,7 @@ async function getOperation(source, args) {
     throw new Error(`Service ${pyRepr(svc.name)} declares no OpenAPI or AsyncAPI contract, so it has no operations`);
   }
   if (method === null !== (route === null)) {
-    throw new Error("method and path go together: pass both, or operation_id instead");
+    throw new Error("method and route go together: pass both, or operation_id instead");
   }
   const index = [];
   for (const a of specs) {
@@ -32319,7 +32319,7 @@ async function impact(source, args) {
   const rule = args.rule ?? null;
   if ([message, col, operation, concept, rule].filter((x) => x !== null).length !== 1) {
     throw new Error(
-      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>), operation= (an operationId or AsyncAPI operation), concept= (<domain>/<name>) or rule= (<domain>.<concept>.<rule>)"
+      "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>), operation_id= (an operationId or AsyncAPI operation), concept= (<domain>/<name>) or rule= (<domain>.<concept>.<rule>)"
     );
   }
   const budget = args.max_bytes ?? DEFAULT_MAX_BYTES;
@@ -32330,7 +32330,7 @@ async function impact(source, args) {
       budget
     );
   }
-  if (!args.service) throw new Error("service= is required with message=, column= or operation=");
+  if (!args.service) throw new Error("service= is required with message=, column= or operation_id=");
   const svc = await service(source, args.service);
   const out = boundLists(
     operation !== null ? await operationImpact(source, svc, operation) : message !== null ? await messageImpact(source, svc, message) : await columnImpact(source, svc, col),
@@ -32653,6 +32653,295 @@ async function listOperations(source, args = {}) {
   return page(out, args, "operations", "service=, domain= or kind=");
 }
 
+// src/tools.ts
+var INSTRUCTIONS = "Read-only access to the specifications of a system: its services, the contracts each publishes (OpenAPI, AsyncAPI, data contracts), the behaviour each guarantees (Gherkin scenarios), and who owns what. Start with get_system for what the system is and what is being served, then list_services (or list_domains in a large suite) and get_service for one service's index. Fetch narrowly after that: get_message_schema, get_operation, get_acceptance_criteria and get_data_contract each return one thing. Before changing a contract ask impact or trace_channel who it reaches. An argument has one meaning everywhere: service is a service's name, path an artifact's path within its service, operation_id an operation's id. A name that is not found is an error that names the nearest that are. Gated artifacts are the record: where an implementation disagrees with one, the implementation is wrong.";
+var TOOLS = [
+  {
+    name: "get_system",
+    description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint, and\n(externals) the systems outside it that its services depend on: what\neach sends and offers, which services use it, and the team to ask.\n\nAlso says what is being served (serving): where the specs are read\nfrom and the commit they are at - or, in a repository that builds\nagainst a pinned release, that this is the fetch of that one\nservice's release and not the suite.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
+    args: [],
+    call: (source) => getSystem(source)
+  },
+  {
+    name: "list_services",
+    description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.\n\nNarrow with domain=, team= (the owner) or status=. A call returns at\nmost 100 services (limit, up to 500); when there are more, a second\nblock gives total and next_offset - pass it as offset= for the rest.\nIn a large suite, get_system and list_domains describe the whole in\nless.",
+    args: [
+      { name: "domain", type: "string", description: "Only the services of this domain, by its name as list_domains gives it." },
+      { name: "team", type: "string", description: "Only the services this team owns, by its name as list_teams gives it." },
+      { name: "status", type: "string", description: "Only services at this point in their life.", choices: ["draft", "published", "deprecated"] },
+      { name: "limit", type: "integer", description: "How many to return: 1 to 500.", fallback: 100 },
+      { name: "offset", type: "integer", description: "Where to start, for the page after a truncated one: its next_offset.", fallback: 0 }
+    ],
+    call: (source, a) => listServices(source, a)
+  },
+  {
+    name: "get_service",
+    description: "Describe one service: its artifact index, event dependencies, what\nit uses of systems outside the suite (uses_external), where its code\nis when the manifest says (implementation_repo),\nservice level objectives (how available and how quick it must be)\nand, when the suite declares its teams, the owning team and how it\nis reached.\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
+    args: [
+      { name: "service", type: "string", description: "The service's name, as list_services gives it.", required: true, was: ["name"] }
+    ],
+    call: (source, a) => getService(source, a.service)
+  },
+  {
+    name: "list_clients",
+    description: "List the clients of the system: what uses its contracts and publishes\nnone of its own - a UI, a partner's integration, a report, a job. Each\nhas its type, owner, domain and the services it uses; external marks\none nobody here can change.\n\nUse for 'what is built on this' and 'who outside depends on us'.\npresent is false when the suite declares no clients.",
+    args: [],
+    call: (source) => listClients(source)
+  },
+  {
+    name: "get_client",
+    description: "Describe one client: what it is, the team that answers for it, and\neverything it uses - the HTTP operations it calls, the channels it\nconsumes and the data contracts it reads - with the teams behind those\nservices (talk_to) - and its journeys: the gated feature files that say\nwhat its users do across those services, by scenario.\n\nUse before building or changing a client: it may use only what it\ndeclares. Pass journey (a path from journeys) for that journey's\nGherkin in full.",
+    args: [
+      { name: "client", type: "string", description: "The client's name, as list_clients gives it.", required: true, was: ["name"] },
+      { name: "journey", type: "string", description: "The path of one of its journeys, for that feature file in full." }
+    ],
+    call: (source, a) => getClient(source, a.client, a.journey ?? null)
+  },
+  {
+    name: "list_domains",
+    description: "List the business domains the system is divided into: each domain's\ntitle, the business problem it is (summary), the team that owns it and\nthe services in it.\n\nUse for 'what are the parts of this business' and 'which team owns\nthis area'. present is false when the suite declares no domains; a\nservice's domain is then a bare label.",
+    args: [],
+    call: (source) => listDomains(source)
+  },
+  {
+    name: "get_domain",
+    description: "Describe one business domain: the problem it is, the team that owns it\nand how that team is reached, the services in it (each with its own\nowner, which may be another team), the channels those produce and\nconsume, and the other domains on the far end of them\n(consumed_by_domains read what this domain publishes;\ndepends_on_domains publish what it reads).\n\nWhere the domain declares its business concepts they are listed by\nname; get_concept gives one in full.\n\ndomain is the name a service's domain gives (list_domains lists them).",
+    args: [
+      { name: "domain", type: "string", description: "The domain's name, as list_domains gives it.", required: true, was: ["name"] }
+    ],
+    call: (source, a) => getDomain(source, a.domain)
+  },
+  {
+    name: "list_concepts",
+    description: "List the business concepts the suite declares: for each, the domain\nthat defines it, what it is in a sentence, the service that is its\nsource of truth (or that it is external), the field that identifies it\nand how many rules it has.\n\nUse for 'what does this business talk about'. Narrow with domain=.\npresent is false when the suite declares none; get_concept gives one\nin full.",
+    args: [
+      { name: "domain", type: "string", description: "Only the concepts this domain declares." }
+    ],
+    call: (source, a) => listConcepts(source, a.domain ?? null)
+  },
+  {
+    name: "get_concept",
+    description: "Describe one business concept: its definition, the service that owns\nit and that service's team, the field that identifies it, how it\nrelates to other concepts, its terms, its rules, and the contracts\nthat represent it.\n\nThe answer to 'what is a Customer?'. concept is '<domain>/<name>' as\nlist_concepts gives it; a name or title alone works where one domain\ndeclares it, and where two do the error names both. impact(concept=)\nthen lists every contract property that means it.",
+    args: [
+      { name: "concept", type: "string", description: "The concept as '<domain>/<name>'; or its name or title alone where one domain declares it.", required: true }
+    ],
+    call: (source, a) => getConcept(source, a.concept)
+  },
+  {
+    name: "list_channels",
+    description: "List every channel in the system: its address, the services that\nproduce and consume it, the clients that consume it, and the external\nsystem that sends it where no service does.\n\nUse for 'what events does this system have' and to find a channel\nby what is on it; trace_channel then says who to talk to. Narrow with\nservice= (channels it produces or consumes) or domain=. A call returns\nat most 100 (limit, up to 500); when truncated, pass next_offset as\noffset=.",
+    args: [
+      { name: "service", type: "string", description: "Only the channels this service produces or consumes." },
+      { name: "domain", type: "string", description: "Only the channels a service of this domain is on." },
+      { name: "limit", type: "integer", description: "How many to return: 1 to 500.", fallback: 100 },
+      { name: "offset", type: "integer", description: "Where to start, for the page after a truncated one: its next_offset.", fallback: 0 }
+    ],
+    call: (source, a) => listChannels(source, a)
+  },
+  {
+    name: "list_operations",
+    description: "List the operations of the system, or of one service or domain: each\nHTTP operation (operation_id, method, path) and each event operation\n(operation_id, action send or receive, channel), with a one-line\nsummary.\n\nUse for 'what can this system do' and to find an operation's id;\nget_operation then gives one in full. Narrow with service=, domain=\nor kind= (http, event). A call returns at most 100 (limit, up to\n500); when truncated, pass next_offset as offset=. Across a large\nsuite this reads every contract: narrow it where you can.",
+    args: [
+      { name: "service", type: "string", description: "Only this service's operations." },
+      { name: "domain", type: "string", description: "Only the operations of this domain's services." },
+      { name: "kind", type: "string", description: "Only HTTP operations, or only event operations.", choices: ["http", "event"] },
+      { name: "limit", type: "integer", description: "How many to return: 1 to 500.", fallback: 100 },
+      { name: "offset", type: "integer", description: "Where to start, for the page after a truncated one: its next_offset.", fallback: 0 }
+    ],
+    call: (source, a) => listOperations(source, a)
+  },
+  {
+    name: "list_teams",
+    description: "List the teams that own the system's services: each team's title,\nhow it is reached (contacts: slack, email, ...) and the services it\nowns.\n\nUse for 'who owns what' and 'who do I talk to'. present is false when\nthe suite declares no teams; a service's owner is then a bare name.",
+    args: [],
+    call: (source) => listTeams(source)
+  },
+  {
+    name: "get_team",
+    description: "Describe one team: how it is reached, its links, the services it\nowns, the channels those produce and consume, and the other teams on\nthe far end of them (consumed_by_teams read what this team publishes;\ndepends_on_teams publish what it reads).\n\nteam is the name a service's owner gives (list_teams lists them).\nTeams, not people: membership is behind a team's links.",
+    args: [
+      { name: "team", type: "string", description: "The team's name, as list_teams gives it.", required: true, was: ["name"] }
+    ],
+    call: (source, a) => getTeam(source, a.team)
+  },
+  {
+    name: "get_artifact",
+    description: "Fetch one declared artifact, or one section of it.\n\nPrefer the narrowest call that answers the question: get_message_schema\nfor a single payload, or section= (an RFC 6901 JSON pointer such as\n'/components/schemas/Order' or '/paths/~1orders/post' \u2014 '~1' escapes\n'/') for one part of a YAML spec. Omit section only when you genuinely\nneed the whole document. Responses are capped at max_bytes and say so\nvia the truncated flag \u2014 never silently cut.\n\nGated artifacts (asyncapi, openapi, data-contract, feature, slo) are the\nrecord. If the implementation disagrees with a gated artifact, the\nimplementation is wrong \u2014 do not edit the artifact to make it pass.",
+    args: [
+      { name: "service", type: "string", description: "The service that declares the artifact.", required: true },
+      { name: "path", type: "string", description: "The artifact's path within the service, as get_service lists it.", required: true },
+      { name: "section", type: "string", description: "An RFC 6901 JSON pointer to one part of a YAML artifact, such as '/components/schemas/Order'." },
+      { name: "max_bytes", type: "integer", description: "The most content to return, in bytes.", fallback: DEFAULT_MAX_BYTES, min: 1, max: 1e6 }
+    ],
+    call: (source, a) => getArtifact(source, a)
+  },
+  {
+    name: "get_message_schema",
+    description: "Return one named payload schema \u2014 an AsyncAPI message or, failing\nthat, an OpenAPI component schema.\n\nA service with two live majors can declare the same name in both\nfiles. Without path the newest major answers, and also_in names the\nother files; pass path (as the listing gives it) to choose. The\nanswer always says which file it came from.\n\nCall with no message first to list the names available on a service \u2014\nthe response carries names only, no schema bodies. This is the\ncheapest schema accessor for the caller; prefer it over get_artifact\nwhenever you only need a shape.\n\nWhere the suite declares business concepts, concepts lists the fields\nof the payload that mean one (pointer into payload, the concept as\n<domain>/<name>, and how: its own domain, a copy of the producer's\nmessage, or a reference to another domain's concept).",
+    args: [
+      { name: "service", type: "string", description: "The service that declares the message or schema.", required: true },
+      { name: "message", type: "string", description: "The name of an AsyncAPI message or an OpenAPI component schema. Leave out to list the names." },
+      { name: "path", type: "string", description: "The contract to read it from, where two live majors declare the name." }
+    ],
+    call: (source, a) => getMessageSchema(source, a.service, a.message, a.path)
+  },
+  {
+    name: "get_acceptance_criteria",
+    description: `Return Gherkin acceptance criteria for a service \u2014 narrowly.
+
+Start with names_only=true to see the scenario index, then fetch one
+scenario (scenario="substring of its title"), one file (path=...) or
+the scenarios of one operation (operation_id="place_order_v5": exactly
+those tagged @operation:<it>; get_operation lists the ids).
+Only omit all filters when you are about to implement the whole service.
+
+A scenario= match comes back in matched[] as {name, gherkin}. A
+scenario inside a Rule also has rule_index: rules[rule_index] is that
+Rule's block (Rule line, description, Background). A scenario stands
+alone only as header + rules[rule_index] + gherkin; the header holds
+the Feature and its Background, never a Rule.
+
+Nothing is sent past max_bytes. With truncated=true, what did not
+fit is flagged instead: header_omitted, gherkin_omitted (name only),
+names_omitted (scenario_count only), unlisted_matches (a count of
+matches not even named). Narrow the call or raise max_bytes.
+
+These are binding acceptance criteria. Implement toward them. If a
+scenario looks wrong, say so and stop rather than adjusting it.`,
+    args: [
+      { name: "service", type: "string", description: "The service whose feature files to read.", required: true },
+      { name: "path", type: "string", description: "Only this feature file, by its path as get_service lists it." },
+      { name: "scenario", type: "string", description: "Only scenarios whose title contains this, ignoring case." },
+      { name: "operation_id", type: "string", description: "Only the scenarios tagged @operation:<this id>.", was: ["operation"] },
+      { name: "names_only", type: "boolean", description: "Scenario titles only, with no Gherkin.", fallback: false },
+      { name: "max_bytes", type: "integer", description: "The most to return, in bytes.", fallback: DEFAULT_MAX_BYTES, min: 1, max: 1e6 }
+    ],
+    call: (source, a) => getAcceptanceCriteria(source, { ...a, operation: a.operation_id })
+  },
+  {
+    name: "trace_channel",
+    description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached. A channel\nthat comes from outside the suite names the external system that\nsends it (sent_by_external).\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
+    args: [
+      { name: "address", type: "string", description: "The channel's address, such as 'orders.placed.v2'.", required: true }
+    ],
+    call: (source, a) => traceChannel(source, a.address)
+  },
+  {
+    name: "search_specs",
+    description: "Search the specs: artifact contents, service manifests and clients'\njourneys, line by line, and the clients, teams, domains and external\nsystems the query names.\n\nRanked: every word of the query counts, camelCase and snake_case are\nsplit, so 'order placed' finds order_placed_v2 and orders.placed.v2, and\nexact matches lead. A word matches where a word of the line starts\nwith it; the words a question is asked with (what, is, the, ...) are\nleft out and named in ignored_words. Returns matching lines only (each\ncapped at 200 chars) with a score and, in a YAML artifact, the JSON\npointer of the line \u2014 pass it to get_artifact(section=...). A hit in\na file that is not a declared artifact says which tool reads it (see):\na manifest is get_service's, a journey get_client's. Narrow with kind=\n(asyncapi, openapi, data-contract, feature, slo, doc, manifest) and\nservice=. When truncated is true, next_offset is where the rest\nstarts: pass it as offset=, or raise limit (1 to 100).\n\nA client, team, domain or external system the query names comes back\nunder entities, each with the tool that describes it (see); kind=\nclient, team, domain or external returns those only.\n\nWhere a domain declares its business concepts, a query that names one\n(its name, title, identifier or one of its terms) also returns it under\nconcepts, ahead of the hits: what it is, the service that owns it (or\nthat it is external) and that service's team, the field that identifies\nit, its terms and its rules. That is the answer to 'what is a\nCustomer?'; a word two domains define returns both, each with its\ndomain. kind='concept' returns concepts only.",
+    args: [
+      { name: "query", type: "string", description: "What to look for: a name, a field, a channel or a phrase.", required: true },
+      { name: "kind", type: "string", description: "Only files, or only things, of this kind.", choices: [...SEARCH_KINDS] },
+      { name: "service", type: "string", description: "Only this service's files." },
+      { name: "limit", type: "integer", description: "How many hits to return: 1 to 100.", fallback: 20 },
+      { name: "offset", type: "integer", description: "Where to start, for the page after a truncated one: its next_offset.", fallback: 0 }
+    ],
+    call: (source, a) => searchSpecs(source, a)
+  },
+  {
+    name: "get_operation",
+    description: "Return one operation with its $refs resolved. An HTTP operation\n(kind http, from the OpenAPI contract): parameters (path-level\nincluded), request body and every response, inline. An event\noperation (kind event, from the AsyncAPI contract): whether the\nservice sends or receives, the channel, each message it carries with\nits payload, and who is on the other end of the channel.\n\nAddress it by operation_id, or an HTTP one by method + route ('POST',\n'/orders'). Call with neither to list the service's operations of\nboth kinds. Cheaper and more complete than get_artifact on the paths\nsection.\n\nWhere the suite declares business concepts, concepts lists the\nparameters and fields that mean one (pointer into operation).",
+    args: [
+      { name: "service", type: "string", description: "The service that declares the operation.", required: true },
+      { name: "operation_id", type: "string", description: "The operation's id: an OpenAPI operationId or an AsyncAPI operation. Leave out, with method and route, to list them." },
+      { name: "method", type: "string", description: "With route: the HTTP method, such as 'POST'." },
+      { name: "route", type: "string", description: "With method: the HTTP path as the contract writes it, such as '/v5/orders/{order_id}'.", was: ["path"] },
+      { name: "max_bytes", type: "integer", description: "The most to return, in bytes. Past it, $refs are left as pointers.", fallback: DEFAULT_MAX_BYTES, min: 1, max: 1e6 }
+    ],
+    call: (source, a) => getOperation(source, { ...a, path: a.route })
+  },
+  {
+    name: "get_data_contract",
+    description: "Read an ODCS data contract as tables and columns rather than YAML.\n\nNo path: an index of the service's contracts and their tables. With\npath: that contract's purpose, reader context (instructions, verified\nquestion/answer pairs, constraints) and tables. With table: one table's\ncolumns (types, required, enum values, synonyms, quality rules) and\nrelationships. The context is gated contract text \u2014 follow it when\nanswering questions about the data. Where the suite declares business\nconcepts, a column that means one carries concept: <domain>/<name>.",
+    args: [
+      { name: "service", type: "string", description: "The service that declares the data contract.", required: true },
+      { name: "path", type: "string", description: "One contract, by its path as the index gives it." },
+      { name: "table", type: "string", description: "One table of it, by name." }
+    ],
+    call: (source, a) => getDataContract(source, a)
+  },
+  {
+    name: "impact",
+    description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the\n  stream. Asked of a service that only receives the message, the\n  answer says whose it is (copy_of) and to ask there;\n- operation_id= an operationId or AsyncAPI operation: where it is\n  declared, exactly the scenarios tagged @operation:<it> (scenarios),\n  for an HTTP operation its callers and the client journeys that take\n  it (journeys), for an event operation who produces the channel and\n  who listens, and in each case who to talk to;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, the clients that declare\n  they read the contract (read_by_clients), and the scenarios that\n  name it (features): the service's own naming the column, and any\n  other naming it with its table;\n- concept= '<domain>/<name>', a business concept a domain declares:\n  what represents it, every contract property that means it\n  (carried_by: in its own domain, in consumers' copies of its\n  messages, and in domains that refer to it), its rules with the\n  scenarios holding each, and the teams to talk to;\n- rule= '<domain>.<concept>.<rule>', one of a concept's rules: the\n  scenarios tagged @rule:<it>, the operations they are about, and who\n  consumes or calls those.\n\nservice= is required with message, operation_id and column, and not\nused with concept and rule (list_concepts names the concepts).\n\nEverywhere, scenarios are the ones tagged with an operation and\nfeatures are scenarios whose text names the thing. The answer is\nkept to max_bytes: lists cut short are named in truncated, each with\nhow many of how many it kept.\n\nUse before changing a contract: what is listed is what you break.",
+    args: [
+      { name: "service", type: "string", description: "The service that declares the thing. Needed with message, operation_id and column." },
+      { name: "message", type: "string", description: "An AsyncAPI message of that service." },
+      { name: "column", type: "string", description: "A column of one of its data contracts, as '<table>.<column>'." },
+      { name: "operation_id", type: "string", description: "An HTTP or event operation of that service.", was: ["operation"] },
+      { name: "concept", type: "string", description: "A business concept, as '<domain>/<name>'." },
+      { name: "rule", type: "string", description: "One of a concept's rules, as '<domain>.<concept>.<rule>'." },
+      { name: "max_bytes", type: "integer", description: "The most to return, in bytes. Lists cut to fit are named in truncated.", fallback: DEFAULT_MAX_BYTES, min: 1, max: 1e6 }
+    ],
+    call: (source, a) => impact(source, { ...a, operation: a.operation_id })
+  },
+  {
+    name: "validate_payload",
+    description: "Validate a JSON payload against the contract, with $refs resolved.\nName what it should meet one of two ways:\n- message= a named schema: an AsyncAPI message's payload or, failing\n  that, an OpenAPI component schema;\n- operation_id= an operation: the request body of an HTTP operation,\n  or with response=<status> ('201', 'default') that response's body,\n  or the message an event operation carries. checked says which.\n\nReturns valid plus leaf errors (instance path and message), at most\n50 of them: error_count and errors_truncated say when there were\nmore. Use it to check an example, a fixture, a request or a captured\nevent against the contract of record; a failure is a finding about\nthe payload, not the schema.\n\nWhere two live majors declare the name, the newest answers unless\npath names the contract; the result says which file it validated\nagainst and, in also_in, which others declare the name.",
+    args: [
+      { name: "service", type: "string", description: "The service whose contract the payload should meet.", required: true },
+      { name: "message", type: "string", description: "A named AsyncAPI message or OpenAPI component schema. Give this or operation_id." },
+      { name: "operation_id", type: "string", description: "An operation: its request body, the response named by response, or the message an event operation carries." },
+      { name: "response", type: "string", description: "With operation_id: the status of the response to check against, such as '201' or 'default'.", number: true },
+      { name: "payload", type: "json", description: "The JSON value to validate, as a value or as a JSON string.", required: true },
+      { name: "path", type: "string", description: "The contract to validate against, where two live majors declare the name." }
+    ],
+    call: (source, a) => validatePayload(source, a)
+  }
+];
+var TOOL_NAMES = TOOLS.map((t) => t.name);
+var byName = new Map(TOOLS.map((t) => [t.name, t]));
+function usage(spec) {
+  return spec.args.length ? pyList(spec.args.map((a) => a.name)) : "none";
+}
+function typed(spec, arg, value) {
+  const wrong = (wanted) => new Error(`${spec.name}: ${arg.name} must be ${wanted}, and ${JSON.stringify(value)} is not.`);
+  if (arg.type === "json") return value;
+  if (arg.type === "boolean") {
+    if (typeof value === "boolean") return value;
+    if (value === "true" || value === "false") return value === "true";
+    throw wrong("true or false");
+  }
+  if (arg.type === "integer") {
+    const n = typeof value === "string" && /^-?\d+$/.test(value.trim()) ? Number(value) : value;
+    if (typeof n !== "number" || !Number.isInteger(n)) throw wrong("a whole number");
+    if (arg.min !== void 0 && n < arg.min) throw wrong(`${arg.min} or more`);
+    if (arg.max !== void 0 && n > arg.max) throw wrong(`${arg.max} or less`);
+    return n;
+  }
+  if (typeof value === "number" && arg.number) return String(value);
+  if (typeof value !== "string") throw wrong("a string");
+  if (arg.choices && !arg.choices.includes(value)) throw wrong(`one of ${pyList([...arg.choices])}`);
+  return value;
+}
+function normalise(spec, raw) {
+  const out = {};
+  const named = /* @__PURE__ */ new Map();
+  for (const arg of spec.args) for (const name of arg.was ?? []) named.set(name, arg);
+  for (const arg of spec.args) named.set(arg.name, arg);
+  const passed = Object.entries(raw ?? {}).filter(([, v]) => v !== void 0 && v !== "" && v !== null);
+  for (const own of [false, true]) {
+    for (const [key, value] of passed) {
+      const arg = named.get(key);
+      if (!arg) throw new Error(`${spec.name} takes no argument ${pyRepr(key)}. Its arguments: ${usage(spec)}`);
+      if (key === arg.name === own) out[arg.name] = typed(spec, arg, value);
+    }
+  }
+  for (const arg of spec.args) {
+    if (arg.name in out) continue;
+    if (arg.type === "json" && raw && raw[arg.name] === null) out[arg.name] = null;
+    else if (arg.fallback !== void 0) out[arg.name] = arg.fallback;
+    else if (arg.required) {
+      throw new Error(`${spec.name} needs ${arg.name}: ${arg.description} Its arguments: ${usage(spec)}`);
+    }
+  }
+  return out;
+}
+async function callTool(source, name, raw) {
+  const spec = byName.get(name);
+  if (!spec) throw new Error(`No tool ${pyRepr(name)}. Tools: ${pyList(TOOL_NAMES)}`);
+  return spec.call(source, normalise(spec, raw));
+}
+
 // src/server.ts
 function ok(result, unreadable) {
   const rest = restOf(result);
@@ -32699,270 +32988,36 @@ async function run(source, fn) {
   }
 }
 var READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
-var MAX_BYTES = external_exports.number().int().min(1).max(1e6).default(DEFAULT_MAX_BYTES);
+function described(arg) {
+  const base = arg.type === "integer" ? external_exports.union([external_exports.number().int(), external_exports.string()]) : arg.type === "boolean" ? external_exports.union([external_exports.boolean(), external_exports.string()]) : arg.type === "json" ? external_exports.unknown() : arg.choices ? (
+    // Told to the client as the values it may take; one that is
+    // not is refused by the tool table, in its own words.
+    external_exports.union([external_exports.enum(arg.choices), external_exports.string()])
+  ) : arg.number ? external_exports.union([external_exports.string(), external_exports.number()]) : external_exports.string();
+  const note = (arg.required ? "Required. " : "") + arg.description + (arg.fallback !== void 0 ? ` Default ${arg.fallback}.` : "");
+  return base.nullable().optional().describe(note);
+}
 function createServer(source) {
-  const server = new McpServer({ name: "sysspec", version: package_default.version });
-  const registerTool = (name, config2, cb) => server.registerTool(name, { ...config2, annotations: { ...READ_ONLY, ...config2.annotations } }, cb);
-  registerTool(
-    "get_system",
-    {
-      description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint, and\n(externals) the systems outside it that its services depend on: what\neach sends and offers, which services use it, and the team to ask.\n\nAlso says what is being served (serving): where the specs are read\nfrom and the commit they are at - or, in a repository that builds\nagainst a pinned release, that this is the fetch of that one\nservice's release and not the suite.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
-      inputSchema: {}
-    },
-    async () => run(source, () => getSystem(source))
-  );
-  registerTool(
-    "list_services",
-    {
-      description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.\n\nNarrow with domain=, team= (the owner) or status=. A call returns at\nmost 100 services (limit, up to 500); when there are more, a second\nblock gives total and next_offset - pass it as offset= for the rest.\nIn a large suite, get_system and list_domains describe the whole in\nless.",
-      inputSchema: {
-        domain: external_exports.string().nullable().optional(),
-        team: external_exports.string().nullable().optional(),
-        status: external_exports.string().nullable().optional(),
-        limit: external_exports.number().int().default(100),
-        offset: external_exports.number().int().default(0)
+  const server = new McpServer({ name: "sysspec", version: package_default.version }, { instructions: INSTRUCTIONS });
+  for (const spec of TOOLS) {
+    const shape = {};
+    for (const arg of spec.args) {
+      shape[arg.name] = described(arg);
+      for (const old of arg.was ?? []) {
+        shape[old] = described({ ...arg, required: false, fallback: void 0, description: `Deprecated: use ${arg.name}.` });
       }
-    },
-    async (args) => run(source, () => listServices(source, args))
-  );
-  registerTool(
-    "get_service",
-    {
-      description: "Describe one service: its artifact index, event dependencies, what\nit uses of systems outside the suite (uses_external), where its code\nis when the manifest says (implementation_repo),\nservice level objectives (how available and how quick it must be)\nand, when the suite declares its teams, the owning team and how it\nis reached.\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
-      inputSchema: { name: external_exports.string() }
-    },
-    async ({ name }) => run(source, () => getService(source, name))
-  );
-  registerTool(
-    "list_clients",
-    {
-      description: "List the clients of the system: what uses its contracts and publishes\nnone of its own - a UI, a partner's integration, a report, a job. Each\nhas its type, owner, domain and the services it uses; external marks\none nobody here can change.\n\nUse for 'what is built on this' and 'who outside depends on us'.\npresent is false when the suite declares no clients.",
-      inputSchema: {}
-    },
-    async () => run(source, () => listClients(source))
-  );
-  registerTool(
-    "get_client",
-    {
-      description: "Describe one client: what it is, the team that answers for it, and\neverything it uses - the HTTP operations it calls, the channels it\nconsumes and the data contracts it reads - with the teams behind those\nservices (talk_to) - and its journeys: the gated feature files that say\nwhat its users do across those services, by scenario.\n\nUse before building or changing a client: it may use only what it\ndeclares. name is as list_clients gives it. Pass journey (a path from\njourneys) for that journey's Gherkin in full.",
-      inputSchema: { name: external_exports.string(), journey: external_exports.string().optional() }
-    },
-    async ({ name, journey }) => run(source, () => getClient(source, name, journey ?? null))
-  );
-  registerTool(
-    "list_domains",
-    {
-      description: "List the business domains the system is divided into: each domain's\ntitle, the business problem it is (summary), the team that owns it and\nthe services in it.\n\nUse for 'what are the parts of this business' and 'which team owns\nthis area'. present is false when the suite declares no domains; a\nservice's domain is then a bare label.",
-      inputSchema: {}
-    },
-    async () => run(source, () => listDomains(source))
-  );
-  registerTool(
-    "get_domain",
-    {
-      description: "Describe one business domain: the problem it is, the team that owns it\nand how that team is reached, the services in it (each with its own\nowner, which may be another team), the channels those produce and\nconsume, and the other domains on the far end of them\n(consumed_by_domains read what this domain publishes;\ndepends_on_domains publish what it reads).\n\nWhere the domain declares its business concepts they are listed by\nname; get_concept gives one in full.\n\nname is the domain's name as a service's domain gives it (list_domains\nlists them).",
-      inputSchema: { name: external_exports.string() }
-    },
-    async ({ name }) => run(source, () => getDomain(source, name))
-  );
-  registerTool(
-    "list_concepts",
-    {
-      description: "List the business concepts the suite declares: for each, the domain\nthat defines it, what it is in a sentence, the service that is its\nsource of truth (or that it is external), the field that identifies it\nand how many rules it has.\n\nUse for 'what does this business talk about'. Narrow with domain=.\npresent is false when the suite declares none; get_concept gives one\nin full.",
-      inputSchema: { domain: external_exports.string().nullable().optional() }
-    },
-    async ({ domain }) => run(source, () => listConcepts(source, domain ?? null))
-  );
-  registerTool(
-    "get_concept",
-    {
-      description: "Describe one business concept: its definition, the service that owns\nit and that service's team, the field that identifies it, how it\nrelates to other concepts, its terms, its rules, and the contracts\nthat represent it.\n\nThe answer to 'what is a Customer?'. concept is '<domain>/<name>' as\nlist_concepts gives it; a name or title alone works where one domain\ndeclares it, and where two do the error names both. impact(concept=)\nthen lists every contract property that means it.",
-      inputSchema: { concept: external_exports.string() }
-    },
-    async ({ concept }) => run(source, () => getConcept(source, concept))
-  );
-  registerTool(
-    "list_channels",
-    {
-      description: "List every channel in the system: its address, the services that\nproduce and consume it, the clients that consume it, and the external\nsystem that sends it where no service does.\n\nUse for 'what events does this system have' and to find a channel\nby what is on it; trace_channel then says who to talk to. Narrow with\nservice= (channels it produces or consumes) or domain=. A call returns\nat most 100 (limit, up to 500); when truncated, pass next_offset as\noffset=.",
-      inputSchema: {
-        service: external_exports.string().nullable().optional(),
-        domain: external_exports.string().nullable().optional(),
-        limit: external_exports.number().int().default(100),
-        offset: external_exports.number().int().default(0)
-      }
-    },
-    async (args) => run(source, () => listChannels(source, args))
-  );
-  registerTool(
-    "list_operations",
-    {
-      description: "List the operations of the system, or of one service or domain: each\nHTTP operation (operation_id, method, path) and each event operation\n(operation_id, action send or receive, channel), with a one-line\nsummary.\n\nUse for 'what can this system do' and to find an operation's id;\nget_operation then gives one in full. Narrow with service=, domain=\nor kind= (http, event). A call returns at most 100 (limit, up to\n500); when truncated, pass next_offset as offset=. Across a large\nsuite this reads every contract: narrow it where you can.",
-      inputSchema: {
-        service: external_exports.string().nullable().optional(),
-        domain: external_exports.string().nullable().optional(),
-        kind: external_exports.enum(["http", "event"]).nullable().optional(),
-        limit: external_exports.number().int().default(100),
-        offset: external_exports.number().int().default(0)
-      }
-    },
-    async (args) => run(source, () => listOperations(source, args))
-  );
-  registerTool(
-    "list_teams",
-    {
-      description: "List the teams that own the system's services: each team's title,\nhow it is reached (contacts: slack, email, ...) and the services it\nowns.\n\nUse for 'who owns what' and 'who do I talk to'. present is false when\nthe suite declares no teams; a service's owner is then a bare name.",
-      inputSchema: {}
-    },
-    async () => run(source, () => listTeams(source))
-  );
-  registerTool(
-    "get_team",
-    {
-      description: "Describe one team: how it is reached, its links, the services it\nowns, the channels those produce and consume, and the other teams on\nthe far end of them (consumed_by_teams read what this team publishes;\ndepends_on_teams publish what it reads).\n\nname is the team's name as a service's owner gives it (list_teams\nlists them). Teams, not people: membership is behind a team's links.",
-      inputSchema: { name: external_exports.string() }
-    },
-    async ({ name }) => run(source, () => getTeam(source, name))
-  );
-  registerTool(
-    "get_artifact",
-    {
-      description: "Fetch one declared artifact, or one section of it.\n\nPrefer the narrowest call that answers the question: get_message_schema\nfor a single payload, or section= (an RFC 6901 JSON pointer such as\n'/components/schemas/Order' or '/paths/~1orders/post' \u2014 '~1' escapes\n'/') for one part of a YAML spec. Omit section only when you genuinely\nneed the whole document. Responses are capped at max_bytes and say so\nvia the truncated flag \u2014 never silently cut.\n\nGated artifacts (asyncapi, openapi, data-contract, feature, slo) are the\nrecord. If the implementation disagrees with a gated artifact, the\nimplementation is wrong \u2014 do not edit the artifact to make it pass.",
-      inputSchema: {
-        service: external_exports.string(),
-        path: external_exports.string(),
-        section: external_exports.string().nullable().optional(),
-        max_bytes: MAX_BYTES
-      }
-    },
-    async (args) => run(source, () => getArtifact(source, args))
-  );
-  registerTool(
-    "get_message_schema",
-    {
-      description: "Return one named payload schema \u2014 an AsyncAPI message or, failing\nthat, an OpenAPI component schema.\n\nA service with two live majors can declare the same name in both\nfiles. Without path the newest major answers, and also_in names the\nother files; pass path (as the listing gives it) to choose. The\nanswer always says which file it came from.\n\nCall with no message first to list the names available on a service \u2014\nthe response carries names only, no schema bodies. This is the\ncheapest schema accessor for the caller; prefer it over get_artifact\nwhenever you only need a shape.\n\nWhere the suite declares business concepts, concepts lists the fields\nof the payload that mean one (pointer into payload, the concept as\n<domain>/<name>, and how: its own domain, a copy of the producer's\nmessage, or a reference to another domain's concept).",
-      inputSchema: {
-        service: external_exports.string(),
-        message: external_exports.string().nullable().optional(),
-        path: external_exports.string().nullable().optional()
-      }
-    },
-    async ({ service: service2, message, path: path2 }) => run(source, () => getMessageSchema(source, service2, message, path2))
-  );
-  registerTool(
-    "get_acceptance_criteria",
-    {
-      description: `Return Gherkin acceptance criteria for a service \u2014 narrowly.
-
-Start with names_only=true to see the scenario index, then fetch one
-scenario (scenario="substring of its title"), one file (path=...) or
-the scenarios of one operation (operation="place_order_v5": exactly
-those tagged @operation:<it>; get_operation lists the ids).
-Only omit all filters when you are about to implement the whole service.
-
-A scenario= match comes back in matched[] as {name, gherkin}. A
-scenario inside a Rule also has rule_index: rules[rule_index] is that
-Rule's block (Rule line, description, Background). A scenario stands
-alone only as header + rules[rule_index] + gherkin; the header holds
-the Feature and its Background, never a Rule.
-
-Nothing is sent past max_bytes. With truncated=true, what did not
-fit is flagged instead: header_omitted, gherkin_omitted (name only),
-names_omitted (scenario_count only), unlisted_matches (a count of
-matches not even named). Narrow the call or raise max_bytes.
-
-These are binding acceptance criteria. Implement toward them. If a
-scenario looks wrong, say so and stop rather than adjusting it.`,
-      inputSchema: {
-        service: external_exports.string(),
-        path: external_exports.string().nullable().optional(),
-        scenario: external_exports.string().nullable().optional(),
-        operation: external_exports.string().nullable().optional(),
-        names_only: external_exports.boolean().default(false),
-        max_bytes: MAX_BYTES
-      }
-    },
-    async (args) => run(source, () => getAcceptanceCriteria(source, args))
-  );
-  registerTool(
-    "trace_channel",
-    {
-      description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached. A channel\nthat comes from outside the suite names the external system that\nsends it (sent_by_external).\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
-      inputSchema: { address: external_exports.string() }
-    },
-    async ({ address }) => run(source, () => traceChannel(source, address))
-  );
-  registerTool(
-    "search_specs",
-    {
-      description: "Search the specs: artifact contents, service manifests and clients'\njourneys, line by line, and the clients, teams, domains and external\nsystems the query names.\n\nRanked: every word of the query counts, camelCase and snake_case are\nsplit, so 'order placed' finds order_placed_v2 and orders.placed.v2, and\nexact matches lead. A word matches where a word of the line starts\nwith it; the words a question is asked with (what, is, the, ...) are\nleft out and named in ignored_words. Returns matching lines only (each\ncapped at 200 chars) with a score and, in a YAML artifact, the JSON\npointer of the line \u2014 pass it to get_artifact(section=...). A hit in\na file that is not a declared artifact says which tool reads it (see):\na manifest is get_service's, a journey get_client's. Narrow with kind=\n(asyncapi, openapi, data-contract, feature, slo, doc, manifest) and\nservice=. When truncated is true, next_offset is where the rest\nstarts: pass it as offset=, or raise limit (1 to 100).\n\nA client, team, domain or external system the query names comes back\nunder entities, each with the tool that describes it (see); kind=\nclient, team, domain or external returns those only.\n\nWhere a domain declares its business concepts, a query that names one\n(its name, title, identifier or one of its terms) also returns it under\nconcepts, ahead of the hits: what it is, the service that owns it (or\nthat it is external) and that service's team, the field that identifies\nit, its terms and its rules. That is the answer to 'what is a\nCustomer?'; a word two domains define returns both, each with its\ndomain. kind='concept' returns concepts only.",
-      inputSchema: {
-        query: external_exports.string(),
-        kind: external_exports.enum([...SEARCH_KINDS]).nullable().optional(),
-        service: external_exports.string().nullable().optional(),
-        limit: external_exports.number().int().default(20),
-        offset: external_exports.number().int().default(0)
-      }
-    },
-    async (args) => run(source, () => searchSpecs(source, args))
-  );
-  registerTool(
-    "get_operation",
-    {
-      description: "Return one operation with its $refs resolved. An HTTP operation\n(kind http, from the OpenAPI contract): parameters (path-level\nincluded), request body and every response, inline. An event\noperation (kind event, from the AsyncAPI contract): whether the\nservice sends or receives, the channel, each message it carries with\nits payload, and who is on the other end of the channel.\n\nAddress it by operation_id, or an HTTP one by method + path ('POST',\n'/orders'). Call with neither to list the service's operations of\nboth kinds. Cheaper and more complete than get_artifact on the paths\nsection.\n\nWhere the suite declares business concepts, concepts lists the\nparameters and fields that mean one (pointer into operation).",
-      inputSchema: {
-        service: external_exports.string(),
-        operation_id: external_exports.string().nullable().optional(),
-        method: external_exports.string().nullable().optional(),
-        path: external_exports.string().nullable().optional(),
-        max_bytes: MAX_BYTES
-      }
-    },
-    async (args) => run(source, () => getOperation(source, args))
-  );
-  registerTool(
-    "get_data_contract",
-    {
-      description: "Read an ODCS data contract as tables and columns rather than YAML.\n\nNo path: an index of the service's contracts and their tables. With\npath: that contract's purpose, reader context (instructions, verified\nquestion/answer pairs, constraints) and tables. With table: one table's\ncolumns (types, required, enum values, synonyms, quality rules) and\nrelationships. The context is gated contract text \u2014 follow it when\nanswering questions about the data. Where the suite declares business\nconcepts, a column that means one carries concept: <domain>/<name>.",
-      inputSchema: {
-        service: external_exports.string(),
-        path: external_exports.string().nullable().optional(),
-        table: external_exports.string().nullable().optional()
-      }
-    },
-    async (args) => run(source, () => getDataContract(source, args))
-  );
-  registerTool(
-    "impact",
-    {
-      description: "Who and what a change would reach. Pass exactly one of:\n- message= an AsyncAPI message: its channels, their producers and\n  consumers (talk_to: the team behind each consumer and how it is\n  reached), the operations that carry it and the scenarios tagged\n  with them (scenarios), every scenario in any service naming it or\n  its channel (features), and the data contracts that record the\n  stream. Asked of a service that only receives the message, the\n  answer says whose it is (copy_of) and to ask there;\n- operation= an operationId or AsyncAPI operation: where it is\n  declared, exactly the scenarios tagged @operation:<it> (scenarios),\n  for an HTTP operation its callers and the client journeys that take\n  it (journeys), for an event operation who produces the channel and\n  who listens, and in each case who to talk to;\n- column= '<table>.<column>' in one of the service's data contracts:\n  every ODCS relationship pointing at it, the clients that declare\n  they read the contract (read_by_clients), and the scenarios that\n  name it (features): the service's own naming the column, and any\n  other naming it with its table;\n- concept= '<domain>/<name>', a business concept a domain declares:\n  what represents it, every contract property that means it\n  (carried_by: in its own domain, in consumers' copies of its\n  messages, and in domains that refer to it), its rules with the\n  scenarios holding each, and the teams to talk to;\n- rule= '<domain>.<concept>.<rule>', one of a concept's rules: the\n  scenarios tagged @rule:<it>, the operations they are about, and who\n  consumes or calls those.\n\nservice= is required with message, operation and column, and not used\nwith concept and rule (search_specs finds a concept by name).\n\nEverywhere, scenarios are the ones tagged with an operation and\nfeatures are scenarios whose text names the thing. The answer is\nkept to max_bytes: lists cut short are named in truncated, each with\nhow many of how many it kept.\n\nUse before changing a contract: what is listed is what you break.",
-      inputSchema: {
-        service: external_exports.string().nullable().optional(),
-        message: external_exports.string().nullable().optional(),
-        column: external_exports.string().nullable().optional(),
-        operation: external_exports.string().nullable().optional(),
-        concept: external_exports.string().nullable().optional(),
-        rule: external_exports.string().nullable().optional(),
-        max_bytes: MAX_BYTES
-      }
-    },
-    async (args) => run(source, () => impact(source, args))
-  );
-  registerTool(
-    "validate_payload",
-    {
-      description: "Validate a JSON payload against the contract, with $refs resolved.\nName what it should meet one of two ways:\n- message= a named schema: an AsyncAPI message's payload or, failing\n  that, an OpenAPI component schema;\n- operation_id= an operation: the request body of an HTTP operation,\n  or with response=<status> ('201', 'default') that response's body,\n  or the message an event operation carries. checked says which.\n\nReturns valid plus leaf errors (instance path and message), at most\n50 of them: error_count and errors_truncated say when there were\nmore. Use it to check an example, a fixture, a request or a captured\nevent against the contract of record; a failure is a finding about\nthe payload, not the schema.\n\nWhere two live majors declare the name, the newest answers unless\npath names the contract; the result says which file it validated\nagainst and, in also_in, which others declare the name.",
-      inputSchema: {
-        service: external_exports.string(),
-        message: external_exports.string().nullable().optional(),
-        operation_id: external_exports.string().nullable().optional(),
-        response: external_exports.union([external_exports.string(), external_exports.number()]).nullable().optional(),
-        payload: external_exports.unknown(),
-        path: external_exports.string().nullable().optional()
-      }
-    },
-    async (args) => run(source, () => validatePayload(source, args))
-  );
+    }
+    server.registerTool(
+      spec.name,
+      {
+        description: spec.description,
+        // What the tool does not take reaches it, to be refused by name.
+        inputSchema: external_exports.object(shape).passthrough(),
+        annotations: READ_ONLY
+      },
+      async (args) => run(source, () => callTool(source, spec.name, args))
+    );
+  }
   return server;
 }
 

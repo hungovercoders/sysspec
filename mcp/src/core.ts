@@ -696,7 +696,7 @@ export async function getClient(source: SpecSource, name: string, journey: strin
     calls: client.calls,
     consumes: client.consumes.map((address) => ({ address, produced_by: from(address) })),
     reads: client.reads,
-    // Its journeys, by scenario; get_client(name, journey=path) gives one in full.
+    // Its journeys, by scenario; get_client(client, journey=path) gives one in full.
     ...(client.journeys.length
       ? {
           journeys: client.journeys.map((j) => ({
@@ -1250,7 +1250,7 @@ export async function getAcceptanceCriteria(
     max_bytes = DEFAULT_MAX_BYTES,
   } = args;
   const byOperation = operation !== null && operation !== undefined;
-  // With operation= and no scenario=, every scenario tagged with it matches.
+  // With operation_id= and no scenario=, every scenario tagged with it matches.
   const scenario = args.scenario ?? (byOperation ? "" : null);
   const svc = await service(source, serviceName);
   let features = artifacts(svc).filter((a) => a.kind === "feature");
@@ -1285,7 +1285,7 @@ export async function getAcceptanceCriteria(
     const summary = summaryOf(a.summary);
     const split = splitGherkin(text);
     const header = split.header;
-    // operation= is exact: the scenarios tagged with it, no others.
+    // operation_id= is exact: the scenarios tagged with it, no others.
     const scenarios = byOperation
       ? split.scenarios.filter((x) => x.operations.includes(operation!))
       : split.scenarios;

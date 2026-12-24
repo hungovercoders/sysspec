@@ -86,7 +86,7 @@ export async function getOperation(source: SpecSource, args: GetOperationArgs): 
     throw new Error(`Service ${pyRepr(svc.name)} declares no OpenAPI or AsyncAPI contract, so it has no operations`);
   }
   if ((method === null) !== (route === null)) {
-    throw new Error("method and path go together: pass both, or operation_id instead");
+    throw new Error("method and route go together: pass both, or operation_id instead");
   }
 
   const index: Dict[] = [];
@@ -788,7 +788,7 @@ export async function impact(source: SpecSource, args: ImpactArgs): Promise<obje
   if ([message, col, operation, concept, rule].filter((x) => x !== null).length !== 1) {
     throw new Error(
       "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>), " +
-        "operation= (an operationId or AsyncAPI operation), concept= (<domain>/<name>) " +
+        "operation_id= (an operationId or AsyncAPI operation), concept= (<domain>/<name>) " +
         "or rule= (<domain>.<concept>.<rule>)",
     );
   }
@@ -801,7 +801,7 @@ export async function impact(source: SpecSource, args: ImpactArgs): Promise<obje
       budget,
     );
   }
-  if (!args.service) throw new Error("service= is required with message=, column= or operation=");
+  if (!args.service) throw new Error("service= is required with message=, column= or operation_id=");
   const svc = await service(source, args.service);
   const out = boundLists(
     operation !== null

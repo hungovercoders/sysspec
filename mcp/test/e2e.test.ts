@@ -16,6 +16,7 @@ const repoRoot = path.resolve(here, "..", "..");
 const specsDir = path.join(repoRoot, "specs");
 const distEntry = path.join(here, "..", "dist", "stdio.mjs");
 
+// Spelled out, not read from the table: this is what a client is served.
 const TOOL_NAMES = [
   "get_system",
   "list_services",
