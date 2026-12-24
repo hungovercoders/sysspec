@@ -39,7 +39,8 @@ test("--help and no arguments print usage and exit 0", async () => {
 test("<command> --help prints that command's flags", async () => {
   expect(await main(["lint", "specs", "--help"])).toBe(0);
   expect(out.join("\n")).toContain("usage: sysspec lint");
-  expect(out.join("\n")).toContain("--service <name>");
+  expect(out.join("\n")).toContain("--service <name,...>");
+  expect(out.join("\n")).toContain("--changed");
   out.length = 0;
   expect(await main(["check", "-h"])).toBe(0);
   expect(out.join("\n")).toContain("--allow-missing-base");

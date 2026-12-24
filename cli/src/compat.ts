@@ -16,6 +16,7 @@
  * reliable differ and stay covered by the version gate alone.
  */
 
+import { asScope, inScope } from "./scope.js";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -393,7 +394,7 @@ export interface CompatResult {
 
 export function runGate(
   base: string,
-  only: string | null,
+  only: string | readonly string[] | null,
   specsDir: string,
   allowMissingBase = false,
   observe: (result: CompatResult) => void = () => {},
@@ -409,7 +410,7 @@ export function runGate(
 
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
-    if (only && serviceDir.split("/").pop() !== only) continue;
+    if (!inScope(asScope(only), serviceDir.split("/").pop()!)) continue;
 
     const manifestText = readFileSync(manifestPath, "utf-8");
     const baseManifestText = atBase(manifestPath);

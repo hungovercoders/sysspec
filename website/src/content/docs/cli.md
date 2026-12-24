@@ -45,6 +45,36 @@ command shells out to that is missing from `PATH` (oasdiff, uvx, docker)
 produces a one-line setup message, and so does a mock stack that is not
 running.
 
+## Scoping a run
+
+Every lint, the diff gates (`check version`, `check compat`,
+`check intent`), `bump` and `change` take the same scope. A run with
+none covers the suite, and is what CI runs.
+
+| Flag | The run covers |
+| --- | --- |
+| `--service <name,...>` | the services named |
+| `--domain <name>` | the services and clients of a domain, by its name or its title |
+| `--team <name>` | the services and clients a team owns |
+| `--changed` (lints) | the services and clients with a file that differs from the base (`--base`, as the gates read it), their mock examples included |
+
+Given together they narrow each other: `--domain sales --changed` is
+what changed in sales. A name that is no service, domain or team is an
+error that offers the nearest ones. A scope with nothing in it says so
+and exits 0.
+
+`--changed` covers everything when the change is not one service's: a
+file of the suite's own (`system.yaml`, `teams.yaml`, `domains.yaml`,
+`concepts/`), a ruleset (`.spectral.yaml`, `.spectral-datacontracts.yaml`,
+`.gherkin-lintrc`), a service removed, or no base to compare with. The
+pre-commit hook (`task check:fast`) lints with it, so a commit to one
+service in a suite of hundreds waits for one service's lint; the
+pre-push hook and CI lint the whole suite.
+
+A scoped run holds what is the named services' own. What belongs to the
+suite - the system, teams, domains and concept files - is held by a full
+run alone.
+
 ## Commands
 
 ### The `check` gates
@@ -158,8 +188,8 @@ in the specs or the base since, and the gate runs.
   messages and their operations, `-v<N>` data contract ids, and that every
   operation has a scenario tagged `@operation:<id>`.
 
-All four take `--specs-dir` (default `specs`) and `--service <name>` to
-scope to one service.
+All four take `--specs-dir` (default `specs`) and a scope: see
+[scoping a run](#scoping-a-run).
 
 ### `docs`
 
@@ -312,12 +342,14 @@ flags:
   --base <ref>             base to diff against (default $SYSSPEC_BASE, else
                            origin/$GITHUB_BASE_REF, else origin/main)
   --specs-dir <dir>        specs root (default specs)
-  --service <name>         compat, intent: one service only
+  --service <name,...>     version, compat, intent: these services only
+  --domain <name>          version, compat, intent: the services of a domain
+  --team <name>            version, compat, intent: the services a team owns
+                           (teams: one team only)
   --version-file <file>    surface: the JSON or TOML file holding the version
   --json-key <key>         surface: dotted key of the version (default version)
   --paths <a/,b/>          surface: comma-separated path prefixes
   --allow-missing-base     skip, even in CI, when the base ref does not exist
-  --team <name>            teams: one team only
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
                            else https://api.github.com)
 ```
@@ -338,7 +370,9 @@ flags:
   --base <ref>             base to diff against (default as for check)
   --specs-dir <dir>        specs root (default specs)
   --mocks-dir <dir>        mock examples (default mocks)
-  --service <name>         one service only
+  --service <name,...>     these services only
+  --domain <name>          the services of a domain
+  --team <name>            the services a team owns
   --allow-missing-base     skip, even in CI, when the base ref does not exist
 ```
 
@@ -361,6 +395,9 @@ flags:
   --specs-dir <dir>        specs root (default specs)
   --format <md|json>       Markdown for a pull request comment (default),
                            or the data the catalog's page renders
+  --service <name,...>     the change as far as these services go
+  --domain <name>          ... as far as a domain's services go
+  --team <name>            ... as far as a team's services go
 ```
 
 ### sysspec lint
@@ -373,9 +410,21 @@ usage: sysspec lint manifest|specs|features|datacontracts [flags]
   features       gherkin-lint over the acceptance criteria
   datacontracts  ODCS 3.2 schema, datacontract-cli and Spectral
 
+  A scoped run holds what is the named services' own; what is the
+  suite's (system.yaml, teams, domains, concepts) is held by a full run.
+  The scopes narrow each other: --domain sales --changed is what changed
+  in sales.
+
 flags:
-  --specs-dir <dir>   specs root (default specs)
-  --service <name>    one service only
+  --specs-dir <dir>      specs root (default specs)
+  --service <name,...>   these services only
+  --domain <name>        the services and clients of a domain
+  --team <name>          the services and clients a team owns
+  --changed              the services and clients with a file that differs
+                         from the base; everything, when what changed is
+                         the suite's own or a ruleset
+  --base <ref>           with --changed: the base (default as for check)
+  --mocks-dir <dir>      with --changed: mock examples (default mocks)
 ```
 
 ### sysspec docs

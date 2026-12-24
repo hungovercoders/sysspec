@@ -143,14 +143,15 @@ function carried(dirs: string[]): Carried[] {
 /** Problems for every receive operation whose copy has drifted from the
  * message its producer publishes. `only` scopes the report to one
  * service: its own copies, and the copies others hold of what it sends. */
-export function driftProblems(dirs: string[], only: string | null = null): string[] {
+export function driftProblems(dirs: string[], only: string | readonly string[] | null = null): string[] {
+  const scope = typeof only === "string" ? [only] : only;
   const all = carried(dirs);
   const problems: string[] = [];
   for (const copy of all.filter((c) => c.action === "receive")) {
     const sends = all.filter((c) => c.action === "send" && c.address === copy.address && c.service !== copy.service);
     // No producer at all is already reported against `consumes`.
     if (!sends.length) continue;
-    if (only && copy.service !== only && !sends.some((s) => s.service === only)) continue;
+    if (scope && !scope.includes(copy.service) && !sends.some((s) => scope.includes(s.service))) continue;
     const head = `${copy.service}: ${copy.file} ${copy.operation} reads ${copy.message} on '${copy.address}'`;
     const source = sends.find((s) => s.message === copy.message);
     if (!source) {

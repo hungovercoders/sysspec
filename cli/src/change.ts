@@ -17,6 +17,7 @@ import { loadManifests } from "./docs-gen.js";
 import { scenarios } from "./features.js";
 import { runGate as intentGate } from "./intent.js";
 import { diffElements, levelOfChange, type ElementDiff } from "./release-diff.js";
+import { inScope, scopeLabel, type Scope } from "./scope.js";
 import { loadTeams } from "./teams.js";
 import { baseReader, blob, changedSince, isFile, mergeBase, renamedSince, ruleTags, serviceStatus, splitLines } from "./util.js";
 import { keptVerdict, verdictKey } from "./verdicts.js";
@@ -214,14 +215,22 @@ function gate(
 export interface ChangeOptions {
   /** Run the diff gates for the verdict (default true). */
   gates?: boolean;
+  /** The services and clients to report on: the change as far as they go. */
+  scope?: Scope;
 }
 
 export function buildChange(base: string, specsDir: string, opts: ChangeOptions = {}): ChangeReport {
   const mb = mergeBase(base);
   if (mb === null) return { present: false, base, reason: `no history in common with ${base}` };
   const prefix = `${specsDir.replace(/\/+$/, "")}/`;
-  const changed = changedSince(mb).filter((f) => f.startsWith(prefix));
-  if (changed.length === 0) return { present: false, base, merge_base: mb, reason: `nothing under ${prefix} differs from ${base}` };
+  const scope = opts.scope ?? null;
+  const changed = changedSince(mb)
+    .filter((f) => f.startsWith(prefix))
+    .filter((f) => inScope(scope, f.slice(prefix.length).split("/")[0]));
+  if (changed.length === 0) {
+    const where = scope === null ? `under ${prefix}` : `of ${scopeLabel(scope)}`;
+    return { present: false, base, merge_base: mb, reason: `nothing ${where} differs from ${base}` };
+  }
   const changedSet = new Set(changed);
   const atBase = baseReader(mb, specsDir);
   const moved = renamedSince(mb);
@@ -237,14 +246,15 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
   // -- the verdict: the gates, as they are -----------------------------------
   const compat = new Map<string, CompatResult["verdict"]>();
   const noted = (r: CompatResult): void => void compat.set(r.path, r.verdict);
-  const key = opts.gates === false ? null : verdictKey(mb, specsDir);
+  // A kept verdict is the whole suite's: a scoped report asks the gates itself.
+  const key = opts.gates === false || scope !== null ? null : verdictKey(mb, specsDir);
   const gates: GateResult[] =
     opts.gates === false
       ? []
       : [
-          gate("check:version", key, () => versionGate(base, specsDir)),
-          gate("check:compat", key, () => compatGate(base, null, specsDir, false, noted), noted),
-          gate("check:intent", key, () => intentGate(base, null, specsDir)),
+          gate("check:version", key, () => versionGate(base, specsDir, false, scope)),
+          gate("check:compat", key, () => compatGate(base, scope, specsDir, false, noted), noted),
+          gate("check:intent", key, () => intentGate(base, scope, specsDir)),
         ];
 
   const accounted = new Set<string>();
@@ -271,6 +281,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const name = serviceDir.split("/").pop()!;
+    if (!inScope(scope, name)) continue;
     const manifestText = readFileSync(manifestPath, "utf-8");
     const baseManifest = atBase(manifestPath);
     const now = manifestVersions(manifestText);
@@ -442,6 +453,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
   // -- journeys: gated like features, pinned by nobody -----------------------
   const journeys: NonNullable<ChangeReport["journeys"]> = [];
   for (const dir of clientDirs(specsDir)) {
+    if (!inScope(scope, path.basename(dir))) continue;
     const manifestPath = `${dir}/${CLIENT_FILE}`;
     const manifestText = readFileSync(manifestPath, "utf-8");
     const m = readYaml(manifestText);
@@ -613,8 +625,8 @@ export function renderMarkdown(report: ChangeReport): string {
   return out.join("\n").replace(/\n+$/, "\n");
 }
 
-export function runChange(base: string, specsDir: string, format: string, gates = true): number {
-  const report = buildChange(base, specsDir, { gates });
+export function runChange(base: string, specsDir: string, format: string, gates = true, scope: Scope = null): number {
+  const report = buildChange(base, specsDir, { gates, scope });
   process.stdout.write(format === "json" ? `${JSON.stringify(report, null, 2)}\n` : renderMarkdown(report));
   return 0;
 }

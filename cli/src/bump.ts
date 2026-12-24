@@ -15,6 +15,7 @@
  * change is acceptable: the gates still do.
  */
 
+import { asScope, inScope } from "./scope.js";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isScalar, parseDocument } from "yaml";
@@ -92,7 +93,7 @@ function breaking(kind: string, baseText: string, file: string): boolean {
 
 export function runBump(
   base: string,
-  only: string | null,
+  only: string | readonly string[] | null,
   specsDir: string,
   mocksDir: string,
   level: string,
@@ -111,7 +112,7 @@ export function runBump(
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     const service = serviceDir.split("/").pop()!;
-    if (only && service !== only) continue;
+    if (!inScope(asScope(only), service)) continue;
     const baseManifest = blob(mb, manifestPath);
     if (baseManifest === null) continue; // a new service declares its own first versions
     let manifest = read(manifestPath);
@@ -211,7 +212,7 @@ export function runBump(
   // A client's journeys: the same arithmetic, with no surface version.
   for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
     const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
-    if (only && clientDir.split("/").pop() !== only) continue;
+    if (!inScope(asScope(only), clientDir.split("/").pop()!)) continue;
     const baseManifest = blob(mb, manifestPath);
     if (baseManifest === null) continue;
     let manifest = read(manifestPath);

@@ -36,6 +36,7 @@
  * generated catalog page carries - must be complete when it exists.
  */
 
+import { asScope, inScope, scopeLabel } from "./scope.js";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
@@ -639,7 +640,10 @@ function lintService(
   return problems;
 }
 
-export function runLint(only: string | null, specsDir: string): number {
+export function runLint(only: string | readonly string[] | null, specsDir: string): number {
+  const scope = asScope(only);
+  const full = scope === null;
+  const within = (dir: string): boolean => inScope(scope, path.basename(dir));
   const found = serviceDirs(specsDir);
   if (found.length === 0) {
     console.error(`no service manifests found under ${specsDir}/*/service.yaml`);
@@ -653,7 +657,7 @@ export function runLint(only: string | null, specsDir: string): number {
       loadYaml(path.join(d, "service.yaml"));
       return true;
     } catch (err) {
-      if (!only || path.basename(d) === only) unreadable.push((err as Error).message);
+      if (within(d)) unreadable.push((err as Error).message);
       return false;
     }
   });
@@ -670,7 +674,7 @@ export function runLint(only: string | null, specsDir: string): number {
     for (const address of channelList(manifest.produces)) {
       producedBy.set(address, (producedBy.get(address) ?? new Set<string>()).add(path.basename(d)));
     }
-    if (path.basename(d) === only) {
+    if (!full && within(d)) {
       for (const address of [...channelList(manifest.produces), ...channelList(manifest.consumes)]) {
         party.add(address);
       }
@@ -679,13 +683,13 @@ export function runLint(only: string | null, specsDir: string): number {
   const [messagesByAddress, ownMessages] = messageIndex(dirs);
 
   // Suite-wide, so only on a full run: `--service` scopes to one service.
-  const problems: string[] = [...unreadable, ...(only ? [] : lintSystem(specsDir))];
+  const problems: string[] = [...unreadable, ...(full ? lintSystem(specsDir) : [])];
   // A key no manifest has is a key nothing reads: what it was meant to
   // say is not said. Held for every manifest a run covers.
   for (const d of dirs) {
-    if (!only || path.basename(d) === only) problems.push(...unknownKeysIn(path.join(d, "service.yaml"), "service"));
+    if (within(d)) problems.push(...unknownKeysIn(path.join(d, "service.yaml"), "service"));
   }
-  if (!only) {
+  if (full) {
     problems.push(
       ...unknownKeysIn(path.join(specsDir, "system.yaml"), "system"),
       ...unknownKeysIn(path.join(specsDir, TEAMS_FILE), "teams"),
@@ -696,10 +700,10 @@ export function runLint(only: string | null, specsDir: string): number {
   // The teams file is suite-wide too; a service's own owner is held on
   // every run.
   const teams = readTeams(specsDir);
-  if (!only) problems.push(...teams.problems);
+  if (full) problems.push(...teams.problems);
   // Likewise the domains file: a domain's owner is one of those teams.
   const domains = readDomains(specsDir, teams.names);
-  if (!only) {
+  if (full) {
     problems.push(...domains.problems);
     problems.push(
       ...exceptionProblems(
@@ -712,7 +716,7 @@ export function runLint(only: string | null, specsDir: string): number {
     );
   }
   // The concept files point into the contracts; suite-wide.
-  if (!only) {
+  if (full) {
     problems.push(
       ...readConcepts(
         specsDir,
@@ -746,7 +750,7 @@ export function runLint(only: string | null, specsDir: string): number {
   // service produces or consumes.
   for (const address of pySorted(producedBy.keys())) {
     const owners = pySorted(producedBy.get(address)!);
-    if (owners.length > 1 && (!only || party.has(address))) {
+    if (owners.length > 1 && (full || party.has(address))) {
       problems.push(
         `channel '${address}' is produced by ${owners.join(", ")} - a channel has exactly one producer`,
       );
@@ -754,7 +758,7 @@ export function runLint(only: string | null, specsDir: string): number {
   }
   let checked = 0;
   for (const d of dirs) {
-    if (only && path.basename(d) !== only) continue;
+    if (!within(d)) continue;
     checked += 1;
     try {
       problems.push(...lintService(d, producedBy, messagesByAddress, ownMessages, teams.names, domains));
@@ -765,23 +769,19 @@ export function runLint(only: string | null, specsDir: string): number {
     }
   }
 
-  if (!checked && unreadable.length === 0) {
-    console.error(`no such service: ${only}`);
-    return 1;
-  }
   // Clients - what uses the system and publishes nothing - are held to
   // the services they name. A scoped run reports the clients of its service.
   const serviceNames = new Set(dirs.map((d) => path.basename(d)));
   let clients = 0;
   for (const d of clientDirs(specsDir)) {
-    if (only) {
+    if (!full && !within(d)) {
       let uses: Set<string>;
       try {
         uses = clientServices(readYaml(path.join(d, CLIENT_FILE)), producedBy);
       } catch {
         continue; // not YAML: a full run reports it
       }
-      if (!uses.has(only)) continue;
+      if (!scope!.some((name) => uses.has(name))) continue;
     }
     clients += 1;
     problems.push(...unknownKeysIn(path.join(d, CLIENT_FILE), "client"));
@@ -789,7 +789,11 @@ export function runLint(only: string | null, specsDir: string): number {
   }
   // A consumer's copy of a message is held to the producer's; a scoped
   // run reports its service's copies and the copies others hold of it.
-  problems.push(...driftProblems(dirs, only));
+  problems.push(...driftProblems(dirs, scope));
+  if (!checked && !clients && unreadable.length === 0) {
+    console.error(`no such service: ${scopeLabel(scope)}`);
+    return 1;
+  }
   if (problems.length) {
     console.error("Manifest drift:\n  " + problems.join("\n  "));
     explain("lint-manifest");

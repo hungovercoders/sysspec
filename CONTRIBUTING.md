@@ -67,7 +67,8 @@ in order:
 | `mocks:load` / `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green |
 | `mocks:parity` | the served mocks (`mocks serve`, no Docker) answer the same example suite as the Microcks stack |
 
-Scope most tasks to one service with `SERVICE=<name>`.
+Scope most tasks with `SERVICE=<name>` (or several, `SERVICE=a,b`), and
+the lints to what differs from the base with `CHANGED=true`.
 
 ## Changing the specs
 

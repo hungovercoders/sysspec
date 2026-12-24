@@ -43,9 +43,9 @@ become several times slower or larger, not a slow day.
 
 ## What the steps are
 
-- **The lints** run over the whole suite. A lint scoped to the service
-  that changed (`--service`) takes what one service takes, whatever the
-  size of the suite.
+- **The lints** run over the whole suite, as CI runs them. The
+  pre-commit hook lints [what changed](/cli/#scoping-a-run), which takes
+  what those services take, whatever the size of the suite.
 - **The diff gates and `bump`** run on a branch that adds one scenario to
   one service, against the suite's `main`.
 - **`docs data`** reads the specs and every release tag for the

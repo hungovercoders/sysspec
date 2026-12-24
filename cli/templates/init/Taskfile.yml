@@ -22,9 +22,10 @@ tasks:
       - task: mocks:parity
 
   check:fast:
-    desc: Pre-commit tier - lint and the diff gates, without the docs build
+    desc: Pre-commit tier - lint of what changed and the diff gates, without the docs build
     cmds:
       - task: lint
+        vars: { CHANGED: "true" }
       - task: check:version
       - task: check:compat
       - task: check:intent
@@ -60,7 +61,7 @@ tasks:
       - |
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
         git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        npx -y {{.SYSSPEC}} check version --base "$base"
+        npx -y {{.SYSSPEC}} check version --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
   check:compat:
     desc: Breaking contract changes must carry a major version bump
@@ -84,32 +85,36 @@ tasks:
       - npx -y {{.SYSSPEC}} check teams {{.CLI_ARGS}}
 
   lint:
-    desc: Lint specs, features, data contracts and manifests (scope with SERVICE=)
+    desc: Lint specs, features, data contracts and manifests (scope with SERVICE=<name,...>, or CHANGED=true for what differs from the base)
     cmds:
       - task: lint:specs
+        vars: { CHANGED: '{{.CHANGED}}' }
       - task: lint:features
+        vars: { CHANGED: '{{.CHANGED}}' }
       - task: lint:datacontracts
+        vars: { CHANGED: '{{.CHANGED}}' }
       - task: lint:manifest
+        vars: { CHANGED: '{{.CHANGED}}' }
 
   lint:specs:
     desc: Spectral over the OpenAPI and AsyncAPI contracts
     cmds:
-      - npx -y {{.SYSSPEC}} lint specs {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - npx -y {{.SYSSPEC}} lint specs {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
 
   lint:features:
     desc: gherkin-lint over the acceptance criteria
     cmds:
-      - npx -y {{.SYSSPEC}} lint features {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - npx -y {{.SYSSPEC}} lint features {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
 
   lint:datacontracts:
     desc: ODCS schema, datacontract-cli and Spectral over the data contracts
     cmds:
-      - npx -y {{.SYSSPEC}} lint datacontracts {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - npx -y {{.SYSSPEC}} lint datacontracts {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
 
   lint:manifest:
     desc: Manifests against contracts and the spec graph
     cmds:
-      - npx -y {{.SYSSPEC}} lint manifest {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - npx -y {{.SYSSPEC}} lint manifest {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
 
   docs:generate:
     desc: Emit the spec data the docs site renders from
