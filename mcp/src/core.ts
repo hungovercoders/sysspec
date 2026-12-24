@@ -804,10 +804,89 @@ export async function getArtifact(source: SpecSource, args: GetArtifactArgs): Pr
   return out;
 }
 
+/** The contract major a file holds: the `v<N>` of its name, else the
+ * major of its declared version. */
+function contractMajor(a: ArtifactMeta): number {
+  const named = /\.v(\d+)\.[a-z]+$/i.exec(a.path);
+  if (named) return Number(named[1]);
+  const major = Number(String(a.version ?? "").split(".")[0]);
+  return Number.isFinite(major) ? major : 0;
+}
+
+function versionParts(a: ArtifactMeta): number[] {
+  return String(a.version ?? "")
+    .split(/[.+-]/)
+    .slice(0, 3)
+    .map((n) => (/^\d+$/.test(n) ? Number(n) : 0));
+}
+
+/** Newest first: by the major a file holds, then by its version. */
+function newestFirst(a: ArtifactMeta, b: ArtifactMeta): number {
+  if (contractMajor(a) !== contractMajor(b)) return contractMajor(b) - contractMajor(a);
+  const [x, y] = [versionParts(a), versionParts(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+  return 0;
+}
+
+export interface Chosen<T> {
+  artifact: ArtifactMeta;
+  value: T;
+  /** The other contracts that declare the same name, newest first. */
+  others: ArtifactMeta[];
+}
+
+/** One name can be declared by more than one contract of a service: a
+ * file per live major is how a breaking change is made, and a schema's
+ * name carries no version. Given `path`, that contract answers. Given
+ * none, the newest live major does, and the answer says which other
+ * files declare the name - never whichever file was read first. */
+export function chooseContract<T>(
+  candidates: [ArtifactMeta, T][],
+  path: string | null | undefined,
+  what: string,
+): Chosen<T> | null {
+  if (candidates.length === 0) return null;
+  if (path !== null && path !== undefined) {
+    const hit = candidates.find(([a]) => a.path === path);
+    if (!hit) {
+      throw new Error(
+        `${what} is not declared in ${pyRepr(path)}. ` +
+          `It is declared in: ${pyList(candidates.map(([a]) => a.path))}.`,
+      );
+    }
+    return { artifact: hit[0], value: hit[1], others: candidates.filter((c) => c !== hit).map(([a]) => a) };
+  }
+  // An AsyncAPI message answers before an OpenAPI schema of the same name.
+  const events = candidates.filter(([a]) => a.kind === "asyncapi");
+  const ordered = [...(events.length ? events : candidates)].sort(([a], [b]) => newestFirst(a, b));
+  const rest = candidates.filter((c) => !ordered.includes(c)).sort(([a], [b]) => newestFirst(a, b));
+  return {
+    artifact: ordered[0][0],
+    value: ordered[0][1],
+    others: [...ordered.slice(1), ...rest].map(([a]) => a),
+  };
+}
+
+/** What an answer says when the name it gave is declared elsewhere too. */
+export function alsoIn(chosen: Chosen<unknown>, explicit: boolean): Record<string, unknown> {
+  if (chosen.others.length === 0) return {};
+  return {
+    also_in: chosen.others.map((a) => ({ path: a.path, contract_version: a.version ?? null })),
+    ...(explicit
+      ? {}
+      : {
+          note:
+            `This name is declared in ${chosen.others.length + 1} contracts of the service. ` +
+            `This answer is from the newest, ${chosen.artifact.path}; pass path= for another.`,
+        }),
+  };
+}
+
 export async function getMessageSchema(
   source: SpecSource,
   serviceName: string,
   message?: string | null,
+  path?: string | null,
 ): Promise<object> {
   const svc = await service(source, serviceName);
   const asyncapiMessages: [ArtifactMeta, string, Record<string, unknown>][] = [];
@@ -847,29 +926,28 @@ export async function getMessageSchema(
     const concepts = await conceptLabels(source, svc, doc, at, payload);
     return concepts.length ? { concepts } : {};
   };
-  for (const [a, name, body] of asyncapiMessages) {
-    if (name === message) {
-      return {
-        service: svc.name,
-        message,
-        source: "asyncapi",
-        contract_version: a.version ?? null,
-        payload: body.payload ?? {},
-        ...(await labelled(a, `/components/messages/${name}`, body.payload ?? {})),
-      };
-    }
-  }
-  for (const [a, name, body] of openapiSchemas) {
-    if (name === message) {
-      return {
-        service: svc.name,
-        message,
-        source: "openapi",
-        contract_version: a.version ?? null,
-        payload: body,
-        ...(await labelled(a, `/components/schemas/${name}`, body)),
-      };
-    }
+  const explicit = path !== null && path !== undefined;
+  const chosen = chooseContract<unknown>(
+    [
+      ...asyncapiMessages.filter(([, name]) => name === message).map(([a, , body]) => [a, body.payload ?? {}] as [ArtifactMeta, unknown]),
+      ...openapiSchemas.filter(([, name]) => name === message).map(([a, , body]) => [a, body] as [ArtifactMeta, unknown]),
+    ],
+    path,
+    `${pyRepr(message)} on service ${pyRepr(serviceName)}`,
+  );
+  if (chosen) {
+    const a = chosen.artifact;
+    const pool = a.kind === "asyncapi" ? "messages" : "schemas";
+    return {
+      service: svc.name,
+      message,
+      source: a.kind,
+      path: a.path,
+      contract_version: a.version ?? null,
+      payload: chosen.value,
+      ...(await labelled(a, `/components/${pool}/${message}`, chosen.value)),
+      ...alsoIn(chosen, explicit),
+    };
   }
   throw new Error(
     `No message or schema ${pyRepr(message)} on service ${pyRepr(serviceName)}. ` +

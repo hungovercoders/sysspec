@@ -227,6 +227,10 @@ export function createServer(source: SpecSource): McpServer {
       description:
         "Return one named payload schema — an AsyncAPI message or, failing\n" +
         "that, an OpenAPI component schema.\n\n" +
+        "A service with two live majors can declare the same name in both\n" +
+        "files. Without path the newest major answers, and also_in names the\n" +
+        "other files; pass path (as the listing gives it) to choose. The\n" +
+        "answer always says which file it came from.\n\n" +
         "Call with no message first to list the names available on a service —\n" +
         "the response carries names only, no schema bodies. This is the\n" +
         "cheapest schema accessor for the caller; prefer it over get_artifact\n" +
@@ -235,9 +239,13 @@ export function createServer(source: SpecSource): McpServer {
         "of the payload that mean one (pointer into payload, the concept as\n" +
         "<domain>/<name>, and how: its own domain, a copy of the producer's\n" +
         "message, or a reference to another domain's concept).",
-      inputSchema: { service: z.string(), message: z.string().nullable().optional() },
+      inputSchema: {
+        service: z.string(),
+        message: z.string().nullable().optional(),
+        path: z.string().nullable().optional(),
+      },
     },
-    async ({ service, message }) => run(() => getMessageSchema(source, service, message)),
+    async ({ service, message, path }) => run(() => getMessageSchema(source, service, message, path)),
   );
 
   registerTool(
@@ -405,11 +413,15 @@ export function createServer(source: SpecSource): McpServer {
         "with $refs resolved.\n\n" +
         "Returns valid plus leaf errors (instance path and message). Use it to\n" +
         "check an example, a fixture or a captured event against the contract\n" +
-        "of record; a failure is a finding about the payload, not the schema.",
+        "of record; a failure is a finding about the payload, not the schema.\n\n" +
+        "Where two live majors declare the name, the newest answers unless\n" +
+        "path names the contract; the result says which file it validated\n" +
+        "against and, in also_in, which others declare the name.",
       inputSchema: {
         service: z.string(),
         message: z.string(),
         payload: z.unknown(),
+        path: z.string().nullable().optional(),
       },
     },
     async (args) => run(() => validatePayload(source, args)),
