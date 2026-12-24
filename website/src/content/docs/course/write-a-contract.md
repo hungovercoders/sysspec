@@ -27,19 +27,23 @@ Feature: Looking a badge up
   Scenario: A badge can be fetched by its id
     Given a badge was awarded to "Ada"
     When the badge is fetched by badge_id via get_badge_v1
-    Then the response status is 200
+    Then it is found
     And the badge carries the badge_id, name and awarded_at
 
   @operation:get_badge_v1
-  Scenario: Fetching an unknown badge returns 404
+  Scenario: An unknown badge is not found
     When an unknown badge_id is fetched via get_badge_v1
-    Then the response status is 404
+    Then it is not found
     And the problem body carries an error_code and message
 ```
 
 Two outcomes, so the contract will document two responses. It works the
 other way too: a response no scenario explains should not be in the
 contract.
+
+The scenarios say what happens in the business's words: "it is found",
+not "the response is 200". The status code belongs to the contract, and
+a step definition is where the sentence meets it.
 
 ## 2. The shape, as most people first write it
 

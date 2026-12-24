@@ -76,7 +76,7 @@ appendFileSync(
   path.join(dir, "specs", first.name, "features", "greet.feature"),
   "\n  @operation:get_greeting_v1\n  Scenario: A greeting fetched twice is the same greeting\n" +
     '    Given the name "Ada" was greeted via greet_v1\n' +
-    "    When the greeting is fetched by greeting_id via get_greeting_v1\n    Then the response status is 200\n",
+    "    When the greeting is fetched by greeting_id via get_greeting_v1\n    Then it is found\n",
 );
 timed("bump", sysspec("bump", "--base", "main"));
 git("commit", "-q", "--no-verify", "-am", "feat: a scenario");

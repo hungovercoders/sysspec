@@ -90,8 +90,12 @@ When("the greeting_id {string} is fetched via get_greeting_v1", function (id) {
   return call(this, "GET", `/v1/greetings/${id}`);
 });
 
-Then("the response status is {int}", function (status) {
-  assert.equal(this.response.status, status);
+// The feature file says what happened in the business's words. This is
+// where a sentence meets the status the contract documents for it.
+const STATUS = { accepted: 201, "refused as invalid": 400, found: 200, "not found": 404 };
+
+Then(/^it is (accepted|refused as invalid|found|not found)$/, function (outcome) {
+  assert.equal(this.response.status, STATUS[outcome]);
 });
 
 Then(/^the greeting carries the (.+)$/, function (list) {

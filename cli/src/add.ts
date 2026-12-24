@@ -353,32 +353,32 @@ const FEATURE_HTTP = `
   __CREATE_TAGS__
   Scenario: Recording a name is accepted__AND_PUBLISHED__
     When the name "Ada" is recorded via create___THING___v1
-    Then the response status is 201
+    Then it is accepted
     And the __THING_WORDS__ carries the __THING___id, name and created_at__EVENT_STEP__
 
   @operation:create___THING___v1
   Scenario: An empty name is refused
     When an empty name is recorded via create___THING___v1
-    Then the response status is 400
+    Then it is refused as invalid
     And the problem body carries an error_code and message
 
   @operation:get___THING___v1
   Scenario: A record can be fetched by its id
     Given the name "Ada" was recorded via create___THING___v1
     When it is fetched by __THING___id via get___THING___v1
-    Then the response status is 200
+    Then it is found
     And the __THING_WORDS__ carries the __THING___id, name and created_at
 
   @operation:get___THING___v1
-  Scenario: Fetching an unknown id returns 404
+  Scenario: An unknown id is not found
     When an unknown __THING___id is fetched via get___THING___v1
-    Then the response status is 404
+    Then it is not found
     And the problem body carries an error_code and message
 
   @operation:get___THING___v1
   Scenario: Fetching with an id that is not a UUID is refused
     When the __THING___id "not-a-uuid" is fetched via get___THING___v1
-    Then the response status is 400
+    Then it is refused as invalid
     And the problem body carries an error_code and message
 `;
 
