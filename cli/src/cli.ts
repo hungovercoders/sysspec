@@ -682,7 +682,15 @@ if (isEntry()) {
       process.exitCode = code;
     })
     .catch((err) => {
-      console.error(err instanceof Exit ? err.message : err);
+      // An Exit is a message for the person at the terminal. Anything
+      // else is a fault in sysspec: its message is what helps, and the
+      // stack is there for a report when SYSSPEC_DEBUG asks for it.
+      if (err instanceof Exit) console.error(err.message);
+      else if (envFlag("SYSSPEC_DEBUG")) console.error(err);
+      else {
+        const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+        console.error(`sysspec: ${message}\n(SYSSPEC_DEBUG=1 prints where it came from)`);
+      }
       process.exitCode = 1;
     });
 }

@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { inline } from "./proxy.js";
-import { artifactFiles } from "./util.js";
+import { artifactFiles, loadYaml } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -116,7 +116,7 @@ function carried(dirs: string[]): Carried[] {
     for (const file of artifactFiles(dir, "asyncapi")) {
       let doc: Dict;
       try {
-        doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+        doc = (loadYaml(file) ?? {}) as Dict;
       } catch {
         continue; // unreadable YAML is the spec lint's to report
       }

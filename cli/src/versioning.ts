@@ -17,6 +17,7 @@ import {
   explain,
   git,
   isRankable,
+  loadYaml,
   majorOf,
   mergeBase,
   missingBase,
@@ -37,6 +38,9 @@ export function listManifests(specsDir: string): string[] {
         "wrong --specs-dir, or the manifests are not committed",
     );
   }
+  // The gates read each manifest several times over, as text. One that is
+  // not YAML is refused here, by name, before any of them meets it.
+  for (const manifest of manifests) loadYaml(manifest);
   return manifests;
 }
 

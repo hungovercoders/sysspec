@@ -54,6 +54,36 @@ export function run(cmd: string[], opts: { inherit?: boolean; env?: NodeJS.Proce
   return { status: res.status, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
 }
 
+/** What a YAML error says, on one line, without the excerpt. */
+function yamlReason(err: unknown): string {
+  const text = err instanceof Error ? err.message : String(err);
+  return text.split("\n")[0].replace(/:$/, "");
+}
+
+/** YAML text, parsed; when it is not YAML the error names where the text
+ * came from, on one line. "line 1, column 7" of one file among fifteen
+ * hundred is no help without the file. */
+export function yamlOf(text: string, where: string): any {
+  try {
+    return parseYaml(text);
+  } catch (err) {
+    throw new Exit(`${where} is not readable YAML: ${yamlReason(err)}`);
+  }
+}
+
+/** A YAML file, read and parsed; a file that is absent or is not YAML is
+ * an error that names it. */
+export function loadYaml(file: string): any {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf-8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    throw new Exit(code === "ENOENT" ? `${file} does not exist` : `${file} cannot be read: ${(err as Error).message}`);
+  }
+  return yamlOf(text, file);
+}
+
 /** subprocess.run(..., check=True, capture_output=True).stdout */
 export function git(...args: string[]): string {
   const res = run(["git", ...args]);
@@ -455,7 +485,7 @@ export function contractName(
 export function artifactFiles(serviceDir: string, kind: string): string[] {
   let manifest: Record<string, any>;
   try {
-    manifest = (parseYaml(readFileSync(path.join(serviceDir, "service.yaml"), "utf-8")) ?? {}) as Record<string, any>;
+    manifest = (loadYaml(path.join(serviceDir, "service.yaml")) ?? {}) as Record<string, any>;
   } catch {
     return [];
   }

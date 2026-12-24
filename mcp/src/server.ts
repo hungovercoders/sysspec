@@ -20,14 +20,30 @@ import {
   traceChannel,
 } from "./core.js";
 import { SpecSource } from "./source/types.js";
+import { Unreadable } from "./unreadable.js";
 
 type ToolResult = {
   content: { type: "text"; text: string }[];
   isError?: boolean;
 };
 
-function ok(result: unknown): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+/** The result, and with it the files that could not be read as YAML and
+ * were answered without: one malformed file is named, it does not take
+ * the other services' answers down with it. */
+function ok(result: unknown, unreadable: Unreadable[]): ToolResult {
+  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  const note =
+    "These files are not readable YAML, so this answer is without them. " +
+    "Fix them, or run `sysspec lint manifest`, which reports each.";
+  if (result !== null && typeof result === "object" && !Array.isArray(result)) {
+    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }, null, 2) }] };
+  }
+  return {
+    content: [
+      { type: "text", text: JSON.stringify(result, null, 2) },
+      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }, null, 2) },
+    ],
+  };
 }
 
 function fail(err: unknown): ToolResult {
@@ -35,9 +51,10 @@ function fail(err: unknown): ToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
-async function run(fn: () => Promise<unknown>): Promise<ToolResult> {
+async function run(source: SpecSource, fn: () => Promise<unknown>): Promise<ToolResult> {
   try {
-    return ok(await fn());
+    source.unreadable.begin();
+    return ok(await fn(), source.unreadable.list());
   } catch (err) {
     return fail(err);
   }
@@ -68,7 +85,7 @@ export function createServer(source: SpecSource): McpServer {
         "whole; list_services then names its parts.",
       inputSchema: {},
     },
-    async () => run(() => getSystem(source)),
+    async () => run(source, () => getSystem(source)),
   );
 
   registerTool(
@@ -82,7 +99,7 @@ export function createServer(source: SpecSource): McpServer {
         "Start here. Returns no artifact contents — use get_service next.",
       inputSchema: {},
     },
-    async () => run(() => listServices(source)),
+    async () => run(source, () => listServices(source)),
   );
 
   registerTool(
@@ -99,7 +116,7 @@ export function createServer(source: SpecSource): McpServer {
         "before pulling any whole file.",
       inputSchema: { name: z.string() },
     },
-    async ({ name }) => run(() => getService(source, name)),
+    async ({ name }) => run(source, () => getService(source, name)),
   );
 
   registerTool(
@@ -114,7 +131,7 @@ export function createServer(source: SpecSource): McpServer {
         "present is false when the suite declares no clients.",
       inputSchema: {},
     },
-    async () => run(() => listClients(source)),
+    async () => run(source, () => listClients(source)),
   );
 
   registerTool(
@@ -131,7 +148,7 @@ export function createServer(source: SpecSource): McpServer {
         "journeys) for that journey's Gherkin in full.",
       inputSchema: { name: z.string(), journey: z.string().optional() },
     },
-    async ({ name, journey }) => run(() => getClient(source, name, journey ?? null)),
+    async ({ name, journey }) => run(source, () => getClient(source, name, journey ?? null)),
   );
 
   registerTool(
@@ -146,7 +163,7 @@ export function createServer(source: SpecSource): McpServer {
         "service's domain is then a bare label.",
       inputSchema: {},
     },
-    async () => run(() => listDomains(source)),
+    async () => run(source, () => listDomains(source)),
   );
 
   registerTool(
@@ -165,7 +182,7 @@ export function createServer(source: SpecSource): McpServer {
         "lists them).",
       inputSchema: { name: z.string() },
     },
-    async ({ name }) => run(() => getDomain(source, name)),
+    async ({ name }) => run(source, () => getDomain(source, name)),
   );
 
   registerTool(
@@ -179,7 +196,7 @@ export function createServer(source: SpecSource): McpServer {
         "the suite declares no teams; a service's owner is then a bare name.",
       inputSchema: {},
     },
-    async () => run(() => listTeams(source)),
+    async () => run(source, () => listTeams(source)),
   );
 
   registerTool(
@@ -194,7 +211,7 @@ export function createServer(source: SpecSource): McpServer {
         "lists them). Teams, not people: membership is behind a team's links.",
       inputSchema: { name: z.string() },
     },
-    async ({ name }) => run(() => getTeam(source, name)),
+    async ({ name }) => run(source, () => getTeam(source, name)),
   );
 
   registerTool(
@@ -218,7 +235,7 @@ export function createServer(source: SpecSource): McpServer {
         max_bytes: MAX_BYTES,
       },
     },
-    async (args) => run(() => getArtifact(source, args)),
+    async (args) => run(source, () => getArtifact(source, args)),
   );
 
   registerTool(
@@ -245,7 +262,7 @@ export function createServer(source: SpecSource): McpServer {
         path: z.string().nullable().optional(),
       },
     },
-    async ({ service, message, path }) => run(() => getMessageSchema(source, service, message, path)),
+    async ({ service, message, path }) => run(source, () => getMessageSchema(source, service, message, path)),
   );
 
   registerTool(
@@ -278,7 +295,7 @@ export function createServer(source: SpecSource): McpServer {
         max_bytes: MAX_BYTES,
       },
     },
-    async (args) => run(() => getAcceptanceCriteria(source, args)),
+    async (args) => run(source, () => getAcceptanceCriteria(source, args)),
   );
 
   registerTool(
@@ -291,7 +308,7 @@ export function createServer(source: SpecSource): McpServer {
         "you will break.",
       inputSchema: { address: z.string() },
     },
-    async ({ address }) => run(() => traceChannel(source, address)),
+    async ({ address }) => run(source, () => traceChannel(source, address)),
   );
 
   registerTool(
@@ -320,7 +337,7 @@ export function createServer(source: SpecSource): McpServer {
         limit: z.number().int().default(20),
       },
     },
-    async (args) => run(() => searchSpecs(source, args)),
+    async (args) => run(source, () => searchSpecs(source, args)),
   );
 
   registerTool(
@@ -342,7 +359,7 @@ export function createServer(source: SpecSource): McpServer {
         max_bytes: MAX_BYTES,
       },
     },
-    async (args) => run(() => getOperation(source, args)),
+    async (args) => run(source, () => getOperation(source, args)),
   );
 
   registerTool(
@@ -363,7 +380,7 @@ export function createServer(source: SpecSource): McpServer {
         table: z.string().nullable().optional(),
       },
     },
-    async (args) => run(() => getDataContract(source, args)),
+    async (args) => run(source, () => getDataContract(source, args)),
   );
 
   registerTool(
@@ -401,7 +418,7 @@ export function createServer(source: SpecSource): McpServer {
         rule: z.string().nullable().optional(),
       },
     },
-    async (args) => run(() => impact(source, args)),
+    async (args) => run(source, () => impact(source, args)),
   );
 
   registerTool(
@@ -424,7 +441,7 @@ export function createServer(source: SpecSource): McpServer {
         path: z.string().nullable().optional(),
       },
     },
-    async (args) => run(() => validatePayload(source, args)),
+    async (args) => run(source, () => validatePayload(source, args)),
   );
 
   return server;

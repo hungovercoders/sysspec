@@ -20,7 +20,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { TEAMS_FILE } from "./teams.js";
-import { isFile, pyRepr } from "./util.js";
+import { isFile, loadYaml, pyRepr } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -52,11 +52,11 @@ export function readDomains(specsDir: string, teams: Set<string> | null): Domain
   const problems: string[] = [];
   let doc: Dict;
   try {
-    doc = (parse(readFileSync(where, "utf-8")) ?? {}) as Dict;
+    doc = (loadYaml(where) ?? {}) as Dict;
   } catch (err) {
     return {
       names,
-      problems: [`${where}: not readable as YAML (${(err as Error).message.split("\n")[0]})`],
+      problems: [(err as Error).message],
       strict: false,
       owners,
       exceptions,
@@ -123,7 +123,7 @@ export function loadDomains(specsDir: string): Domain[] {
   if (!isFile(where)) return [];
   let doc: Dict;
   try {
-    doc = (parse(readFileSync(where, "utf-8")) ?? {}) as Dict;
+    doc = (loadYaml(where) ?? {}) as Dict;
   } catch {
     return [];
   }

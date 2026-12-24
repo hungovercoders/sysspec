@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { readTeams, TEAMS_FILE } from "./teams.js";
-import { explain } from "./util.js";
+import { explain, loadYaml } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -73,7 +73,7 @@ export async function runTeamsCheck(specsDir: string, opts: TeamsCheckOptions): 
     console.error(`\n${where} is not valid - fix it (sysspec lint manifest) before checking it against GitHub.`);
     return 1;
   }
-  const doc = parse(readFileSync(where, "utf-8")) as Dict;
+  const doc = loadYaml(where) as Dict;
   let teams: Dict[] = doc.teams;
   if (opts.team !== null) {
     teams = teams.filter((t) => t.name === opts.team);

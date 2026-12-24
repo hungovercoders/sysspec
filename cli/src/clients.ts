@@ -26,7 +26,7 @@ import { parse } from "yaml";
 import { DOMAINS_FILE } from "./domains.js";
 import { TEAMS_FILE } from "./teams.js";
 import { scenarios } from "./features.js";
-import { artifactFiles, isDir, isFile, parseSemver, pyRepr, pySorted } from "./util.js";
+import { artifactFiles, isDir, isFile, loadYaml, parseSemver, pyRepr, pySorted } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -49,7 +49,7 @@ export function clientDirs(specsDir: string): string[] {
 
 function readYaml(file: string): Dict {
   try {
-    return (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+    return (loadYaml(file) ?? {}) as Dict;
   } catch {
     return {};
   }
@@ -287,9 +287,9 @@ export function lintClient(
   const base = path.basename(dir);
   let m: Dict;
   try {
-    m = (parse(readFileSync(where, "utf-8")) ?? {}) as Dict;
+    m = (loadYaml(where) ?? {}) as Dict;
   } catch (err) {
-    return [`${where}: not readable as YAML (${(err as Error).message.split("\n")[0]})`];
+    return [(err as Error).message];
   }
   const p: string[] = [];
   if (isFile(path.join(dir, "service.yaml"))) {

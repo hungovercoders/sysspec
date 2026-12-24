@@ -73,6 +73,24 @@ enabled (`git config core.symlinks true`, with Developer Mode on), and
 the docs build then fails to find the site. A scaffolded suite is not
 affected: its `docs-site` is a real directory.
 
+## "is not readable YAML"
+
+```text
+specs/orders/service.yaml is not readable YAML: Nested mappings are not allowed in compact mappings at line 1, column 7
+```
+
+A file the tool had to parse is not YAML. The message names the file and
+where in it; fix that line.
+
+- `lint manifest` names every such manifest in one run and still holds
+  the services it can read.
+- The MCP tools answer for the rest and list the file under `unreadable`
+  in the result, so an agent knows the answer is short of it. Asking for
+  the unreadable service or artifact itself is an error naming the file.
+- A message that starts `sysspec:` and is not about your specs is a fault
+  in sysspec. Run the command again with `SYSSPEC_DEBUG=1` for where it
+  came from, and report it.
+
 ## An agent cannot reach the MCP server
 
 Read the specs through the tools when they are there. When they are not

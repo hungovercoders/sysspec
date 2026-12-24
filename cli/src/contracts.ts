@@ -32,7 +32,7 @@ import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS } from "./pins.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
-import { artifactFiles, compareVersions, Exit, isDir, isFile, parseSemver, run, serviceStatus } from "./util.js";
+import { artifactFiles, compareVersions, Exit, isDir, isFile, loadYaml, parseSemver, run, serviceStatus } from "./util.js";
 
 export const CONTRACTS_DIR = ".contracts";
 const IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
@@ -62,9 +62,9 @@ export function readLock(file: string): Lock {
   }
   let doc: Record<string, unknown>;
   try {
-    doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Record<string, unknown>;
+    doc = (loadYaml(file) ?? {}) as Record<string, unknown>;
   } catch (err) {
-    throw new Exit(`${file} is not valid YAML: ${(err as Error).message}`);
+    throw err instanceof Exit ? err : new Exit(`${file} is not readable YAML: ${(err as Error).message}`);
   }
   const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(doc.version ?? ""));
   if (!m || !parseSemver(m[2])) {
@@ -356,7 +356,7 @@ interface Surface {
 function surface(specs: string, opts: Pick<VerifyOptions, "microcksUrl" | "minionUrl">): Surface {
   const openapi = artifactFiles(specs, "openapi");
   const docs = (files: string[]) =>
-    files.map((f) => (parse(readFileSync(f, "utf-8")) ?? {}) as Record<string, any>);
+    files.map((f) => (loadYaml(f) ?? {}) as Record<string, any>);
   const asyncDocs = docs(artifactFiles(specs, "asyncapi"));
   const mockPath = (doc: Record<string, any>) => {
     const [title, version] = mocks.info(doc);

@@ -8,7 +8,7 @@ import { parse } from "yaml";
 import { clientDirs } from "./clients.js";
 import { serviceDirs } from "./mocks.js";
 import { DATACONTRACT_CLI, GHERKIN_LINT, SPECTRAL_CLI } from "./pins.js";
-import { artifactFiles, Exit, isFile, run } from "./util.js";
+import { artifactFiles, Exit, isFile, loadYaml, run } from "./util.js";
 
 // The data-contract gate is three checks over the same files, because no
 // one tool does the job:
@@ -151,7 +151,7 @@ export function validateOdcs(files: string[]): number {
   const validate = ajv.compile(schema);
   let failed = 0;
   for (const dc of files) {
-    const problems = odcsSchemaProblems(parse(readFileSync(dc, "utf-8")), validate);
+    const problems = odcsSchemaProblems(loadYaml(dc), validate);
     if (problems.length === 0) continue;
     failed = 1;
     console.error(`${dc}: does not satisfy ${path.basename(ODCS_SCHEMA)}`);

@@ -26,6 +26,7 @@ import {
   blob,
   changedSince,
   explain,
+  loadYaml,
   majorOf,
   mergeBase,
   missingBase,
@@ -265,7 +266,7 @@ export function asyncapiChanges(baseFile: string, current: string): Record<strin
 }
 
 export function asyncapiBreaking(baseFile: string, current: string): [boolean, string] {
-  const docs = [baseFile, current].map((f) => (parse(readFileSync(f, "utf-8")) ?? {}) as Doc);
+  const docs = [baseFile, current].map((f) => (loadYaml(f) ?? {}) as Doc);
   const bad = asyncapiBad(
     asyncapiChanges(baseFile, current) as { action: string; path: string }[],
     receivedDirection(docs[0], docs[1]),

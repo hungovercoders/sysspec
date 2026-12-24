@@ -3840,7 +3840,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri2, options);
       } else if (typeof uri2 === "object") {
         uri2 = /** @type {T} */
-        parse7(serialize(uri2, options), options);
+        parse6(serialize(uri2, options), options);
       }
       return uri2;
     }
@@ -3880,8 +3880,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse7(serialize(base, options), options);
-        relative = parse7(serialize(relative, options), options);
+        base = parse6(serialize(base, options), options);
+        relative = parse6(serialize(relative, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative.scheme) {
@@ -4179,7 +4179,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse7(uri2, opts) {
+    function parse6(uri2, opts) {
       return parseWithStatus(uri2, opts).parsed;
     }
     function normalizeString(uri2, opts) {
@@ -4216,7 +4216,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse7
+      parse: parse6
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -14428,7 +14428,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse7(src, reviver, options) {
+    function parse6(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -14469,7 +14469,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse7;
+    exports.parse = parse6;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
     exports.stringify = stringify2;
@@ -14539,7 +14539,7 @@ var require_content_type = __commonJS({
     var QUOTE_REGEXP = /([\\"])/g;
     var TYPE_REGEXP = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+\/[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
     exports.format = format2;
-    exports.parse = parse7;
+    exports.parse = parse6;
     function format2(obj) {
       if (!obj || typeof obj !== "object") {
         throw new TypeError("argument obj is required");
@@ -14563,7 +14563,7 @@ var require_content_type = __commonJS({
       }
       return string3;
     }
-    function parse7(string3) {
+    function parse6(string3) {
       if (!string3) {
         throw new TypeError("argument string is required");
       }
@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.2",
+  version: "1.15.3",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -29982,9 +29982,6 @@ var Validator = class {
   }
 };
 
-// src/contracts.ts
-var import_yaml3 = __toESM(require_dist2(), 1);
-
 // src/core.ts
 var import_yaml2 = __toESM(require_dist2(), 1);
 
@@ -30000,9 +29997,6 @@ function bounded(text, maxBytes) {
   if (nl !== -1) cut = cut.slice(0, nl);
   return { text: cut, truncated: true, totalBytes: total };
 }
-
-// src/concepts.ts
-var import_yaml = __toESM(require_dist2(), 1);
 
 // src/gherkin.ts
 var SCENARIO_KEYWORDS = ["Scenario:", "Scenario Outline:", "Scenario Template:", "Example:"];
@@ -30237,10 +30231,10 @@ async function contractDocs(source) {
   for (const svc of (await source.loadServices()).values()) {
     for (const a of artifacts(svc).filter((x) => CONTRACT_KINDS.has(x.kind))) {
       try {
-        const doc = (0, import_yaml.parse)(await read(source, svc, a.path));
+        const doc = await readYaml(source, svc, a.path);
         if (isRecord(doc)) out.push({ svc, path: a.path, doc });
       } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
+        if (skippable(source, err)) continue;
         throw err;
       }
     }
@@ -30439,6 +30433,53 @@ function isRecord2(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+// src/unreadable.ts
+var import_yaml = __toESM(require_dist2(), 1);
+var UnreadableError = class extends Error {
+  constructor(path2, reason) {
+    super(`${path2} is not readable YAML: ${reason}`);
+    this.path = path2;
+    this.reason = reason;
+  }
+  path;
+  reason;
+};
+function reasonOf(err) {
+  const text = err instanceof Error ? err.message : String(err);
+  return text.split("\n")[0].replace(/:$/, "");
+}
+function parseNamed(text, path2) {
+  try {
+    return (0, import_yaml.parse)(text);
+  } catch (err) {
+    throw new UnreadableError(path2, reasonOf(err));
+  }
+}
+var UnreadableLog = class {
+  standing = /* @__PURE__ */ new Map();
+  passing = /* @__PURE__ */ new Map();
+  /** A manifest or suite file: unreadable until it next reads cleanly. */
+  set(path2, error2) {
+    if (error2 === null) this.standing.delete(path2);
+    else this.standing.set(path2, error2);
+  }
+  /** Forget the standing entries under a prefix, before re-reading them. */
+  clear(match) {
+    for (const p of [...this.standing.keys()]) if (match(p)) this.standing.delete(p);
+  }
+  /** An artifact met while answering one call. */
+  note(path2, error2) {
+    this.passing.set(path2, error2);
+  }
+  /** A new call: what an earlier one met is not this one's to report. */
+  begin() {
+    this.passing.clear();
+  }
+  list() {
+    return [...this.standing, ...this.passing].map(([path2, error2]) => ({ path: path2, error: error2 })).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  }
+};
+
 // src/core.ts
 var GATED_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
 var SEARCH_KINDS = /* @__PURE__ */ new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest", "concept"]);
@@ -30459,9 +30500,22 @@ async function service(source, name) {
   const services = await source.loadServices();
   const svc = services.get(name);
   if (!svc) {
+    const broken = source.unreadable.list().find((u) => u.path === `${name}/service.yaml`);
+    if (broken) throw new UnreadableError(broken.path, broken.error);
     throw new Error(`No service ${pyRepr(name)}. Available: ${pyList(pySorted(services.keys()))}`);
   }
   return svc;
+}
+async function readYaml(source, svc, path2) {
+  return parseNamed(await read(source, svc, path2), `${svc.dir}/${path2}`);
+}
+function skippable(source, err) {
+  if (err instanceof ArtifactMissingError) return true;
+  if (err instanceof UnreadableError) {
+    source.unreadable.note(err.path, err.reason);
+    return true;
+  }
+  return false;
 }
 async function read(source, svc, path2) {
   artifactMeta(svc, path2);
@@ -30507,8 +30561,9 @@ async function serviceSlos(source, svc) {
   for (const a of artifacts(svc).filter((x) => x.kind === "slo")) {
     let doc;
     try {
-      doc = (0, import_yaml2.parse)(await read(source, svc, a.path));
-    } catch {
+      doc = await readYaml(source, svc, a.path);
+    } catch (err) {
+      skippable(source, err);
       continue;
     }
     const spec = doc?.spec ?? {};
@@ -31030,12 +31085,12 @@ async function getMessageSchema(source, serviceName, message, path2) {
   const openapiSchemas = [];
   for (const a of artifacts(svc)) {
     if (a.kind === "asyncapi") {
-      const doc = (0, import_yaml2.parse)(await read(source, svc, a.path)) ?? {};
+      const doc = await readYaml(source, svc, a.path) ?? {};
       for (const [name, body] of Object.entries(doc.components?.messages ?? {})) {
         asyncapiMessages.push([a, name, body ?? {}]);
       }
     } else if (a.kind === "openapi") {
-      const doc = (0, import_yaml2.parse)(await read(source, svc, a.path)) ?? {};
+      const doc = await readYaml(source, svc, a.path) ?? {};
       for (const [name, body] of Object.entries(doc.components?.schemas ?? {})) {
         openapiSchemas.push([a, name, body]);
       }
@@ -31057,7 +31112,7 @@ async function getMessageSchema(source, serviceName, message, path2) {
     };
   }
   const labelled = async (a, at, payload) => {
-    const doc = (0, import_yaml2.parse)(await read(source, svc, a.path)) ?? {};
+    const doc = await readYaml(source, svc, a.path) ?? {};
     const concepts = await conceptLabels(source, svc, doc, at, payload);
     return concepts.length ? { concepts } : {};
   };
@@ -31419,7 +31474,7 @@ function isRecord3(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 async function yamlDoc(source, svc, a) {
-  return (0, import_yaml3.parse)(await read(source, svc, a.path)) ?? {};
+  return await readYaml(source, svc, a.path) ?? {};
 }
 function resolveRefs(node, doc, stack = []) {
   if (Array.isArray(node)) return node.map((n) => resolveRefs(n, doc, stack));
@@ -31824,7 +31879,7 @@ async function columnImpact(source, svc, target) {
       try {
         doc = await yamlDoc(source, s, a);
       } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
+        if (skippable(source, err)) continue;
         throw err;
       }
       for (const t of doc.schema ?? []) {
@@ -31961,16 +32016,27 @@ function leafErrors(errors, schema) {
 }
 
 // src/server.ts
-function ok(result) {
-  return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+function ok(result, unreadable) {
+  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  const note = "These files are not readable YAML, so this answer is without them. Fix them, or run `sysspec lint manifest`, which reports each.";
+  if (result !== null && typeof result === "object" && !Array.isArray(result)) {
+    return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }, null, 2) }] };
+  }
+  return {
+    content: [
+      { type: "text", text: JSON.stringify(result, null, 2) },
+      { type: "text", text: JSON.stringify({ unreadable, unreadable_note: note }, null, 2) }
+    ]
+  };
 }
 function fail(err) {
   const text = err instanceof Error ? err.message : String(err);
   return { content: [{ type: "text", text }], isError: true };
 }
-async function run(fn) {
+async function run(source, fn) {
   try {
-    return ok(await fn());
+    source.unreadable.begin();
+    return ok(await fn(), source.unreadable.list());
   } catch (err) {
     return fail(err);
   }
@@ -31986,7 +32052,7 @@ function createServer(source) {
       description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
       inputSchema: {}
     },
-    async () => run(() => getSystem(source))
+    async () => run(source, () => getSystem(source))
   );
   registerTool(
     "list_services",
@@ -31994,7 +32060,7 @@ function createServer(source) {
       description: "List every service in the specs with its domain, owner, version and\nsummary. The version is the one consumers pin (<service>/v<version>).\nstatus is draft (not released, cannot be pinned), published, or\ndeprecated (deprecation says what its consumers should do).\n\nStart here. Returns no artifact contents \u2014 use get_service next.",
       inputSchema: {}
     },
-    async () => run(() => listServices(source))
+    async () => run(source, () => listServices(source))
   );
   registerTool(
     "get_service",
@@ -32002,7 +32068,7 @@ function createServer(source) {
       description: "Describe one service: its artifact index, event dependencies,\nservice level objectives (how available and how quick it must be)\nand, when the suite declares its teams, the owning team and how it\nis reached.\n\nReturns an index only, not file contents. Then fetch narrowly:\nget_message_schema for one payload, get_acceptance_criteria with\nnames_only/scenario/path filters, or get_artifact with section=,\nbefore pulling any whole file.",
       inputSchema: { name: external_exports.string() }
     },
-    async ({ name }) => run(() => getService(source, name))
+    async ({ name }) => run(source, () => getService(source, name))
   );
   registerTool(
     "list_clients",
@@ -32010,7 +32076,7 @@ function createServer(source) {
       description: "List the clients of the system: what uses its contracts and publishes\nnone of its own - a UI, a partner's integration, a report, a job. Each\nhas its type, owner, domain and the services it uses; external marks\none nobody here can change.\n\nUse for 'what is built on this' and 'who outside depends on us'.\npresent is false when the suite declares no clients.",
       inputSchema: {}
     },
-    async () => run(() => listClients(source))
+    async () => run(source, () => listClients(source))
   );
   registerTool(
     "get_client",
@@ -32018,7 +32084,7 @@ function createServer(source) {
       description: "Describe one client: what it is, the team that answers for it, and\neverything it uses - the HTTP operations it calls, the channels it\nconsumes and the data contracts it reads - with the teams behind those\nservices (talk_to) - and its journeys: the gated feature files that say\nwhat its users do across those services, by scenario.\n\nUse before building or changing a client: it may use only what it\ndeclares. name is as list_clients gives it. Pass journey (a path from\njourneys) for that journey's Gherkin in full.",
       inputSchema: { name: external_exports.string(), journey: external_exports.string().optional() }
     },
-    async ({ name, journey }) => run(() => getClient(source, name, journey ?? null))
+    async ({ name, journey }) => run(source, () => getClient(source, name, journey ?? null))
   );
   registerTool(
     "list_domains",
@@ -32026,7 +32092,7 @@ function createServer(source) {
       description: "List the business domains the system is divided into: each domain's\ntitle, the business problem it is (summary), the team that owns it and\nthe services in it.\n\nUse for 'what are the parts of this business' and 'which team owns\nthis area'. present is false when the suite declares no domains; a\nservice's domain is then a bare label.",
       inputSchema: {}
     },
-    async () => run(() => listDomains(source))
+    async () => run(source, () => listDomains(source))
   );
   registerTool(
     "get_domain",
@@ -32034,7 +32100,7 @@ function createServer(source) {
       description: "Describe one business domain: the problem it is, the team that owns it\nand how that team is reached, the services in it (each with its own\nowner, which may be another team), the channels those produce and\nconsume, and the other domains on the far end of them\n(consumed_by_domains read what this domain publishes;\ndepends_on_domains publish what it reads).\n\nWhere the domain declares its business concepts they are listed by\nname; search_specs(query=<name>, kind='concept') gives one in full.\n\nname is the domain's name as a service's domain gives it (list_domains\nlists them).",
       inputSchema: { name: external_exports.string() }
     },
-    async ({ name }) => run(() => getDomain(source, name))
+    async ({ name }) => run(source, () => getDomain(source, name))
   );
   registerTool(
     "list_teams",
@@ -32042,7 +32108,7 @@ function createServer(source) {
       description: "List the teams that own the system's services: each team's title,\nhow it is reached (contacts: slack, email, ...) and the services it\nowns.\n\nUse for 'who owns what' and 'who do I talk to'. present is false when\nthe suite declares no teams; a service's owner is then a bare name.",
       inputSchema: {}
     },
-    async () => run(() => listTeams(source))
+    async () => run(source, () => listTeams(source))
   );
   registerTool(
     "get_team",
@@ -32050,7 +32116,7 @@ function createServer(source) {
       description: "Describe one team: how it is reached, its links, the services it\nowns, the channels those produce and consume, and the other teams on\nthe far end of them (consumed_by_teams read what this team publishes;\ndepends_on_teams publish what it reads).\n\nname is the team's name as a service's owner gives it (list_teams\nlists them). Teams, not people: membership is behind a team's links.",
       inputSchema: { name: external_exports.string() }
     },
-    async ({ name }) => run(() => getTeam(source, name))
+    async ({ name }) => run(source, () => getTeam(source, name))
   );
   registerTool(
     "get_artifact",
@@ -32063,7 +32129,7 @@ function createServer(source) {
         max_bytes: MAX_BYTES
       }
     },
-    async (args) => run(() => getArtifact(source, args))
+    async (args) => run(source, () => getArtifact(source, args))
   );
   registerTool(
     "get_message_schema",
@@ -32075,7 +32141,7 @@ function createServer(source) {
         path: external_exports.string().nullable().optional()
       }
     },
-    async ({ service: service2, message, path: path2 }) => run(() => getMessageSchema(source, service2, message, path2))
+    async ({ service: service2, message, path: path2 }) => run(source, () => getMessageSchema(source, service2, message, path2))
   );
   registerTool(
     "get_acceptance_criteria",
@@ -32110,7 +32176,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
         max_bytes: MAX_BYTES
       }
     },
-    async (args) => run(() => getAcceptanceCriteria(source, args))
+    async (args) => run(source, () => getAcceptanceCriteria(source, args))
   );
   registerTool(
     "trace_channel",
@@ -32118,7 +32184,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
       description: "Find which services produce and consume a channel address, and\n(talk_to) the team that owns each and how it is reached.\n\nUse before changing a message shape: the consumers listed are what\nyou will break.",
       inputSchema: { address: external_exports.string() }
     },
-    async ({ address }) => run(() => traceChannel(source, address))
+    async ({ address }) => run(source, () => traceChannel(source, address))
   );
   registerTool(
     "search_specs",
@@ -32131,7 +32197,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
         limit: external_exports.number().int().default(20)
       }
     },
-    async (args) => run(() => searchSpecs(source, args))
+    async (args) => run(source, () => searchSpecs(source, args))
   );
   registerTool(
     "get_operation",
@@ -32145,7 +32211,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
         max_bytes: MAX_BYTES
       }
     },
-    async (args) => run(() => getOperation(source, args))
+    async (args) => run(source, () => getOperation(source, args))
   );
   registerTool(
     "get_data_contract",
@@ -32157,7 +32223,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
         table: external_exports.string().nullable().optional()
       }
     },
-    async (args) => run(() => getDataContract(source, args))
+    async (args) => run(source, () => getDataContract(source, args))
   );
   registerTool(
     "impact",
@@ -32172,7 +32238,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
         rule: external_exports.string().nullable().optional()
       }
     },
-    async (args) => run(() => impact(source, args))
+    async (args) => run(source, () => impact(source, args))
   );
   registerTool(
     "validate_payload",
@@ -32185,7 +32251,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
         path: external_exports.string().nullable().optional()
       }
     },
-    async (args) => run(() => validatePayload(source, args))
+    async (args) => run(source, () => validatePayload(source, args))
   );
   return server;
 }
@@ -34282,7 +34348,7 @@ function makeHttpServer(opts) {
 }
 
 // src/source/fs.ts
-var import_yaml4 = __toESM(require_dist2(), 1);
+var import_yaml3 = __toESM(require_dist2(), 1);
 import { promises as fs } from "fs";
 import path from "path";
 var FsSpecSource = class {
@@ -34294,6 +34360,7 @@ var FsSpecSource = class {
    * size are unchanged: edits still show up on the next call, but an
    * untouched suite is not re-parsed on every tool call. */
   manifestCache = /* @__PURE__ */ new Map();
+  unreadable = new UnreadableLog();
   async specsDir() {
     if (!this.rawSpecsDir) {
       throw new Error(
@@ -34311,6 +34378,7 @@ var FsSpecSource = class {
     const root = await this.specsDir();
     const services = /* @__PURE__ */ new Map();
     const entries = (await fs.readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+    this.unreadable.clear((p) => p.endsWith("/service.yaml"));
     for (const dir of entries) {
       const manifestPath = path.join(root, dir, "service.yaml");
       const stat = await fs.stat(manifestPath).catch(() => null);
@@ -34326,7 +34394,16 @@ var FsSpecSource = class {
         } catch {
           continue;
         }
-        manifest = (0, import_yaml4.parse)(text) ?? {};
+        try {
+          manifest = (0, import_yaml3.parse)(text) ?? {};
+        } catch (err) {
+          this.unreadable.set(`${dir}/service.yaml`, reasonOf(err));
+          continue;
+        }
+        if (typeof manifest !== "object" || Array.isArray(manifest)) {
+          this.unreadable.set(`${dir}/service.yaml`, "not a YAML mapping");
+          continue;
+        }
         this.manifestCache.set(manifestPath, { mtimeMs: stat.mtimeMs, size: stat.size, manifest });
       }
       const name = manifest.name || dir;
@@ -34352,11 +34429,13 @@ var FsSpecSource = class {
     } catch {
       return out;
     }
+    this.unreadable.clear((p) => p.startsWith("concepts/"));
     for (const name of names) {
       try {
-        const doc = (0, import_yaml4.parse)(await fs.readFile(path.join(dir, name), "utf-8"));
+        const doc = (0, import_yaml3.parse)(await fs.readFile(path.join(dir, name), "utf-8"));
         if (doc && typeof doc === "object") out.set(name.replace(/\.ya?ml$/, ""), doc);
-      } catch {
+      } catch (err) {
+        this.unreadable.set(`concepts/${name}`, reasonOf(err));
       }
     }
     return out;
@@ -34365,6 +34444,7 @@ var FsSpecSource = class {
     const root = await this.specsDir();
     const out = [];
     const dirs = (await fs.readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+    this.unreadable.clear((p) => p.endsWith("/client.yaml"));
     for (const dir of dirs) {
       let text;
       try {
@@ -34374,8 +34454,9 @@ var FsSpecSource = class {
       }
       let doc;
       try {
-        doc = (0, import_yaml4.parse)(text);
-      } catch {
+        doc = (0, import_yaml3.parse)(text);
+      } catch (err) {
+        this.unreadable.set(`${dir}/client.yaml`, reasonOf(err));
         continue;
       }
       if (!doc || typeof doc !== "object") continue;
@@ -34402,7 +34483,14 @@ var FsSpecSource = class {
     } catch {
       return null;
     }
-    return (0, import_yaml4.parse)(text) ?? null;
+    try {
+      const doc = (0, import_yaml3.parse)(text) ?? null;
+      this.unreadable.set(name, null);
+      return doc;
+    } catch (err) {
+      this.unreadable.set(name, reasonOf(err));
+      return null;
+    }
   }
   async readFile(service2, relPath) {
     const root = await this.specsDir();

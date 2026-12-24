@@ -24,14 +24,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import { MERMAID_CLI } from "./pins.js";
-import { clean, gitLines, isDir, isFile, run, splitLines } from "./util.js";
+import { clean, gitLines, isDir, isFile, loadYaml, run, splitLines } from "./util.js";
 
 export { clean, gitLines };
 
 export type Dict = Record<string, any>;
 
 export function readYaml(file: string): Dict {
-  return (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+  return (loadYaml(file) ?? {}) as Dict;
 }
 
 /** First executable named cmd on PATH, or null. Searched in-process:

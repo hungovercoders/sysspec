@@ -24,7 +24,7 @@ import { createServer, IncomingMessage, request as httpRequest, Server, ServerRe
 import { request as httpsRequest } from "node:https";
 import path from "node:path";
 import { parse } from "yaml";
-import { artifactFiles, Exit } from "./util.js";
+import { artifactFiles, Exit, loadYaml } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -127,7 +127,7 @@ export function readContract(serviceDir: string): Contract {
   const http: HttpOperation[] = [];
   const events: EventOperation[] = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
-    const doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+    const doc = (loadYaml(file) ?? {}) as Dict;
     for (const [route, rawItem] of Object.entries<Dict>(doc.paths ?? {})) {
       const item = inline(doc, rawItem) as Dict;
       for (const method of HTTP_METHODS.filter((m) => item?.[m])) {
@@ -160,7 +160,7 @@ export function readContract(serviceDir: string): Contract {
     }
   }
   for (const file of artifactFiles(serviceDir, "asyncapi")) {
-    const doc = (parse(readFileSync(file, "utf-8")) ?? {}) as Dict;
+    const doc = (loadYaml(file) ?? {}) as Dict;
     for (const [id, op] of Object.entries<Dict>(doc.operations ?? {})) {
       if (op?.action !== "send" && op?.action !== "receive") continue;
       const channelKey = String(op.channel?.$ref ?? "").split("/").pop() ?? "";

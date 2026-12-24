@@ -21,7 +21,9 @@ import {
   DEFAULT_MAX_BYTES,
   lifecycle,
   read,
+  readYaml,
   service,
+  skippable,
   serviceSlos,
   summaryOf,
   talkTo,
@@ -42,7 +44,7 @@ function isRecord(v: unknown): v is Dict {
 }
 
 async function yamlDoc(source: SpecSource, svc: ServiceEntry, a: ArtifactMeta): Promise<Dict> {
-  return (parse(await read(source, svc, a.path)) ?? {}) as Dict;
+  return ((await readYaml(source, svc, a.path)) ?? {}) as Dict;
 }
 
 /** Inline every local `#/...` $ref under node, against doc. A reference
@@ -555,7 +557,7 @@ async function columnImpact(source: SpecSource, svc: ServiceEntry, target: strin
       try {
         doc = await yamlDoc(source, s, a);
       } catch (err) {
-        if (err instanceof ArtifactMissingError) continue;
+        if (skippable(source, err)) continue;
         throw err;
       }
       for (const t of (doc.schema ?? []) as Dict[]) {

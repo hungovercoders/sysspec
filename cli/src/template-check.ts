@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { Exit } from "./util.js";
+import { Exit, loadYaml } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -51,7 +51,7 @@ export function templateProblems(opts: TemplateCheckOptions): string[] {
   if (existsSync(at("Taskfile.yml"))) {
     let tasks: Dict = {};
     try {
-      tasks = (parse(readFileSync(at("Taskfile.yml"), "utf-8")) as Dict)?.tasks ?? {};
+      tasks = (loadYaml(at("Taskfile.yml")) as Dict)?.tasks ?? {};
     } catch (e) {
       problems.push(`Taskfile.yml does not parse: ${(e as Error).message.split("\n")[0]}`);
     }
