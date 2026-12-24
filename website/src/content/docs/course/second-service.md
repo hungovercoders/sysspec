@@ -23,8 +23,19 @@ export SYSSPEC_BASE=main
 
 ## 2. Describe the service
 
-A service is a directory under `specs/` with a manifest. Create
-`specs/badges/service.yaml`:
+A service is a directory under `specs/` with a manifest, and it has a
+team that owns it. The suite keeps its teams in one file,
+`specs/teams.yaml`. This service's team is new, so add the team first,
+with how to reach it, and then the service:
+
+```bash title="in the spec repo"
+task add -- team team-badges --contact email:team-badges@example.com
+task add -- service badges --owner team-badges \
+  --summary "Awards a badge the first time someone is greeted."
+```
+
+Each says what it wrote. The first added `team-badges` to the end of
+`specs/teams.yaml`. The second made `specs/badges/service.yaml`:
 
 ```yaml
 apiVersion: sysspec/v1
@@ -35,8 +46,19 @@ version: 1.0.0
 status: draft
 domain: examples
 owner: team-badges
-summary: >
-  Awards a badge the first time someone is greeted.
+summary: Awards a badge the first time someone is greeted.
+```
+
+`status: draft` means it is not released yet: nobody can pin it, and the
+version gates leave it alone while you shape it. `domain` names a
+business domain by its `name` in `specs/domains.yaml`; the scaffold has
+one, `examples`, so the command took it. A team or a domain that is not
+declared is refused, by the command and by the linter.
+
+That is the service's place in the suite. What it publishes and what it
+listens to are yours to say. Add them to the end of the manifest:
+
+```yaml
 
 artifacts:
   - kind: asyncapi
@@ -58,24 +80,8 @@ consumes:
   - greeter.greeted.v2
 ```
 
-`status: draft` means it is not released yet: nobody can pin it, and the
-version gates leave it alone while you shape it. The `consumes` line has
-a mistake in it. Leave it; the linter will find it.
-
-`domain` names a business domain by its `name` in `specs/domains.yaml`;
-the scaffold has one, `examples`. `owner` names a team, and the suite keeps its teams in one file. Add this
-one to the end of `specs/teams.yaml`, with how to reach it:
-
-```yaml
-
-  - name: team-badges
-    title: Badges
-    contacts:
-      - kind: email
-        address: team-badges@example.com
-```
-
-A service whose team or domain is not declared fails the linter.
+The `consumes` line has a mistake in it. Leave it; the linter will find
+it.
 
 ## 3. Write the behaviour first
 
@@ -106,7 +112,9 @@ behaviour goes in a scenario.
 
 ## 4. Write the contract
 
-Copy the greeter's contract and rename what it carries:
+The service listens to the greeter's event, so its contract carries a
+copy of that message beside its own. Start from the greeter's contract
+and rename what it carries:
 
 ```bash title="in the spec repo"
 mkdir -p specs/badges/contracts

@@ -108,8 +108,8 @@ function ownerOf(opts: AddOptions, usage: string, what: string): string {
     const near = nearest(owner, teams);
     throw new Usage(
       `${usage}: '${owner}' is not a team in ${path.join(opts.specsDir, TEAMS_FILE)}` +
-        (near.length ? ` - did you mean ${near.join(" or ")}?` : "") +
-        `. To declare it: sysspec add team ${owner} --contact <kind>:<address>`,
+        (near.length ? ` - did you mean ${near.join(" or ")}?` : ".") +
+        ` To declare it: sysspec add team ${owner} --contact <kind>:<address>`,
     );
   }
   return owner;
@@ -134,8 +134,8 @@ function domainOf(opts: AddOptions, usage: string): { name: string; title: strin
     const near = nearest(domain, declared.map((d) => d.name));
     throw new Usage(
       `${usage}: '${domain}' is not a domain in ${path.join(opts.specsDir, DOMAINS_FILE)}` +
-        (near.length ? ` - did you mean ${near.join(" or ")}?` : "") +
-        `. To declare it: sysspec add domain ${domain} --owner <team> --summary "<the problem>"`,
+        (near.length ? ` - did you mean ${near.join(" or ")}?` : ".") +
+        ` To declare it: sysspec add domain ${domain} --owner <team> --summary "<the problem>"`,
     );
   }
   return { name: found.name, title: found.title || titleOf(found.name) };
