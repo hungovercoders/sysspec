@@ -49,7 +49,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
 
 <script>
   type Outcome = { ok: true; result: any } | { ok: false; error: string };
-  type Arg = { name: string; from?: string; input?: string; optional?: boolean; hint?: string };
+  type Arg = { name: string; from?: string; choices?: string[]; input?: string; optional?: boolean; hint?: string };
   type Tool = { name: string; asks: string; args: Arg[] };
 
   // The tools and the specs are fetched on first use, not with the page:
@@ -238,7 +238,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
 
     const tool = () => toolList.find((t) => t.name === (toolSelect?.value ?? toolList[0].name))!;
     const field = (name: string) => argsBox.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${name}"]`);
-    const service = () => (field('service') ?? field('name'))?.value ?? Object.keys(choices.services)[0];
+    const service = () => field('service')?.value ?? Object.keys(choices.services)[0];
 
     const options = (arg: Arg): string[] => {
       const svc = choices.services[service()] ?? { messages: [], operations: [], artifacts: [], contracts: [] };
@@ -250,6 +250,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
         case 'operation': return svc.operations;
         case 'artifact': return svc.artifacts;
         case 'contract': return svc.contracts;
+        case 'choices': return arg.choices ?? [];
         default: return [];
       }
     };
@@ -326,7 +327,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
 
     argsBox.addEventListener('change', (event) => {
       const changed = (event.target as HTMLElement).getAttribute('name');
-      if (changed === 'service' || changed === 'name') {
+      if (changed === 'service') {
         for (const arg of tool().args) {
           const f = field(arg.name);
           if (f instanceof HTMLSelectElement && arg.from && arg.from !== 'service') fill(f, arg, f.value);

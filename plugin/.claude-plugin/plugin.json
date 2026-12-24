@@ -1,6 +1,6 @@
 {
   "name": "sysspec",
-  "version": "3.0.11",
+  "version": "3.0.12",
   "description": "The skills for working with a sysspec spec suite: working against the specs (sysspec), writing them with their owner (author-service), and building a service (implement-service) or a client of one (consume-service) from a pinned release. Skills only: the MCP tools come from each repository's own .mcp.json, so they answer about that repository's specs.",
   "author": {
     "name": "Hungovercoders"

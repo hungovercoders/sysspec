@@ -6,6 +6,17 @@ export interface SpecsBundle {
 }
 export type ToolOutcome = { ok: true; result: any } | { ok: false; error: string };
 export const TOOL_NAMES: readonly string[];
+/** One argument of a tool, as the server describes it. */
+export interface ArgSpec {
+  name: string;
+  type: 'string' | 'integer' | 'boolean' | 'json';
+  description: string;
+  required?: boolean;
+  choices?: readonly string[];
+  fallback?: string | number | boolean;
+  was?: readonly string[];
+}
+export const TOOLS: readonly { name: string; description: string; args: ArgSpec[] }[];
 export function createTools(bundle: SpecsBundle): {
   names: readonly string[];
   call: (name: string, args?: Record<string, unknown>) => Promise<ToolOutcome>;

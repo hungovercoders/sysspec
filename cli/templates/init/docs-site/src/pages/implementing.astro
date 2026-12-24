@@ -95,7 +95,7 @@ sha: <commit sha of that tag>`}</code></pre>
   --env SPECS_DIR=/path/to/checkout/specs \\
   -- npx -y sysspec-mcp`}</code></pre>
   <p>
-    Then <code>list_services()</code> → <code>get_service(name)</code> →
+    Then <code>list_services()</code> → <code>get_service(service)</code> →
     narrow reads (<code>get_acceptance_criteria</code>,
     <code> get_message_schema</code>, <code>get_artifact</code>);
     <code> trace_channel(address)</code> shows who a change would break. CI

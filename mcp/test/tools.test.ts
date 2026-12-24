@@ -885,7 +885,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("impact_takes_one_selector_and_a_service_only_where_it_always_did", async () => {
     await expect(impact(source, { concept: "commerce/order", rule: "x" })).rejects.toThrow(/Pass exactly one of/);
     await expect(impact(source, { message: "order_placed_v2" })).rejects.toThrow(
-      /service= is required with message=, column= or operation=/,
+      /service= is required with message=, column= or operation_id=/,
     );
     // A service given with a concept is not needed, and not an error.
     const out: any = await impact(source, { service: "orders", concept: "commerce/order" });

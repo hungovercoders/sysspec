@@ -38,19 +38,19 @@ Every `get_artifact` response tells you which class it is. Believe it.
    says when there are more: in a large suite ask for what you need with
    `domain=` or `team=`, or begin with `get_system()` and
    `list_domains()`.
-2. `get_service(name)` gives the artifact index, the produce/consume
+2. `get_service(service)` gives the artifact index, the produce/consume
    edges and the service level objectives (`slos`: how available and how
    quick it must be). It returns no file contents, so it is cheap. When
    the suite declares its teams it also gives `team`: who owns the
-   service and how they are reached. `list_teams()` and `get_team(name)`
+   service and how they are reached. `list_teams()` and `get_team(team)`
    answer "who owns what" directly, and `impact` and `trace_channel`
    return `talk_to`, the team behind each consumer: name them when you
    report a change that reaches someone else. When it declares its
    domains it gives `in_domain` too; `list_domains()` and
-   `get_domain(name)` answer "what business areas are there, who owns
+   `get_domain(domain)` answer "what business areas are there, who owns
    each and what is inside". `called_by` and `clients` name what uses
    the service beyond its channels: `list_clients()` and
-   `get_client(name)` (with `journey=<path>` for one of its journeys in full) describe the UIs, partner integrations, reports and
+   `get_client(client)` (with `journey=<path>` for one of its journeys in full) describe the UIs, partner integrations, reports and
    jobs built on the system, and `impact` on an operation returns
    `called_by` and `called_by_clients`. A client marked `external` is one
    nobody here can change: a breaking change to what it uses needs a new
@@ -80,7 +80,7 @@ Every `get_artifact` response tells you which class it is. Believe it.
      for one section of a YAML spec (RFC 6901 pointer; `~1` escapes `/`
      in OpenAPI paths); omit `section` only for a whole spec or doc
 4. `impact(service, message=...)` (or `column="table.column"`, or
-   `operation="<id>"` for exactly the scenarios tagged for one operation) before
+   `operation_id="<id>"` for exactly the scenarios tagged for one operation) before
    changing any published shape: the consumers, scenarios, data contracts
    and relationships it lists are what you will break. For a column,
    `read_by_clients` is every client that declares it reads the contract.

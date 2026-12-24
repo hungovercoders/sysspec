@@ -3,16 +3,18 @@
 // choices come out of real tool calls, so they cannot describe a suite
 // that is not this one.
 import bundle from '../data/specs-bundle.json';
-import { createTools, type SpecsBundle, type ToolOutcome } from './spec-tools.mjs';
+import { createTools, TOOLS as TOOL_SPECS, type SpecsBundle, type ToolOutcome } from './spec-tools.mjs';
 import { services, system } from './specs';
 
 export const tools = createTools(bundle as SpecsBundle);
 
 /** One argument of a tool, as the form asks for it. `from` names a list
- * of this suite's own values to choose from; without it the reader types. */
+ * of this suite's own values to choose from (or the argument's own
+ * choices); without it the reader types. */
 export interface ArgSpec {
   name: string;
-  from?: 'service' | 'message' | 'operation' | 'channel' | 'artifact' | 'contract' | 'feature' | 'kind';
+  from?: 'service' | 'message' | 'operation' | 'channel' | 'artifact' | 'contract' | 'kind' | 'choices';
+  choices?: string[];
   input?: 'text' | 'json' | 'bool';
   optional?: boolean;
   hint?: string;
@@ -24,119 +26,70 @@ export interface ToolSpec {
   args: ArgSpec[];
 }
 
-export const TOOLS: ToolSpec[] = [
-  { name: 'trace_channel', asks: 'Who publishes and who listens on this channel?', args: [{ name: 'address', from: 'channel' }] },
-  {
-    name: 'impact',
-    asks: 'Who do I break if I change this?',
-    args: [
-      { name: 'service', from: 'service', optional: true, hint: 'needed with message, operation or column' },
-      { name: 'message', from: 'message', optional: true, hint: 'exactly one of message, operation, column, concept or rule' },
-      { name: 'operation', from: 'operation', optional: true },
-      { name: 'column', input: 'text', optional: true, hint: '<table>.<column>' },
-      { name: 'concept', input: 'text', optional: true, hint: '<domain>/<name>, where the suite declares concepts' },
-      { name: 'rule', input: 'text', optional: true, hint: '<domain>.<concept>.<rule>' },
-    ],
-  },
-  {
-    name: 'get_message_schema',
-    asks: 'What is on this event?',
-    args: [
-      { name: 'service', from: 'service' },
-      { name: 'message', from: 'message', optional: true, hint: 'leave empty to list the names' },
-    ],
-  },
-  {
-    name: 'validate_payload',
-    asks: 'Does this event or request meet the contract?',
-    args: [
-      { name: 'service', from: 'service' },
-      { name: 'message', from: 'message', optional: true, hint: 'a message, or an operation below' },
-      { name: 'operation_id', from: 'operation', optional: true, hint: 'its request body, or the message of an event operation' },
-      { name: 'response', input: 'text', optional: true, hint: 'with an operation: the status of the response to check, such as 201' },
-      { name: 'payload', input: 'json' },
-    ],
-  },
-  { name: 'get_system', asks: 'What is this system, and what domain is it in?', args: [] },
-  {
-    name: 'list_services',
-    asks: 'What is in this system?',
-    args: [
-      { name: 'domain', input: 'text', optional: true, hint: 'a domain name, to list its services alone' },
-      { name: 'team', input: 'text', optional: true, hint: 'a team name, to list what it owns' },
-    ],
-  },
-  { name: 'get_service', asks: 'What does one service own, publish and depend on?', args: [{ name: 'name', from: 'service' }] },
-  { name: 'list_clients', asks: 'What is built on this system - which UIs, partners, reports and jobs use it?', args: [] },
-  { name: 'get_client', asks: 'What does one client use, and who is behind it?', args: [{ name: 'name', input: 'text', hint: 'a client name, as list_clients gives it' }] },
-  { name: 'list_domains', asks: 'What business domains is this system divided into, and who owns each?', args: [] },
-  { name: 'get_domain', asks: 'What is in one domain, and which domains does it depend on?', args: [{ name: 'name', input: 'text', hint: 'a domain name, as list_domains gives it' }] },
-  { name: 'list_concepts', asks: 'What does this business talk about?', args: [{ name: 'domain', input: 'text', optional: true, hint: 'a domain name, for its concepts alone' }] },
-  { name: 'get_concept', asks: 'What is this thing, and who owns it?', args: [{ name: 'concept', input: 'text', hint: '<domain>/<name>, as list_concepts gives it' }] },
-  {
-    name: 'list_channels',
-    asks: 'What events does this system have?',
-    args: [
-      { name: 'service', from: 'service', optional: true, hint: 'the channels one service is on' },
-      { name: 'domain', input: 'text', optional: true },
-    ],
-  },
-  {
-    name: 'list_operations',
-    asks: 'What can this system do?',
-    args: [
-      { name: 'service', from: 'service', optional: true, hint: 'leave empty for every service' },
-      { name: 'kind', input: 'text', optional: true, hint: 'http or event' },
-    ],
-  },
-  { name: 'list_teams', asks: 'Who owns what, and how do I reach them?', args: [] },
-  { name: 'get_team', asks: 'What does one team own, and who does it work with?', args: [{ name: 'name', input: 'text', hint: 'a team name, as list_teams gives it' }] },
-  {
-    name: 'get_operation',
-    asks: 'What does this API call take and return?',
-    args: [
-      { name: 'service', from: 'service' },
-      { name: 'operation_id', from: 'operation', optional: true, hint: 'leave empty to list the operations' },
-    ],
-  },
-  {
-    name: 'get_data_contract',
-    asks: 'What is in this table, and how should I read it?',
-    args: [
-      { name: 'service', from: 'service' },
-      { name: 'path', from: 'contract', optional: true, hint: 'leave empty for an index' },
-      { name: 'table', input: 'text', optional: true },
-    ],
-  },
-  {
-    name: 'get_acceptance_criteria',
-    asks: 'How is it supposed to behave?',
-    args: [
-      { name: 'service', from: 'service' },
-      { name: 'operation', from: 'operation', optional: true },
-      { name: 'scenario', input: 'text', optional: true, hint: 'part of a scenario title' },
-      { name: 'names_only', input: 'bool', optional: true },
-    ],
-  },
-  {
-    name: 'get_artifact',
-    asks: 'Show me the contract itself.',
-    args: [
-      { name: 'service', from: 'service' },
-      { name: 'path', from: 'artifact' },
-      { name: 'section', input: 'text', optional: true, hint: 'a JSON pointer, such as /components/schemas' },
-    ],
-  },
-  {
-    name: 'search_specs',
-    asks: 'Where is this idea defined?',
-    args: [
-      { name: 'query', input: 'text' },
-      { name: 'kind', from: 'kind', optional: true },
-      { name: 'service', from: 'service', optional: true },
-    ],
-  },
+// The question each tool answers, in the order the form offers them.
+const ASKS: [string, string][] = [
+  ['trace_channel', 'Who publishes and who listens on this channel?'],
+  ['impact', 'Who do I break if I change this?'],
+  ['get_message_schema', 'What is on this event?'],
+  ['validate_payload', 'Does this event or request meet the contract?'],
+  ['get_system', 'What is this system, and what domain is it in?'],
+  ['list_services', 'What is in this system?'],
+  ['get_service', 'What does one service own, publish and depend on?'],
+  ['list_clients', 'What is built on this system - which UIs, partners, reports and jobs use it?'],
+  ['get_client', 'What does one client use, and who is behind it?'],
+  ['list_domains', 'What business domains is this system divided into, and who owns each?'],
+  ['get_domain', 'What is in one domain, and which domains does it depend on?'],
+  ['list_concepts', 'What does this business talk about?'],
+  ['get_concept', 'What is this thing, and who owns it?'],
+  ['list_channels', 'What events does this system have?'],
+  ['list_operations', 'What can this system do?'],
+  ['list_teams', 'Who owns what, and how do I reach them?'],
+  ['get_team', 'What does one team own, and who does it work with?'],
+  ['get_operation', 'What does this API call take and return?'],
+  ['get_data_contract', 'What is in this table, and how should I read it?'],
+  ['get_acceptance_criteria', 'How is it supposed to behave?'],
+  ['get_artifact', 'Show me the contract itself.'],
+  ['search_specs', 'Where is this idea defined?'],
 ];
+
+// Where this suite has a list to choose an argument's value from.
+const LISTS: Record<string, ArgSpec['from']> = {
+  service: 'service',
+  message: 'message',
+  operation_id: 'operation',
+  address: 'channel',
+  'get_artifact path': 'artifact',
+  'get_data_contract path': 'contract',
+  'search_specs kind': 'kind',
+};
+// How much to return is the caller's to tune, not the form's.
+const NOT_ASKED = new Set(['limit', 'offset', 'max_bytes']);
+
+/** The form for each tool, from the tools' own table of arguments: the
+ * names, what is required and what each is for are the server's. */
+export const TOOLS: ToolSpec[] = ASKS.flatMap(([name, asks]) => {
+  const spec = TOOL_SPECS.find((t) => t.name === name);
+  if (!spec) return [];
+  return [
+    {
+      name,
+      asks,
+      args: spec.args
+        .filter((a) => !NOT_ASKED.has(a.name))
+        .map((a) => {
+          const from = LISTS[`${name} ${a.name}`] ?? LISTS[a.name] ?? (a.choices ? 'choices' : undefined);
+          return {
+            name: a.name,
+            ...(from ? { from } : {}),
+            ...(from === 'choices' ? { choices: [...(a.choices ?? [])] } : {}),
+            ...(from ? {} : { input: a.type === 'json' ? ('json' as const) : a.type === 'boolean' ? ('bool' as const) : ('text' as const) }),
+            ...(a.required ? {} : { optional: true }),
+            hint: a.description,
+          };
+        }),
+    },
+  ];
+});
 
 /** A value that meets a JSON schema, for a payload a reader can start
  * from. Only ever offered once validate_payload has accepted it. */
@@ -304,7 +257,7 @@ export async function workedAnswers(): Promise<Worked[]> {
     );
     await add(
       `How is ${operation.id} supposed to behave?`,
-      [['get_acceptance_criteria', { service: operation.service, operation: operation.id, names_only: true }]],
+      [['get_acceptance_criteria', { service: operation.service, operation_id: operation.id, names_only: true }]],
       ([r]) => {
         const names: string[] = (r.features ?? []).flatMap((f: any) => f.scenarios ?? []);
         return names.length ? [`${names.length} scenario(s) are tagged with it:`, ...names.map((n) => `- ${n}`)] : [];
@@ -314,7 +267,7 @@ export async function workedAnswers(): Promise<Worked[]> {
   // Where a domain declares its concepts: what one of them is.
   const domains = await tools.call('list_domains', {});
   for (const d of domains.ok ? ((domains.result as any).domains ?? []) : []) {
-    const domain = await tools.call('get_domain', { name: d.name });
+    const domain = await tools.call('get_domain', { domain: d.name });
     const concept = domain.ok ? (domain.result as any).concepts?.[0] : undefined;
     if (!concept) continue;
     await add(
