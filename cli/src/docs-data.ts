@@ -827,6 +827,17 @@ export function specsBundle(manifests: Dict[], specsDir: string): Dict {
   };
 }
 
+/** The shape of specs.json, as a number the catalog's source checks
+ * (SCHEMA in its astro.config.mjs). The data and the source that reads
+ * it normally arrive together, in one sysspec. A suite that keeps its
+ * own copy of the source (docs-site/) can fall behind the sysspec that
+ * writes the data: raise this, with the source's number, when a change
+ * to specs.json is one an older source cannot read - a key renamed or
+ * removed, or one whose meaning changed - so that such a suite is told
+ * what happened, and not shown a broken page. A key added needs no
+ * change. */
+export const CATALOG_SCHEMA = 1;
+
 /** How many services' files a part of the bundle holds. */
 export const BUNDLE_PART = 20;
 
@@ -863,7 +874,9 @@ export function runData(specsDir: string, siteDir: string, mocksDir = "mocks", b
     throw new Exit(`no service manifests found under ${specsDir}/*/service.yaml`);
   }
 
-  const data: Dict = buildData(manifests, specsDir, mocksDir);
+  // The schema first: the site that reads the file checks it before
+  // anything else.
+  const data: Dict = { schema: CATALOG_SCHEMA, ...buildData(manifests, specsDir, mocksDir) };
   const change = changeAgainst(base, specsDir);
   if (change) data.change = change;
   const dataFile = path.join(siteDir, "src", "data", "specs.json");

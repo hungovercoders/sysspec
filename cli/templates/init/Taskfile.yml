@@ -198,13 +198,9 @@ tasks:
 
   catalog:build:
     aliases: [docs:build]
-    desc: Build the catalog into ./site
-    deps: [catalog:data]
-    dir: docs-site
+    desc: Build the catalog into ./site, from the source that ships with the pinned sysspec (task catalog:build -- --help for its flags)
     cmds:
-      - |
-        if [ -n "$CI" ]; then npm ci; else npm install; fi
-      - npm run build
+      - npx -y {{.SYSSPEC}} catalog build {{.CLI_ARGS}}
 
   catalog:check:
     aliases: [docs:check]
@@ -221,12 +217,9 @@ tasks:
 
   catalog:serve:
     aliases: [docs:serve]
-    desc: Serve the catalog locally with live reload
-    deps: [catalog:data]
-    dir: docs-site
+    desc: Serve the catalog on this machine with live reload (run it again after a spec changes)
     cmds:
-      - npm install
-      - npm run dev
+      - npx -y {{.SYSSPEC}} catalog serve {{.CLI_ARGS}}
 
   mocks:up:
     desc: Start the Microcks stack

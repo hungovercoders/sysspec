@@ -21,15 +21,20 @@ task ci                      # gates + mock checks, green from the first commit
 `task check` runs every other gate. `npx -y sysspec doctor` says which
 of the tools this machine has, and how to get the rest.
 
-The scaffold owns only its specs. Everything substantive arrives by
-reference and stays current without you copying anything:
+The scaffold owns its specs, and a thin layer that says how sysspec is
+run on them: a `Taskfile.yml` whose tasks each call the CLI, five short
+workflows that call sysspec's, two git hooks and the lint rules. What
+does the work arrives by reference and stays current without you copying
+anything:
 
 | Piece | Reference | Updates via |
 | --- | --- | --- |
-| Gates, mocks, docs | `sysspec@X` pin in `Taskfile.yml` | Renovate (npm), minor/patch automerge |
+| Gates, mocks, the catalog | `sysspec@X` pin in `Taskfile.yml` | Renovate (npm), minor/patch automerge |
 | MCP server | `sysspec-mcp@X` pin in `.mcp.json` | Renovate (npm), minor/patch automerge |
 | CI / Pages / release tagging | `uses: hungovercoders/sysspec/.github/workflows/sysspec-*.yml@v<major>` | floating major tag |
 | Agent skills | Claude Code plugin | `/plugin marketplace update` |
+
+[Upgrading](/upgrading/) says what a new version brings and what a suite keeps.
 
 Merges to main publish each changed service as a `<service>/v<version>` git
 tag, which is the release hook the
@@ -55,7 +60,9 @@ tag, which is the release hook the
 - A `specs/teams.yaml` declaring the team that owns the starter service
   and how to reach it. A service's `owner` has to be a team in this file.
 - A catalog (Astro/Starlight) rendering your services, contracts
-  and system graph, deployable to GitHub Pages out of the box. It carries
+  and system graph, deployable to GitHub Pages out of the box. Its
+  source is not in your repository: `task catalog:build` builds it from
+  the pinned sysspec, so a new version is a new catalog. It carries
   an **Ask these specs** page: questions about your own services answered
   when the site is built, the tools to try in the page with no client, a
   payload checker, and how to connect an MCP client, so colleagues who

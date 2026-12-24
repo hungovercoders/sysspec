@@ -29,6 +29,7 @@ import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy
 import { ownVersion, runInit } from "./scaffold.js";
 import { runAdd } from "./add.js";
 import { runImpact, runList, runTool, runTrace } from "./ask.js";
+import { catalogDir, runCatalogBuild, runCatalogEject, runCatalogServe } from "./catalog.js";
 import { runRelease } from "./release.js";
 import { runSiteCheck } from "./site-check.js";
 import { readProtocol, runTemplateCheck } from "./template-check.js";
@@ -49,7 +50,7 @@ commands:
   codeowners [--check]                  CODEOWNERS, written from who owns what
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
-  catalog data|diagrams                  the data the catalog renders, and its diagrams
+  catalog build|serve|data|diagrams|eject   the catalog: the site generated from the specs
   site check --dir <built site>          links, phones, accessibility, outside requests
   doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>] [--service <name>]
@@ -238,24 +239,40 @@ flags:
 
 flags:
   --format <text|json>   json for a script (default text)`,
-  catalog: `usage: sysspec catalog data|diagrams [flags]
+  catalog: `usage: sysspec catalog build|serve|data|diagrams|eject [flags]
 
+  The catalog is the site generated from the specs. Its source ships with
+  sysspec: a build takes it at this version into .sysspec/catalog, so a
+  suite keeps no copy and has nothing to upgrade. A suite with a
+  docs-site/ of its own is built from that.
+
+  build      build the site into --out: the source, the packages its
+             lockfile names (installed once for each sysspec version),
+             the data, then the build
+  serve      the same, served on this machine with live reload
   data       write the spec data the catalog renders; when the specs
              differ from the base it carries that change too (sysspec
              change), and the catalog gains a "This change" page
   diagrams   parse every mermaid diagram the catalog draws
+  eject      copy the catalog's source into docs-site/, to change it;
+             from then on it is the suite's own and does not change with
+             the sysspec version
 
   The built catalog is checked by 'sysspec site check'.
 
 flags:
   --specs-dir <dir>     specs root (default specs)
-  --catalog-dir <dir>   the catalog's source (default docs-site)
-  --mocks-dir <dir>     data: mock examples (default mocks)
-  --base <ref>          data: base the change is read against (default as
-                        for check)
-  --allow-missing-base  data: leave the change out, rather than fail, when
-                        a base that was named does not exist
-  --no-change           data: leave the change out
+  --catalog-dir <dir>   the catalog's source (default docs-site when the
+                        suite has one, else .sysspec/catalog)
+  --out <dir>           build: where the site goes (default site)
+  --base-path <path>    build, serve: the path the site is served under
+                        (default: /<repository> in GitHub Actions, else /)
+  --mocks-dir <dir>     build, serve, data: mock examples (default mocks)
+  --base <ref>          build, serve, data: base the change is read
+                        against (default as for check)
+  --allow-missing-base  build, serve, data: leave the change out, rather
+                        than fail, when a base that was named does not exist
+  --no-change           build, serve, data: leave the change out
   --docs-dir <dir>      diagrams: extra markdown docs (default docs)
   --format <text|json>  diagrams: json is one document on stdout, as for
                         check (default text)
@@ -880,12 +897,31 @@ async function dispatch(argv: string[]): Promise<number> {
       if (base !== null) {
         requireNamedBase(base, args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"), usage);
       }
-      return runData(specsDir, args.get("catalog-dir", "docs-site")!, args.get("mocks-dir", "mocks")!, base);
+      return runData(specsDir, catalogDir(args.get("catalog-dir")).dir, args.get("mocks-dir", "mocks")!, base);
     }
     if (sub === "diagrams") {
       args.only("specs-dir", "docs-dir", "catalog-dir", "format");
       verdictFormat(args, "sysspec catalog diagrams");
-      return checkDiagrams(specsDir, args.get("docs-dir", "docs")!, args.get("catalog-dir", "docs-site")!);
+      return checkDiagrams(specsDir, args.get("docs-dir", "docs")!, catalogDir(args.get("catalog-dir")).dir);
+    }
+    if (sub === "build" || sub === "serve") {
+      args.only("specs-dir", "catalog-dir", "mocks-dir", "base", "no-change", "allow-missing-base", "base-path", ...(sub === "build" ? ["out"] : []));
+      const base = args.bool("no-change") ? null : args.get("base", defaultBase())!;
+      if (base !== null) {
+        requireNamedBase(base, args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"), usage);
+      }
+      const opts = {
+        catalogDir: args.get("catalog-dir"),
+        mocksDir: args.get("mocks-dir", "mocks")!,
+        base,
+        out: args.get("out", "site")!,
+        basePath: args.get("base-path"),
+      };
+      return sub === "build" ? runCatalogBuild(specsDir, opts) : runCatalogServe(specsDir, opts);
+    }
+    if (sub === "eject") {
+      args.only("catalog-dir");
+      return runCatalogEject(args.get("catalog-dir"));
     }
   }
   if (command === "site" && sub === "check") {

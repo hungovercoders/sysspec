@@ -34,7 +34,7 @@ In a spec repo it composes, in order:
 | [`check:version`](/gates/check-version/) | any gated artifact change bumps its manifest version *and* the service's top-level version; artifact major ⇒ service major; a `status: draft` service is left alone until it is published |
 | [`check:compat`](/gates/check-compat/) | breaking contract changes carry major bumps (artifact and service); a changed or removed scenario is existing behaviour changed and takes at least a minor |
 | [`check:intent`](/gates/check-intent/) | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |
-| `catalog:build` | the catalog builds `--strict` |
+| `catalog:build` | the catalog builds, from the source that ships with the pinned sysspec |
 | [`catalog:diagrams`](/gates/catalog-diagrams/) | every mermaid diagram the catalog draws parses |
 | [`catalog:check`](/gates/site-check/) | the built catalog holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes. Every link is checked; in the browser a kind of page with more than eight pages is held by its largest (`task docs:check ALL=1` loads every page) |
 | [`contract:test` / `mocks:test`](/gates/mocks-test/) | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
@@ -95,9 +95,9 @@ own Taskfile.
 | `task lint:manifest` | Manifests against contracts and the spec graph |
 | `task catalog:data` | Write the spec data the catalog renders from |
 | `task catalog:diagrams` | Every mermaid diagram the catalog draws must parse (mermaid-cli) |
-| `task catalog:build` | Build the catalog into ./site |
+| `task catalog:build` | Build the catalog into ./site, from the source that ships with the pinned sysspec (task catalog:build -- --help for its flags) |
 | `task catalog:check` | The built catalog holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind) |
-| `task catalog:serve` | Serve the catalog locally with live reload |
+| `task catalog:serve` | Serve the catalog on this machine with live reload (run it again after a spec changes) |
 | `task mocks:up` | Start the Microcks stack |
 | `task mocks:down` | Stop the Microcks stack |
 | `task mocks:load` | Load every service's contracts and examples into Microcks (scope with SERVICE=) |

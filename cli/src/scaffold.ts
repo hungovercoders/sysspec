@@ -193,7 +193,10 @@ export function runInit(
   };
   // The longest key first: one placeholder may begin as another does.
   const ordered = Object.fromEntries(Object.entries(subs).sort(([a], [b]) => b.length - a.length));
-  const leave = (rel: string) => starter.service !== null && STARTER_FILES.test(rel);
+  // The catalog's source is not copied: `sysspec catalog build` builds
+  // from the one in the package, so it arrives with the version pin.
+  const leave = (rel: string) =>
+    rel === "docs-site" || rel.startsWith("docs-site/") || (starter.service !== null && STARTER_FILES.test(rel));
   const written = copy(templatesRoot(), target, ordered, leave);
   if (starter.service !== null) {
     // The same starter `sysspec add service` writes, published: a first
