@@ -16,7 +16,7 @@ Back in the spec repo, on `main`, where lesson 6 left it:
 
 ```bash title="in the spec repo"
 git checkout main
-git checkout -b claude/ownership
+git checkout -b ownership
 export SYSSPEC_BASE=main
 ```
 
@@ -192,7 +192,7 @@ Commit it:
 
 ```bash title="in the spec repo"
 git commit -m "chore: recognition is a domain of its own, owned by team-badges"
-git checkout main && git merge --ff-only claude/ownership
+git checkout main && git merge --ff-only ownership
 ```
 
 ## Who is on a team

@@ -21,6 +21,25 @@ Start the spec repo with [`sysspec init`](/getting-started/). An
 implementation repo is usually made from a stack template, which follows
 [the template protocol](/template-protocol/); what it builds against is
 described in [Implement or consume a service](/implement-and-consume/).
+[From one service to many](/growing/) says what to turn on as the suite
+grows.
+
+### Stack templates
+
+A stack template is a repository to start a service from, with the
+platform already built: the router, the infrastructure, the local
+emulator and the CI. One is public:
+
+- [template-aws-api](https://github.com/hungovercoders/template-aws-api):
+  an AWS Lambda API, driven by an OpenAPI contract and Gherkin feature
+  files in the same dialect as sysspec. Today it keeps its specs in its
+  own `specs/` folder, which suits
+  [one API in one repository](#one-api-one-repository); it does not yet
+  take a `contracts.lock` pin of a spec repo.
+
+Any repository can be an implementation without a template:
+[the template protocol](/template-protocol/) is the list of what it has
+to offer, and `sysspec template check` holds it to that.
 
 ## Why the specs get their own repo
 
@@ -107,6 +126,8 @@ the `owner/repo` shorthand are written for GitHub. The lints, the gates,
 the mocks and `verify` need only git, and run anywhere.
 
 ## Splitting the spec repo
+
+([From one service to many](/growing/#splitting-a-suite) has the steps.)
 
 Keep one spec repo for as long as you can. Split it by domain only when
 its size is what slows people down - reviews queue behind unrelated

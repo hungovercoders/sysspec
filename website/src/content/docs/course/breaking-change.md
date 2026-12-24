@@ -8,7 +8,7 @@ description: Try to rename a field in a published event, be refused, and ship a 
 exists.
 
 ```bash title="in the spec repo"
-git checkout -b claude/display-name
+git checkout -b display-name
 export SYSSPEC_BASE=main
 ```
 
@@ -142,11 +142,41 @@ new artifact, nothing to compare: specs/greeter/contracts/asyncapi.v2.yaml
 no existing scenario changed: specs/greeter/features/greet.feature
 ```
 
+The gates say the change is allowed. `task change` says what it does,
+and to whom, in the words a reviewer would use:
+
+```bash title="in the spec repo"
+task change
+```
+
+```md
+### ✔ Allowed: the gates accept this change
+
+#### Greeter `1.1.0 → 1.2.0` (minor)
+
+- `contracts/asyncapi.v2.yaml` `new → 2.0.0` — new
+  - + `greeter_greeted_v2`
+  - + `greeter_greeted_v2 data.display_name`
+  …
+- `features/greet.feature` `1.1.0 → 1.2.0`
+  - + `The second version of a greeting carries a display_name`
+
+**Who it reaches**
+
+- not touched: badges (team-badges · team-badges@example.com)
+```
+
+`badges` is named, and is not touched: that is the difference between
+this and step 2. On GitHub the same report is a comment on the pull
+request, kept up to date as the branch changes, and the catalog built
+from the branch has it as a page
+([what a change reaches](/gates-and-ci/#what-a-change-reaches-before-it-merges)).
+
 Commit and release:
 
 ```bash title="in the spec repo"
 git add -A && git commit -m "feat(greeter): a second version of the greeting, with display_name"
-git checkout main && git merge --ff-only claude/display-name
+git checkout main && git merge --ff-only display-name
 git tag greeter/v1.2.0
 ```
 

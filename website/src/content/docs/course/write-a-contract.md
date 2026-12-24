@@ -11,7 +11,7 @@ A contract here is four things, and a gate holds each: the behaviour, the
 shape, the manifest's index of both, and an example.
 
 ```bash title="in the spec repo"
-git checkout -b claude/badge-lookup
+git checkout -b badge-lookup
 export SYSSPEC_BASE=main
 ```
 
@@ -418,7 +418,7 @@ intent ok: specs/badges/contracts/openapi.v1.yaml adds 'get_badge_v1', named in 
 
 ```bash title="in the spec repo"
 git add -A && git commit -m "feat(badges): a badge can be looked up"
-git checkout main && git merge --ff-only claude/badge-lookup
+git checkout main && git merge --ff-only badge-lookup
 git tag badges/v1.1.0
 ```
 

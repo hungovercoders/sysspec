@@ -45,6 +45,9 @@ budget is set well above it: it is there to catch a step that has
 become several times slower or larger, not a slow day. A page of the
 catalog is held to 100 KB whatever it measures.
 
+[From one service to many](/growing/) is what to do about it as a suite
+grows: what to turn on at ten services, at thirty and at a hundred.
+
 ## What the steps are
 
 - **The lints** run over the whole suite, as CI runs them. The

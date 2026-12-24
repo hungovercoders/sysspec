@@ -309,42 +309,26 @@ loads the same skills for one session.
 **The tools: the project's own `.mcp.json`.** A server named `sysspec`
 then serves that project's specs, or does not exist.
 
-- A spec repo scaffolded by `sysspec init` already has it, pinned.
-- Any other suite, by its path:
+- A spec repo scaffolded by `sysspec init` already has it, pinned:
+  `sysspec mcp`, at the version its Taskfile pins.
+- An implementation or consumer repo gets it from `sysspec pin`, over
+  the pinned release.
+- Any other suite registers the server by its path, or by the URL of a
+  hosted endpoint.
 
-  ```bash
-  claude mcp add sysspec --scope project \
-    --env SPECS_DIR=/path/to/your-specs/specs \
-    -- npx -y sysspec-mcp
-  ```
-
-  `SPECS_DIR` is the only path the server reads.
-- A hosted endpoint, with no local process at all. `sysspec-mcp` also
-  serves streamable HTTP, so a suite can be deployed once and shared:
-
-  ```bash
-  claude mcp add sysspec --scope project --transport http https://<your-deploy>/mcp
-  ```
-
-  It works from clients that cannot spawn a local process (remote
-  sessions, CI). [mcp/](mcp/README.md) has the Dockerfile, the GHCR image
-  CI keeps current with this repo's specs, and notes for individual
-  hosts (any Docker host, Coolify, AWS, Cloudflare); the deployment is
-  host-agnostic.
-
-In an implementation or consumer repo, use the suite's hosted
-endpoint where it has one (`mcp:` in its `system.yaml`): it answers for
-the whole suite. What the build is held to is still the pinned copy
-under `.contracts/`.
-
-Verify with `/mcp` and then `get_system()`, which names the suite the
-tools are answering about.
+[Plugin and skills](https://sysspec.dev/plugin-and-skills/) has each
+case, and [the MCP server](https://sysspec.dev/mcp/) how to run it and
+host it. Verify with `/mcp` and then `get_system()`, which names the
+suite the tools are answering about.
 
 ## Contributing and releasing
 
 The gate table, spec change rules, and the `sysspec` release
 process live in [CONTRIBUTING.md](CONTRIBUTING.md). Agents: read
-[AGENTS.md](AGENTS.md) first.
+[AGENTS.md](AGENTS.md) first. [ROADMAP.md](ROADMAP.md) is what is left
+to build and what is the owner's to decide;
+[Releases and versions](https://sysspec.dev/releases/) is which versions
+go together and where each release's notes are.
 
 ## License
 

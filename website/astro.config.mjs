@@ -58,7 +58,10 @@ export default defineConfig({
             { label: 'The live demo', link: '/demo/' },
             { label: 'Setting up repositories', link: '/repositories/' },
             { label: 'Adopting an existing API', link: '/adopting/' },
+            { label: 'From one service to many', link: '/growing/' },
             { label: 'Upgrading', link: '/upgrading/' },
+            { label: 'Releases and versions', link: '/releases/' },
+            { label: 'Questions', link: '/questions/' },
           ],
         },
         {
@@ -100,9 +103,10 @@ export default defineConfig({
         {
           // Reading the specs by asking them is the cheapest way in, and
           // it is not only agents doing the asking.
-          label: 'Ask the specs',
+          label: 'Read and ask',
           items: [
             { label: 'Ask the specs', link: '/ask-the-specs/' },
+            { label: 'The catalog', link: '/catalog/' },
             { label: 'Claude Code plugin & skills', link: '/plugin-and-skills/' },
           ],
         },
@@ -129,7 +133,7 @@ export default defineConfig({
           label: 'Reference',
           items: [
             { label: 'CLI (sysspec)', link: '/cli/' },
-            { label: 'MCP server (sysspec-mcp)', link: '/mcp/' },
+            { label: 'MCP server', link: '/mcp/' },
             { label: 'How big a suite can get', link: '/scale/' },
             { label: 'Glossary', link: '/glossary/' },
             { label: 'Troubleshooting', link: '/troubleshooting/' },

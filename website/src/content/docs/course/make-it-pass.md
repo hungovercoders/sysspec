@@ -205,7 +205,7 @@ In `specs/greeter/contracts/openapi.v1.yaml`, give the request and the
 greeting the field:
 
 ```bash title="in the spec repo"
-git checkout -b claude/greet-language
+git checkout -b greet-language
 export SYSSPEC_BASE=main
 ```
 
@@ -230,7 +230,7 @@ its reason. Bump, check, release:
 task bump
 task check
 git add -A && git commit -m "feat(greeter): greet_v1 takes the language"
-git checkout main && git merge --ff-only claude/greet-language
+git checkout main && git merge --ff-only greet-language
 git tag greeter/v1.3.0
 ```
 

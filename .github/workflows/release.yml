@@ -139,3 +139,16 @@ jobs:
           major="v${VERSION%%.*}"
           git tag -f "$major"
           git push -f origin "refs/tags/$major"
+      # Last, so that nothing above waits on it: the release's notes are
+      # the pull requests merged since the release before.
+      - name: Write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.decide.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag has a release"
+          else
+            gh release create "$tag" --verify-tag --generate-notes --title "sysspec $VERSION"
+          fi

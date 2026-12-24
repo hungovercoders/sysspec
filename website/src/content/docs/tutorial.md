@@ -25,7 +25,7 @@ over HTTP (`greet_v1`, `get_greeting_v1`) and publishes one event,
 Work on a branch, as you would for any change:
 
 ```bash title="in the spec repo"
-git checkout -b claude/greeting-language
+git checkout -b greeting-language
 export SYSSPEC_BASE=main
 ```
 

@@ -58,17 +58,17 @@ what you read and what you are told cannot disagree.
 
 ## Point it at your own specs
 
-Any checkout works; the server reads one directory and nothing else:
-
-```bash
-claude mcp add sysspec --scope project \
-  --env SPECS_DIR=/path/to/your-specs/specs \
-  -- npx -y sysspec-mcp
-```
+A suite from `sysspec init` is already wired: its `.mcp.json` runs the
+server over `specs/`, so an agent opened in the repository has the
+tools. At a terminal, `sysspec tool` runs the same ones with no client
+at all. For a checkout anywhere else,
+[register the server](/mcp/#register-it-with-a-client) with the
+directory it should read.
 
 Once a team is asking regularly, host it once instead of everyone running a
-process: `sysspec-mcp` serves streamable HTTP behind a URL (see
-[the MCP server](/mcp/#serve-it-over-a-url)). Record the endpoint in
+process: the server also speaks streamable HTTP behind a URL (see
+[the MCP server](/mcp/#serve-it-over-a-url) and
+[your own MCP endpoint](/catalog/#your-own-mcp-endpoint)). Record the endpoint in
 `specs/system.yaml`:
 
 ```yaml

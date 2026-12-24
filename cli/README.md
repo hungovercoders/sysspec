@@ -1,5 +1,10 @@
 # sysspec (CLI)
 
+**Documentation: <https://sysspec.dev>** -
+[getting started](https://sysspec.dev/getting-started/),
+[every command](https://sysspec.dev/cli/),
+[questions](https://sysspec.dev/questions/).
+
 The `sysspec` command on npm: deterministic gates, lint, the catalog,
 mocks (the Microcks stack, or served straight from the specs) and the
 `init` scaffold for a contract-first spec repo.

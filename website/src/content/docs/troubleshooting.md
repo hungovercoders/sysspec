@@ -5,6 +5,8 @@ description: The failures people meet first, what each message means and what to
 
 A red gate is usually the product working: read what it printed first.
 The cases here are the ones that are about the machine, not the specs.
+[Questions](/questions/) has the ones about sysspec itself, and where to
+ask.
 
 ## "'oasdiff' is not installed or not on PATH"
 

@@ -305,7 +305,7 @@ const icons: Record<string, string> = {
       <h2>How it works</h2>
     </div>
     <ol class="ss-steps">
-      <li><span class="ss-step-n">01</span><h3>Specify intent</h3><p>Author contracts and acceptance criteria in a spec repo of their own. Every change is a deliberate, versioned act; merges publish <code>&lt;service&gt;/v&lt;version&gt;</code> tags.</p></li>
+      <li><span class="ss-step-n">01</span><h3>Specify intent</h3><p>Author contracts and acceptance criteria in a spec repo of their own. Every change is a deliberate, versioned act, and its pull request <a href="/gates-and-ci/#what-a-change-reaches-before-it-merges">says who it reaches</a>; merges publish <code>&lt;service&gt;/v&lt;version&gt;</code> tags.</p></li>
       <li><span class="ss-step-n">02</span><h3>Ask and build with context</h3><p>Anyone reads the record over MCP, people in plain language and agents at implementation time. The plugin's skills drive the authoring, implementing and consuming journeys end to end.</p></li>
       <li><span class="ss-step-n">03</span><h3>Converge on gates</h3><p>Implementations pin a release in <code>contracts.lock</code>, fetch it read-only and prove conformance: contract tests, strict-bound scenarios, the null service, schema fuzz.</p></li>
     </ol>
@@ -356,7 +356,7 @@ const icons: Record<string, string> = {
       <a href="/conventions/"><strong>Conventions</strong><span>The house rules the linters enforce.</span></a>
       <a href="/cli/"><strong>CLI (sysspec)</strong><span>Gates, lint, docs, mocks, contract testing, init.</span></a>
       <a href="/ask-the-specs/"><strong>Ask the specs</strong><span>Question the system in plain language.</span></a>
-      <a href="/mcp/"><strong>MCP server (sysspec-mcp)</strong><span>Twenty-two read-only tools, stdio or a URL.</span></a>
+      <a href="/mcp/"><strong>MCP server</strong><span>Twenty-two read-only tools, stdio or a URL.</span></a>
       <a href="/plugin-and-skills/"><strong>Plugin &amp; skills</strong><span>Five skills, from starting a suite to building against it.</span></a>
       <a href="/gates-and-ci/"><strong>Gates and CI</strong><span><code>task ci</code> is the definition of green.</span></a>
       <a href="/implement-and-consume/"><strong>Implement or consume</strong><span>Build a service, or a client of one, from a pin.</span></a>

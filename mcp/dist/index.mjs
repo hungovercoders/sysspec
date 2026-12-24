@@ -28763,13 +28763,17 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "2.0.5",
+  version: "2.0.6",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
     type: "git",
     url: "git+https://github.com/hungovercoders/sysspec.git",
     directory: "mcp"
+  },
+  homepage: "https://sysspec.dev",
+  bugs: {
+    url: "https://github.com/hungovercoders/sysspec/issues"
   },
   type: "module",
   bin: {

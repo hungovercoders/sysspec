@@ -46,7 +46,7 @@ try {
   git('add', '-A');
   git('commit', '-qm', 'chore: scaffold specs', '--allow-empty');
   git('branch', '-M', 'main');
-  git('checkout', '-qb', 'claude/greeting-language');
+  git('checkout', '-qb', 'greeting-language');
 
   const contract = 'specs/greeter/contracts/asyncapi.v1.yaml';
   const feature = 'specs/greeter/features/greet.feature';
