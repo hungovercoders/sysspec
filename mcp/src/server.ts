@@ -33,7 +33,7 @@ type ToolResult = {
 function ok(result: unknown, unreadable: Unreadable[]): ToolResult {
   if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
   const note =
-    "These files are not readable YAML, so this answer is without them. " +
+    "These files could not be read or used, so this answer is without them. " +
     "Fix them, or run `sysspec lint manifest`, which reports each.";
   if (result !== null && typeof result === "object" && !Array.isArray(result)) {
     return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }, null, 2) }] };

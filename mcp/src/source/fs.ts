@@ -67,7 +67,28 @@ export class FsSpecSource implements SpecSource {
         this.manifestCache.set(manifestPath, { mtimeMs: stat.mtimeMs, size: stat.size, manifest });
       }
       const name = manifest.name || dir;
+      // Two directories with one name: the tools could answer for only
+      // one of them, and would not say which. The first keeps the name
+      // and the second is named as left out.
+      const taken = services.get(name);
+      if (taken) {
+        this.unreadable.set(
+          `${dir}/service.yaml`,
+          `declares the name ${JSON.stringify(name)}, which ${taken.dir}/service.yaml already has - a service's name is its own`,
+        );
+        continue;
+      }
       services.set(name, { name, dir, manifest });
+    }
+    // A directory that holds no service is nearly always the wrong
+    // directory, and an empty answer would read as an empty system.
+    if (services.size === 0 && this.unreadable.list().length === 0) {
+      const nested = await fs.stat(path.join(root, "specs")).catch(() => null);
+      throw new Error(
+        `No service found in ${root}: SPECS_DIR names the directory that holds one folder per service, ` +
+          "each with a service.yaml" +
+          (nested?.isDirectory() ? ` - here that looks like ${path.join(root, "specs")}.` : "."),
+      );
     }
     return services;
   }
