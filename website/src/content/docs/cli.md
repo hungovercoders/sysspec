@@ -191,6 +191,12 @@ in the specs or the base since, and the gate runs.
 All four take `--specs-dir` (default `specs`) and a scope: see
 [scoping a run](#scoping-a-run).
 
+`lint specs` and `lint datacontracts` run their tools several at once
+(one to a core, at most eight; `SYSSPEC_JOBS=<n>` says otherwise). A
+lint that passes says so in a line. One that fails shows every file
+that fails, each with what its tool said of it, so one run is the whole
+list of what to fix.
+
 ### `docs`
 
 - `docs data` emits the spec data the generated docs site renders from,

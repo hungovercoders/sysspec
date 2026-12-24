@@ -10,7 +10,7 @@ import { clientDirs } from "./clients.js";
 import { serviceDirs } from "./mocks.js";
 import { DATACONTRACT_CLI, GHERKIN_LINT, SPECTRAL_CLI } from "./pins.js";
 import { asScope, scopeLabel } from "./scope.js";
-import { artifactFiles, Exit, isFile, loadYaml, run } from "./util.js";
+import { artifactFiles, Exit, inParallel, isFile, jobs, loadYaml, run, runKept } from "./util.js";
 
 // The data-contract gate is three checks over the same files, because no
 // one tool does the job:
@@ -61,8 +61,12 @@ export function resolveRuleset(text: string): string | null {
   return found ? resolved : null;
 }
 
-/** Lint with the suite's ruleset where it has one, else the default. */
-function spectral(files: string[], suiteRuleset: string, fallback: string): number {
+/** Lint with the suite's ruleset where it has one, else the default.
+ *
+ * The files go to several Spectral processes at once, a share each, and
+ * only what fails is shown: a run that passes says so in a line, and one
+ * that fails shows every file's results, not the first's. */
+async function spectral(files: string[], suiteRuleset: string, fallback: string, what: string): Promise<number> {
   let ruleset = fallback;
   let written: string | null = null;
   if (isFile(suiteRuleset)) {
@@ -79,16 +83,24 @@ function spectral(files: string[], suiteRuleset: string, fallback: string): numb
     }
   }
   try {
-    return run(
-      ["npx", "-y", SPECTRAL_CLI, "lint", ...files, "--fail-severity=warn", "--ruleset", ruleset],
-      { inherit: true },
-    ).status;
+    // A process costs a few seconds to start, so a share is at least 25 files.
+    const shares = Math.max(1, Math.min(jobs(), Math.ceil(files.length / 25)));
+    const size = Math.ceil(files.length / shares);
+    const chunks = Array.from({ length: shares }, (_, i) => files.slice(i * size, (i + 1) * size)).filter((c) => c.length);
+    const results = await inParallel(chunks, shares, (chunk) =>
+      runKept(["npx", "-y", SPECTRAL_CLI, "lint", ...chunk, "--fail-severity=warn", "--display-only-failures", "--ruleset", ruleset]),
+    );
+    const failed = results.filter((r) => r.status !== 0);
+    for (const r of failed) console.error(r.output.trimEnd());
+    if (failed.length) return Math.max(...failed.map((r) => r.status));
+    console.log(`${files.length} ${what}: nothing at 'warn' or above against ${isFile(suiteRuleset) ? suiteRuleset : "the default ruleset"}`);
+    return 0;
   } finally {
     if (written !== null) rmSync(written, { force: true });
   }
 }
 
-export function specs(only: string | readonly string[] | null, specsDir: string): number {
+export async function specs(only: string | readonly string[] | null, specsDir: string): Promise<number> {
   const files: string[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     for (const kind of ["asyncapi", "openapi"]) {
@@ -101,7 +113,7 @@ export function specs(only: string | readonly string[] | null, specsDir: string)
     console.log(`no API contracts for '${scopeLabel(asScope(only))}'`);
     return 0;
   }
-  return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
+  return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"], "API contract(s)");
 }
 
 export function features(only: string | readonly string[] | null, specsDir: string): number {
@@ -223,7 +235,17 @@ export function validateOdcs(files: string[]): number {
   const validate = ajv.compile(schema);
   let failed = 0;
   for (const dc of files) {
-    const problems = odcsSchemaProblems(loadYaml(dc), validate);
+    let doc: unknown;
+    try {
+      doc = loadYaml(dc);
+    } catch (err) {
+      // Not YAML: named, and the next contract is still held.
+      if (!(err instanceof Exit)) throw err;
+      failed = 1;
+      console.error(err.message);
+      continue;
+    }
+    const problems = odcsSchemaProblems(doc, validate);
     if (problems.length === 0) continue;
     failed = 1;
     console.error(`${dc}: does not satisfy ${path.basename(ODCS_SCHEMA)}`);
@@ -232,7 +254,63 @@ export function validateOdcs(files: string[]): number {
   return failed;
 }
 
-export function datacontracts(only: string | readonly string[] | null, specsDir: string): number {
+/** `datacontract lint` takes one contract, and starting it costs more
+ * than the lint: a process for each of a few hundred contracts is
+ * minutes. This runs the command itself - the console script the
+ * package installs, found by its name - over a share of the files in
+ * one Python process, marking where each file's output ends. */
+const DATACONTRACT_MANY = `
+import sys, importlib.metadata as md
+main = next(e for e in md.entry_points(group="console_scripts") if e.name == "datacontract").load()
+for f in sys.argv[1:]:
+    sys.argv = ["datacontract", "lint", f]
+    rc = 0
+    try:
+        main()
+    except SystemExit as e:
+        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    except Exception as e:
+        print(f"{type(e).__name__}: {e}")
+        rc = 1
+    sys.stdout.flush(); sys.stderr.flush()
+    print(f"\\x01{rc}\\x01{f}", flush=True)
+`;
+
+/** What `datacontract lint` says of each file, in the files' order. */
+export function splitLintOutput(output: string, files: string[]): Map<string, { status: number; output: string }> {
+  const found = new Map<string, { status: number; output: string }>();
+  let lines: string[] = [];
+  for (const line of output.split("\n")) {
+    const mark = /^\x01(\d+)\x01(.*)$/.exec(line);
+    if (!mark) {
+      lines.push(line);
+      continue;
+    }
+    if (files.includes(mark[2])) found.set(mark[2], { status: Number(mark[1]), output: lines.join("\n") });
+    lines = [];
+  }
+  return found;
+}
+
+async function datacontractLint(files: string[]): Promise<{ status: number; output: string }[]> {
+  // Shares of ten files or more, one to a core, and never so many a
+  // command line that a shell would refuse it.
+  const shares = Math.max(Math.min(jobs(), Math.ceil(files.length / 10)), Math.ceil(files.length / 100));
+  const size = Math.ceil(files.length / shares);
+  const chunks = Array.from({ length: shares }, (_, i) => files.slice(i * size, (i + 1) * size)).filter((c) => c.length);
+  const results = new Map<string, { status: number; output: string }>();
+  await inParallel(chunks, jobs(), async (chunk) => {
+    const many = await runKept(["uvx", "--from", DATACONTRACT_CLI, "python", "-c", DATACONTRACT_MANY, ...chunk]);
+    for (const [file, result] of splitLintOutput(many.output, chunk)) results.set(file, result);
+  });
+  // A file the shared process did not answer for is asked about on its own.
+  const missed = files.filter((f) => !results.has(f));
+  const alone = await inParallel(missed, jobs(), (dc) => runKept(["uvx", "--from", DATACONTRACT_CLI, "datacontract", "lint", dc]));
+  missed.forEach((f, i) => results.set(f, alone[i]));
+  return files.map((f) => results.get(f)!);
+}
+
+export async function datacontracts(only: string | readonly string[] | null, specsDir: string): Promise<number> {
   const files: string[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     files.push(...artifactFiles(d, "data-contract"));
@@ -242,20 +320,21 @@ export function datacontracts(only: string | readonly string[] | null, specsDir:
     return 0;
   }
 
-  console.log(`validating against ${path.basename(ODCS_SCHEMA)}`);
+  // Three checks, each over every file: one run shows every contract
+  // that fails each, not the first.
   const schemaRc = validateOdcs(files);
-  if (schemaRc) return schemaRc;
+  if (!schemaRc) console.log(`${files.length} data contract(s) satisfy ${path.basename(ODCS_SCHEMA)}`);
 
-  for (const dc of files) {
-    console.log(`linting ${dc}`);
-    const rc = run(["uvx", "--from", DATACONTRACT_CLI, "datacontract", "lint", dc], {
-      inherit: true,
-    }).status;
-    if (rc) return rc;
-  }
+  const linted = await datacontractLint(files);
+  let cliRc = 0;
+  linted.forEach((r, i) => {
+    if (r.status === 0) return;
+    cliRc = cliRc || r.status;
+    console.error(`${files[i]}: datacontract lint failed`);
+    console.error(r.output.trimEnd());
+  });
+  if (!cliRc) console.log(`${files.length} data contract(s) pass datacontract lint`);
 
-  console.log(
-    `checking data contract naming against ${isFile(DC_RULESET_NAME) ? DC_RULESET_NAME : "the default ruleset"}`,
-  );
-  return spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT);
+  const namingRc = await spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT, "data contract(s)");
+  return schemaRc || cliRc || namingRc;
 }

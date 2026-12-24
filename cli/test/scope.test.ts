@@ -160,9 +160,9 @@ test("the diff gates and the change report take the same scope", async () => {
   expect(buildChange("main", "specs", { scope: ["basket"] })).toMatchObject({ present: false, reason: "nothing of basket differs from main" });
 });
 
-test("a service with no API contract is not a lint specs failure", () => {
+test("a service with no API contract is not a lint specs failure", async () => {
   mkdirSync("bare/notes", { recursive: true });
   writeFileSync("bare/notes/service.yaml", "name: notes\ntitle: Notes\nversion: 1.0.0\nartifacts: []\n");
-  expect(linters.specs(null, "bare")).toBe(0);
+  expect(await linters.specs(null, "bare")).toBe(0);
   expect(out).toEqual(["no API contracts for '*'"]);
 });
