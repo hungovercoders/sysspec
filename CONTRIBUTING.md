@@ -26,8 +26,8 @@ Everything runs through [Task](https://taskfile.dev). If a command is not a
 task ci
 ```
 
-Exactly what CI runs. CI runs it as five parallel jobs, one per `ci:*`
-group (`ci:gates`, `ci:cli`, `ci:mcp`, `ci:docs`, `ci:mocks`), whose union
+Exactly what CI runs. CI runs it as six parallel jobs, one per `ci:*`
+group (`ci:gates`, `ci:cli`, `ci:mcp`, `ci:docs`, `ci:mocks`, `ci:scale`), whose union
 is `task ci`; the aggregate `ci green` job is the one check for branch
 protection to require.
 Add a new gate to one of the groups, never to `ci` directly. It composes,
@@ -51,6 +51,7 @@ in order:
 | `site:build` | the sysspec website (`website/`, the tool's own docs) builds |
 | `site:check` | both built sites hold up in a browser: every internal link and anchor resolves, no page scrolls sideways at 390, 768 or 1440 wide, no console error, no request to a host other than the site's own, no page fetching more than its weight budget (1500 KB as served, `--budget-kb`), and no serious accessibility violation (axe, WCAG 2 A and AA) in either theme. Its browser passes run three at a time (`SYSSPEC_SITE_CHECK_JOBS`) |
 | `check:loop` | the landing page's loop (change a contract, red `check:intent`, a scenario, green) is run against a fresh scaffold and must print what `website/src/data/loop.json` holds; `task site:loop` writes it again |
+| `scale` | a generated suite of 100 services, then of 300 (`cli/test/fixtures/scale-suite.mjs`: every contract kind, teams, domains, clients, concepts, release tags), with the lints, the diff gates, `docs data`, the catalog build and the MCP server each held to a budget (`cli/test/scale/budgets.json`, shown on the website's "How big a suite can get"). A change that costs more raises its budget in the same pull request and says why |
 | `docs:big` | the catalog built from a generated suite of 24 services across five domains (`cli/test/fixtures/big-suite.mjs`) builds with every link resolving (`FULL=1` runs the whole site check over it, which takes minutes): what the graph, the indexes and the sidebar are held to beyond the four-service demo. `node cli/test/fixtures/big-suite.mjs <dir> [n]` writes the suite to design against |
 | `check:commits` | conventional commit messages |
 | `check:compat` | breaking contract changes carry major bumps on both artifact and service, checked with oasdiff for OpenAPI, structurally for AsyncAPI (a message a service only receives is read as an input: it may loosen, it may not tighten), and `datacontract breaking` for ODCS; a feature file whose existing scenario changed or went takes at least a minor, and the gate names the scenario and its operations |

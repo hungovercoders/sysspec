@@ -100,7 +100,24 @@ async function generated() {
       .map(([name, t]) => `| \`task ${name}\` | ${cell(t.desc)} |`),
   ];
 
+  // The scale budgets, as the scale job holds them.
+  const scale = JSON.parse(readFileSync(path.join(repo, 'cli', 'test', 'scale', 'budgets.json'), 'utf8'));
+  const sizes = Object.keys(scale.budgets);
+  const unit = (name) => scale.units[name] ?? 's';
+  const steps = [...new Set(sizes.flatMap((n) => Object.keys(scale.budgets[n])))];
+  const budgets = [
+    `| | ${sizes.map((n) => `${n} services: today | budget`).join(' | ')} |`,
+    `| --- | ${sizes.map(() => '--- | ---').join(' | ')} |`,
+    ...steps.map(
+      (name) =>
+        `| ${cell(scale.what[name] ?? name)} | ` +
+        sizes.map((n) => `${scale.measured[n]?.[name] ?? '-'} ${unit(name)} | ${scale.budgets[n][name] ?? '-'} ${unit(name)}`).join(' | ') +
+        ' |',
+    ),
+  ];
+
   return {
+    'scale.md': { 'scale-budgets': budgets.join('\n') },
     'cli.md': { 'cli-usage': fence(usage), 'cli-flags': flags.join('\n\n') },
     'mcp.mdx': { 'mcp-tools': table.join('\n'), 'mcp-descriptions': descriptions.join('\n\n') },
     'gates-and-ci.md': { 'scaffold-tasks': tasks.join('\n') },

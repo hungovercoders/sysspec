@@ -1,0 +1,96 @@
+{
+  "about": "What each step of the scale job (cli/test/scale/scale.mjs, task scale) may cost on the generated suite of that many services. A time budget is about three times the measurement it was set from, a size budget a quarter above it: they catch a step that has become several times slower or larger, not a slow runner. 'measured' is the run the budgets were set from, on a four-core machine.",
+  "units": {
+    "catalog size": "MB",
+    "mcp largest response": "KB"
+  },
+  "what": {
+    "lint manifest": "`lint manifest`",
+    "lint features": "`lint features`",
+    "lint specs": "`lint specs`",
+    "lint datacontracts": "`lint datacontracts`",
+    "bump": "`bump`, one service changed",
+    "check version": "`check version`",
+    "check compat": "`check compat`",
+    "check intent": "`check intent`",
+    "change": "`change`",
+    "docs data": "`docs data`, five release tags a service",
+    "catalog build": "the catalog build",
+    "catalog size": "the catalog on disk",
+    "mcp start": "the MCP server, until it answers",
+    "mcp slowest call": "the slowest MCP tool call",
+    "mcp largest response": "the largest MCP response"
+  },
+  "measured": {
+    "100": {
+      "lint manifest": 0.9,
+      "lint features": 0.7,
+      "lint specs": 21.2,
+      "lint datacontracts": 69.7,
+      "bump": 0.6,
+      "check version": 0.7,
+      "check compat": 0.5,
+      "check intent": 0.2,
+      "change": 2.1,
+      "docs data": 15.9,
+      "catalog build": 17.5,
+      "catalog size": 171,
+      "mcp start": 0.1,
+      "mcp slowest call": 2.3,
+      "mcp largest response": 36
+    },
+    "300": {
+      "lint manifest": 2.6,
+      "lint features": 1.1,
+      "lint specs": 62.3,
+      "lint datacontracts": 216.7,
+      "bump": 1.8,
+      "check version": 2.1,
+      "check compat": 1.6,
+      "check intent": 0.3,
+      "change": 6.6,
+      "docs data": 51.4,
+      "catalog build": 103.8,
+      "catalog size": 1291,
+      "mcp start": 0.1,
+      "mcp slowest call": 8.2,
+      "mcp largest response": 109
+    }
+  },
+  "budgets": {
+    "100": {
+      "lint manifest": 5,
+      "lint features": 5,
+      "lint specs": 65,
+      "lint datacontracts": 210,
+      "bump": 5,
+      "check version": 5,
+      "check compat": 5,
+      "check intent": 5,
+      "change": 10,
+      "docs data": 50,
+      "catalog build": 55,
+      "catalog size": 215,
+      "mcp start": 3,
+      "mcp slowest call": 7,
+      "mcp largest response": 45
+    },
+    "300": {
+      "lint manifest": 8,
+      "lint features": 5,
+      "lint specs": 190,
+      "lint datacontracts": 650,
+      "bump": 6,
+      "check version": 7,
+      "check compat": 5,
+      "check intent": 5,
+      "change": 20,
+      "docs data": 155,
+      "catalog build": 315,
+      "catalog size": 1615,
+      "mcp start": 3,
+      "mcp slowest call": 25,
+      "mcp largest response": 137
+    }
+  }
+}

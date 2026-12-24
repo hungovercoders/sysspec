@@ -119,6 +119,7 @@ export default defineConfig({
           items: [
             { label: 'CLI (sysspec)', link: '/cli/' },
             { label: 'MCP server (sysspec-mcp)', link: '/mcp/' },
+            { label: 'How big a suite can get', link: '/scale/' },
             { label: 'Troubleshooting', link: '/troubleshooting/' },
           ],
         },
