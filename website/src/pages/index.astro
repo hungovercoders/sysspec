@@ -21,7 +21,8 @@ const gates = [
 // The loop is run for real by scripts/loop.mjs (task site:loop), and
 // check:loop fails when what is committed is not what a run prints.
 const red = loop.steps.find((step) => step.exit)!;
-const redLines = red.output!.split('\n').filter((line) => /^Schema additions|^  /.test(line)).join('\n');
+// The finding, and the line every gate ends with.
+const redLines = red.output!.split('\n').filter((line) => /^  |^sysspec /.test(line)).join('\n');
 // Every example below is asked of the demo suite when the page is built:
 // the names are the suite's own and the answers are what the tools return.
 const channel = orders.produces[0];

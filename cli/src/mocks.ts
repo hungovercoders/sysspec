@@ -11,6 +11,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { asScope, inScope, scopeLabel } from "./scope.js";
 import { artifactFiles, Exit, inParallel, isFile, jobs, loadYaml, run, serviceDirs as allServiceDirs, Usage } from "./util.js";
+import { Found, pass, refuse } from "./findings.js";
+
+const MOCKS_TEST = "mocks test";
+const CONTRACT_TEST = "contract test";
 import { parse } from "yaml";
 
 type Dict = Record<string, any>;
@@ -200,6 +204,13 @@ const kept = new AsyncLocalStorage<string[]>();
  * together when it ends, so two units' lines never interleave; a unit
  * that fails does not stop the others, and every failure is reported. */
 export async function together(units: (() => Promise<void>)[], limit = Math.min(jobs(), 4)): Promise<void> {
+  const failures = await gathered(units, limit);
+  if (failures.length === 1) throw new Exit(failures[0]);
+  if (failures.length) throw new Exit(`${failures.length} failed:\n  ${failures.join("\n  ")}`);
+}
+
+/** The same, giving back what failed: one line for each unit that did. */
+export async function gathered(units: (() => Promise<void>)[], limit = Math.min(jobs(), 4)): Promise<string[]> {
   const log = console.log;
   console.log = (...parts: unknown[]): void => {
     const lines = kept.getStore();
@@ -224,11 +235,64 @@ export async function together(units: (() => Promise<void>)[], limit = Math.min(
   } finally {
     console.log = log;
   }
-  if (failures.length === 1) throw new Exit(failures[0]);
-  if (failures.length) throw new Exit(`${failures.length} failed:\n  ${failures.join("\n  ")}`);
+  return failures;
+}
+
+/** The file each failure is about, by what the failure says. */
+const about = new Map<string, string>();
+
+/** A unit's failure, said with the service it is about in front, and
+ * kept with the file to change: the examples, or the contract. */
+async function forService(service: string, file: string, unit: () => Promise<void>): Promise<void> {
+  try {
+    await unit();
+  } catch (err) {
+    if (!(err instanceof Exit)) throw err;
+    const message = `${service}: ${err.message}`;
+    about.set(message, file);
+    throw new Exit(message, err.code);
+  }
+}
+
+function findings(failures: string[], rule: (message: string) => string): Found[] {
+  return failures.map((message) => ({
+    message,
+    rule: rule(message),
+    service: message.slice(0, message.indexOf(":")),
+    file: about.get(message) ?? null,
+  }));
+}
+
+/** What kind of failure a mock check's line is, from how it is said. */
+function mockRule(message: string): string {
+  if (message.includes("no event mock on") || message.includes("no message within")) return "event-without-example";
+  if (message.includes("does not validate")) return "example-not-as-the-contract";
+  return "mock-not-as-the-example";
+}
+
+/** The examples of a contract's events: the file under mocks/ that says
+ * it is for this title and version. Where none does, the contract. */
+function eventExamples(mocksDir: string, service: string, contract: string, doc: Dict): string {
+  const [title, version] = info(doc);
+  let files: string[] = [];
+  try {
+    files = readdirSync(mocksDir).filter((f) => f.startsWith(`${service}.`) && f.endsWith(".examples.yaml")).sort();
+  } catch {
+    return contract;
+  }
+  for (const f of files) {
+    try {
+      const meta = ((loadYaml(path.join(mocksDir, f)) ?? {}) as Dict).metadata ?? {};
+      if (String(meta.name) === title && String(meta.version) === version) return path.join(mocksDir, f);
+    } catch {
+      // Not YAML: the lint of the mocks says so.
+    }
+  }
+  return contract;
 }
 
 async function runTest(
+  service: string,
   microcksUrl: string,
   serviceId: string,
   runner: string,
@@ -237,7 +301,7 @@ async function runTest(
   operation: string | null,
 ): Promise<void> {
   const label = `[${runner}${operation ? ` / ${operation}` : ""}]`;
-  console.log(`contract test: ${serviceId} ${label} -> ${endpoint}`);
+  console.log(`contract test: ${service}: ${serviceId} ${label} -> ${endpoint}`);
   const payload: Dict = {
     serviceId,
     testEndpoint: endpoint,
@@ -290,7 +354,7 @@ async function runTest(
         "zero exchanges is a failure",
     );
   }
-  console.log(`contract ok: ${serviceId} - ${exchanges} exchanges validated`);
+  console.log(`contract ok: ${service}: ${serviceId} - ${exchanges} exchanges validated`);
 }
 
 export async function contract(
@@ -303,21 +367,25 @@ export async function contract(
   // One test a contract, or an operation of one: Microcks runs several at once.
   const tests: (() => Promise<void>)[] = [];
   for (const d of serviceDirs(specsDir, only)) {
-    for (const [, doc] of specDocs(d, "openapi")) {
+    const service = path.basename(d);
+    for (const [file, doc] of specDocs(d, "openapi")) {
       const [title, version] = info(doc);
       const encoded = title.replaceAll(" ", "+");
       tests.push(() =>
-        runTest(
-          microcksUrl,
-          `${title}:${version}`,
-          "OPEN_API_SCHEMA",
-          restEndpoint || `http://microcks:8080/rest/${encoded}/${version}`,
-          20000,
-          null,
+        forService(service, file, () =>
+          runTest(
+            service,
+            microcksUrl,
+            `${title}:${version}`,
+            "OPEN_API_SCHEMA",
+            restEndpoint || `http://microcks:8080/rest/${encoded}/${version}`,
+            20000,
+            null,
+          ),
         ),
       );
     }
-    for (const [, doc] of specDocs(d, "asyncapi")) {
+    for (const [file, doc] of specDocs(d, "asyncapi")) {
       const [title, version] = info(doc);
       const encoded = title.replaceAll(" ", "+");
       for (const op of sendOperations(doc)) {
@@ -337,12 +405,17 @@ export async function contract(
         } else {
           endpoint = `ws://async-minion:8081/api/ws/${encoded}/${version}/${op}`;
         }
-        tests.push(() => runTest(microcksUrl, `${title}:${version}`, "ASYNC_API_SCHEMA", endpoint, 15000, `SEND ${op}`));
+        tests.push(() =>
+          forService(service, file, () => runTest(service, microcksUrl, `${title}:${version}`, "ASYNC_API_SCHEMA", endpoint, 15000, `SEND ${op}`)),
+        );
       }
     }
   }
-  await together(tests);
-  return 0;
+  const failures = await gathered(tests);
+  if (failures.length) {
+    return refuse(CONTRACT_TEST, findings(failures, () => "does-not-conform"), { specsDir });
+  }
+  return pass(CONTRACT_TEST, `${tests.length} contract test(s): every exchange conforms to its contract`);
 }
 
 /** Structural match: every expected value must appear in the response.
@@ -368,6 +441,7 @@ export function bodyMatches(expected: any, actual: any): boolean {
 }
 
 async function restSmoke(
+  service: string,
   docTitle: string,
   version: string,
   examples: Dict,
@@ -406,7 +480,7 @@ async function restSmoke(
           throw new Exit(`${op} [${caseName}]: response does not match the example`);
         }
       }
-      console.log(`rest mock ok: ${op} [${caseName}] -> ${status}`);
+      console.log(`rest mock ok: ${service}: ${op} [${caseName}] -> ${status}`);
     }
   }
 }
@@ -468,7 +542,7 @@ async function validateSchema(instance: unknown, schema: Dict): Promise<void> {
   }
 }
 
-async function eventSmoke(doc: Dict, minionUrl: string): Promise<void> {
+async function eventSmoke(service: string, doc: Dict, minionUrl: string): Promise<void> {
   const [title, version] = info(doc);
   const wsBase = minionUrl.replace("http://", "ws://").replace("https://", "wss://");
   for (const op of sendOperations(doc)) {
@@ -476,7 +550,7 @@ async function eventSmoke(doc: Dict, minionUrl: string): Promise<void> {
     const message = JSON.parse(await wsReceiveOne(url, 20_000));
     const schema = payloadSchema(doc, op);
     if (schema !== null) await validateSchema(message, schema);
-    console.log(`event mock ok: ${title}/${op} - envelope validates against the spec`);
+    console.log(`event mock ok: ${service}: ${title}/${op} - envelope validates against the spec`);
   }
 }
 
@@ -486,9 +560,12 @@ export async function test(
   mocksDir: string,
   microcksUrl: string,
   minionUrl: string,
+  /** The gate this is run as: the Microcks stack's, or the served bundle's. */
+  gate = MOCKS_TEST,
 ): Promise<number> {
   const smokes: (() => Promise<void>)[] = [];
   for (const d of serviceDirs(specsDir, only)) {
+    const service = path.basename(d);
     for (const [, doc] of specDocs(d, "openapi")) {
       const examplesPath = path.join(mocksDir, `${path.basename(d)}.rest.examples.yaml`);
       if (!isFile(examplesPath)) {
@@ -496,13 +573,19 @@ export async function test(
         continue;
       }
       const [title, version] = info(doc);
-      smokes.push(() => restSmoke(title, version, (loadYaml(examplesPath) ?? {}) as Dict, microcksUrl));
+      smokes.push(() => forService(service, examplesPath, () => restSmoke(service, title, version, (loadYaml(examplesPath) ?? {}) as Dict, microcksUrl)));
     }
-    for (const [, doc] of specDocs(d, "asyncapi")) smokes.push(() => eventSmoke(doc, minionUrl));
+    for (const [file, doc] of specDocs(d, "asyncapi")) {
+      const examples = eventExamples(mocksDir, service, file, doc);
+      smokes.push(() => forService(service, examples, () => eventSmoke(service, doc, minionUrl)));
+    }
   }
-  if (smokes.length === 0) throw new Exit("mocks test validated nothing - no specs found");
-  await together(smokes);
-  return 0;
+  if (smokes.length === 0) throw new Exit(`${gate} validated nothing - no specs found`);
+  const failures = await gathered(smokes);
+  if (failures.length) {
+    return refuse(gate, findings(failures, mockRule), { specsDir });
+  }
+  return pass(gate, `${smokes.length} contract(s): every mock answers as its examples say`);
 }
 
 export async function watch(channel: string, minionUrl: string): Promise<number> {

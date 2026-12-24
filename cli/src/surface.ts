@@ -8,7 +8,10 @@
 
 import { readFileSync } from "node:fs";
 import { parse as parseToml } from "smol-toml";
-import { blob, changedSince, mergeBase, missingBase } from "./util.js";
+import { pass, refuse } from "./findings.js";
+import { blob, changedSince, firstChangedLine, lineHolding, mergeBase, missingBase } from "./util.js";
+
+const GATE = "check surface";
 import { notABump } from "./versioning.js";
 
 /** The version string at a dotted key of a JSON or TOML file's text. */
@@ -33,56 +36,61 @@ export function runGate(
   allowMissingBase = false,
 ): number {
   const mb = mergeBase(base);
-  if (mb === null) return missingBase(base, allowMissingBase);
+  if (mb === null) return missingBase(base, allowMissingBase, GATE);
   const changed = changedSince(mb).filter((f) =>
     paths.some((p) => f.startsWith(p)),
   );
   if (changed.length === 0) {
-    console.log("surface unchanged - no bump needed.");
-    return 0;
+    return pass(GATE, "surface unchanged - no bump needed");
   }
 
   const baseText = blob(mb, versionFile);
   const before = versionOf(baseText, versionFile, jsonKey);
-  const now = versionOf(readFileSync(versionFile, "utf-8"), versionFile, jsonKey);
+  const nowText = readFileSync(versionFile, "utf-8");
+  const now = versionOf(nowText, versionFile, jsonKey);
   if (now === null) {
-    console.error(`${versionFile} has no version string at '${jsonKey}'`);
-    return 1;
+    return refuse(GATE, [{ message: `${versionFile} has no version string at '${jsonKey}'`, file: versionFile, rule: "no-version" }]);
   }
-  if (baseText === null) {
-    console.log(`new surface manifest @ ${now}`);
-    return 0;
-  }
+  if (baseText === null) return pass(GATE, `new surface manifest @ ${now}`);
   if (before === null) {
     // The file existed but had no version at this key (it moved, say from
     // [tool.poetry] to [project]): there is nothing to compare against,
     // and the gate says so rather than calling it a new manifest.
-    console.log(
+    return pass(
+      GATE,
       `surface changed (${changed.length} file(s)): base ${versionFile} had no version ` +
         `string at '${jsonKey}' - nothing to compare, ${now} accepted as the first`,
     );
-    return 0;
   }
   // The same ordering and the same rules as check version (notABump).
   const wrong = notABump(now, before);
   if (wrong?.kind === "unordered") {
-    console.log(`surface changed (${changed.length} file(s)), ${wrong.message}`);
-    return 0;
+    return pass(GATE, `surface changed (${changed.length} file(s)), ${wrong.message}`);
   }
   if (wrong === null && now !== before) {
-    console.log(
-      `surface changed (${changed.length} file(s)), version ` +
-        `${before} -> ${now} - ok`,
-    );
-    return 0;
+    return pass(GATE, `surface changed (${changed.length} file(s)), version ${before} -> ${now}`);
   }
 
-  console.error(
-    "Surface changed without a version bump:\n  " +
-      changed.slice(0, 20).join("\n  ") +
-      `\n\n${versionFile} version is ${now} ` +
-      `(base ${before})${wrong ? ` - ${wrong.message}` : ""}; bump it greater in ` +
-      "the same change.",
+  // One finding per changed file, each on its first changed line, and
+  // the version that should have moved.
+  return refuse(
+    GATE,
+    [
+      ...changed.slice(0, 20).map((file) => ({
+        message: "Surface changed without a version bump",
+        file,
+        line: firstChangedLine(mb, file),
+        rule: "changed-without-bump",
+      })),
+      {
+        message:
+          `version is ${now} (base ${before})${wrong ? ` - ${wrong.message}` : ""}; ` +
+          "bump it greater in the same change",
+        file: versionFile,
+        line: lineHolding(nowText, now),
+        rule: wrong ? `version-${wrong.kind}` : "changed-without-bump",
+      },
+    ],
+    { advice: changed.length > 20 ? `(${changed.length - 20} more changed file(s) not listed)` : undefined },
   );
-  return 1;
 }

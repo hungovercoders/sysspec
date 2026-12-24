@@ -103,7 +103,7 @@ test("SYSSPEC_ALLOW_MISSING_BASE opts the diff gates out when the command line c
   expect(await main(["check", "version", "--base", "origin/nope"])).toBe(2);
   vi.stubEnv("SYSSPEC_ALLOW_MISSING_BASE", "1");
   expect(await main(["check", "version", "--base", "origin/nope"])).toBe(0);
-  expect(out.join("\n")).toContain("--allow-missing-base: skipping");
+  expect(out.join("\n")).toContain("sysspec check version: SKIPPED - --allow-missing-base: nothing to diff against");
   vi.stubEnv("SYSSPEC_ALLOW_MISSING_BASE", "false");
   expect(await main(["check", "version", "--base", "origin/nope"])).toBe(2);
   // Without --base, SYSSPEC_BASE names the base.

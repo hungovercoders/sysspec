@@ -20,7 +20,10 @@ import { CONCEPTS_DIR, conceptFiles } from "./concepts.js";
 import { DOMAINS_FILE } from "./domains.js";
 import { EXTERNAL_FILE, externalDirs } from "./externals.js";
 import { TEAMS_FILE } from "./teams.js";
-import { Exit, git, isFile, loadYaml, serviceDirs } from "./util.js";
+import { pass, refuse } from "./findings.js";
+import { Exit, git, isFile, lineHolding, loadYaml, serviceDirs } from "./util.js";
+
+const GATE = "codeowners";
 
 type Dict = Record<string, any>;
 
@@ -202,17 +205,20 @@ export function runCodeowners(specsDir: string, opts: CodeownersOptions): number
   // The check is for a file this command wrote. A repository that has not
   // asked for one is not failed for lacking it.
   if (opts.check && held === null) {
-    console.log(`${shown} has no block written by sysspec - nothing to hold. \`sysspec codeowners\` writes one.`);
-    return 0;
+    return pass(GATE, `${shown} has no block written by sysspec - nothing to hold. \`sysspec codeowners\` writes one`);
   }
   const { rules, warnings, strict } = codeowners(specsDir, opts.mocksDir, top);
   if (strict && warnings.length) {
-    for (const w of warnings) console.error(w.replace(/ - left out$/, ""));
-    console.error(
-      `\n${path.join(specsDir, DOMAINS_FILE)} sets strict_ownership: every owner names a GitHub team, ` +
-        "so that every contract has someone who must approve a change to it.",
+    return refuse(
+      GATE,
+      warnings.map((w) => ({ message: w.replace(/ - left out$/, ""), rule: "owner-without-github-team" })),
+      {
+        specsDir,
+        advice:
+          `${path.join(specsDir, DOMAINS_FILE)} sets strict_ownership: every owner names a GitHub team, ` +
+          "so that every contract has someone who must approve a change to it.",
+      },
     );
-    return 1;
   }
   for (const w of warnings) console.error(`warning: ${w}`);
   if (!rules.length) {
@@ -223,15 +229,19 @@ export function runCodeowners(specsDir: string, opts: CodeownersOptions): number
   }
   const wanted = block(rules);
   if (opts.check) {
-    if (held === wanted) {
-      console.log(`${shown}: ${rules.length} line(s), as the manifests say.`);
-      return 0;
-    }
-    console.error(
-      `${shown} is not what the manifests say: an owner, a service, a client or a domain has changed since it was written.\n` +
-        "Run `sysspec codeowners` and commit the result.",
+    if (held === wanted) return pass(GATE, `${shown}: ${rules.length} line(s), as the manifests say`);
+    return refuse(
+      GATE,
+      [
+        {
+          message: "is not what the manifests say: an owner, a service, a client or a domain has changed since it was written",
+          file: shown,
+          line: lineHolding(readFileSync(file, "utf-8"), "sysspec"),
+          rule: "codeowners-out-of-date",
+        },
+      ],
+      { advice: "Run `sysspec codeowners` and commit the result." },
     );
-    return 1;
   }
   let text: string;
   if (held !== null) {

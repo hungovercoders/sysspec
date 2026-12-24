@@ -78,28 +78,39 @@ test("contract tests run several at once, and each one's lines stay together", a
   expect(most).toBeGreaterThan(1);
   expect(most).toBeLessThanOrEqual(4);
   // Six blocks, each a whole test: its start, its steps, its verdict.
-  expect(out).toHaveLength(6);
+  // Then the gate's own last line.
+  expect(out).toHaveLength(7);
+  expect(out.pop()).toBe("sysspec contract test: ok - 6 contract test(s): every exchange conforms to its contract");
   for (const block of out) {
-    const [, name] = /^contract test: (\w+) API:1\.0\.0/.exec(block)!;
+    const [, name] = /^contract test: (\w+): /.exec(block)!;
+    // The service is named where each test starts and where it ends.
     expect(block.split("\n")).toEqual([
-      `contract test: ${name} API:1.0.0 [OPEN_API_SCHEMA] -> http://impl`,
+      `contract test: ${name}: ${name} API:1.0.0 [OPEN_API_SCHEMA] -> http://impl`,
       `  PASS  GET /${name} API:1.0.0`,
       "        ok   one",
-      `contract ok: ${name} API:1.0.0 - 1 exchanges validated`,
+      `contract ok: ${name}: ${name} API:1.0.0 - 1 exchanges validated`,
     ]);
   }
   expect(out.map((b) => /^contract test: (\w+)/.exec(b)![1]).sort()).toEqual([...names].sort());
 });
 
 test("a contract that fails does not stop the others, and every failure is named", async () => {
+  const errs: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((...parts) => void errs.push(parts.join(" ")));
   failing = ["beta API:1.0.0", "zeta API:1.0.0"];
-  await expect(contract(null, path.join(dir, "specs"), url, "http://impl", null)).rejects.toThrow(
-    /2 failed:\n  beta API:1\.0\.0 does not conform to its spec[^\n]*\n  zeta API:1\.0\.0 does not conform to its spec/,
+  expect(await contract(null, path.join(dir, "specs"), url, "http://impl", null)).toBe(1);
+  // Each finding is the contract's file, the service, and what failed.
+  expect(errs.join("\n")).toMatch(
+    /specs\/beta\/contracts\/openapi\.v1\.yaml: beta: beta API:1\.0\.0 does not conform to its spec[^\n]*\[does-not-conform\]\n[^\n]*specs\/zeta\/contracts\/openapi\.v1\.yaml: zeta: zeta API:1\.0\.0 does not conform to its spec/,
   );
+  expect(errs.at(-1)!.trim()).toBe("sysspec contract test: REFUSED - 2 findings");
   expect(out.filter((b) => b.includes("contract ok:"))).toHaveLength(4);
 
+  errs.length = 0;
   failing = ["gamma API:1.0.0"];
-  await expect(contract(null, path.join(dir, "specs"), url, "http://impl", null)).rejects.toThrow(/^gamma API:1\.0\.0 does not conform to its spec/);
+  expect(await contract(null, path.join(dir, "specs"), url, "http://impl", null)).toBe(1);
+  expect(errs.join("\n")).toMatch(/gamma: gamma API:1\.0\.0 does not conform to its spec/);
+  expect(errs.at(-1)!.trim()).toBe("sysspec contract test: REFUSED - 1 finding");
 });
 
 test("what is not a finding stops the run, and console.log is given back", async () => {

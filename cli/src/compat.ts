@@ -22,12 +22,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse, stringify } from "yaml";
 import { behaviourChanges } from "./features.js";
+import { Found, pass, refuse } from "./findings.js";
+
+const GATE = "check compat";
 import { ASYNCAPI_CLI, DATACONTRACT_CLI } from "./pins.js";
 import {
   baseReader,
   blob,
   changedSince,
-  explain,
+  firstChangedLine,
+  lineHolding,
   loadYaml,
   majorOf,
   mergeBase,
@@ -400,17 +404,18 @@ export function runGate(
   observe: (result: CompatResult) => void = () => {},
 ): number {
   const mb = mergeBase(base);
-  if (mb === null) return missingBase(base, allowMissingBase);
+  if (mb === null) return missingBase(base, allowMissingBase, GATE);
   const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const atBase = baseReader(mb, specsDir);
 
-  const failures: string[] = [];
+  const failures: Found[] = [];
   let checked = 0;
 
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
-    if (!inScope(asScope(only), serviceDir.split("/").pop()!)) continue;
+    const service = serviceDir.split("/").pop()!;
+    if (!inScope(asScope(only), service)) continue;
 
     const manifestText = readFileSync(manifestPath, "utf-8");
     const baseManifestText = atBase(manifestPath);
@@ -458,10 +463,16 @@ export function runGate(
         if (atLeastMinor) {
           console.log(`existing behaviour changed (${versionBefore} -> ${versionNow}): ${full}\n${list}`);
         } else {
-          failures.push(
-            `${full}: existing behaviour changed, which needs at least a minor bump ` +
-              `(version ${versionBefore} -> ${versionNow}); a major if a consumer can observe it\n${list}`,
-          );
+          failures.push({
+            message:
+              `${full}: existing behaviour changed, which needs at least a minor bump ` +
+              `(version ${versionBefore} -> ${versionNow}); a major if a consumer can observe it`,
+            detail: list.replace(/^    /gm, ""),
+            file: full,
+            line: firstChangedLine(mb, full),
+            service,
+            rule: "behaviour-needs-minor",
+          });
         }
         continue;
       }
@@ -491,15 +502,17 @@ export function runGate(
       if (majorOf(versionNow) > majorOf(versionBefore)) {
         console.log(`breaking ok (major bump ${versionBefore} -> ${versionNow}): ${full}`);
       } else {
-        failures.push(
-          `${full}: breaking change requires a major bump ` +
+        failures.push({
+          message:
+            `${full}: breaking change requires a major bump ` +
             `(version ${versionBefore} -> ${versionNow}) - and a file holds one major, ` +
-            `so make the change in ${nextMajorFile(full)} and leave this one as published\n` +
-            splitLines(detail)
-              .slice(0, 20)
-              .map((line) => `    ${line}`)
-              .join("\n"),
-        );
+            `so make the change in ${nextMajorFile(full)} and leave this one as published`,
+          detail: splitLines(detail).slice(0, 20).join("\n"),
+          file: full,
+          line: firstChangedLine(mb, full),
+          service,
+          rule: "breaking-needs-major",
+        });
       }
     }
 
@@ -509,10 +522,13 @@ export function runGate(
       const svcNow = serviceVersion(manifestText);
       const svcBefore = serviceVersion(baseManifestText);
       if (svcBefore !== null && majorOf(svcNow) <= majorOf(svcBefore)) {
-        failures.push(
-          `${serviceDir}: breaking change requires a service major bump ` +
-            `(version ${svcBefore} -> ${svcNow})`,
-        );
+        failures.push({
+          message: `${serviceDir}: breaking change requires a service major bump (version ${svcBefore} -> ${svcNow})`,
+          file: manifestPath,
+          line: lineHolding(manifestText, "version:"),
+          service,
+          rule: "breaking-needs-service-major",
+        });
       } else if (svcBefore !== null) {
         console.log(
           `breaking ok (service major bump ${svcBefore} -> ${svcNow}): ${serviceDir}`,
@@ -522,12 +538,9 @@ export function runGate(
   }
 
   if (failures.length) {
-    console.error(
-      "\nContract changes without the bump they need:\n  " + failures.join("\n  "),
-    );
-    explain("check-compat");
-    return 1;
+    console.error("");
+    return refuse(GATE, failures, { specsDir });
   }
-  console.log(`\n${checked} classifiable artifact(s) checked for compatibility.`);
-  return 0;
+  console.log("");
+  return pass(GATE, `${checked} classifiable artifact(s) checked for compatibility`);
 }

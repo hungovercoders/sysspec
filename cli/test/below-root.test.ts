@@ -121,7 +121,7 @@ describe.each([
   test("check version refuses a changed artifact that kept its version", () => {
     put("specs/shop/features/orders.feature", feature("Then the order is accepted"));
     expect(versionGate("base", "specs")).toBe(1);
-    expect(errors.join("\n")).toMatch(/orders\.feature \(feature\) changed but version stayed at 1\.0\.0/);
+    expect(errors.join("\n")).toMatch(/orders\.feature:\d+: \(feature\) changed but version stayed at 1\.0\.0 {2}\[changed-without-bump\]/);
   });
 
   test("bump writes the versions the change owes, and check version then passes", () => {

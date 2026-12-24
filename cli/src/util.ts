@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { availableParallelism, constants } from "node:os";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { couldNotRun, skip } from "./findings.js";
 import { missing } from "./tools.js";
 
 /** An error whose message is printed plainly, without a stack trace.
@@ -44,7 +45,12 @@ export class Usage extends Exit {
   }
 }
 
-export function run(cmd: string[], opts: { inherit?: boolean; env?: NodeJS.ProcessEnv } = {}): {
+export function run(
+  cmd: string[],
+  /** inherit "stderr": what the program prints is shown, all of it on
+   * stderr - for a run whose stdout is kept for a document. */
+  opts: { inherit?: boolean | "stderr"; env?: NodeJS.ProcessEnv } = {},
+): {
   status: number;
   stdout: string;
   stderr: string;
@@ -52,7 +58,7 @@ export function run(cmd: string[], opts: { inherit?: boolean; env?: NodeJS.Proce
   const [file, ...args] = cmd;
   const res = spawnSync(file, args, {
     encoding: "utf-8",
-    stdio: opts.inherit ? "inherit" : "pipe",
+    stdio: opts.inherit === "stderr" ? ["inherit", 2, "inherit"] : opts.inherit ? "inherit" : "pipe",
     env: opts.env,
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -222,6 +228,23 @@ export function changedSince(ref: string): string[] {
   return splitLines(git("diff", "--name-only", ref)).map((p) => hereOf(prefix, p));
 }
 
+/** The first line of `file` that differs from `ref`, as it is numbered
+ * now: where a finding about a change points. Null where the file is
+ * new, gone or the same. */
+export function firstChangedLine(ref: string, file: string): number | null {
+  const res = run(["git", "diff", "-U0", ref, "--", file]);
+  if (res.status !== 0) return null;
+  const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/m.exec(res.stdout);
+  return hunk ? Math.max(1, Number(hunk[1])) : null;
+}
+
+/** The line of a manifest that holds `needle` (a path, a key), from 1. */
+export function lineHolding(text: string | null, needle: string): number | null {
+  if (text === null) return null;
+  const at = text.split("\n").findIndex((line) => line.includes(needle));
+  return at < 0 ? null : at + 1;
+}
+
 /** Merge-base of base and HEAD, or null when the base ref doesn't exist
  * (a fresh repo with no origin) - diff gates then have nothing to compare. */
 export function mergeBase(base: string): string | null {
@@ -300,20 +323,25 @@ function isShallow(): boolean {
  * Outside a git work tree (no checkout, an extracted tarball) nothing can
  * be diffed at all, so that fails too. `allow` (--allow-missing-base)
  * skips in every one of these cases, saying why. */
-export function missingBase(base: string, allow: boolean): number {
+export function missingBase(base: string, allow: boolean, gate: string | null = null): number {
+  const skipped = (reason: string): number => {
+    if (gate) return skip(gate, reason);
+    console.log(`${reason}, skipping.`);
+    return 0;
+  };
   if (!inWorkTree()) {
     return skipOrFail(
       "not inside a git work tree - the diff gates need the repository's history. " +
         "Run them from a git checkout (actions/checkout with fetch-depth: 0).",
       allow,
+      gate,
     );
   }
   // Before the first commit HEAD does not exist yet, so there is no
   // merge-base with anything: the working tree is all new, and there is
   // no history to diff against (the scaffold's first commit hits this).
   if (!headIsBorn()) {
-    console.log("HEAD has no commits yet - nothing to diff against, skipping.");
-    return 0;
+    return skipped("HEAD has no commits yet - nothing to diff against");
   }
   const shallow = isShallow();
   let problem: string;
@@ -334,17 +362,21 @@ export function missingBase(base: string, allow: boolean): number {
       `base ref '${base}' not found - it was named (--base or SYSSPEC_BASE), so there is nothing ` +
       "to fall back to. Name a ref that exists, or pass --allow-missing-base where skipping is intended.";
   } else {
-    console.log(`base ref '${base}' not found - nothing to diff against, skipping.`);
-    return 0;
+    return skipped(`base ref '${base}' not found - nothing to diff against`);
   }
-  return skipOrFail(problem, allow);
+  return skipOrFail(problem, allow, gate);
 }
 
-function skipOrFail(problem: string, allow: boolean): number {
+function skipOrFail(problem: string, allow: boolean, gate: string | null): number {
   if (allow) {
+    if (gate) {
+      console.log(problem);
+      return skip(gate, "--allow-missing-base: nothing to diff against");
+    }
     console.log(`${problem}\n--allow-missing-base: skipping.`);
     return 0;
   }
+  if (gate) return couldNotRun(gate, problem);
   console.error(problem);
   return 2;
 }
@@ -699,8 +731,3 @@ export function serviceStatus(manifestText: string | null): ServiceStatus | null
   return status === "draft" || status === "deprecated" ? status : "published";
 }
 
-/** Where a failing gate is explained: what it checks, a failing example
- * and the fix. Printed last, so it is the line under the failure. */
-export function explain(gate: string): void {
-  console.error(`\nWhat this gate checks and how to fix it: https://sysspec.dev/gates/${gate}/`);
-}

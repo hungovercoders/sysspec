@@ -16,6 +16,7 @@ import * as compat from "./compat.js";
 import * as contracts from "./contracts.js";
 import { checkDiagrams } from "./docs-gen.js";
 import { runDoctor } from "./doctor.js";
+import { asJson, document, ensure, given, isJson, wasHandedOver } from "./findings.js";
 import { runData } from "./docs-data.js";
 import * as intent from "./intent.js";
 import * as linters from "./lint.js";
@@ -74,6 +75,15 @@ the same word means the same thing on every command:
   --dir <dir>           the directory the command is about: the built site
                         (site check), the fetch (fetch, verify), a template
   --record <file>       the run record
+  --format <text|json>  on a check, a lint, codeowners --check, site check,
+                        catalog diagrams, mocks test, contract test and
+                        doctor: json is one document on stdout, for a script
+
+every check and lint ends with one line - sysspec <gate>: ok, REFUSED,
+SKIPPED or COULD NOT RUN - and says each finding as
+  <file>:<line>: <message>  [<rule>]
+In GitHub Actions each finding is also marked on its line of the pull
+request, and the verdict is added to the job summary.
 
 exit codes: 0 the command did what it was asked; 1 a check ran and refused
 what it found; 2 the command could not run - it was called wrongly, a tool
@@ -109,7 +119,11 @@ flags:
   --paths <a/,b/>          surface: comma-separated path prefixes
   --allow-missing-base     skip, even in CI, when the base ref does not exist
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
-                           else https://api.github.com)`,
+                           else https://api.github.com)
+  --format <text|json>     json: one document on stdout - the verdict, and
+                           each gate's verdict, summary and findings (file,
+                           line, service, rule, message, link); what a
+                           person reads goes to stderr (default text)`,
   codeowners: `usage: sysspec codeowners [flags]
 
   Write GitHub's CODEOWNERS from the manifests: each service's folder and
@@ -131,7 +145,9 @@ flags:
   --out <file>             the file (default: the CODEOWNERS the repository
                            has, else .github/CODEOWNERS)
   --specs-dir <dir>        specs root (default specs)
-  --mocks-dir <dir>        mock examples (default mocks)`,
+  --mocks-dir <dir>        mock examples (default mocks)
+  --format <text|json>     with --check: json is one document on stdout, as
+                           for check (default text)`,
   change: `usage: sysspec change [flags]
 
   What the working tree would do if it merged, against the base:
@@ -194,7 +210,9 @@ flags:
                          from the base; everything, when what changed is
                          the suite's own or a ruleset
   --base <ref>           with --changed: the base (default as for check)
-  --mocks-dir <dir>      with --changed: mock examples (default mocks)`,
+  --mocks-dir <dir>      with --changed: mock examples (default mocks)
+  --format <text|json>   json: one document on stdout, as for check
+                         (default text)`,
   doctor: `usage: sysspec doctor [--format text|json]
 
   Every program a sysspec command may shell out to: whether it is on this
@@ -230,6 +248,8 @@ flags:
                         a base that was named does not exist
   --no-change           data: leave the change out
   --docs-dir <dir>      diagrams: extra markdown docs (default docs)
+  --format <text|json>  diagrams: json is one document on stdout, as for
+                        check (default text)
 
 'sysspec docs data|diagrams' and --site-dir are the old spellings: they
 still work, with a warning.`,
@@ -255,6 +275,9 @@ flags:
                     page's kind is the elements and classes it is made
                     of, so use it on a site made from templates, as
                     the catalog is, not one written by hand
+  --format <text|json>  json: one document on stdout, as for check; a
+                    finding is about a page, so it names no file
+                    (default text)
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
@@ -296,7 +319,9 @@ flags:
   --port <n>                 serve: default 8686; test --serve: any free
   --host <address>           serve: default 127.0.0.1
   --out <file>               bundle: where to write it (required)
-  --source <text>            bundle: what it was built from, e.g. a commit`,
+  --source <text>            bundle: what it was built from, e.g. a commit
+  --format <text|json>       test: json is one document on stdout, as for
+                             check (default text)`,
   contract: `usage: sysspec contract test [flags]
 
 flags:
@@ -304,7 +329,9 @@ flags:
   --specs-dir <dir>         specs root (default specs)
   --microcks-url <url>      default http://localhost:8585
   --rest-endpoint <url>     the implementation's REST base URL
-  --async-endpoint <url>    the implementation's broker endpoint`,
+  --async-endpoint <url>    the implementation's broker endpoint
+  --format <text|json>      json: one document on stdout, as for check
+                            (default text)`,
   pin: `usage: sysspec pin <service>[@version] [flags]
        sysspec pin --check
 
@@ -450,7 +477,42 @@ flags:
   --timeout <s>      suite timeout in seconds (default 300)`,
 };
 
+/** The commands that give a verdict, and so take --format json. */
+let verdictOf: string | null = null;
+
+/** --format on a gate: text for a person, json for a script. */
+function verdictFormat(args: Args, usage: string): void {
+  const format = args.get("format", "text")!;
+  if (format !== "text" && format !== "json") throw new Usage(`${usage}: --format is text or json, got '${format}'`);
+  verdictOf = usage.replace(/^sysspec /, "");
+  if (format === "json") asJson();
+}
+
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
+  const before = given().length;
+  verdictOf = null;
+  try {
+    const code = await dispatch(argv);
+    // A gate that gave a code and said nothing (nothing in scope) still
+    // has an entry in the document.
+    if (verdictOf !== null && given().length === before && !wasHandedOver()) ensure(verdictOf, code, before);
+    return code;
+  } catch (err) {
+    // In json a gate that could not run says so in the document too.
+    if (!(isJson() && verdictOf !== null && err instanceof Exit)) throw err;
+    console.error(err.message);
+    ensure(verdictOf, err.code, given().length, err.message);
+    return err.code;
+  } finally {
+    if (isJson()) {
+      // A run handed to another process has printed its own document.
+      if (!wasHandedOver()) process.stdout.write(document(ownVersion(), before) + "\n");
+      asJson(false);
+    }
+  }
+}
+
+async function dispatch(argv: string[]): Promise<number> {
   let tail: string[] = [];
   const split = argv.indexOf("--");
   if (split !== -1) {
@@ -502,7 +564,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     // change the command line (the reusable workflow's scaffolded Taskfile).
     const allowMissing = args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE");
     if (sub === undefined || sub === "version" || sub === "compat" || sub === "intent") {
-      args.only("base", "specs-dir", "allow-missing-base", ...SCOPE_FLAGS);
+      args.only("base", "specs-dir", "allow-missing-base", "format", ...SCOPE_FLAGS);
+      verdictFormat(args, usage);
       const scope = scopeFrom(args, specsDir);
       if (nothingInScope(scope, "service or client to check")) return 0;
       const gates = {
@@ -519,7 +582,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       return together("check", ["version", "compat", "intent"] as const, async (name) => one(name));
     }
     if (sub === "teams") {
-      args.only("specs-dir", "team", "api-url");
+      args.only("specs-dir", "team", "api-url", "format");
+      verdictFormat(args, usage);
       return runTeamsCheck(specsDir, {
         team: args.get("team"),
         apiUrl: args.get("api-url", process.env.GITHUB_API_URL || "https://api.github.com")!,
@@ -527,7 +591,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       });
     }
     if (sub === "surface") {
-      args.only("base", "specs-dir", "version-file", "json-key", "paths", "allow-missing-base");
+      args.only("base", "specs-dir", "version-file", "json-key", "paths", "allow-missing-base", "format");
+      verdictFormat(args, usage);
       return surface.runGate(
         base,
         args.require("version-file"),
@@ -547,7 +612,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "codeowners") {
     if (sub) extra.unshift(sub);
     if (extra.length) throw new Usage(`sysspec codeowners: unexpected argument '${extra[0]}'`);
-    args.only("specs-dir", "mocks-dir", "out", "check");
+    args.only("specs-dir", "mocks-dir", "out", "check", "format");
+    // Only the check is a verdict; writing the file says what it wrote.
+    if (args.bool("check")) verdictFormat(args, "sysspec codeowners");
+    else if (args.given("format")) throw new Usage("sysspec codeowners: --format goes with --check");
     return runCodeowners(args.get("specs-dir", specsDefault())!, {
       out: args.get("out") ?? null,
       check: args.bool("check"),
@@ -579,9 +647,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     );
   }
   if (command === "lint") {
-    args.only("specs-dir", "mocks-dir", ...SCOPE_FLAGS, ...CHANGED_FLAGS);
+    args.only("specs-dir", "mocks-dir", "format", ...SCOPE_FLAGS, ...CHANGED_FLAGS);
     const specsDir = args.get("specs-dir", specsDefault())!;
     if (args.given("base") && !args.bool("changed")) throw new Usage(`${usage}: --base goes with --changed`);
+    if (sub === undefined || ["manifest", "specs", "features", "datacontracts"].includes(sub)) verdictFormat(args, usage);
     const service = scopeFrom(args, specsDir, {
       changed: true,
       base: args.get("base", defaultBase())!,
@@ -625,14 +694,16 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       return runData(specsDir, args.get("catalog-dir", "docs-site")!, args.get("mocks-dir", "mocks")!, base);
     }
     if (sub === "diagrams") {
-      args.only("specs-dir", "docs-dir", "catalog-dir");
+      args.only("specs-dir", "docs-dir", "catalog-dir", "format");
+      verdictFormat(args, "sysspec catalog diagrams");
       return checkDiagrams(specsDir, args.get("docs-dir", "docs")!, args.get("catalog-dir", "docs-site")!);
     }
   }
   if (command === "site" && sub === "check") {
     // --base is a git ref everywhere else: here it was a URL path.
     args.renamed("base", "base-path");
-    args.only("dir", "base-path", "links-only", "budget-kb", "sample");
+    args.only("dir", "base-path", "links-only", "budget-kb", "sample", "format");
+    verdictFormat(args, "sysspec site check");
     const budget = args.get("budget-kb");
     if (budget !== undefined && budget !== null && !/^\d+$/.test(budget)) {
       throw new Usage("site check: --budget-kb takes a whole number of KB (0 turns the budget off)");
@@ -671,7 +742,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     // The smoke suite doubles as the parity gate: --serve runs it against a
     // bundle this process serves, rather than against the Microcks stack.
     if (sub === "test" && args.has("serve")) {
-      args.only("serve", "service", "specs-dir", "mocks-dir", "port");
+      args.only("serve", "service", "specs-dir", "mocks-dir", "port", "format");
+      verdictFormat(args, "sysspec mocks parity");
       return runParity(
         scopedService(args.get("specs-dir", specsDefault())!, args.get("service")),
         args.get("specs-dir", specsDefault())!,
@@ -704,12 +776,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         const compose = mocks.composeFile(args.get("compose-file"));
         return mocks.load(service, specsDir, mocksDir, microcksUrl, minionUrl, compose);
       }
-      args.only("service", "specs-dir", "mocks-dir", "microcks-url", "async-minion-url");
+      args.only("service", "specs-dir", "mocks-dir", "microcks-url", "async-minion-url", "format");
+      verdictFormat(args, "sysspec mocks test");
       return mocks.test(service, specsDir, mocksDir, microcksUrl, minionUrl);
     }
   }
   if (command === "contract" && sub === "test") {
-    args.only("service", "specs-dir", "microcks-url", "rest-endpoint", "async-endpoint");
+    args.only("service", "specs-dir", "microcks-url", "rest-endpoint", "async-endpoint", "format");
+    verdictFormat(args, "sysspec contract test");
     return mocks.contract(
       scopedService(args.get("specs-dir", specsDefault())!, args.get("service")),
       args.get("specs-dir", specsDefault())!,
@@ -861,12 +935,16 @@ async function together<T extends string>(
   const codes: [T, number][] = [];
   for (const name of names) {
     console.log(`\n${family} ${name}`);
+    const before = given().length;
     try {
-      codes.push([name, await run(name)]);
+      const code = await run(name);
+      ensure(`${family} ${name}`, code, before);
+      codes.push([name, code]);
     } catch (err) {
       // One that could not run does not stop the others from being heard.
       if (!(err instanceof Exit)) throw err;
       console.error(err.message);
+      ensure(`${family} ${name}`, err.code, before, err.message);
       codes.push([name, err.code]);
     }
   }

@@ -63,85 +63,81 @@ indexes:
 A scenario lost its tag:
 
 ```text
-Manifest drift:
-  greeter: operation publish_greeter_greeted_v1 has no scenario tagged @operation:publish_greeter_greeted_v1
+  specs/greeter/service.yaml: greeter: operation publish_greeter_greeted_v1 has no scenario tagged @operation:publish_greeter_greeted_v1  [lint-manifest]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 1 finding
 ```
+
+Every finding is a line like that one: the file it is in (and the line,
+where the first name the message quotes is on one line of it), the
+message, and the rule in brackets. The rest of this page shows the message alone.
 
 An operation was named without its version:
 
 ```text
-Manifest drift:
-  greeter: contracts/asyncapi.v1.yaml: operation publish_greeter_greeted carries v1 messages, so its name ends _v1 (publish_greeter_greeted_v1)
+greeter: contracts/asyncapi.v1.yaml: operation publish_greeter_greeted carries v1 messages, so its name ends _v1 (publish_greeter_greeted_v1)
 ```
 
 A service is owned by a team nobody declared:
 
 ```text
-Manifest drift:
-  payments: owner 'team-payments' is not a team declared in teams.yaml (team-commerce, team-money)
+payments: owner 'team-payments' is not a team declared in teams.yaml (team-commerce, team-money)
 ```
 
 A client calls an operation that is not in the contract:
 
 ```text
-Manifest drift:
-  storefront: calls orders operation 'place_order_v4', which its OpenAPI contracts do not define (get_order_v5, place_order_v5)
+storefront: calls orders operation 'place_order_v4', which its OpenAPI contracts do not define (get_order_v5, place_order_v5)
 ```
 
 A service consumes an event from outside the suite that nothing declares:
 
 ```text
-Manifest drift:
-  payments: consumes 'card-provider.charge_settled.v1' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml
+payments: consumes 'card-provider.charge_settled.v1' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml
 ```
 
 A client's journey takes an operation the client does not say it calls:
 
 ```text
-Manifest drift:
-  storefront: features/buy-and-follow-an-order.feature is tagged @operation:ship_order_v1, which storefront does not list under calls (get_order_v5, place_order_v5)
+storefront: features/buy-and-follow-an-order.feature is tagged @operation:ship_order_v1, which storefront does not list under calls (get_order_v5, place_order_v5)
 ```
 
 A service sits in a domain nobody declared:
 
 ```text
-Manifest drift:
-  payments: domain 'Commerce' is not a domain declared in domains.yaml (commerce, payments) - a service names its domain by name, not title
+payments: domain 'Commerce' is not a domain declared in domains.yaml (commerce, payments) - a service names its domain by name, not title
 ```
 
 Under `strict_ownership`, a service is owned by a team other than its domain's:
 
 ```text
-Manifest drift:
-  notifications: owner 'team-engagement' is not the owner of its domain 'commerce' ('team-commerce') - domains.yaml sets strict_ownership; change the owner, or list 'notifications' under the domain's exceptions
+notifications: owner 'team-engagement' is not the owner of its domain 'commerce' ('team-commerce') - domains.yaml sets strict_ownership; change the owner, or list 'notifications' under the domain's exceptions
 ```
 
 A concept points at a field the contract does not have:
 
 ```text
-Manifest drift:
-  concepts/commerce.yaml: concept 'order' represented_by 'orders/contracts/openapi.v5.yaml' pointer '/components/schemas/Ordr' does not resolve
+concepts/commerce.yaml: concept 'order' represented_by 'orders/contracts/openapi.v5.yaml' pointer '/components/schemas/Ordr' does not resolve
 ```
 
 A rule that no scenario holds:
 
 ```text
-Manifest drift:
-  concepts/payments.yaml: rule 'payments.payment.settles-once' has no scenario tagged @rule:payments.payment.settles-once - a rule is held by a scenario, and what cannot be one belongs in the definition
+concepts/payments.yaml: rule 'payments.payment.settles-once' has no scenario tagged @rule:payments.payment.settles-once - a rule is held by a scenario, and what cannot be one belongs in the definition
 ```
 
 A consumer's copy of a message no longer describes what arrives:
 
 ```text
-Manifest drift:
-  orders: asyncapi.v4.yaml receive_payment_settled_v2 reads payment_settled_v2 on 'payments.settled.v2', and its copy has drifted from payments's (asyncapi.v3.yaml): data.amount_pence is sent as integer, and the copy expects string
+orders: asyncapi.v4.yaml receive_payment_settled_v2 reads payment_settled_v2 on 'payments.settled.v2', and its copy has drifted from payments's (asyncapi.v3.yaml): data.amount_pence is sent as integer, and the copy expects string
 ```
 
 A key the manifest does not have:
 
 ```text
-Manifest drift:
-  specs/teams.yaml: unknown key 'contcats' in teams[0] - did you mean 'contacts'? (a key of your own starts with x-)
+specs/teams.yaml: unknown key 'contcats' in teams[0] - did you mean 'contacts'? (a key of your own starts with x-)
 ```
 
 ## How to fix it

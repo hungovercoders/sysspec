@@ -108,31 +108,37 @@ task lint:specs
 ```
 
 ```text
-specs/badges/contracts/openapi.v1.yaml
-  2:6   warning  info-contact                             Info object must have "contact" object.                              info
-  8:21    error  contract-path-template-names-snake-case  /badges/{badgeId} templates a variable that is not lower_snake_case  paths./badges/{badgeId}
-  9:9   warning  operation-description                    Operation "description" must be present and non-empty string.        paths./badges/{badgeId}.get
-  9:9   warning  operation-tags                           Operation must have non-empty "tags" array.                          paths./badges/{badgeId}.get
- 10:20    error  contract-operation-ids-snake-case        operationId "getBadge" is not lower_snake_case                       paths./badges/{badgeId}.get.operationId
- 13:17    error  contract-parameter-names-snake-case      parameter "badgeId" is not lower_snake_case                          paths./badges/{badgeId}.get.parameters[0].name
- 30:17    error  contract-property-names-snake-case       property "badgeId" is not lower_snake_case                           components.schemas.Badge.properties.badgeId
- 32:19    error  contract-property-names-snake-case       property "awardedAt" is not lower_snake_case                         components.schemas.Badge.properties.awardedAt
+  specs/badges/contracts/openapi.v1.yaml:2: Info object must have "contact" object. (info)  [info-contact]
+  specs/badges/contracts/openapi.v1.yaml:8: /badges/{badgeId} templates a variable that is not lower_snake_case (paths./badges/{badgeId})  [contract-path-template-names-snake-case]
+  specs/badges/contracts/openapi.v1.yaml:9: Operation "description" must be present and non-empty string. (paths./badges/{badgeId}.get)  [operation-description]
+  specs/badges/contracts/openapi.v1.yaml:9: Operation must have non-empty "tags" array. (paths./badges/{badgeId}.get)  [operation-tags]
+  specs/badges/contracts/openapi.v1.yaml:10: operationId "getBadge" is not lower_snake_case (paths./badges/{badgeId}.get.operationId)  [contract-operation-ids-snake-case]
+  specs/badges/contracts/openapi.v1.yaml:13: parameter "badgeId" is not lower_snake_case (paths./badges/{badgeId}.get.parameters.0.name)  [contract-parameter-names-snake-case]
+  specs/badges/contracts/openapi.v1.yaml:30: property "badgeId" is not lower_snake_case (components.schemas.Badge.properties.badgeId)  [contract-property-names-snake-case]
+  specs/badges/contracts/openapi.v1.yaml:32: property "awardedAt" is not lower_snake_case (components.schemas.Badge.properties.awardedAt)  [contract-property-names-snake-case]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/lint-specs/
+
+sysspec lint specs: REFUSED - 8 findings
 ```
 
-(with a line of information about each AsyncAPI file, which you can
-leave). These are the suite's rules about names. They are rules so that
-no two services spell the same thing two ways.
+Each line is the file and line it is about, what is wrong, and the rule
+that says so in brackets. These are the suite's rules about names. They
+are rules so that no two services spell the same thing two ways.
 
 ```bash title="in the spec repo"
 task lint:manifest
 ```
 
 ```text
-Manifest drift:
-  badges: contracts/openapi.v1.yaml: path /badges/{badgeId} does not start /v1/ - each major is served under its own prefix
-  badges: contracts/openapi.v1.yaml: operationId getBadge does not end _v1 (getBadge_v1) - it names a handler and a tag beside other majors'
-  badges: features/get-badge.feature is tagged @operation:get_badge_v1, which no contract of badges declares
-  badges: operation getBadge has no scenario tagged @operation:getBadge
+  specs/badges/contracts/openapi.v1.yaml: path /badges/{badgeId} does not start /v1/ - each major is served under its own prefix  [lint-manifest]
+  specs/badges/contracts/openapi.v1.yaml: operationId getBadge does not end _v1 (getBadge_v1) - it names a handler and a tag beside other majors'  [lint-manifest]
+  specs/badges/features/get-badge.feature: badges: features/get-badge.feature is tagged @operation:get_badge_v1, which no contract of badges declares  [lint-manifest]
+  specs/badges/service.yaml: badges: operation getBadge has no scenario tagged @operation:getBadge  [lint-manifest]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 4 findings
 ```
 
 These are about the suite hanging together: the file is `v1`, so its
@@ -221,7 +227,9 @@ task lint
 ends with
 
 ```text
-2 manifest(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s) consistent with contracts and specs graph
+
+sysspec lint: specs ok, features ok, datacontracts ok, manifest ok
 ```
 
 ## 6. An example
@@ -272,12 +280,21 @@ task mocks:parity
 ```
 
 ```text
-mocks parity: the example suite, against the served bundle at http://127.0.0.1:41129
+mocks parity: the example suite, against the served bundle at http://127.0.0.1:42819
   note: specs/badges/contracts/asyncapi.v1.yaml: no event examples for Badges 1.0.0
   note: specs/greeter/contracts/asyncapi.v2.yaml: no event examples for Greeter 2.0.0
-rest mock ok: GET /v1/badges/{badge_id} [awarded] -> 200
-rest mock ok: GET /v1/badges/{badge_id} [not_found] -> 404
-no event mock on ws://127.0.0.1:41129/api/ws/Badges/1.0.0/publish_badge_awarded_v1 (Unexpected server response: 404) - an event has an example under 'SEND <operation>' in mocks/<service>.events.examples.yaml
+event mock ok: greeter: Greeter/publish_greeter_greeted_v1 - envelope validates against the spec
+rest mock ok: badges: GET /v1/badges/{badge_id} [awarded] -> 200
+rest mock ok: badges: GET /v1/badges/{badge_id} [not_found] -> 404
+rest mock ok: greeter: POST /v1/greetings [greeted] -> 201
+rest mock ok: greeter: GET /v1/greetings/{greeting_id} [greeted] -> 200
+rest mock ok: greeter: GET /v1/greetings/{greeting_id} [not_found] -> 404
+  specs/badges/contracts/asyncapi.v1.yaml: badges: no event mock on ws://127.0.0.1:42819/api/ws/Badges/1.0.0/publish_badge_awarded_v1 (Unexpected server response: 404) - an event has an example under 'SEND <operation>' in mocks/<service>.events.examples.yaml  [event-without-example]
+  specs/greeter/contracts/asyncapi.v2.yaml: greeter: no event mock on ws://127.0.0.1:42819/api/ws/Greeter/2.0.0/publish_greeter_greeted_v2 (Unexpected server response: 404) - an event has an example under 'SEND <operation>' in mocks/<service>.events.examples.yaml  [event-without-example]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/mocks-test/
+
+sysspec mocks parity: REFUSED - 2 findings
 ```
 
 Your new examples answer. The gate is still red, and not because of
@@ -331,8 +348,11 @@ task mocks:parity
 ends with
 
 ```text
-event mock ok: Greeter/publish_greeter_greeted_v1 - envelope validates against the spec
-event payload does not validate: data/data must have required property 'display_name'
+  mocks/greeter.events.v2.examples.yaml: greeter: event payload does not validate: data/data must have required property 'display_name'  [example-not-as-the-contract]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/mocks-test/
+
+sysspec mocks parity: REFUSED - 1 finding
 ```
 
 The copy still says `name`. Version 2 exists because that field became
@@ -340,15 +360,16 @@ The copy still says `name`. Version 2 exists because that field became
 an example of. Rename it in the payload:
 
 ```text
-mocks parity: the example suite, against the served bundle at http://127.0.0.1:42315
-rest mock ok: GET /v1/badges/{badge_id} [awarded] -> 200
-rest mock ok: GET /v1/badges/{badge_id} [not_found] -> 404
-event mock ok: Badges/publish_badge_awarded_v1 - envelope validates against the spec
-rest mock ok: POST /v1/greetings [greeted] -> 201
-rest mock ok: GET /v1/greetings/{greeting_id} [greeted] -> 200
-rest mock ok: GET /v1/greetings/{greeting_id} [not_found] -> 404
-event mock ok: Greeter/publish_greeter_greeted_v1 - envelope validates against the spec
-event mock ok: Greeter/publish_greeter_greeted_v2 - envelope validates against the spec
+mocks parity: the example suite, against the served bundle at http://127.0.0.1:41275
+event mock ok: badges: Badges/publish_badge_awarded_v1 - envelope validates against the spec
+event mock ok: greeter: Greeter/publish_greeter_greeted_v1 - envelope validates against the spec
+rest mock ok: badges: GET /v1/badges/{badge_id} [awarded] -> 200
+rest mock ok: badges: GET /v1/badges/{badge_id} [not_found] -> 404
+event mock ok: greeter: Greeter/publish_greeter_greeted_v2 - envelope validates against the spec
+rest mock ok: greeter: POST /v1/greetings [greeted] -> 201
+rest mock ok: greeter: GET /v1/greetings/{greeting_id} [greeted] -> 200
+rest mock ok: greeter: GET /v1/greetings/{greeting_id} [not_found] -> 404
+sysspec mocks parity: ok - 5 contract(s): every mock answers as its examples say
 ```
 
 Every contract in the suite now has an example, and the note lesson 7
@@ -365,8 +386,13 @@ task check:version
 new gated artifact: specs/badges/contracts/openapi.v1.yaml @ 1.0.0
 new gated artifact: specs/badges/features/get-badge.feature @ 1.0.0
 
-Gated artifact drift:
-  badges: gated artifact bumped but the service version stayed at 1.0.0 - bump the top-level version
+  specs/badges/service.yaml:5: badges: gated artifact bumped but the service version stayed at 1.0.0 - bump the top-level version  [service-version]
+
+Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and feature files are not edited to match implementations.
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-version/
+
+sysspec check version: REFUSED - 1 finding
 ```
 
 The two new files start at `1.0.0`. The service gained an operation, so

@@ -20,6 +20,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { AXE_CORE, PLAYWRIGHT } from "./pins.js";
 import { Exit, run, Usage } from "./util.js";
+import { handedOver, isJson, pass, refuse } from "./findings.js";
 
 export const WIDTHS = [390, 768, 1440];
 const THEMES = ["light", "dark"] as const;
@@ -411,12 +412,14 @@ export async function runSiteCheck(
       }
       // Run again where the pinned tools resolve, as the other gates
       // run theirs: nothing to install by hand.
-      const install = run(["npx", "-y", PLAYWRIGHT, "install", "chromium"], { inherit: true });
+      const install = run(["npx", "-y", PLAYWRIGHT, "install", "chromium"], { inherit: isJson() ? "stderr" : true });
       if (install.status !== 0) throw new Usage("site check: could not install Chromium for Playwright");
       const again = run(
         ["npx", "-y", "-p", PLAYWRIGHT, "-p", AXE_CORE, "node", process.argv[1], ...process.argv.slice(2)],
         { inherit: true, env: { ...process.env, [CHILD]: "1" } },
       );
+      // The run that has the tools gave the verdict, in whatever format was asked for.
+      handedOver();
       return again.status;
     }
     const server = await serve(dir, base);
@@ -429,9 +432,8 @@ export async function runSiteCheck(
   }
 
   if (problems.length) {
-    console.error(`site check: ${problems.length} problem(s) in ${dirArg}:`);
-    for (const p of problems) console.error(`  ${p}`);
-    return 1;
+    // A problem is about a page of the built site, not a file of the repository.
+    return refuse(GATE, problems.map((message) => ({ message, rule: ruleOf(message) })));
   }
   const browser = `sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
   const what = linksOnly
@@ -439,10 +441,22 @@ export async function runSiteCheck(
     : loaded.length < pages.length
       ? `every link; ${loaded.length} of them in a browser, the largest of each kind of page, for ${browser}`
       : `links, ${browser}`;
-  console.log(`site check: ${pages.length} page(s) in ${dirArg} - ${what}`);
   const heaviest = [...weights].sort((a, b) => b[1] - a[1])[0];
   if (heaviest) {
     console.log(`site check: heaviest page ${heaviest[0]} at ${heaviest[1]} KB as served (budget ${budgetKb || "off"})`);
   }
-  return 0;
+  return pass(GATE, `${pages.length} page(s) in ${dirArg} - ${what}`);
+}
+
+const GATE = "site check";
+
+/** What kind of problem a line is, from how it is said. */
+function ruleOf(message: string): string {
+  if (message.includes(": accessibility - ")) return `accessibility-${/accessibility - ([\w-]+):/.exec(message)?.[1] ?? "violation"}`;
+  if (message.includes("scrolls sideways")) return "sideways-scroll";
+  if (message.includes("KB as served")) return "page-weight";
+  if (message.includes(": requests ")) return "outside-request";
+  if (message.includes(": console error - ")) return "console-error";
+  if (message.includes("no element with id")) return "broken-anchor";
+  return "broken-link";
 }

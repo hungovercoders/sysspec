@@ -92,7 +92,7 @@ describe("exit codes", () => {
 
   test("the default base, missing, still skips on a machine that has no remote", () => {
     const res = sysspec(["check", "version"]);
-    expect(res.out).toContain("base ref 'origin/main' not found - nothing to diff against, skipping.");
+    expect(res.out).toContain("sysspec check version: SKIPPED - base ref 'origin/main' not found - nothing to diff against");
     expect(res.code).toBe(0);
     // ... and a named one skips only where that was asked for.
     expect(sysspec(["check", "version", "--base", "origin/mian", "--allow-missing-base"]).code).toBe(0);

@@ -25,6 +25,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { MERMAID_CLI } from "./pins.js";
 import { clean, gitLines, isDir, isFile, loadYaml, run, splitLines } from "./util.js";
+import { Found, pass, refuse } from "./findings.js";
 
 export { clean, gitLines };
 
@@ -572,13 +573,10 @@ export async function checkDiagrams(
       blocks.push([`${dataFile} (${label})`, 0, chart]);
     }
   }
-  if (blocks.length === 0) {
-    console.log("no mermaid diagrams found");
-    return 0;
-  }
+  if (blocks.length === 0) return pass(DIAGRAMS, "no mermaid diagrams found");
 
   const [config, env] = browserEnv();
-  let failures = 0;
+  const failures: Found[] = [];
   const tmp = mkdtempSync(path.join(tmpdir(), "sysspec-mmd-"));
   try {
     const configFile = path.join(tmp, "puppeteer.json");
@@ -606,9 +604,15 @@ export async function checkDiagrams(
         writeFileSync(mmd, source);
         const res = mmdc(mmd, path.join(tmp, "diagram.svg"));
         if (res.status !== 0) {
-          failures += 1;
-          const detail = (res.stderr || res.stdout).trim();
-          console.error(`mermaid FAILED: ${f}:${line}\n${detail}\n`);
+          // A diagram in a page is at its line; one the catalog draws
+          // from its data is named by what it is of.
+          failures.push({
+            message: `${f}${line ? `:${line}` : ""}: mermaid diagram does not parse`,
+            detail: parseError((res.stderr || res.stdout).trim()),
+            file: isFile(f) ? f : null,
+            line: isFile(f) && line ? line : null,
+            rule: "mermaid-does-not-parse",
+          });
         } else {
           console.log(`mermaid ok: ${f}:${line}`);
         }
@@ -617,10 +621,17 @@ export async function checkDiagrams(
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-  if (failures) {
-    console.error(`\n${failures} of ${blocks.length} diagram(s) failed to parse.`);
-    return 1;
+  if (failures.length) {
+    return refuse(DIAGRAMS, failures, { advice: `${failures.length} of ${blocks.length} diagram(s) failed to parse.` });
   }
-  console.log(`\n${blocks.length} diagram(s) parsed.`);
-  return 0;
+  return pass(DIAGRAMS, `${blocks.length} diagram(s) parsed`);
+}
+
+const DIAGRAMS = "catalog diagrams";
+
+/** What mermaid said, without the stack of the browser it said it in. */
+function parseError(output: string): string {
+  const lines = output.split("\n");
+  const stack = lines.findIndex((l) => /^\s*(at |Parser\.parseError)/.test(l));
+  return (stack > 0 ? lines.slice(0, stack) : lines).join("\n").trim();
 }

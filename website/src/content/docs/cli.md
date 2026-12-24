@@ -48,6 +48,15 @@ the same word means the same thing on every command:
   --dir <dir>           the directory the command is about: the built site
                         (site check), the fetch (fetch, verify), a template
   --record <file>       the run record
+  --format <text|json>  on a check, a lint, codeowners --check, site check,
+                        catalog diagrams, mocks test, contract test and
+                        doctor: json is one document on stdout, for a script
+
+every check and lint ends with one line - sysspec <gate>: ok, REFUSED,
+SKIPPED or COULD NOT RUN - and says each finding as
+  <file>:<line>: <message>  [<rule>]
+In GitHub Actions each finding is also marked on its line of the pull
+request, and the verdict is added to the job summary.
 
 exit codes: 0 the command did what it was asked; 1 a check ran and refused
 what it found; 2 the command could not run - it was called wrongly, a tool
@@ -93,6 +102,77 @@ A script can tell "the change is refused" from "the check is broken" by
 the code alone. `sysspec check` and `sysspec lint` answer with the worst
 of their parts. A missing tool or stack is a one-line message that says
 what to install or start.
+
+### What a check says
+
+Every check and lint says what it found the same way, whichever tool
+found it:
+
+```text
+  specs/greeter/contracts/asyncapi.v1.yaml:60: (asyncapi) changed but version stayed at 1.0.0  [changed-without-bump]
+
+Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and feature files are not edited to match implementations.
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-version/
+
+sysspec check version: REFUSED - 1 finding
+```
+
+- **A finding** is `<file>:<line>: <message>  [<rule>]`. The line is
+  there when it is known: a diff gate points at the first changed line
+  of the file, a linter at the line it read, a manifest lint at the one
+  line that holds the first name its message quotes (and at no line
+  where two do). The rule is the linter's
+  own name for it (Spectral's, gherkin-lint's) or the gate's.
+- **The last line** is the verdict: `sysspec <gate>: ok`, `REFUSED`,
+  `SKIPPED` (there was nothing to diff against, and that was allowed)
+  or `COULD NOT RUN`, then one line of what was checked or why not.
+- **The link** is [the gate's page](/gates-and-ci/): what it checks, what
+  red looks like, how to fix it.
+
+`--format json` on any `check`, any `lint`, `codeowners --check`,
+`site check`, `catalog diagrams`, `mocks test` and `contract test`
+prints one document on stdout and what a person would have read on
+stderr. It is the same document for one gate and for several:
+
+```json
+{
+  "sysspec": "0.65.29",
+  "verdict": "refused",
+  "gates": [
+    {
+      "gate": "check version",
+      "verdict": "refused",
+      "summary": "1 finding",
+      "findings": [
+        {
+          "file": "specs/greeter/contracts/asyncapi.v1.yaml",
+          "line": 60,
+          "service": "greeter",
+          "rule": "changed-without-bump",
+          "message": "specs/greeter/contracts/asyncapi.v1.yaml (asyncapi) changed but version stayed at 1.0.0",
+          "detail": null,
+          "link": "https://sysspec.dev/gates/check-version/"
+        }
+      ],
+      "link": "https://sysspec.dev/gates/check-version/"
+    }
+  ]
+}
+```
+
+`verdict` is `ok`, `refused`, `skipped` or `could_not_run`, for each
+gate and, the worst of them, for the run; the exit code is the same as
+without the flag. `file`, `line` and `service` are `null` where a
+finding is about no one file, line or service. `detail` holds what is
+more than a line: the changes behind a breaking change, a tool's own
+output.
+
+In GitHub Actions (`GITHUB_ACTIONS=true`) there is nothing to turn on.
+Each finding is also written as an annotation, so it shows on its line
+in the pull request's files, and each gate's verdict is added to the job
+summary with a table of its findings. GitHub shows ten error
+annotations a step; the summary and the log have them all.
 
 ### Names that changed
 
@@ -452,6 +532,10 @@ flags:
   --allow-missing-base     skip, even in CI, when the base ref does not exist
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
                            else https://api.github.com)
+  --format <text|json>     json: one document on stdout - the verdict, and
+                           each gate's verdict, summary and findings (file,
+                           line, service, rule, message, link); what a
+                           person reads goes to stderr (default text)
 ```
 
 ### sysspec lint
@@ -482,6 +566,8 @@ flags:
                          the suite's own or a ruleset
   --base <ref>           with --changed: the base (default as for check)
   --mocks-dir <dir>      with --changed: mock examples (default mocks)
+  --format <text|json>   json: one document on stdout, as for check
+                         (default text)
 ```
 
 ### sysspec codeowners
@@ -509,6 +595,8 @@ flags:
                            has, else .github/CODEOWNERS)
   --specs-dir <dir>        specs root (default specs)
   --mocks-dir <dir>        mock examples (default mocks)
+  --format <text|json>     with --check: json is one document on stdout, as
+                           for check (default text)
 ```
 
 ### sysspec bump
@@ -581,6 +669,8 @@ flags:
                         a base that was named does not exist
   --no-change           data: leave the change out
   --docs-dir <dir>      diagrams: extra markdown docs (default docs)
+  --format <text|json>  diagrams: json is one document on stdout, as for
+                        check (default text)
 
 'sysspec docs data|diagrams' and --site-dir are the old spellings: they
 still work, with a warning.
@@ -611,6 +701,9 @@ flags:
                     page's kind is the elements and classes it is made
                     of, so use it on a site made from templates, as
                     the catalog is, not one written by hand
+  --format <text|json>  json: one document on stdout, as for check; a
+                    finding is about a page, so it names no file
+                    (default text)
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.
@@ -684,6 +777,8 @@ flags:
   --host <address>           serve: default 127.0.0.1
   --out <file>               bundle: where to write it (required)
   --source <text>            bundle: what it was built from, e.g. a commit
+  --format <text|json>       test: json is one document on stdout, as for
+                             check (default text)
 ```
 
 ### sysspec contract
@@ -697,6 +792,8 @@ flags:
   --microcks-url <url>      default http://localhost:8585
   --rest-endpoint <url>     the implementation's REST base URL
   --async-endpoint <url>    the implementation's broker endpoint
+  --format <text|json>      json: one document on stdout, as for check
+                            (default text)
 ```
 
 ### sysspec null

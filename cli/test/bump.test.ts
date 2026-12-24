@@ -276,7 +276,7 @@ test("a changed journey must move its version in client.yaml, and bump writes it
   const errs: string[] = [];
   vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
   expect(versionGate("base", "specs")).toBe(1);
-  expect(errs.join("\n")).toContain("specs/storefront/features/buy.feature (journey) changed but version stayed at 1.0.0");
+  expect(errs.join("\n")).toContain("(journey) changed but version stayed at 1.0.0  [changed-without-bump]");
   const before = read("specs/storefront/client.yaml");
   expect(bump("patch")).toBe(0);
   expect(read("specs/storefront/client.yaml")).toBe(before.replace("version: 1.0.0 ", "version: 1.0.1 "));

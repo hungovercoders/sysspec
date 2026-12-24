@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2019.js";
 import { parse } from "yaml";
 import { clientDirs } from "./clients.js";
+import { couldNotRun, Found, pass, refuse } from "./findings.js";
 import { serviceDirs } from "./mocks.js";
 import { DATACONTRACT_CLI, GHERKIN_LINT, SPECTRAL_CLI } from "./pins.js";
 import { asScope, scopeLabel } from "./scope.js";
@@ -63,10 +64,16 @@ export function resolveRuleset(text: string): string | null {
 
 /** Lint with the suite's ruleset where it has one, else the default.
  *
- * The files go to several Spectral processes at once, a share each, and
- * only what fails is shown: a run that passes says so in a line, and one
- * that fails shows every file's results, not the first's. */
-async function spectral(files: string[], suiteRuleset: string, fallback: string, what: string): Promise<number> {
+ * The files go to several Spectral processes at once, a share each.
+ * Spectral is asked for its results as data, so that what it found is
+ * said the way every other gate's findings are: `broken` is what it
+ * printed when it could not lint at all (a ruleset it cannot read). */
+async function spectral(
+  files: string[],
+  suiteRuleset: string,
+  fallback: string,
+): Promise<{ found: Found[]; broken: string | null; against: string }> {
+  const against = isFile(suiteRuleset) ? suiteRuleset : "the default ruleset";
   let ruleset = fallback;
   let written: string | null = null;
   if (isFile(suiteRuleset)) {
@@ -87,18 +94,56 @@ async function spectral(files: string[], suiteRuleset: string, fallback: string,
     const shares = Math.max(1, Math.min(jobs(), Math.ceil(files.length / 25)));
     const size = Math.ceil(files.length / shares);
     const chunks = Array.from({ length: shares }, (_, i) => files.slice(i * size, (i + 1) * size)).filter((c) => c.length);
-    const results = await inParallel(chunks, shares, (chunk) =>
-      runKept(["npx", "-y", SPECTRAL_CLI, "lint", ...chunk, "--fail-severity=warn", "--display-only-failures", "--ruleset", ruleset]),
-    );
-    const failed = results.filter((r) => r.status !== 0);
-    for (const r of failed) console.error(r.output.trimEnd());
-    if (failed.length) return Math.max(...failed.map((r) => r.status));
-    console.log(`${files.length} ${what}: nothing at 'warn' or above against ${isFile(suiteRuleset) ? suiteRuleset : "the default ruleset"}`);
-    return 0;
+    const out = mkdtempSync(path.join(tmpdir(), "sysspec-spectral-"));
+    try {
+      const results = await inParallel(chunks, shares, async (chunk, i) => {
+        const file = path.join(out, `${i}.json`);
+        const res = await runKept([
+          "npx", "-y", SPECTRAL_CLI, "lint", ...chunk,
+          "--fail-severity=warn", "--display-only-failures", "--ruleset", ruleset,
+          "--format", "json", "--output", file,
+        ]);
+        let read: SpectralResult[] | null = null;
+        try {
+          read = JSON.parse(readFileSync(file, "utf-8"));
+        } catch {
+          // No results written: Spectral did not get as far as linting.
+        }
+        return { ...res, read };
+      });
+      const broken = results.find((r) => r.read === null);
+      if (broken) return { found: [], broken: broken.output.trim() || `spectral exited ${broken.status}`, against };
+      // Errors and warnings refuse; what Spectral only remarks on is not a finding.
+      const found = results.flatMap((r) => r.read!).filter((r) => (r.severity ?? 0) <= 1).map(
+        (r): Found => ({
+          file: path.relative(process.cwd(), r.source ?? "") || null,
+          line: (r.range?.start?.line ?? 0) + 1,
+          rule: String(r.code),
+          message: r.message + (r.path?.length ? ` (${r.path.join(".")})` : ""),
+        }),
+      );
+      return { found, broken: null, against };
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   } finally {
     if (written !== null) rmSync(written, { force: true });
   }
 }
+
+interface SpectralResult {
+  code: string | number;
+  message: string;
+  path?: (string | number)[];
+  source?: string;
+  /** 0 error, 1 warning, 2 information, 3 hint. */
+  severity?: number;
+  range?: { start?: { line?: number } };
+}
+
+const SPECS = "lint specs";
+const FEATURES = "lint features";
+const DATACONTRACTS = "lint datacontracts";
 
 export async function specs(only: string | readonly string[] | null, specsDir: string): Promise<number> {
   const files: string[] = [];
@@ -109,11 +154,11 @@ export async function specs(only: string | readonly string[] | null, specsDir: s
   }
   // A service may have no API contract at all: a data contract and its
   // features. Nothing to lint is a pass here as it is for the other lints.
-  if (files.length === 0) {
-    console.log(`no API contracts for '${scopeLabel(asScope(only))}'`);
-    return 0;
-  }
-  return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"], "API contract(s)");
+  if (files.length === 0) return pass(SPECS, `no API contracts for '${scopeLabel(asScope(only))}'`);
+  const res = await spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
+  if (res.broken !== null) return couldNotRun(SPECS, res.broken);
+  if (res.found.length) return refuse(SPECS, res.found, { specsDir });
+  return pass(SPECS, `${files.length} API contract(s): nothing at 'warn' or above against ${res.against}`);
 }
 
 export function features(only: string | readonly string[] | null, specsDir: string): number {
@@ -129,24 +174,37 @@ export function features(only: string | readonly string[] | null, specsDir: stri
         return false;
       }
     });
-  if (dirs.length === 0) {
-    console.log(`no feature directories for '${scopeLabel(scope)}'`);
-    return 0;
-  }
+  if (dirs.length === 0) return pass(FEATURES, `no feature directories for '${scopeLabel(scope)}'`);
   // gherkin-lint holds a feature's name unique across everything it is
   // given: across the whole suite on a full run, within one service on a
   // scoped one. A name belongs to the team that owns the service, so the
   // rule is held here, per service and per client, and the two runs agree.
   const rc = perServiceNames();
   try {
-    const status = run(["npx", "-y", GHERKIN_LINT, ...(rc.config ? ["-c", rc.config] : []), ...dirs], { inherit: true }).status;
-    const dupes = rc.held ? dupeFeatureNames(dirs) : [];
-    for (const line of dupes) console.error(line);
-    if (status !== 0 || dupes.length) return status !== 0 ? status : 1;
+    // gherkin-lint says what it found as data on stderr, and nothing
+    // when it found nothing.
+    const res = run(["npx", "-y", GHERKIN_LINT, "-f", "json", ...(rc.config ? ["-c", rc.config] : []), ...dirs]);
+    let read: { filePath: string; errors: { message: string; rule: string; line: number }[] }[];
+    try {
+      read = JSON.parse(res.stderr.trim() || res.stdout.trim() || "[]");
+      if (!Array.isArray(read)) throw new Error("not a list");
+    } catch {
+      return couldNotRun(FEATURES, `${res.stderr}${res.stdout}`.replace(/\x1b\[[0-9;]*m/g, "").trim() || `gherkin-lint exited ${res.status}`);
+    }
+    const found: Found[] = read.flatMap((file) =>
+      file.errors.map((e) => ({
+        file: path.relative(process.cwd(), file.filePath),
+        line: e.line || null,
+        rule: e.rule,
+        message: e.message,
+      })),
+    );
+    if (rc.held) found.push(...dupeFeatureNames(dirs).map((message) => ({ message, rule: NAMES_RULE })));
+    if (found.length) return refuse(FEATURES, found, { specsDir });
+    if (res.status !== 0) return couldNotRun(FEATURES, `gherkin-lint exited ${res.status} and named nothing`);
     // A lint that passes says so, like the others: silence reads as "did not run".
     const files = dirs.flatMap((d) => readdirSync(d, { recursive: true }).filter((f) => String(f).endsWith(".feature")));
-    console.log(`${files.length} feature file(s): nothing against ${isFile(GHERKIN_RC) ? GHERKIN_RC : "gherkin-lint's defaults"}`);
-    return 0;
+    return pass(FEATURES, `${files.length} feature file(s): nothing against ${isFile(GHERKIN_RC) ? GHERKIN_RC : "gherkin-lint's defaults"}`);
   } finally {
     if (rc.config) rmSync(path.dirname(rc.config), { recursive: true, force: true });
   }
@@ -227,7 +285,7 @@ export function odcsSchemaProblems(doc: unknown, validate: (d: unknown) => boole
   return problems;
 }
 
-export function validateOdcs(files: string[]): number {
+export function validateOdcs(files: string[]): Found[] {
   const schema = JSON.parse(readFileSync(ODCS_SCHEMA, "utf-8"));
   // strict:false - the published schema uses keywords and formats ajv does
   // not know; unknown formats are not what this gate is for.
@@ -237,7 +295,7 @@ export function validateOdcs(files: string[]): number {
     logger: false,
   });
   const validate = ajv.compile(schema);
-  let failed = 0;
+  const found: Found[] = [];
   for (const dc of files) {
     let doc: unknown;
     try {
@@ -245,17 +303,14 @@ export function validateOdcs(files: string[]): number {
     } catch (err) {
       // Not YAML: named, and the next contract is still held.
       if (!(err instanceof Exit)) throw err;
-      failed = 1;
-      console.error(err.message);
+      found.push({ message: err.message, file: dc, rule: "not-yaml" });
       continue;
     }
-    const problems = odcsSchemaProblems(doc, validate);
-    if (problems.length === 0) continue;
-    failed = 1;
-    console.error(`${dc}: does not satisfy ${path.basename(ODCS_SCHEMA)}`);
-    for (const p of problems) console.error(`  ${p}`);
+    for (const problem of odcsSchemaProblems(doc, validate)) {
+      found.push({ message: `does not satisfy ${path.basename(ODCS_SCHEMA)} at ${problem}`, file: dc, rule: "odcs-schema" });
+    }
   }
-  return failed;
+  return found;
 }
 
 /** `datacontract lint` takes one contract, and starting it costs more
@@ -319,26 +374,34 @@ export async function datacontracts(only: string | readonly string[] | null, spe
   for (const d of serviceDirs(specsDir, only)) {
     files.push(...artifactFiles(d, "data-contract"));
   }
-  if (files.length === 0) {
-    console.log(`no data contracts for '${scopeLabel(asScope(only))}'`);
-    return 0;
-  }
+  if (files.length === 0) return pass(DATACONTRACTS, `no data contracts for '${scopeLabel(asScope(only))}'`);
 
   // Three checks, each over every file: one run shows every contract
   // that fails each, not the first.
-  const schemaRc = validateOdcs(files);
-  if (!schemaRc) console.log(`${files.length} data contract(s) satisfy ${path.basename(ODCS_SCHEMA)}`);
+  const found = validateOdcs(files);
+  if (!found.length) console.log(`${files.length} data contract(s) satisfy ${path.basename(ODCS_SCHEMA)}`);
 
   const linted = await datacontractLint(files);
-  let cliRc = 0;
+  const before = found.length;
   linted.forEach((r, i) => {
     if (r.status === 0) return;
-    cliRc = cliRc || r.status;
-    console.error(`${files[i]}: datacontract lint failed`);
-    console.error(r.output.trimEnd());
+    // datacontract-cli draws a table for a terminal: kept whole, under
+    // the finding, with the terminal's colours taken out.
+    found.push({
+      message: "datacontract lint failed",
+      detail: r.output.replace(/\x1b\[[0-9;]*m/g, "").trimEnd(),
+      file: files[i],
+      rule: "datacontract-lint",
+    });
   });
-  if (!cliRc) console.log(`${files.length} data contract(s) pass datacontract lint`);
+  if (found.length === before) console.log(`${files.length} data contract(s) pass datacontract lint`);
 
-  const namingRc = await spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT, "data contract(s)");
-  return schemaRc || cliRc || namingRc;
+  const naming = await spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT);
+  if (naming.broken !== null) return couldNotRun(DATACONTRACTS, naming.broken);
+  found.push(...naming.found);
+  if (found.length) return refuse(DATACONTRACTS, found, { specsDir });
+  return pass(
+    DATACONTRACTS,
+    `${files.length} data contract(s) satisfy ${path.basename(ODCS_SCHEMA)}, pass datacontract lint and have nothing at 'warn' or above against ${naming.against}`,
+  );
 }
