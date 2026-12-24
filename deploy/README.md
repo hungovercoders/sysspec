@@ -27,7 +27,7 @@ server behind `httpServerHandler`).
 - Repo secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts:Edit) and
   `CLOUDFLARE_ACCOUNT_ID`.
 
-Local run: `task docs:build` with `DOCS_SITE_BASE=/`, then
+Local run: `task catalog:build` with `DOCS_SITE_BASE=/`, then
 `npm ci --prefix mcp && node mcp/scripts/bundle-specs.mjs` (the Worker
 imports the baked specs bundle), then `npm run dev` in `deploy/cloudflare/`.
 

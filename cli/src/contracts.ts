@@ -32,7 +32,7 @@ import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS, SYSSPEC_MCP } from "./pins.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
-import { artifactFiles, compareVersions, Exit, isDir, isFile, loadYaml, parseSemver, run, serviceStatus } from "./util.js";
+import { artifactFiles, compareVersions, Exit, isDir, isFile, loadYaml, parseSemver, run, serviceStatus, Usage } from "./util.js";
 
 export const CONTRACTS_DIR = ".contracts";
 const IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
@@ -58,7 +58,7 @@ export function repoUrl(repo: string): string {
 
 export function readLock(file: string): Lock {
   if (!isFile(file)) {
-    throw new Exit(`${file} not found - write it with 'sysspec pin <service> --repo <owner/repo>'`);
+    throw new Usage(`${file} not found - write it with 'sysspec pin <service> --repo <owner/repo>'`);
   }
   let doc: Record<string, unknown>;
   try {
@@ -94,7 +94,7 @@ export function lockText(lock: Lock): string {
 export function releaseTags(repo: string, service: string): Map<string, string> {
   const res = run(["git", "ls-remote", "--tags", repoUrl(repo), `refs/tags/${service}/v*`]);
   if (res.status !== 0) {
-    throw new Exit(`cannot list the tags of ${repoUrl(repo)}: ${res.stderr.trim()}`);
+    throw new Usage(`cannot list the tags of ${repoUrl(repo)}: ${res.stderr.trim()}`);
   }
   const tags = new Map<string, string>();
   const peeled = new Map<string, string>();
@@ -116,7 +116,7 @@ function requireRepo(flag: string | null, lockFile: string, usage: string): stri
     const repo = readLock(lockFile).repo;
     if (repo) return repo;
   }
-  throw new Exit(`${usage}: --repo <owner/repo> is required - ${lockFile} does not name the spec repo`);
+  throw new Usage(`${usage}: --repo <owner/repo> is required - ${lockFile} does not name the spec repo`);
 }
 
 function ignore(dir: string): void {
@@ -187,7 +187,7 @@ export function pin(
   mcp = false,
 ): number {
   if (clientFlag !== null && !SERVICE_RE.test(clientFlag)) {
-    throw new Exit(`sysspec pin: '${clientFlag}' is not a client name`);
+    throw new Usage(`sysspec pin: '${clientFlag}' is not a client name`);
   }
   // A pin moved keeps the client it was fetching journeys for.
   let client = clientFlag;
@@ -198,9 +198,9 @@ export function pin(
       client = null;
     }
   }
-  if (!target) throw new Exit("sysspec pin: a service is required - sysspec pin <service>[@version]");
+  if (!target) throw new Usage("sysspec pin: a service is required - sysspec pin <service>[@version]");
   const [service, wanted] = target.split("@");
-  if (!SERVICE_RE.test(service)) throw new Exit(`sysspec pin: '${service}' is not a service name`);
+  if (!SERVICE_RE.test(service)) throw new Usage(`sysspec pin: '${service}' is not a service name`);
   const repo = requireRepo(repoFlag, lockFile, "sysspec pin");
   const tags = releaseTags(repo, service);
   if (tags.size === 0) {
@@ -349,7 +349,7 @@ export function fetch(repoFlag: string | null, lockFile: string, dir = CONTRACTS
 function fetched(lock: Lock, dir: string): void {
   const head = isDir(path.join(dir, ".git")) ? run(["git", "-C", dir, "rev-parse", "HEAD"]) : null;
   if (!head || head.status !== 0 || head.stdout.trim() !== lock.sha) {
-    throw new Exit(
+    throw new Usage(
       `${dir}/ is not the pinned ${lock.service}/v${lock.version} - run 'sysspec fetch' first`,
     );
   }
@@ -378,6 +378,11 @@ function runSuite(cmd: string[], env: NodeJS.ProcessEnv, timeout: number): Promi
 export interface VerifyOptions {
   lockFile: string;
   dir?: string;
+  /** A service's directory in a spec repo (specs/<service>): verify
+   * against the specs as they are there, with no lock and no fetch. */
+  serviceDir?: string | null;
+  /** With serviceDir: the mock examples (default mocks, beside the specs). */
+  mocksDir?: string | null;
   againstMocks: boolean;
   /** With againstMocks: the Microcks stack (Docker), not the mocks this
    * command serves itself from the pin. */
@@ -444,24 +449,41 @@ type Verdict = "pass" | "FAIL" | "not run";
  * contracts.lock. Every check runs; one red check is a red verify. */
 export async function verify(opts: VerifyOptions): Promise<number> {
   const dir = opts.dir ?? CONTRACTS_DIR;
-  const lock = readLock(opts.lockFile);
-  fetched(lock, dir);
-  const specsDir = path.join(dir, "specs");
-  const mocksDir = path.join(dir, "mocks");
+  // What is verified against: the pinned fetch, or - where the
+  // implementation lives beside its specs - the service's own directory.
+  let lock: Pick<Lock, "service" | "version">;
+  let specsDir: string;
+  let mocksDir: string;
+  if (opts.serviceDir) {
+    const serviceDir = contractDir(opts.serviceDir, opts.lockFile, dir);
+    const manifest = loadYaml(path.join(serviceDir, "service.yaml")) as { name?: unknown; version?: unknown } | null;
+    specsDir = path.dirname(path.resolve(serviceDir));
+    mocksDir = opts.mocksDir ?? path.join(path.dirname(specsDir), "mocks");
+    lock = {
+      service: typeof manifest?.name === "string" ? manifest.name : path.basename(path.resolve(serviceDir)),
+      version: String(manifest?.version ?? "0.0.0"),
+    };
+  } else {
+    const pinned = readLock(opts.lockFile);
+    fetched(pinned, dir);
+    lock = pinned;
+    specsDir = path.join(dir, "specs");
+    mocksDir = path.join(dir, "mocks");
+  }
   const sfc = surface(path.join(specsDir, lock.service), opts);
   const nullUrl = `http://127.0.0.1:${opts.nullPort}`;
   const usage = "sysspec verify";
 
   if (opts.suite.length === 0) {
-    throw new Exit(`${usage}: the suite command is required after -- (it reads BASE_URL)`);
+    throw new Usage(`${usage}: the suite command is required after -- (it reads BASE_URL)`);
   }
   if (opts.againstMocks) {
     if (opts.baseUrl || opts.restEndpoint || opts.asyncEndpoint) {
-      throw new Exit(`${usage}: --against-mocks takes no --base-url, --rest-endpoint or --async-endpoint`);
+      throw new Usage(`${usage}: --against-mocks takes no --base-url, --rest-endpoint or --async-endpoint`);
     }
   } else {
-    if (!opts.baseUrl) throw new Exit(`${usage}: --base-url is required (or --against-mocks for a consumer)`);
-    if (opts.microcks) throw new Exit(`${usage}: --microcks goes with --against-mocks`);
+    if (!opts.baseUrl) throw new Usage(`${usage}: --base-url is required (or --against-mocks for a consumer)`);
+    if (opts.microcks) throw new Usage(`${usage}: --microcks goes with --against-mocks`);
   }
 
   const verdicts: [string, Verdict, string][] = [];
@@ -494,7 +516,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     // Microcks stack is asked for: the same examples on the same URL
     // shapes, with nothing to start. The null run below still needs the
     // addresses, so the server outlives the suite.
-    await step("the suite against the pinned mocks", async () => {
+    await step(`the suite against the ${opts.serviceDir ? "service's" : "pinned"} mocks`, async () => {
       if (opts.microcks) {
         await load();
         return runSuite(opts.suite, env, opts.timeout);
@@ -505,7 +527,8 @@ export async function verify(opts: VerifyOptions): Promise<number> {
       const at = surface(path.join(specsDir, lock.service), { microcksUrl: origin, minionUrl: origin });
       env.BASE_URL = env.SYSSPEC_REST_URL = at.rest ?? "";
       env.SYSSPEC_EVENTS_URL = at.events ?? "";
-      console.log(`mocks: served from the pin at ${origin} (no Docker; --microcks for the Microcks stack)`);
+      const source = opts.serviceDir ? mocksDir : "the pin";
+      console.log(`mocks: served from ${source} at ${origin} (no Docker; --microcks for the Microcks stack)`);
       for (const gap of gaps) console.log(`  note: ${gap}`);
       try {
         return await runSuite(opts.suite, env, opts.timeout);
@@ -616,7 +639,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
 export function contractDir(serviceDir: string | null, lockFile: string, dir = CONTRACTS_DIR): string {
   if (serviceDir) {
     if (!isFile(path.join(serviceDir, "service.yaml"))) {
-      throw new Exit(`${serviceDir} holds no service.yaml - --service-dir is a service's directory, e.g. specs/orders`);
+      throw new Usage(`${serviceDir} holds no service.yaml - --service-dir is a service's directory, e.g. specs/orders`);
     }
     return serviceDir;
   }

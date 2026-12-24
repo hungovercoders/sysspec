@@ -176,7 +176,7 @@ git add -A && git commit -m "feat(greeter): a greeting says its language"
 Without any client, in the catalog the suite builds:
 
 ```bash title="in the spec repo"
-task docs:serve
+task catalog:serve
 ```
 
 Open the address it prints and go to **Ask these specs**. Under **Try

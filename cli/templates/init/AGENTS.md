@@ -25,7 +25,9 @@ It holds specs only; what is built from them lives in other repositories.
   Start with `list_services`; the tools say which artifacts are gated,
   who consumes what and who to talk to. Otherwise read the files.
 - **Verify through `task`, nothing else.** `task ci` is the definition of
-  green, the same locally and in CI; `task check` is the quicker tier.
+  green, the same locally and in CI. `task check:fast` (seconds: the lints
+  over what changed, and the diff gates) and `task check` (everything in
+  `ci` but the mocks, which need Docker) are the tiers below it.
   Never weaken a gate (the Taskfile, the lint rules, the workflows) to
   get green: a red gate is information, reported as it is.
 - **Say who a change reaches.** `task change` reports what the change in

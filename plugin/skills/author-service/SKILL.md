@@ -124,7 +124,7 @@ something, say so and get a yes.
    that, not the diff.
 6. **Let the user see it.** `sysspec outline operations --service-dir
    specs/<service> --format md` is the list of what the service now does and
-   how many scenarios answer for each; `task docs:serve` renders the whole
+   how many scenarios answer for each; `task catalog:serve` renders the whole
    suite; `task mocks:up` serves the contracts to try.
 7. **Check every rule has a scenario**, and every scenario traces to
    something the user confirmed. Remove what does not.

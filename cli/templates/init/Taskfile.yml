@@ -1,7 +1,7 @@
 version: "3"
 
 vars:
-  # The machinery pin - Renovate bumps this (npm datasource).
+  # The sysspec this suite runs - Renovate bumps this (npm datasource).
   SYSSPEC: sysspec@__KIT_VERSION__
 
 tasks:
@@ -11,11 +11,17 @@ tasks:
       - mise install
       - git config core.hooksPath .githooks
 
+  # Three tiers, each holding everything the one before it does:
+  #   check:fast  seconds  - the lints over what changed, and the diff gates
+  #   check       minutes  - every lint, the diff gates, CODEOWNERS, the catalog
+  #   ci          the lot  - check, and the mocks (Docker)
+  # A task that wraps one command passes on what follows `--`:
+  # task lint:specs -- --service orders.
   ci:
     desc: Full verification - identical locally and in CI
     cmds:
       - task: ci:gates
-      - task: ci:docs
+      - task: ci:catalog
       - task: ci:mocks
 
   # The groups CI runs as parallel jobs (.github/workflows/ci.yml). Every
@@ -24,20 +30,19 @@ tasks:
     desc: CI group - the lints and the diff gates
     cmds:
       - task: lint
-      - task: check:version
-      - task: check:compat
-      - task: check:intent
+      - task: check:gates
       - task: check:codeowners
 
-  ci:docs:
-    desc: CI group - the docs site, its diagrams and the site check
+  ci:catalog:
+    aliases: [ci:docs]
+    desc: CI group - the catalog, its diagrams and the site check
     cmds:
-      - task: docs:build
-      - task: docs:diagrams
-      - task: docs:check
+      - task: catalog:build
+      - task: catalog:diagrams
+      - task: catalog:check
 
   ci:mocks:
-    desc: CI group - the mock cycle (needs Docker)
+    desc: CI group - the mocks, on Microcks and served by sysspec (needs Docker)
     cmds:
       - defer: { task: mocks:down }
       - task: contract:test
@@ -45,63 +50,65 @@ tasks:
       - task: mocks:parity
 
   check:fast:
-    desc: Pre-commit tier - lint of what changed and the diff gates, without the docs build
+    desc: Pre-commit tier - the lints over what changed, and the diff gates
     cmds:
       - task: lint
         vars: { CHANGED: "true" }
-      - task: check:version
-      - task: check:compat
-      - task: check:intent
+      - task: check:gates
 
   check:
-    desc: Diff gates and the docs build
+    desc: Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks)
     cmds:
-      - task: check:version
-      - task: check:compat
-      - task: check:intent
+      - task: lint
+      - task: check:gates
       - task: check:codeowners
-      - task: docs:build
-      - task: docs:diagrams
-      - task: docs:check
+      - task: catalog:build
+      - task: catalog:diagrams
+      - task: catalog:check
+
+  base:
+    desc: Fetch the base the diff gates compare against - once, however many gates run
+    run: once
+    silent: true
+    cmds:
+      - |
+        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
+        git fetch -q origin "${base#origin/}" 2>/dev/null || true
 
   bump:
     desc: 'Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file'
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        npx -y {{.SYSSPEC}} bump --base "$base" {{.CLI_ARGS}}
+      - npx -y {{.SYSSPEC}} bump {{.CLI_ARGS}}
 
   change:
     desc: What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json)
+    deps: [base]
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        npx -y {{.SYSSPEC}} change --base "$base" {{.CLI_ARGS}}
+      - npx -y {{.SYSSPEC}} change {{.CLI_ARGS}}
+
+  check:gates:
+    desc: The diff gates together - version, compat and intent (scope with SERVICE=<name,...>)
+    deps: [base]
+    cmds:
+      - npx -y {{.SYSSPEC}} check {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:version:
     desc: Gated artifacts must bump their manifest versions when they change
+    deps: [base]
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        npx -y {{.SYSSPEC}} check version --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - npx -y {{.SYSSPEC}} check version {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:compat:
     desc: Breaking contract changes must carry a major version bump
+    deps: [base]
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        npx -y {{.SYSSPEC}} check compat --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - npx -y {{.SYSSPEC}} check compat {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:intent:
     desc: Added schema elements must be named in the service's features
+    deps: [base]
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        npx -y {{.SYSSPEC}} check intent --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - npx -y {{.SYSSPEC}} check intent {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   codeowners:
     desc: Write CODEOWNERS from who owns what in the manifests - each owner as the GitHub team specs/teams.yaml names for it
@@ -111,7 +118,7 @@ tasks:
   check:codeowners:
     desc: CODEOWNERS is what the manifests say (passes until task codeowners has written one)
     cmds:
-      - npx -y {{.SYSSPEC}} codeowners --check
+      - npx -y {{.SYSSPEC}} codeowners --check {{.CLI_ARGS}}
 
   check:teams:
     desc: Members declared in specs/teams.yaml are the members of the GitHub teams it names (needs GH_TOKEN; not in ci - run it on a schedule)
@@ -121,58 +128,57 @@ tasks:
   lint:
     desc: Lint specs, features, data contracts and manifests (scope with SERVICE=<name,...>, or CHANGED=true for what differs from the base)
     cmds:
-      - task: lint:specs
-        vars: { CHANGED: '{{.CHANGED}}' }
-      - task: lint:features
-        vars: { CHANGED: '{{.CHANGED}}' }
-      - task: lint:datacontracts
-        vars: { CHANGED: '{{.CHANGED}}' }
-      - task: lint:manifest
-        vars: { CHANGED: '{{.CHANGED}}' }
+      - npx -y {{.SYSSPEC}} lint {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}} {{.CLI_ARGS}}
 
   lint:specs:
     desc: Spectral over the OpenAPI and AsyncAPI contracts
     cmds:
-      - npx -y {{.SYSSPEC}} lint specs {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
+      - npx -y {{.SYSSPEC}} lint specs {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}} {{.CLI_ARGS}}
 
   lint:features:
     desc: gherkin-lint over the acceptance criteria
     cmds:
-      - npx -y {{.SYSSPEC}} lint features {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
+      - npx -y {{.SYSSPEC}} lint features {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}} {{.CLI_ARGS}}
 
   lint:datacontracts:
     desc: ODCS schema, datacontract-cli and Spectral over the data contracts
     cmds:
-      - npx -y {{.SYSSPEC}} lint datacontracts {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
+      - npx -y {{.SYSSPEC}} lint datacontracts {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}} {{.CLI_ARGS}}
 
   lint:manifest:
     desc: Manifests against contracts and the spec graph
     cmds:
-      - npx -y {{.SYSSPEC}} lint manifest {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}}
+      - npx -y {{.SYSSPEC}} lint manifest {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}} {{.CLI_ARGS}}
 
-  docs:generate:
-    desc: Emit the spec data the docs site renders from
+  # The catalog: the site generated from these specs. Its tasks were
+  # docs:*; those names still work.
+  catalog:data:
+    aliases: [docs:generate]
+    desc: Write the spec data the catalog renders from
     run: once
     cmds:
-      - npx -y {{.SYSSPEC}} docs data
+      - npx -y {{.SYSSPEC}} catalog data
 
-  docs:diagrams:
-    desc: Every mermaid diagram the docs site renders must parse (mermaid-cli)
-    deps: [docs:generate]
+  catalog:diagrams:
+    aliases: [docs:diagrams]
+    desc: Every mermaid diagram the catalog draws must parse (mermaid-cli)
+    deps: [catalog:data]
     cmds:
-      - npx -y {{.SYSSPEC}} docs diagrams
+      - npx -y {{.SYSSPEC}} catalog diagrams
 
-  docs:build:
-    desc: Build the docs site into ./site
-    deps: [docs:generate]
+  catalog:build:
+    aliases: [docs:build]
+    desc: Build the catalog into ./site
+    deps: [catalog:data]
     dir: docs-site
     cmds:
       - |
         if [ -n "$CI" ]; then npm ci; else npm install; fi
       - npm run build
 
-  docs:check:
-    desc: The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind)
+  catalog:check:
+    aliases: [docs:check]
+    desc: The built catalog holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind)
     cmds:
       # The site is built under /<repo> on CI (astro.config.mjs), at / locally.
       # Every link of every page is checked. In the browser, a kind of page
@@ -181,11 +187,12 @@ tasks:
       # times over takes hours. A small suite's pages are all loaded.
       - |
         base="${DOCS_SITE_BASE:-${GITHUB_REPOSITORY:+/${GITHUB_REPOSITORY#*/}}}"
-        npx -y {{.SYSSPEC}} site check --dir site --base "${base:-/}" {{if not .ALL}}--sample{{end}}
+        npx -y {{.SYSSPEC}} site check --dir site --base-path "${base:-/}" {{if not .ALL}}--sample{{end}}
 
-  docs:serve:
-    desc: Serve the docs site locally with live reload
-    deps: [docs:generate]
+  catalog:serve:
+    aliases: [docs:serve]
+    desc: Serve the catalog locally with live reload
+    deps: [catalog:data]
     dir: docs-site
     cmds:
       - npm install
@@ -242,6 +249,6 @@ tasks:
       - npx -y {{.SYSSPEC}} mocks test {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
   null:run:
-    desc: 'Falsifiability gate - run a bound feature suite against the null service; red unless zero scenarios pass (task null:run RESULTS=<file> -- <suite cmd>)'
+    desc: 'The null service check - run a bound feature suite against a service that answers 200 {} to everything; red unless every scenario fails (task null:run RESULTS=<file> -- <suite cmd>)'
     cmds:
       - npx -y {{.SYSSPEC}} null run {{if .PORT}}--port {{.PORT}}{{end}} --results {{.RESULTS}} -- {{.CLI_ARGS}}

@@ -14,6 +14,9 @@ your branch with a base, `origin/main` unless told otherwise.
 - **Locally, on a new repository** there is no `origin` yet. The gates say
   `nothing to diff against, skipping` and pass. Point them at a local
   branch for now: `SYSSPEC_BASE=main task check`.
+- **A base you named that is not there** (`--base origin/mian`, or a
+  `SYSSPEC_BASE` that was never fetched) is an error wherever it happens,
+  with exit code 2: nothing was checked, so nothing passed.
 - **In CI** the same thing is a failure, because a diff gate with nothing
   to diff against has checked nothing. Fetch history in the checkout step
   (`actions/checkout` with `fetch-depth: 0`); the reusable
@@ -29,7 +32,7 @@ docker compose pull failed (exit 1) after 3 attempts
 
 Only the mock cycle needs Docker: `mocks:up`, `mocks:load`,
 `contract:test`, `mocks:test`, and so `task ci`. Start Docker, or run
-`task check` and `task lint`, which cover every other gate without it.
+`task check`, which covers every other gate without it.
 
 ## Ports 8585 or 8081 are already in use
 
@@ -49,7 +52,7 @@ Three things download once and are cached after:
 - `lint:datacontracts` fetches datacontract-cli, a Python tool, through
   `uvx`.
 - `sysspec verify` fetches schemathesis the same way.
-- `docs:check` and `sysspec site check` use Playwright's Chromium. If it
+- `catalog:check` and `sysspec site check` use Playwright's Chromium. If it
   is missing, the message names the install command to run.
 
 ## `host.docker.internal` does not resolve on Linux

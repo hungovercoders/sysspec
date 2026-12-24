@@ -36,6 +36,7 @@ import {
   renamedSince,
   serviceStatus,
   splitLines,
+  Usage,
 } from "./util.js";
 import { GATED_KINDS, listManifests, manifestVersions, serviceVersion } from "./versioning.js";
 
@@ -99,7 +100,7 @@ export function runBump(
   level: string,
   allowMissingBase = false,
 ): number {
-  if (!(level in RANK)) throw new Exit(`sysspec bump: --level is patch, minor or major, got '${level}'`);
+  if (!(level in RANK)) throw new Usage(`sysspec bump: --level is patch, minor or major, got '${level}'`);
   const asked = level as Level;
   const mb = mergeBase(base);
   if (mb === null) return missingBase(base, allowMissingBase);

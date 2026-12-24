@@ -3,7 +3,7 @@
 // from the same spec commit. PR preview URLs cover the whole system.
 //
 // Build inputs (see ../../.github/workflows/cloudflare-deploy.yml):
-//   ../../site                        <- task docs:build with DOCS_SITE_BASE=/
+//   ../../site                        <- task catalog:build with DOCS_SITE_BASE=/
 //   ../../mcp/src                     <- src/worker.ts imports the mcp source
 //                                        directly (the dist bundle cannot run
 //                                        on workerd)

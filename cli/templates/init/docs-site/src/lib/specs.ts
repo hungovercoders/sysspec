@@ -128,7 +128,7 @@ export interface Artifact {
   label?: string;
 }
 
-/** A service level objective (OpenSLO), as `sysspec docs data` reads it. */
+/** A service level objective (OpenSLO), as `sysspec catalog data` reads it. */
 export interface Slo {
   name: string;
   title: string;
@@ -399,7 +399,7 @@ export const teamNeighbours = (team: Team) => {
   };
 };
 
-/** URL of the raw artifact copied under public/ by `sysspec docs data`. */
+/** URL of the raw artifact copied under public/ by `sysspec catalog data`. */
 export const artifactUrl = (service: string, artifact: Artifact | { path: string }) =>
   withBase(`/specs/${service}/${artifact.path}`);
 

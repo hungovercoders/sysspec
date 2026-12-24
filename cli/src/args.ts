@@ -2,11 +2,23 @@
  * split done before parsing) predictable.
  */
 
-import { Exit } from "./util.js";
+import { deprecated, Usage } from "./util.js";
 
 /** Flags that never take a value: they must not swallow the word after
  * them (`--allow-missing-base version` is a flag and a subcommand). */
-export const PRESENCE_FLAGS = new Set(["allow-missing-base", "links-only", "check", "against-mocks", "microcks", "no-change", "changed"]);
+export const PRESENCE_FLAGS = new Set([
+  "allow-missing-base",
+  "links-only",
+  "check",
+  "against-mocks",
+  "microcks",
+  "no-change",
+  "changed",
+  "sample",
+  "no-mcp",
+  "protocol",
+  "require-record",
+]);
 
 export class Args {
   private flags = new Map<string, string | true>();
@@ -43,7 +55,7 @@ export class Args {
   get(name: string, fallback: string | null = null): string | null {
     const v = this.flags.get(name);
     if (v === undefined) return fallback;
-    if (v === true) throw new Exit(`${this.usage}: --${name} needs a value`);
+    if (v === true) throw new Usage(`${this.usage}: --${name} needs a value`);
     return v;
   }
 
@@ -53,12 +65,12 @@ export class Args {
     if (v === undefined) return false;
     if (v === true || v === "true") return true;
     if (v === "false") return false;
-    throw new Exit(`${this.usage}: --${name} takes no value, got '${v}'`);
+    throw new Usage(`${this.usage}: --${name} takes no value, got '${v}'`);
   }
 
   require(name: string): string {
     const v = this.get(name);
-    if (v === null) throw new Exit(`${this.usage}: --${name} is required`);
+    if (v === null) throw new Usage(`${this.usage}: --${name} is required`);
     return v;
   }
 
@@ -66,7 +78,7 @@ export class Args {
     const v = this.get(name);
     if (v === null) return fallback;
     const n = parseInt(v, 10);
-    if (Number.isNaN(n)) throw new Exit(`${this.usage}: --${name} needs an integer, got '${v}'`);
+    if (Number.isNaN(n)) throw new Usage(`${this.usage}: --${name} needs an integer, got '${v}'`);
     return n;
   }
 
@@ -74,7 +86,7 @@ export class Args {
   has(name: string): boolean {
     const v = this.flags.get(name);
     if (v === undefined) return false;
-    if (v !== true) throw new Exit(`${this.usage}: --${name} takes no value`);
+    if (v !== true) throw new Usage(`${this.usage}: --${name} takes no value`);
     return true;
   }
 
@@ -83,10 +95,21 @@ export class Args {
     return this.flags.has(name);
   }
 
+  /** A flag that has a new name: the old spelling is read as the new
+   * one, with a warning, so a script written against it still runs. */
+  renamed(old: string, now: string): void {
+    const value = this.flags.get(old);
+    if (value === undefined) return;
+    if (this.flags.has(now)) throw new Usage(`${this.usage}: --${old} is the old spelling of --${now} - pass --${now} alone`);
+    deprecated(`--${old}`, `--${now}`, this.usage);
+    this.flags.set(now, value);
+    this.flags.delete(old);
+  }
+
   /** A typo'd flag must not silently fall back to a default. */
   only(...names: string[]): void {
     for (const name of this.flags.keys()) {
-      if (!names.includes(name)) throw new Exit(`${this.usage}: unknown flag --${name}`);
+      if (!names.includes(name)) throw new Usage(`${this.usage}: unknown flag --${name}`);
     }
   }
 }

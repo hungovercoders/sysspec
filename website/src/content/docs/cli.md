@@ -1,6 +1,6 @@
 ---
 title: CLI (sysspec)
-description: Gates, lint, docs, mocks, contract testing and the init scaffold, as one npm package.
+description: Gates, lints, the catalog, mocks, contract testing and the init scaffold, as one npm package.
 ---
 
 The [`sysspec` package](https://www.npmjs.com/package/sysspec) is the CLI
@@ -13,13 +13,13 @@ directly, because every command is wrapped in a `task`, but the surface is:
 usage: sysspec <command> <subcommand> [flags]
 
 commands:
-  check version|compat|intent|surface   diff-based gates against a base ref
-  check teams                           declared team members against GitHub's
+  check [version|compat|intent]         the diff gates against a base ref: all three, or one
+  check surface|teams                   a version bump for changed paths; team members against GitHub's
+  lint [manifest|specs|features|datacontracts]   the lints: all four, or one
   codeowners [--check]                  CODEOWNERS, written from who owns what
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
-  lint manifest|specs|features|datacontracts
-  docs data|diagrams
+  catalog data|diagrams                  the data the catalog renders, and its diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
   mocks up|down|load|test|watch|serve|bundle
@@ -32,19 +32,80 @@ in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
   fetch                                         the pinned surface, read-only, into .contracts/
   verify --base-url <url> -- <suite command>    the definition of done
-  proxy --target <url>                          hold a suite's exchanges to the contract, and record them
+  proxy --base-url <url>                        hold a suite's exchanges to the contract, and record them
   evidence check                                what the recorded run reached
 
-sysspec <command> --help shows a command's flags; sysspec --version its version.
+sysspec <command> --help (or sysspec help <command>) shows a command's flags;
+sysspec --version its version.
+
+the same word means the same thing on every command:
+  --specs-dir <dir>     the specs root (default $SPECS_DIR, else specs)
+  --service <name,...>  services of the suite; --service-dir <dir> one
+                        service's directory, where there is no suite around it
+  --base <ref>          the git ref a change is read against
+  --base-url <url>      the implementation under test
+  --dir <dir>           the directory the command is about: the built site
+                        (site check), the fetch (fetch, verify), a template
+  --record <file>       the run record
+
+exit codes: 0 the command did what it was asked; 1 a check ran and refused
+what it found; 2 the command could not run - it was called wrongly, a tool
+is not installed, or there was nothing to check against.
 ```
 
 <!-- generated:cli-usage:end - task site:reference -->
 
+## How the commands are named
+
+`check` and `lint` are families of gates, and what follows is which one:
+`check version`, `lint manifest`. With nothing after them they run the
+whole family - `sysspec check` is the three diff gates and `sysspec lint`
+the four lints - and every member runs whatever the one before it found,
+so one run is the whole list. Every other command is a thing and what to
+do with it: `site check`, `catalog data`, `mocks serve`, `contract test`.
+
+A flag means the same on every command that takes it:
+
+| Flag | Is always |
+| --- | --- |
+| `--specs-dir <dir>` | the specs root: `$SPECS_DIR` (the name the MCP server reads) when the flag is not given, else `specs` |
+| `--service <name,...>` | services of the suite, by name |
+| `--service-dir <dir>` | one service's directory (`specs/orders`), on the commands that otherwise read a pin: `verify`, `proxy`, `evidence check`, `outline` |
+| `--base <ref>` | the git ref a change is read against |
+| `--base-url <url>` | the implementation under test (`verify`, `proxy`) |
+| `--dir <dir>` | the directory the command is about: the built site for `site check`, the fetch for `fetch` and `verify`, the template for `template check` |
+| `--record <file>` | the run record |
+| `--format <fmt>` | how the answer is written; the default is the one each command's reader wants (`md` for `change`, `json` for `outline`) |
+
 Stray arguments are errors: `sysspec lint specs orders` says to use
-`--service orders` rather than quietly linting every service. A tool the
-command shells out to that is missing from `PATH` (oasdiff, uvx, docker)
-produces a one-line setup message, and so does a mock stack that is not
-running.
+`--service orders` rather than quietly linting every service.
+
+### Exit codes
+
+| Code | Means | For example |
+| --- | --- | --- |
+| 0 | the command did what it was asked | a gate that allows the change; `--help`, `--version` |
+| 1 | a check ran and refused what it found | a missing version bump, a lint finding, a failed verify |
+| 2 | the command could not run | an unknown flag or command, a service that does not exist, a tool missing from `PATH` (oasdiff, uvx, docker), a mock stack that is not running, a base ref that was named and is not there, a diff gate in CI with nothing to diff against |
+
+A script can tell "the change is refused" from "the check is broken" by
+the code alone. `sysspec check` and `sysspec lint` answer with the worst
+of their parts. A missing tool or stack is a one-line message that says
+what to install or start.
+
+### Names that changed
+
+These were renamed so that one word means one thing. The old spelling
+still works and says what it is now, on standard error; it will be
+removed in a later release.
+
+| Was | Is now | Why |
+| --- | --- | --- |
+| `sysspec docs data`, `sysspec docs diagrams` | `sysspec catalog data`, `sysspec catalog diagrams` | the site generated from the specs is the catalog; "docs" is also this website and your own `docs/` |
+| `--site-dir` (on those two) | `--catalog-dir` | as above; `site check --dir` is the built site |
+| `site check --base <path>` | `site check --base-path <path>` | `--base` is a git ref everywhere else |
+| `proxy --target <url>` | `proxy --base-url <url>` | the same URL is `--base-url` on `verify` |
+| `template check --record` | `template check --require-record` | `--record` names a file everywhere else |
 
 ## Scoping a run
 
@@ -82,6 +143,8 @@ run alone.
 
 All four compare the working tree against a base ref (`--base`, default
 `$SYSSPEC_BASE`, else `origin/$GITHUB_BASE_REF`, else `origin/main`).
+`sysspec check` alone runs `version`, `compat` and `intent`, one after
+another, and fails when any does.
 
 - `check version` fails unless a gated artifact change bumps its manifest
   version *and* the service's top-level version; an artifact major forces a
@@ -165,11 +228,14 @@ is a report and exits 0 whether the change is allowed or refused; see
 A diff gate run over the whole suite leaves its verdict in the
 repository's git directory (`.git/sysspec/`), under a key made of the
 merge base and the specs as they are in the working tree. `change`, and
-`docs data` with it, takes a verdict whose key still matches rather than
+`catalog data` with it, takes a verdict whose key still matches rather than
 run the gate again, so `task check` runs each gate once. Any difference
 in the specs or the base since, and the gate runs.
 
 ### `lint`
+
+`sysspec lint` alone runs all four, one after another, and fails when
+any does.
 
 - `lint specs` runs Spectral over the OpenAPI/AsyncAPI contracts, house
   naming rules included.
@@ -198,17 +264,20 @@ lint that passes says so in a line. One that fails shows every file
 that fails, each with what its tool said of it, so one run is the whole
 list of what to fix.
 
-### `docs`
+### `catalog`
 
-- `docs data` emits the spec data the generated docs site renders from,
-  and with it the change the branch makes against `--base` (the site's
-  "This change" page). Flags: `--specs-dir`, `--site-dir` (default
-  `docs-site`), `--mocks-dir` (default `mocks`), `--base`, `--no-change`.
+- `catalog data` writes the spec data the catalog renders from, and
+  with it the change the branch makes against `--base` (the catalog's
+  "This change" page). Flags: `--specs-dir`, `--catalog-dir` (the
+  catalog's source, default `docs-site`), `--mocks-dir` (default
+  `mocks`), `--base`, `--allow-missing-base`, `--no-change`.
   A service's release history comes from its `<service>/v<version>` tags
   and the commits under `--specs-dir`, read in a handful of git calls
   whatever the number of services and releases.
-- `docs diagrams` parses every mermaid diagram in the generated site.
-  Flags: `--specs-dir`, `--docs-dir` (default `docs`), `--site-dir`.
+- `catalog diagrams` parses every mermaid diagram the catalog draws.
+  Flags: `--specs-dir`, `--docs-dir` (default `docs`), `--catalog-dir`.
+
+The built catalog is held by `site check`, below.
 
 ### `site`
 
@@ -310,12 +379,13 @@ has the whole loop.
 | `pin --check` | Changes nothing; fails unless the lock's sha is the commit its tag names. |
 | `fetch` | Checks out `specs/<service>` and `mocks/` at the pinned commit into `.contracts/` (`--dir`), specs write-protected. `--lock` names another lock file. |
 | `verify --base-url <url> [--events-url <ws-url>] -- <suite>` | An implementation: the suite run through the recording proxy, the evidence gate over the run record, the suite against the null service, schemathesis. With `--rest-endpoint` / `--async-endpoint`, the mock examples are replayed against it too. |
-| `proxy --target <url>` | Serves the recording proxy on its own (`--port`, default 9098) until interrupted: point any suite's base URL at it. Every exchange is held to the contract and added to the run record (`--record`, default `.sysspec/run-record.json`). `--service-dir specs/<service>` reads a spec repo's own specs instead of the pinned fetch. |
+| `proxy --base-url <url>` | Serves the recording proxy on its own (`--port`, default 9098) until interrupted: point any suite's base URL at it. Every exchange is held to the contract and added to the run record (`--record`, default `.sysspec/run-record.json`). `--service-dir specs/<service>` reads a spec repo's own specs instead of the pinned fetch. |
 | `evidence check` | Reads the run record: fails unless every exchange was valid, every documented response was returned, every published event was seen and every received message was delivered. |
 | `template check [--dir <dir>] [--peer <dir>]` | Holds a stack template, or a repository made from one, to [the template protocol](/template-protocol/): the tasks every template offers, where the specs live, `components.json` and the run record. With `--peer`, the stack-neutral files must be the same in both templates. `--protocol` prints the manifest. |
 | `outline operations` | What the specs decide on their own, as JSON (`--format md` for a table): every operation of the contracts, HTTP, `send` and `receive`, with the scenarios tagged `@operation:<id>` and their sentences. A template turns it into its stack's stubs, a handler per operation and a pending step per sentence; `untagged` lists scenarios that answer for no operation. |
 | `outline http` | One ready-to-send request per HTTP operation in the `.http` format editors and httpYac read: path parameters as file variables, required query and headers, a body sampled from the schema (its example first), `Authorization` where every way in asks for a credential. `--out <file>` writes it; `--out <file> --check` fails when the committed file is not what the contract produces. |
 | `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, which the command serves itself (no Docker; `--microcks` for the Microcks stack), then against the null service. |
+| `verify --service-dir specs/<service> ...` | Either of the two, for an implementation or consumer that lives in the spec repo beside its specs: the service's own directory and `mocks/` (`--mocks-dir`) stand in for the pin, with no `contracts.lock` and no fetch. |
 
 The suite command reads `BASE_URL` and writes cucumber JSON to
 `$SYSSPEC_RESULTS` (`--results`, default `.null-results.json`); against
@@ -342,7 +412,11 @@ What each command prints for `--help`, written here from the CLI itself.
 ### sysspec check
 
 ```text
-usage: sysspec check version|compat|intent|surface|teams [flags]
+usage: sysspec check [version|compat|intent] [flags]
+       sysspec check surface|teams [flags]
+
+  With no subcommand: version, compat and intent, one after another. All
+  three run whatever the first finds, and one refusal is exit 1.
 
   version   a changed gated artifact bumps its manifest version and the
             service version, upwards only; an artifact major forces a
@@ -368,6 +442,36 @@ flags:
   --allow-missing-base     skip, even in CI, when the base ref does not exist
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
                            else https://api.github.com)
+```
+
+### sysspec lint
+
+```text
+usage: sysspec lint [manifest|specs|features|datacontracts] [flags]
+
+  With no subcommand: all four, one after another. All run whatever the
+  first finds, and one failure is exit 1.
+
+  manifest       manifests against contracts and the spec graph
+  specs          Spectral over the OpenAPI and AsyncAPI contracts
+  features       gherkin-lint over the acceptance criteria
+  datacontracts  ODCS 3.2 schema, datacontract-cli and Spectral
+
+  A scoped run holds what is the named services' own; what is the
+  suite's (system.yaml, teams, domains, concepts) is held by a full run.
+  The scopes narrow each other: --domain sales --changed is what changed
+  in sales.
+
+flags:
+  --specs-dir <dir>      specs root (default specs)
+  --service <name,...>   these services only
+  --domain <name>        the services and clients of a domain
+  --team <name>          the services and clients a team owns
+  --changed              the services and clients with a file that differs
+                         from the base; everything, when what changed is
+                         the suite's own or a ruleset
+  --base <ref>           with --changed: the base (default as for check)
+  --mocks-dir <dir>      with --changed: mock examples (default mocks)
 ```
 
 ### sysspec codeowners
@@ -436,6 +540,8 @@ usage: sysspec change [flags]
 flags:
   --base <ref>             base to diff against (default as for check)
   --specs-dir <dir>        specs root (default specs)
+  --allow-missing-base     report nothing, rather than fail, when a base
+                           that was named does not exist
   --format <md|json>       Markdown for a pull request comment (default),
                            or the data the catalog's page renders
   --service <name,...>     the change as far as these services go
@@ -443,51 +549,31 @@ flags:
   --team <name>            ... as far as a team's services go
 ```
 
-### sysspec lint
+### sysspec catalog
 
 ```text
-usage: sysspec lint manifest|specs|features|datacontracts [flags]
+usage: sysspec catalog data|diagrams [flags]
 
-  manifest       manifests against contracts and the spec graph
-  specs          Spectral over the OpenAPI and AsyncAPI contracts
-  features       gherkin-lint over the acceptance criteria
-  datacontracts  ODCS 3.2 schema, datacontract-cli and Spectral
-
-  A scoped run holds what is the named services' own; what is the
-  suite's (system.yaml, teams, domains, concepts) is held by a full run.
-  The scopes narrow each other: --domain sales --changed is what changed
-  in sales.
-
-flags:
-  --specs-dir <dir>      specs root (default specs)
-  --service <name,...>   these services only
-  --domain <name>        the services and clients of a domain
-  --team <name>          the services and clients a team owns
-  --changed              the services and clients with a file that differs
-                         from the base; everything, when what changed is
-                         the suite's own or a ruleset
-  --base <ref>           with --changed: the base (default as for check)
-  --mocks-dir <dir>      with --changed: mock examples (default mocks)
-```
-
-### sysspec docs
-
-```text
-usage: sysspec docs data|diagrams [flags]
-
-  data       write the spec data the docs site renders; when the specs
+  data       write the spec data the catalog renders; when the specs
              differ from the base it carries that change too (sysspec
-             change), and the site gains a "This change" page
-  diagrams   parse every mermaid diagram in the generated site
+             change), and the catalog gains a "This change" page
+  diagrams   parse every mermaid diagram the catalog draws
+
+  The built catalog is checked by 'sysspec site check'.
 
 flags:
-  --specs-dir <dir>   specs root (default specs)
-  --site-dir <dir>    docs site (default docs-site)
-  --mocks-dir <dir>   data: mock examples (default mocks)
-  --base <ref>        data: base the change is read against (default as
-                      for check)
-  --no-change         data: leave the change out
-  --docs-dir <dir>    diagrams: extra markdown docs (default docs)
+  --specs-dir <dir>     specs root (default specs)
+  --catalog-dir <dir>   the catalog's source (default docs-site)
+  --mocks-dir <dir>     data: mock examples (default mocks)
+  --base <ref>          data: base the change is read against (default as
+                        for check)
+  --allow-missing-base  data: leave the change out, rather than fail, when
+                        a base that was named does not exist
+  --no-change           data: leave the change out
+  --docs-dir <dir>      diagrams: extra markdown docs (default docs)
+
+'sysspec docs data|diagrams' and --site-dir are the old spellings: they
+still work, with a warning.
 ```
 
 ### sysspec site
@@ -504,7 +590,8 @@ usage: sysspec site check [flags]
 
 flags:
   --dir <dir>       the built site (default site)
-  --base <path>     the path the site is served under (default /)
+  --base-path <p>   the path the site is served under (default /);
+                    --base is the old spelling
   --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
   --links-only      the link check alone: no browser is started
   --sample          load in the browser the largest page of each kind,
@@ -628,11 +715,12 @@ usage: sysspec template check [flags]
   record a full feature run writes.
 
 flags:
-  --dir <dir>     the template (default .)
-  --peer <dir>    another template: the files the protocol names as
-                  stack-neutral must be the same in both
-  --record        fail when the run record is missing (after a full run)
-  --protocol      print the protocol and stop
+  --dir <dir>       the template (default .)
+  --peer <dir>      another template: the files the protocol names as
+                    stack-neutral must be the same in both
+  --require-record  fail when the run record is missing (after a full
+                    run); --record is the old spelling
+  --protocol        print the protocol and stop
 ```
 
 ### sysspec pin
@@ -715,6 +803,12 @@ flags:
   --timeout <s>            per suite run (default 300)
   --lock <file>            default contracts.lock
   --dir <dir>              the fetch (default .contracts)
+  --service-dir <dir>      verify against a service's own directory in a
+                           spec repo (specs/<service>) rather than a pin:
+                           no lock and no fetch, for an implementation
+                           that lives beside its specs
+  --mocks-dir <dir>        with --service-dir: its mock examples (default
+                           mocks, beside the specs root)
   --compose-file <file>    the mock stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
   --async-minion-url <url> default http://localhost:8081
@@ -723,14 +817,15 @@ flags:
 ### sysspec proxy
 
 ```text
-usage: sysspec proxy --target <url> [flags]
+usage: sysspec proxy --base-url <url> [flags]
 
   Serves a recording proxy until interrupted: point a suite's base URL
   at it, in any language. Every exchange is held to the contract and
   added to the run record, which 'sysspec evidence check' then reads.
 
 flags:
-  --target <url>        the implementation (required)
+  --base-url <url>      the implementation (required), as for verify;
+                        --target is the old spelling
   --port <n>            default 9098
   --record <file>       default .sysspec/run-record.json
   --events-url <ws-url> listen for each published event at <url>/<operation>

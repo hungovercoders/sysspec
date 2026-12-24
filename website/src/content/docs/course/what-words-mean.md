@@ -152,7 +152,7 @@ git tag badges/v1.2.0
 
 ## 4. Ask
 
-`task docs:serve`, **Ask these specs**. Run `search_specs` with the
+`task catalog:serve`, **Ask these specs**. Run `search_specs` with the
 query `what is a badge?`. Ahead of the line-by-line hits there is now an
 answer:
 

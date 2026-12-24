@@ -5,9 +5,19 @@ description: task ci is the definition of green, identical locally and in CI, wi
 
 Everything runs through [Task](https://taskfile.dev). If a command is not a
 `task`, it is not part of the workflow. The checks are identical locally
-and in CI, and the git hooks run tiers of the same tasks: `task check:fast`
-(lint and the diff gates) before each commit, and `task lint check` (adding
-the docs build) before each push. The full run is:
+and in CI, in three tiers, each holding everything the one before it
+does:
+
+| Tier | When | What it runs |
+| --- | --- | --- |
+| `task check:fast` | before each commit (the pre-commit hook) | the lints over what changed, and the diff gates |
+| `task check` | before each push (the pre-push hook) | every lint, the diff gates, `CODEOWNERS`, and the catalog built and checked |
+| `task ci` | in CI, and whenever you want the whole answer | `check`, and the mocks (which need Docker) |
+
+Behind the first two lines of each tier are two commands, so the tiers
+mean the same without Task: `sysspec lint` is every lint and
+`sysspec check` is the three diff gates, each running all of its parts
+whatever the first finds.
 
 ```bash
 task ci
@@ -24,15 +34,22 @@ In a spec repo it composes, in order:
 | [`check:version`](/gates/check-version/) | any gated artifact change bumps its manifest version *and* the service's top-level version; artifact major ⇒ service major; a `status: draft` service is left alone until it is published |
 | [`check:compat`](/gates/check-compat/) | breaking contract changes carry major bumps (artifact and service); a changed or removed scenario is existing behaviour changed and takes at least a minor |
 | [`check:intent`](/gates/check-intent/) | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |
-| `docs:build` | the generated docs site builds `--strict` |
-| `docs:diagrams` | every mermaid diagram in the generated site parses |
-| `docs:check` | the built site holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes. Every link is checked; in the browser a kind of page with more than eight pages is held by its largest (`task docs:check ALL=1` loads every page) |
+| `catalog:build` | the catalog builds `--strict` |
+| `catalog:diagrams` | every mermaid diagram the catalog draws parses |
+| `catalog:check` | the built catalog holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes. Every link is checked; in the browser a kind of page with more than eight pages is held by its largest (`task docs:check ALL=1` loads every page) |
 | `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
 | `mocks:parity` | the mocks the CLI serves itself answer that example suite exactly as the Microcks stack does |
 
 Scope most tasks with `SERVICE=<name>` (or several, `SERVICE=a,b`), and
 the lints to what differs from the base with `CHANGED=true`; the flags
-behind them are in [scoping a run](/cli/#scoping-a-run).
+behind them are in [scoping a run](/cli/#scoping-a-run). A task that
+wraps one command passes on whatever follows `--`:
+`task lint:specs -- --domain sales`.
+
+The catalog's tasks were `docs:*` (`docs:generate`, `docs:build`,
+`docs:diagrams`, `docs:check`, `docs:serve`, and the CI group `ci:docs`).
+A suite scaffolded today answers to those names too; one scaffolded
+before the rename has only them, and they keep working there.
 
 The falsifiability gate (`sysspec null run`) belongs to the
 [implement/consume journeys](/implement-and-consume/) rather than a spec
@@ -51,12 +68,14 @@ own Taskfile.
 | `task setup` | One-shot onboarding - install the pinned toolchain and the git hooks (pre-commit, pre-push) |
 | `task ci` | Full verification - identical locally and in CI |
 | `task ci:gates` | CI group - the lints and the diff gates |
-| `task ci:docs` | CI group - the docs site, its diagrams and the site check |
-| `task ci:mocks` | CI group - the mock cycle (needs Docker) |
-| `task check:fast` | Pre-commit tier - lint of what changed and the diff gates, without the docs build |
-| `task check` | Diff gates and the docs build |
+| `task ci:catalog` | CI group - the catalog, its diagrams and the site check |
+| `task ci:mocks` | CI group - the mocks, on Microcks and served by sysspec (needs Docker) |
+| `task check:fast` | Pre-commit tier - the lints over what changed, and the diff gates |
+| `task check` | Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks) |
+| `task base` | Fetch the base the diff gates compare against - once, however many gates run |
 | `task bump` | Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file |
 | `task change` | What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json) |
+| `task check:gates` | The diff gates together - version, compat and intent (scope with SERVICE=&lt;name,...>) |
 | `task check:version` | Gated artifacts must bump their manifest versions when they change |
 | `task check:compat` | Breaking contract changes must carry a major version bump |
 | `task check:intent` | Added schema elements must be named in the service's features |
@@ -68,11 +87,11 @@ own Taskfile.
 | `task lint:features` | gherkin-lint over the acceptance criteria |
 | `task lint:datacontracts` | ODCS schema, datacontract-cli and Spectral over the data contracts |
 | `task lint:manifest` | Manifests against contracts and the spec graph |
-| `task docs:generate` | Emit the spec data the docs site renders from |
-| `task docs:diagrams` | Every mermaid diagram the docs site renders must parse (mermaid-cli) |
-| `task docs:build` | Build the docs site into ./site |
-| `task docs:check` | The built docs site holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind) |
-| `task docs:serve` | Serve the docs site locally with live reload |
+| `task catalog:data` | Write the spec data the catalog renders from |
+| `task catalog:diagrams` | Every mermaid diagram the catalog draws must parse (mermaid-cli) |
+| `task catalog:build` | Build the catalog into ./site |
+| `task catalog:check` | The built catalog holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind) |
+| `task catalog:serve` | Serve the catalog locally with live reload |
 | `task mocks:up` | Start the Microcks mock stack |
 | `task mocks:down` | Stop the Microcks mock stack |
 | `task mocks:load` | Load every service's contracts and examples into Microcks (scope with SERVICE=) |
@@ -82,7 +101,7 @@ own Taskfile.
 | `task mocks:watch` | Watch a mock event channel (CHANNEL=&lt;Title>/&lt;version>/&lt;operation>) |
 | `task contract:test` | Hold a real implementation (REST_ENDPOINT/ASYNC_ENDPOINT) - or, with no overrides, the mocks - to the contracts |
 | `task mocks:test` | Smoke-test the HTTP and event mocks against the example files |
-| `task null:run` | Falsifiability gate - run a bound feature suite against the null service; red unless zero scenarios pass (task null:run RESULTS=&lt;file> -- &lt;suite cmd>) |
+| `task null:run` | The null service check - run a bound feature suite against a service that answers 200 &#123;} to everything; red unless every scenario fails (task null:run RESULTS=&lt;file> -- &lt;suite cmd>) |
 
 <!-- generated:scaffold-tasks:end - task site:reference -->
 
@@ -138,13 +157,13 @@ uses: hungovercoders/sysspec/.github/workflows/sysspec-ci.yml@v0
 | Workflow | What it does |
 | --- | --- |
 | `sysspec-ci.yml` | checkout, pinned toolchain via mise, npm cache, `task ci` (or any `task-command`), with a `timeout-minutes` input |
-| `sysspec-pages.yml` | build the generated docs site and deploy to GitHub Pages |
+| `sysspec-pages.yml` | build the catalog and deploy it to GitHub Pages |
 | `sysspec-release-tags.yml` | tag each changed service `<service>/v<version>` at the commit given as `ref` |
 | `sysspec-change.yml` | on a pull request, `task change` into the job summary and one comment on the pull request, kept up to date; it reports and never fails a change |
 | `sysspec-mcp-image.yml` | build and push a Docker image of the MCP server with your specs: the published `sysspec-mcp` at your `.mcp.json` pin by default, or your own `dockerfile` |
 
 The scaffold's `ci.yml` calls `sysspec-ci.yml` once for each group of
-`task ci` (`ci:gates`, `ci:docs` and `ci:mocks`) as parallel jobs, so a
+`task ci` (`ci:gates`, `ci:catalog` and `ci:mocks`) as parallel jobs, so a
 pull request waits for the slowest group and not for their sum. One
 check, `ci green`, passes when every group has: that is the one to
 require in branch protection. A suite scaffolded before the groups runs

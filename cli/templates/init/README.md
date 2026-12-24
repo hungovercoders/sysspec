@@ -6,8 +6,9 @@ system intent as versioned, gated artifacts. Built on
 [sysspec](https://sysspec.dev).
 
 - `task ci` is the definition of green - the same gates run locally and in
-  CI. The git hooks run tiers of them: lint and the diff gates before each
-  commit (`task check:fast`), plus the docs build before each push.
+  CI. The git hooks run the tiers below it: the lints over what changed
+  and the diff gates before each commit (`task check:fast`), then every
+  lint, the gates and the catalog before each push (`task check`).
   `task setup` installs the pinned toolchain (mise) and the hooks; the mock
   cycle (`contract:test`, `mocks:test`) additionally needs a running
   Docker daemon.

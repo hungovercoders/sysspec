@@ -28,7 +28,7 @@ held to. A change to sysspec that takes a step past its budget fails
 | `check compat` | 0.3 s | 5 s | 0.6 s | 5 s |
 | `check intent` | 0.2 s | 5 s | 0.3 s | 5 s |
 | `change` | 0.7 s | 5 s | 1.1 s | 5 s |
-| `docs data`, five release tags a service | 2.6 s | 10 s | 6 s | 20 s |
+| `catalog data`, five release tags a service | 2.6 s | 10 s | 6 s | 20 s |
 | the catalog build | 10.7 s | 35 s | 27.3 s | 85 s |
 | the catalog on disk | 42 MB | 55 MB | 124 MB | 150 MB |
 | a service's page in the catalog | 45 KB | 100 KB | 49 KB | 100 KB |
@@ -52,11 +52,11 @@ catalog is held to 100 KB whatever it measures.
   what those services take, whatever the size of the suite.
 - **The diff gates and `bump`** run on a branch that adds one scenario to
   one service, against the suite's `main`.
-- **`docs data`** reads the specs and every release tag for the
+- **`catalog data`** reads the specs and every release tag for the
   catalog's change history, and carries the change report. **The catalog build** is the site it makes,
   with its size on disk and the weight of two of its pages. At 100
   services the built catalog is then held to **the sampled site
-  check**, as a scaffolded suite's `task docs:check` runs it.
+  check**, as a scaffolded suite's `task catalog:check` runs it.
 - **The MCP server** is started on the suite and asked one question of
   each kind, a name that is not there among them: the slowest answer and
   the largest are what is held. No answer grows with the suite without
@@ -92,7 +92,7 @@ a search fetches them all. Past 30 services its forms' lists are
 fetched when the page is open, and its worked answer to "which
 services make up this system" lists the first twelve.
 
-`task docs:check`, which a push waits for, checks every link of every
+`task catalog:check`, which a push waits for, checks every link of every
 page and loads one page of each kind in the browser
 ([`site check --sample`](/cli/#site)): what it takes does not grow
 with the suite.

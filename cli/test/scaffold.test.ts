@@ -62,7 +62,7 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   const called = (name: string): string[] =>
     tasks[name].cmds.map((c) => (c as { task?: string }).task).filter((t): t is string => typeof t === "string");
   const groups = called("ci");
-  expect(groups).toEqual(["ci:gates", "ci:docs", "ci:mocks"]);
+  expect(groups).toEqual(["ci:gates", "ci:catalog", "ci:mocks"]);
   const matrix = (parseYaml(workflows) as any).jobs.ci.strategy.matrix.group as string[];
   expect(matrix.map((g) => `ci:${g}`)).toEqual(groups);
   expect((parseYaml(workflows) as any).jobs["ci-green"]).toMatchObject({ name: "ci green", needs: "ci", if: "always()" });
@@ -80,11 +80,11 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   const change = readFileSync(path.join(target, ".github", "workflows", "change.yml"), "utf-8");
   expect(change).toContain(`/.github/workflows/sysspec-change.yml@v${ownVersion.split(".")[0]}`);
   expect(change).toContain("pull-requests: write");
-  expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).toContain("npx -y {{.SYSSPEC}} change --base");
+  expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).toContain("npx -y {{.SYSSPEC}} change {{.CLI_ARGS}}");
   // The site check a push waits for loads one page of each kind, and
   // every page when asked.
   expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).toContain(
-    'site check --dir site --base "${base:-/}" {{if not .ALL}}--sample{{end}}',
+    'site check --dir site --base-path "${base:-/}" {{if not .ALL}}--sample{{end}}',
   );
 
   const asyncapi = readFileSync(

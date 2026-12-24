@@ -147,7 +147,7 @@ consumer breaks when a team is renamed, so there is no release to make.
 
 ## 6. Ask
 
-`task docs:serve`, then **Ask these specs**, and run `get_domain` with
+`task catalog:serve`, then **Ask these specs**, and run `get_domain` with
 the domain `recognition`:
 
 ```json

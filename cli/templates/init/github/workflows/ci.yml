@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [gates, docs, mocks]
+        group: [gates, catalog, mocks]
     uses: __SYSSPEC_REPO_SLUG__/.github/workflows/sysspec-ci.yml@__KIT_MAJOR__
     with:
       task-command: ci:${{ matrix.group }}

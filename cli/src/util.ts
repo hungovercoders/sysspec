@@ -10,10 +10,36 @@ import { availableParallelism, constants } from "node:os";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 
-/** An error whose message is printed plainly, without a stack trace. */
+/** An error whose message is printed plainly, without a stack trace.
+ * Its code is the process's: 1 says a check ran and refused what it
+ * found. */
 export class Exit extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    public readonly code: number = 1,
+  ) {
     super(message);
+  }
+}
+
+const warned = new Set<string>();
+
+/** A spelling that has been replaced and is still read: say so once, on
+ * standard error, where it does not disturb what the command prints. */
+export function deprecated(old: string, now: string, where = "sysspec"): void {
+  const key = `${where} ${old}`;
+  if (warned.has(key)) return;
+  warned.add(key);
+  console.error(`${where}: ${old} is now ${now}. The old spelling still works for now, and will be removed.`);
+}
+
+/** The command could not run: it was called wrongly (an unknown flag, a
+ * name that is not there) or the machine lacks what it needs (a tool not
+ * installed, a stack not started). Exit 2, so a caller can tell "the
+ * specs were refused" from "nothing was checked". */
+export class Usage extends Exit {
+  constructor(message: string) {
+    super(message, 2);
   }
 }
 
@@ -32,7 +58,7 @@ export function run(cmd: string[], opts: { inherit?: boolean; env?: NodeJS.Proce
   if (res.error) {
     // A missing tool is a setup problem with a known fix, not a crash.
     if ((res.error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Exit(
+      throw new Usage(
         `'${file}' is not installed or not on PATH - run 'mise install' ` +
           "(the repo pins its toolchain in mise.toml) and retry",
       );
@@ -122,7 +148,7 @@ export function runKept(cmd: string[], opts: { env?: NodeJS.ProcessEnv } = {}): 
     child.on("error", (err) => {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") {
         reject(
-          new Exit(
+          new Usage(
             `'${file}' is not installed or not on PATH - run 'mise install' ` +
               "(the repo pins its toolchain in mise.toml) and retry",
           ),
@@ -228,12 +254,27 @@ export function isCI(): boolean {
 export function defaultBase(): string {
   const explicit = (process.env.SYSSPEC_BASE ?? "").trim();
   if (explicit) return explicit;
+  return conventionalBase();
+}
+
+/** The base nobody had to name: the pull request's, else origin/main. */
+function conventionalBase(): string {
   const prBase = (process.env.GITHUB_BASE_REF ?? "").trim();
   return `origin/${prBase || "main"}`;
 }
 
 function refExists(ref: string): boolean {
   return run(["git", "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).status === 0;
+}
+
+/** A base somebody named that is not there: a report against it would
+ * say "nothing changed" about a ref that does not exist. */
+export function requireNamedBase(base: string, allow: boolean, usage: string): void {
+  if (allow || base === conventionalBase() || !inWorkTree() || !headIsBorn() || refExists(base)) return;
+  throw new Usage(
+    `${usage}: base ref '${base}' not found - it was named (--base or SYSSPEC_BASE), so there is nothing ` +
+      "to fall back to. Name a ref that exists, or pass --allow-missing-base.",
+  );
 }
 
 function inWorkTree(): boolean {
@@ -258,6 +299,10 @@ function isShallow(): boolean {
  *   and there is honestly nothing to compare, so the gate skips. In CI or
  *   a shallow clone it almost always means the base was never fetched,
  *   and skipping would pass a gate that checked nothing - so it fails.
+ *   A base somebody named (--base or SYSSPEC_BASE, other than the
+ *   default) is a mistake when it is not there, and fails everywhere.
+ *
+ * Failing here is exit 2: nothing was refused, because nothing was checked.
  *
  * Outside a git work tree (no checkout, an extracted tarball) nothing can
  * be diffed at all, so that fails too. `allow` (--allow-missing-base)
@@ -291,6 +336,10 @@ export function missingBase(base: string, allow: boolean): number {
       "gate with nothing to diff against has checked nothing. Fetch the base " +
       "(actions/checkout with fetch-depth: 0) or pass --allow-missing-base " +
       "where skipping is intended.";
+  } else if (base !== conventionalBase()) {
+    problem =
+      `base ref '${base}' not found - it was named (--base or SYSSPEC_BASE), so there is nothing ` +
+      "to fall back to. Name a ref that exists, or pass --allow-missing-base where skipping is intended.";
   } else {
     console.log(`base ref '${base}' not found - nothing to diff against, skipping.`);
     return 0;
@@ -304,7 +353,7 @@ function skipOrFail(problem: string, allow: boolean): number {
     return 0;
   }
   console.error(problem);
-  return 1;
+  return 2;
 }
 
 interface Semver {
@@ -562,7 +611,7 @@ export function scopedService(specsDir: string, only: string | null | undefined)
     : names.length
       ? ` (${names.length} service${names.length === 1 ? "" : "s"} there)`
       : " (no service.yaml found there - wrong --specs-dir?)";
-  throw new Exit(`no such service: '${only}' under ${specsDir}/${hint}`);
+  throw new Usage(`no such service: '${only}' under ${specsDir}/${hint}`);
 }
 
 /** The dialect: a service keeps a file per live major of each contract,

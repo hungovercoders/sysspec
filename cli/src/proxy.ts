@@ -24,7 +24,7 @@ import { createServer, IncomingMessage, request as httpRequest, Server, ServerRe
 import { request as httpsRequest } from "node:https";
 import path from "node:path";
 import { parse } from "yaml";
-import { artifactFiles, Exit, loadYaml } from "./util.js";
+import { artifactFiles, Exit, loadYaml, Usage } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -409,7 +409,7 @@ export async function startProxy(opts: ProxyOptions): Promise<Proxy> {
 
   await new Promise<void>((resolve, reject) => {
     server.on("error", (exc: Error) =>
-      reject(new Exit(`sysspec proxy: cannot bind 127.0.0.1:${opts.port} (${exc.message}) - pass --proxy-port`)),
+      reject(new Usage(`sysspec proxy: cannot bind 127.0.0.1:${opts.port} (${exc.message}) - pass --proxy-port`)),
     );
     server.listen(opts.port, "127.0.0.1", () => resolve());
   });

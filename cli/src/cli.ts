@@ -30,7 +30,7 @@ import { readProtocol, runTemplateCheck } from "./template-check.js";
 import * as surface from "./surface.js";
 import { runTeamsCheck } from "./team-members.js";
 import { runCodeowners } from "./codeowners.js";
-import { defaultBase, envFlag, Exit, scopedService } from "./util.js";
+import { defaultBase, deprecated, envFlag, Exit, requireNamedBase, scopedService, Usage } from "./util.js";
 import { CHANGED_FLAGS, nothingInScope, SCOPE_FLAGS, scopeFrom } from "./scope.js";
 import { judged } from "./verdicts.js";
 import * as versioning from "./versioning.js";
@@ -38,13 +38,13 @@ import * as versioning from "./versioning.js";
 const USAGE = `usage: sysspec <command> <subcommand> [flags]
 
 commands:
-  check version|compat|intent|surface   diff-based gates against a base ref
-  check teams                           declared team members against GitHub's
+  check [version|compat|intent]         the diff gates against a base ref: all three, or one
+  check surface|teams                   a version bump for changed paths; team members against GitHub's
+  lint [manifest|specs|features|datacontracts]   the lints: all four, or one
   codeowners [--check]                  CODEOWNERS, written from who owns what
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
-  lint manifest|specs|features|datacontracts
-  docs data|diagrams
+  catalog data|diagrams                  the data the catalog renders, and its diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
   mocks up|down|load|test|watch|serve|bundle
@@ -57,13 +57,32 @@ in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
   fetch                                         the pinned surface, read-only, into .contracts/
   verify --base-url <url> -- <suite command>    the definition of done
-  proxy --target <url>                          hold a suite's exchanges to the contract, and record them
+  proxy --base-url <url>                        hold a suite's exchanges to the contract, and record them
   evidence check                                what the recorded run reached
 
-sysspec <command> --help shows a command's flags; sysspec --version its version.`;
+sysspec <command> --help (or sysspec help <command>) shows a command's flags;
+sysspec --version its version.
+
+the same word means the same thing on every command:
+  --specs-dir <dir>     the specs root (default $SPECS_DIR, else specs)
+  --service <name,...>  services of the suite; --service-dir <dir> one
+                        service's directory, where there is no suite around it
+  --base <ref>          the git ref a change is read against
+  --base-url <url>      the implementation under test
+  --dir <dir>           the directory the command is about: the built site
+                        (site check), the fetch (fetch, verify), a template
+  --record <file>       the run record
+
+exit codes: 0 the command did what it was asked; 1 a check ran and refused
+what it found; 2 the command could not run - it was called wrongly, a tool
+is not installed, or there was nothing to check against.`;
 
 const HELP: Record<string, string> = {
-  check: `usage: sysspec check version|compat|intent|surface|teams [flags]
+  check: `usage: sysspec check [version|compat|intent] [flags]
+       sysspec check surface|teams [flags]
+
+  With no subcommand: version, compat and intent, one after another. All
+  three run whatever the first finds, and one refusal is exit 1.
 
   version   a changed gated artifact bumps its manifest version and the
             service version, upwards only; an artifact major forces a
@@ -125,6 +144,8 @@ flags:
 flags:
   --base <ref>             base to diff against (default as for check)
   --specs-dir <dir>        specs root (default specs)
+  --allow-missing-base     report nothing, rather than fail, when a base
+                           that was named does not exist
   --format <md|json>       Markdown for a pull request comment (default),
                            or the data the catalog's page renders
   --service <name,...>     the change as far as these services go
@@ -147,7 +168,10 @@ flags:
   --domain <name>          the services of a domain
   --team <name>            the services a team owns
   --allow-missing-base     skip, even in CI, when the base ref does not exist`,
-  lint: `usage: sysspec lint manifest|specs|features|datacontracts [flags]
+  lint: `usage: sysspec lint [manifest|specs|features|datacontracts] [flags]
+
+  With no subcommand: all four, one after another. All run whatever the
+  first finds, and one failure is exit 1.
 
   manifest       manifests against contracts and the spec graph
   specs          Spectral over the OpenAPI and AsyncAPI contracts
@@ -169,21 +193,28 @@ flags:
                          the suite's own or a ruleset
   --base <ref>           with --changed: the base (default as for check)
   --mocks-dir <dir>      with --changed: mock examples (default mocks)`,
-  docs: `usage: sysspec docs data|diagrams [flags]
+  catalog: `usage: sysspec catalog data|diagrams [flags]
 
-  data       write the spec data the docs site renders; when the specs
+  data       write the spec data the catalog renders; when the specs
              differ from the base it carries that change too (sysspec
-             change), and the site gains a "This change" page
-  diagrams   parse every mermaid diagram in the generated site
+             change), and the catalog gains a "This change" page
+  diagrams   parse every mermaid diagram the catalog draws
+
+  The built catalog is checked by 'sysspec site check'.
 
 flags:
-  --specs-dir <dir>   specs root (default specs)
-  --site-dir <dir>    docs site (default docs-site)
-  --mocks-dir <dir>   data: mock examples (default mocks)
-  --base <ref>        data: base the change is read against (default as
-                      for check)
-  --no-change         data: leave the change out
-  --docs-dir <dir>    diagrams: extra markdown docs (default docs)`,
+  --specs-dir <dir>     specs root (default specs)
+  --catalog-dir <dir>   the catalog's source (default docs-site)
+  --mocks-dir <dir>     data: mock examples (default mocks)
+  --base <ref>          data: base the change is read against (default as
+                        for check)
+  --allow-missing-base  data: leave the change out, rather than fail, when
+                        a base that was named does not exist
+  --no-change           data: leave the change out
+  --docs-dir <dir>      diagrams: extra markdown docs (default docs)
+
+'sysspec docs data|diagrams' and --site-dir are the old spellings: they
+still work, with a warning.`,
   site: `usage: sysspec site check [flags]
 
   check   hold a built site to what a build cannot tell you: every
@@ -195,7 +226,8 @@ flags:
 
 flags:
   --dir <dir>       the built site (default site)
-  --base <path>     the path the site is served under (default /)
+  --base-path <p>   the path the site is served under (default /);
+                    --base is the old spelling
   --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
   --links-only      the link check alone: no browser is started
   --sample          load in the browser the largest page of each kind,
@@ -321,17 +353,24 @@ flags:
   --timeout <s>            per suite run (default 300)
   --lock <file>            default contracts.lock
   --dir <dir>              the fetch (default .contracts)
+  --service-dir <dir>      verify against a service's own directory in a
+                           spec repo (specs/<service>) rather than a pin:
+                           no lock and no fetch, for an implementation
+                           that lives beside its specs
+  --mocks-dir <dir>        with --service-dir: its mock examples (default
+                           mocks, beside the specs root)
   --compose-file <file>    the mock stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
   --async-minion-url <url> default http://localhost:8081`,
-  proxy: `usage: sysspec proxy --target <url> [flags]
+  proxy: `usage: sysspec proxy --base-url <url> [flags]
 
   Serves a recording proxy until interrupted: point a suite's base URL
   at it, in any language. Every exchange is held to the contract and
   added to the run record, which 'sysspec evidence check' then reads.
 
 flags:
-  --target <url>        the implementation (required)
+  --base-url <url>      the implementation (required), as for verify;
+                        --target is the old spelling
   --port <n>            default 9098
   --record <file>       default .sysspec/run-record.json
   --events-url <ws-url> listen for each published event at <url>/<operation>
@@ -364,11 +403,12 @@ flags:
   record a full feature run writes.
 
 flags:
-  --dir <dir>     the template (default .)
-  --peer <dir>    another template: the files the protocol names as
-                  stack-neutral must be the same in both
-  --record        fail when the run record is missing (after a full run)
-  --protocol      print the protocol and stop`,
+  --dir <dir>       the template (default .)
+  --peer <dir>      another template: the files the protocol names as
+                    stack-neutral must be the same in both
+  --require-record  fail when the run record is missing (after a full
+                    run); --record is the old spelling
+  --protocol        print the protocol and stop`,
   evidence: `usage: sysspec evidence check [flags]
 
   Reads a run record: fails unless every exchange was valid, every
@@ -399,19 +439,28 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     argv = argv.slice(0, split);
   }
 
-  if (argv[0] === "--version") {
+  // Asking for the version or for help is not misuse, however it is spelled.
+  if (argv.includes("--version") || argv[0] === "-v" || argv[0] === "version") {
     console.log(ownVersion());
     return 0;
   }
+  const helpOf = (word: string | undefined) => HELP[word === "docs" ? "catalog" : (word ?? "")] ?? USAGE;
+  if (argv[0] === "help") {
+    console.log(helpOf(argv[1]));
+    return 0;
+  }
   if (argv.length === 0 || argv.includes("--help") || argv.includes("-h")) {
-    console.log(HELP[argv.find((a) => !a.startsWith("-")) ?? ""] ?? USAGE);
+    console.log(helpOf(argv.find((a) => !a.startsWith("-"))));
     return 0;
   }
 
   // Flags may sit anywhere, before or after the subcommand: parse the
   // whole line, then read the command words from what is left.
   const args = new Args(argv, "sysspec");
-  const [command, sub, ...extra] = args.positional;
+  const [named, sub, ...extra] = args.positional;
+  // The catalog's commands were `docs`: still read, with a warning.
+  const command = named === "docs" ? "catalog" : named;
+  if (named === "docs") deprecated(`'sysspec docs${sub ? ` ${sub}` : ""}'`, `'sysspec catalog${sub ? ` ${sub}` : ""}'`);
   // These take no subcommand: a word after them is a mistake, except
   // pin's <service>.
   if ((command === "fetch" || command === "verify" || command === "proxy") && sub) extra.unshift(sub);
@@ -420,7 +469,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   // Stray words must not be silently ignored: `lint specs orders` would
   // lint every service while looking like it linted one.
   if (extra.length) {
-    throw new Exit(
+    throw new Usage(
       `${usage}: unexpected argument '${extra[0]}'` +
         (command === "lint" || command === "check" ? " - did you mean --service?" : ""),
     );
@@ -429,21 +478,26 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "check") {
     // --base, else SYSSPEC_BASE / the PR's base branch / origin/main.
     const base = args.get("base", defaultBase())!;
-    const specsDir = args.get("specs-dir", "specs")!;
+    const specsDir = args.get("specs-dir", specsDefault())!;
     // The flag, or SYSSPEC_ALLOW_MISSING_BASE for callers that cannot
     // change the command line (the reusable workflow's scaffolded Taskfile).
     const allowMissing = args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE");
-    if (sub === "version" || sub === "compat" || sub === "intent") {
+    if (sub === undefined || sub === "version" || sub === "compat" || sub === "intent") {
       args.only("base", "specs-dir", "allow-missing-base", ...SCOPE_FLAGS);
       const scope = scopeFrom(args, specsDir);
       if (nothingInScope(scope, "service or client to check")) return 0;
-      const gate = {
+      const gates = {
         version: () => versioning.runGate(base, specsDir, allowMissing, scope),
         compat: (observe?: (result: compat.CompatResult) => void) => compat.runGate(base, scope, specsDir, allowMissing, observe),
         intent: () => intent.runGate(base, scope, specsDir, allowMissing),
-      }[sub];
+      };
       // A verdict on some services is not the suite's: only a whole run is kept.
-      return scope === null ? judged(`check:${sub}`, base, specsDir, gate) : gate();
+      const one = (name: keyof typeof gates) =>
+        scope === null ? judged(`check:${name}`, base, specsDir, gates[name]) : gates[name]();
+      if (sub !== undefined) return one(sub);
+      // All of them, whatever the first finds: a change that owes a bump
+      // and breaks a consumer is told both at once.
+      return together("check", ["version", "compat", "intent"] as const, async (name) => one(name));
     }
     if (sub === "teams") {
       args.only("specs-dir", "team", "api-url");
@@ -466,9 +520,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
   if (command === "codeowners") {
     if (sub) extra.unshift(sub);
-    if (extra.length) throw new Exit(`sysspec codeowners: unexpected argument '${extra[0]}'`);
+    if (extra.length) throw new Usage(`sysspec codeowners: unexpected argument '${extra[0]}'`);
     args.only("specs-dir", "mocks-dir", "out", "check");
-    return runCodeowners(args.get("specs-dir", "specs")!, {
+    return runCodeowners(args.get("specs-dir", specsDefault())!, {
       out: args.get("out") ?? null,
       check: args.bool("check"),
       mocksDir: args.get("mocks-dir", "mocks")!,
@@ -476,21 +530,23 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
   if (command === "change") {
     if (sub) extra.unshift(sub);
-    if (extra.length) throw new Exit(`sysspec change: unexpected argument '${extra[0]}'`);
-    args.only("base", "specs-dir", "format", ...SCOPE_FLAGS);
+    if (extra.length) throw new Usage(`sysspec change: unexpected argument '${extra[0]}'`);
+    args.only("base", "specs-dir", "format", "allow-missing-base", ...SCOPE_FLAGS);
     const format = args.get("format", "md")!;
-    if (format !== "md" && format !== "json") throw new Exit(`sysspec change: --format is md or json, got '${format}'`);
-    const specsDir = args.get("specs-dir", "specs")!;
-    return runChange(args.get("base", defaultBase())!, specsDir, format, true, scopeFrom(args, specsDir));
+    if (format !== "md" && format !== "json") throw new Usage(`sysspec change: --format is md or json, got '${format}'`);
+    const specsDir = args.get("specs-dir", specsDefault())!;
+    const base = args.get("base", defaultBase())!;
+    requireNamedBase(base, args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"), "sysspec change");
+    return runChange(base, specsDir, format, true, scopeFrom(args, specsDir));
   }
   if (command === "bump") {
     if (sub) extra.unshift(sub);
-    if (extra.length) throw new Exit(`sysspec bump: unexpected argument '${extra[0]}'`);
+    if (extra.length) throw new Usage(`sysspec bump: unexpected argument '${extra[0]}'`);
     args.only("level", "base", "specs-dir", "mocks-dir", "allow-missing-base", ...SCOPE_FLAGS);
     return runBump(
       args.get("base", defaultBase())!,
-      scopeFrom(args, args.get("specs-dir", "specs")!),
-      args.get("specs-dir", "specs")!,
+      scopeFrom(args, args.get("specs-dir", specsDefault())!),
+      args.get("specs-dir", specsDefault())!,
       args.get("mocks-dir", "mocks")!,
       args.get("level", "minor")!,
       args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"),
@@ -498,25 +554,31 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
   if (command === "lint") {
     args.only("specs-dir", "mocks-dir", ...SCOPE_FLAGS, ...CHANGED_FLAGS);
-    const specsDir = args.get("specs-dir", "specs")!;
-    if (args.given("base") && !args.bool("changed")) throw new Exit(`sysspec lint ${sub}: --base goes with --changed`);
+    const specsDir = args.get("specs-dir", specsDefault())!;
+    if (args.given("base") && !args.bool("changed")) throw new Usage(`${usage}: --base goes with --changed`);
     const service = scopeFrom(args, specsDir, {
       changed: true,
       base: args.get("base", defaultBase())!,
       mocksDir: args.get("mocks-dir", "mocks")!,
     });
     if (nothingInScope(service, "service or client to lint")) return 0;
-    if (sub === "manifest") return manifestLint(service, specsDir);
-    if (sub === "specs") return linters.specs(service, specsDir);
-    if (sub === "features") return linters.features(service, specsDir);
-    if (sub === "datacontracts") return linters.datacontracts(service, specsDir);
+    const lints = {
+      manifest: () => manifestLint(service, specsDir),
+      specs: () => linters.specs(service, specsDir),
+      features: () => linters.features(service, specsDir),
+      datacontracts: () => linters.datacontracts(service, specsDir),
+    };
+    if (sub === undefined) {
+      return together("lint", ["specs", "features", "datacontracts", "manifest"] as const, async (name) => lints[name]());
+    }
+    if (sub in lints) return lints[sub as keyof typeof lints]();
   }
   if (command === "init") {
     // argparse form: sysspec init <dir> --org com.acme [--system "Acme Commerce"]
     //                [--domain Commerce] [--sysspec-repo o/r]
     args.only("org", "system", "domain", "sysspec-repo");
     const dir = sub;
-    if (!dir) throw new Exit("sysspec init: a target directory is required");
+    if (!dir) throw new Usage("sysspec init: a target directory is required");
     return runInit(
       dir,
       args.require("org"),
@@ -525,31 +587,33 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       args.get("domain"),
     );
   }
-  if (command === "docs") {
-    const specsDir = args.get("specs-dir", "specs")!;
+  if (command === "catalog") {
+    const specsDir = args.get("specs-dir", specsDefault())!;
+    args.renamed("site-dir", "catalog-dir");
     if (sub === "data") {
-      args.only("specs-dir", "site-dir", "mocks-dir", "base", "no-change");
-      return runData(
-        specsDir,
-        args.get("site-dir", "docs-site")!,
-        args.get("mocks-dir", "mocks")!,
-        args.bool("no-change") ? null : args.get("base", defaultBase())!,
-      );
+      args.only("specs-dir", "catalog-dir", "mocks-dir", "base", "no-change", "allow-missing-base");
+      const base = args.bool("no-change") ? null : args.get("base", defaultBase())!;
+      if (base !== null) {
+        requireNamedBase(base, args.bool("allow-missing-base") || envFlag("SYSSPEC_ALLOW_MISSING_BASE"), usage);
+      }
+      return runData(specsDir, args.get("catalog-dir", "docs-site")!, args.get("mocks-dir", "mocks")!, base);
     }
     if (sub === "diagrams") {
-      args.only("specs-dir", "docs-dir", "site-dir");
-      return checkDiagrams(specsDir, args.get("docs-dir", "docs")!, args.get("site-dir", "docs-site")!);
+      args.only("specs-dir", "docs-dir", "catalog-dir");
+      return checkDiagrams(specsDir, args.get("docs-dir", "docs")!, args.get("catalog-dir", "docs-site")!);
     }
   }
   if (command === "site" && sub === "check") {
-    args.only("dir", "base", "links-only", "budget-kb", "sample");
+    // --base is a git ref everywhere else: here it was a URL path.
+    args.renamed("base", "base-path");
+    args.only("dir", "base-path", "links-only", "budget-kb", "sample");
     const budget = args.get("budget-kb");
     if (budget !== undefined && budget !== null && !/^\d+$/.test(budget)) {
-      throw new Exit("site check: --budget-kb takes a whole number of KB (0 turns the budget off)");
+      throw new Usage("site check: --budget-kb takes a whole number of KB (0 turns the budget off)");
     }
     return runSiteCheck(
       args.get("dir", "site")!,
-      args.get("base") ?? undefined,
+      args.get("base-path") ?? undefined,
       args.bool("links-only"),
       budget ? Number(budget) : undefined,
       args.bool("sample"),
@@ -561,8 +625,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (sub === "serve") {
       args.only("service", "specs-dir", "mocks-dir", "port", "host");
       return runServe(
-        scopedService(args.get("specs-dir", "specs")!, args.get("service")),
-        args.get("specs-dir", "specs")!,
+        scopedService(args.get("specs-dir", specsDefault())!, args.get("service")),
+        args.get("specs-dir", specsDefault())!,
         args.get("mocks-dir", "mocks")!,
         args.int("port", 8686),
         args.get("host", "127.0.0.1")!,
@@ -571,8 +635,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (sub === "bundle") {
       args.only("service", "specs-dir", "mocks-dir", "out", "source");
       return runBundle(
-        scopedService(args.get("specs-dir", "specs")!, args.get("service")),
-        args.get("specs-dir", "specs")!,
+        scopedService(args.get("specs-dir", specsDefault())!, args.get("service")),
+        args.get("specs-dir", specsDefault())!,
         args.get("mocks-dir", "mocks")!,
         args.require("out"),
         args.get("source"),
@@ -583,8 +647,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     if (sub === "test" && args.has("serve")) {
       args.only("serve", "service", "specs-dir", "mocks-dir", "port");
       return runParity(
-        scopedService(args.get("specs-dir", "specs")!, args.get("service")),
-        args.get("specs-dir", "specs")!,
+        scopedService(args.get("specs-dir", specsDefault())!, args.get("service")),
+        args.get("specs-dir", specsDefault())!,
         args.get("mocks-dir", "mocks")!,
         args.int("port", 0),
       );
@@ -604,8 +668,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       return sub === "up" ? mocks.up(compose) : mocks.down(compose);
     }
     if (sub === "load" || sub === "test") {
-      const service = scopedService(args.get("specs-dir", "specs")!, args.get("service"));
-      const specsDir = args.get("specs-dir", "specs")!;
+      const service = scopedService(args.get("specs-dir", specsDefault())!, args.get("service"));
+      const specsDir = args.get("specs-dir", specsDefault())!;
       const mocksDir = args.get("mocks-dir", "mocks")!;
       const microcksUrl = args.get("microcks-url", "http://localhost:8585")!;
       const minionUrl = args.get("async-minion-url", "http://localhost:8081")!;
@@ -621,8 +685,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "contract" && sub === "test") {
     args.only("service", "specs-dir", "microcks-url", "rest-endpoint", "async-endpoint");
     return mocks.contract(
-      scopedService(args.get("specs-dir", "specs")!, args.get("service")),
-      args.get("specs-dir", "specs")!,
+      scopedService(args.get("specs-dir", specsDefault())!, args.get("service")),
+      args.get("specs-dir", specsDefault())!,
       args.get("microcks-url", "http://localhost:8585")!,
       args.get("rest-endpoint"),
       args.get("async-endpoint"),
@@ -632,7 +696,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     args.only("repo", "lock", "check", "client", "no-mcp");
     const lock = args.get("lock", "contracts.lock")!;
     if (args.bool("check")) {
-      if (sub) throw new Exit("sysspec pin --check: takes no service - it checks the lock as written");
+      if (sub) throw new Usage("sysspec pin --check: takes no service - it checks the lock as written");
       return contracts.checkPin(args.get("repo"), lock);
     }
     return contracts.pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"));
@@ -649,18 +713,23 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     args.only(
       "base-url", "rest-endpoint", "async-endpoint", "against-mocks", "microcks", "results", "null-port",
       "events-url", "proxy-port", "record",
-      "timeout", "lock", "dir", "compose-file", "microcks-url", "async-minion-url",
+      "timeout", "lock", "dir", "service-dir", "mocks-dir", "compose-file", "microcks-url", "async-minion-url",
     );
+    if (args.given("mocks-dir") && !args.given("service-dir")) {
+      throw new Usage("sysspec verify: --mocks-dir goes with --service-dir - a pin brings its own mocks");
+    }
     // The stack's own flags mean nothing to the mocks this command
     // serves; silently ignoring one would run a different check from the
     // one asked for.
     const stackFlag = ["compose-file", "microcks-url", "async-minion-url"].find((f) => args.given(f));
     if (args.bool("against-mocks") && !args.bool("microcks") && stackFlag) {
-      throw new Exit(`sysspec verify: --${stackFlag} is for the Microcks stack - add --microcks, or drop it to use the mocks served from the pin`);
+      throw new Usage(`sysspec verify: --${stackFlag} is for the Microcks stack - add --microcks, or drop it to use the mocks served from the pin`);
     }
     return contracts.verify({
       lockFile: args.get("lock", "contracts.lock")!,
       dir: args.get("dir", contracts.CONTRACTS_DIR)!,
+      serviceDir: args.get("service-dir"),
+      mocksDir: args.get("mocks-dir"),
       againstMocks: args.bool("against-mocks"),
       microcks: args.bool("microcks"),
       baseUrl: args.get("base-url"),
@@ -679,17 +748,19 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     });
   }
   if (command === "template" && sub === "check") {
-    args.only("dir", "peer", "record", "protocol");
+    // --record is a file everywhere else: here it was a switch.
+    args.renamed("record", "require-record");
+    args.only("dir", "peer", "require-record", "protocol");
     if (args.bool("protocol")) {
       process.stdout.write(JSON.stringify(readProtocol(), null, 2) + "\n");
       return 0;
     }
-    return runTemplateCheck({ dir: args.get("dir", ".")!, peer: args.get("peer") ?? null, record: args.bool("record") });
+    return runTemplateCheck({ dir: args.get("dir", ".")!, peer: args.get("peer") ?? null, record: args.bool("require-record") });
   }
   if (command === "outline") {
     args.only("service-dir", "lock", "dir", "out", "check", "format");
     if (sub === "http" && args.given("format")) {
-      throw new Exit("sysspec outline http: --format is for 'outline operations'; http writes the .http format");
+      throw new Usage("sysspec outline http: --format is for 'outline operations'; http writes the .http format");
     }
     return runOutline(
       sub,
@@ -704,7 +775,11 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (command === "proxy" || (command === "evidence" && sub === "check")) {
     // evidence check reads a run record; only the proxy has a target to stand in front of.
     if (command === "evidence") args.only("record", "service-dir", "lock", "dir");
-    else args.only("target", "port", "record", "events-url", "service-dir", "lock", "dir");
+    else {
+      // The implementation's URL is --base-url, as for verify.
+      args.renamed("target", "base-url");
+      args.only("base-url", "port", "record", "events-url", "service-dir", "lock", "dir");
+    }
     const contract = readContract(
       contracts.contractDir(
         args.get("service-dir"),
@@ -715,13 +790,13 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     const record = args.get("record", DEFAULT_RECORD)!;
     if (command === "evidence") return checkEvidence(contract, record);
     const proxy = await startProxy({
-      target: args.require("target"),
+      target: args.require("base-url"),
       port: args.int("port", 9098),
       contract,
       recordFile: record,
       eventsUrl: args.get("events-url"),
     });
-    console.log(`recording proxy on ${proxy.url} -> ${args.get("target")}, run record in ${record} (Ctrl-C to stop)`);
+    console.log(`recording proxy on ${proxy.url} -> ${args.get("base-url")}, run record in ${record} (Ctrl-C to stop)`);
     await new Promise<void>((resolve) => {
       process.once("SIGINT", resolve);
       process.once("SIGTERM", resolve);
@@ -741,6 +816,37 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
 
   console.error(HELP[command] ?? USAGE);
   return 2;
+}
+
+/** Where the specs are when no --specs-dir says: SPECS_DIR, the name the
+ * MCP server reads, else specs. */
+function specsDefault(): string {
+  return (process.env.SPECS_DIR ?? "").trim() || "specs";
+}
+
+/** Several checks as one command: each runs whatever the one before
+ * found, and the verdict is the worst of them - 2 where one could not
+ * run, else 1 where one refused. */
+async function together<T extends string>(
+  family: string,
+  names: readonly T[],
+  run: (name: T) => Promise<number> | number,
+): Promise<number> {
+  const codes: [T, number][] = [];
+  for (const name of names) {
+    console.log(`\n${family} ${name}`);
+    try {
+      codes.push([name, await run(name)]);
+    } catch (err) {
+      // One that could not run does not stop the others from being heard.
+      if (!(err instanceof Exit)) throw err;
+      console.error(err.message);
+      codes.push([name, err.code]);
+    }
+  }
+  const said = (code: number) => (code === 0 ? "ok" : code === 1 ? "REFUSED" : "COULD NOT RUN");
+  console.log(`\nsysspec ${family}: ${codes.map(([name, code]) => `${name} ${said(code)}`).join(", ")}`);
+  return Math.max(...codes.map(([, code]) => code));
 }
 
 /** True when this module is the process entry (the npm bin, which npx
@@ -771,6 +877,7 @@ if (isEntry()) {
         const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
         console.error(`sysspec: ${message}\n(SYSSPEC_DEBUG=1 prints where it came from)`);
       }
-      process.exitCode = 1;
+      // A refusal says its own code; a fault is "could not run".
+      process.exitCode = err instanceof Exit ? err.code : 2;
     });
 }

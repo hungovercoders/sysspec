@@ -8,11 +8,13 @@ tasks:
       - git config core.hooksPath .githooks
 
   check:
-    desc: Pre-push tier - check:fast plus both test suites and the docs and site builds
+    desc: Pre-push tier - check:fast over every service, plus both test suites, the catalog and the website
     cmds:
       - task: check:branch
       - task: lint
       - task: check:version
+      - task: check:compat
+      - task: check:intent
       - task: check:plugin
       - task: check:notices
       # dist checks run before the tests: the test suites execute the
@@ -23,17 +25,19 @@ tasks:
       - task: check:mcp
       - task: check:mcp:dist
       - task: test:mcp
-      - task: docs:build
-      - task: docs:diagrams
+      - task: catalog:build
+      - task: catalog:diagrams
       - task: site:build
 
   check:fast:
-    desc: Pre-commit tier - branch, lint of what changed, version gates and dist freshness; no test suites or site builds
+    desc: Pre-commit tier - branch, the lints over what changed, the diff gates and dist freshness; no test suites or site builds
     cmds:
       - task: check:branch
       - task: lint
         vars: { CHANGED: "true" }
       - task: check:version
+      - task: check:compat
+      - task: check:intent
       - task: check:plugin
       - task: check:notices
       - task: check:cli
@@ -169,41 +173,49 @@ tasks:
   bump:
     desc: 'Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file'
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs bump --base "$base" {{.CLI_ARGS}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs bump {{.CLI_ARGS}}
 
   change:
     desc: What the working tree's change to the demo specs would do if it merged - what changes, whether the gates allow it, who it reaches
+    deps: [base]
+    cmds:
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs change {{.CLI_ARGS}}
+
+  base:
+    desc: Fetch the base the diff gates compare against - once, however many gates run
+    run: once
+    silent: true
     cmds:
       - |
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
         git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs change --base "$base" {{.CLI_ARGS}}
 
   check:version:
     desc: Gated artifacts (contracts, features) must bump their manifest version when they change
+    deps: [base]
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs check version --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs check version {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
-  docs:generate:
-    desc: Emit the spec data the docs site renders from
+  # The demo suite's catalog: the site generated from specs/. Its tasks
+  # were docs:*; those names still work.
+  catalog:data:
+    aliases: [docs:generate]
+    desc: Write the spec data the catalog renders from
     run: once
     cmds:
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs docs data
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs catalog data
 
-  docs:diagrams:
-    desc: Every mermaid diagram in the generated docs must parse (mermaid-cli)
-    deps: [docs:generate]
+  catalog:diagrams:
+    aliases: [docs:diagrams]
+    desc: Every mermaid diagram the catalog draws must parse (mermaid-cli)
+    deps: [catalog:data]
     cmds:
-      - node {{.ROOT_DIR}}/cli/dist/cli.mjs docs diagrams
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs catalog diagrams
 
-  docs:build:
-    desc: Build the docs site into ./site
-    deps: [docs:generate]
+  catalog:build:
+    aliases: [docs:build]
+    desc: Build the catalog into ./site
+    deps: [catalog:data]
     # dir, not npm --prefix: through the docs-site symlink, --prefix makes
     # npm rewrite the lockfile with physical ../cli/... package paths.
     dir: docs-site
@@ -216,7 +228,8 @@ tasks:
         if [ -n "$CI" ]; then npm ci; else npm install; fi
       - npm run build
 
-  docs:big:
+  catalog:big:
+    aliases: [docs:big]
     desc: The catalog built from a generated suite of many services and held to the site check - what the graph and the indexes are tested against (COUNT=24; FULL=1 for the whole site check, not links alone)
     vars:
       COUNT: '{{.COUNT | default "24"}}'
@@ -229,16 +242,17 @@ tasks:
         git add -A specs
         git -c user.email=fixture@example.com -c user.name=fixture commit -qm fixture --allow-empty
         node {{.ROOT_DIR}}/cli/dist/cli.mjs lint manifest
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs docs data --site-dir {{.ROOT_DIR}}/docs-site
-      - defer: node {{.ROOT_DIR}}/cli/dist/cli.mjs docs data
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs catalog data --catalog-dir {{.ROOT_DIR}}/docs-site
+      - defer: node {{.ROOT_DIR}}/cli/dist/cli.mjs catalog data
       - cd docs-site && npm install && DOCS_SITE_OUT={{.OUT}}/site DOCS_SITE_BASE=/ npm run build
       # Every page in a browser takes minutes at this size: links by default,
       # the whole check with FULL=1.
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir {{.OUT}}/site {{if not .FULL}}--links-only{{end}}
 
-  docs:serve:
-    desc: Serve the docs site locally with live reload
-    deps: [docs:generate]
+  catalog:serve:
+    aliases: [docs:serve]
+    desc: Serve the catalog locally with live reload
+    deps: [catalog:data]
     dir: docs-site
     env:
       DOCS_SITE_OUT: "{{.ROOT_DIR}}/site"
@@ -248,7 +262,7 @@ tasks:
 
   site:shots:
     desc: Retake the landing page's pictures of the catalog from the built demo catalog (commit the result)
-    deps: [docs:build]
+    deps: [catalog:build]
     cmds:
       - node website/scripts/shots.mjs
 
@@ -286,7 +300,7 @@ tasks:
       # The catalog is built under /<repo> on CI (astro.config.mjs), at / locally.
       - |
         base="${DOCS_SITE_BASE:-${GITHUB_REPOSITORY:+/${GITHUB_REPOSITORY#*/}}}"
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir site --base "${base:-/}"
+        node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir site --base-path "${base:-/}"
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs site check --dir website/dist
 
   site:serve:
@@ -298,19 +312,15 @@ tasks:
 
   check:compat:
     desc: Breaking contract changes vs origin/main must carry a major version bump
+    deps: [base]
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs check compat --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs check compat {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   check:intent:
     desc: Added schema elements vs origin/main must be named in the service's features
+    deps: [base]
     cmds:
-      - |
-        base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
-        git fetch -q origin "${base#origin/}" 2>/dev/null || true
-        node {{.ROOT_DIR}}/cli/dist/cli.mjs check intent --base "$base" {{if .SERVICE}}--service {{.SERVICE}}{{end}}
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs check intent {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
   ci:
     desc: Full verification - identical locally and in CI (the union of the ci:* groups)
@@ -358,15 +368,15 @@ tasks:
       - task: test:mcp
 
   ci:docs:
-    desc: CI group - the generated docs site, its diagrams, the sysspec website, and the quality gate over both
+    desc: CI group - the demo's catalog, its diagrams, the sysspec website, and the site check over both
     cmds:
-      - task: docs:build
-      - task: docs:diagrams
+      - task: catalog:build
+      - task: catalog:diagrams
       - task: site:build
       - task: check:reference
       - task: check:loop
       - task: site:check
-      - task: docs:big
+      - task: catalog:big
 
   ci:scale:
     desc: CI group - a generated suite of 100 services, then of 300, with every step held to its budget
@@ -402,13 +412,10 @@ tasks:
         $sysspec init "$tmp" --org com.example
         cd "$tmp"
         git init -q . && git add -A && git -c user.email=ci@example.com -c user.name=ci commit -qm "chore: scaffold"
-        $sysspec lint specs
-        $sysspec lint features
-        $sysspec lint datacontracts
-        $sysspec lint manifest
-        $sysspec check version --allow-missing-base
-        $sysspec docs data
-        $sysspec docs diagrams
+        $sysspec lint
+        $sysspec check --allow-missing-base
+        $sysspec catalog data
+        $sysspec catalog diagrams
         # The scaffolded catalog must build and carry its third-party notices
         # where the footer links them (the site's compliance boundary).
         (cd docs-site && npm ci --no-audit --no-fund && npm run build)
@@ -447,7 +454,7 @@ tasks:
         $sysspec check version --base base
         $sysspec check compat --base base
         $sysspec check intent --base base
-        $sysspec docs data
+        $sysspec catalog data
         printf 'extends:\n  - sysspec:house\n' > .spectral.yaml
         if $sysspec lint specs >/dev/null 2>&1; then
           echo "check:conventions: camelCase contracts passed the house rules"; exit 1
@@ -587,21 +594,14 @@ tasks:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs mocks test {{if .SERVICE}}--service {{.SERVICE}}{{end}}
 
   null:run:
-    desc: 'Falsifiability gate - run a bound feature suite against the null service; red unless zero scenarios pass (task null:run RESULTS=<file> -- <suite cmd>)'
+    desc: 'The null service check - run a bound feature suite against a service that answers 200 {} to everything; red unless every scenario fails (task null:run RESULTS=<file> -- <suite cmd>)'
     cmds:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs null run {{if .PORT}}--port {{.PORT}}{{end}} --results {{.RESULTS}} -- {{.CLI_ARGS}}
 
   lint:
     desc: Lint specs, feature files, data contracts and manifests (scope with SERVICE=<name,...>, or CHANGED=true for what differs from the base)
     cmds:
-      - task: lint:specs
-        vars: { CHANGED: '{{.CHANGED}}' }
-      - task: lint:features
-        vars: { CHANGED: '{{.CHANGED}}' }
-      - task: lint:datacontracts
-        vars: { CHANGED: '{{.CHANGED}}' }
-      - task: lint:manifest
-        vars: { CHANGED: '{{.CHANGED}}' }
+      - node {{.ROOT_DIR}}/cli/dist/cli.mjs lint {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{if .CHANGED}}--changed{{end}} {{.CLI_ARGS}}
 
   lint:specs:
     desc: Spectral-lint the OpenAPI and AsyncAPI contracts

@@ -10,7 +10,7 @@ lesson asks the specs instead, three ways.
 ## 1. In the catalog, with no model
 
 ```bash title="in the spec repo"
-task docs:serve
+task catalog:serve
 ```
 
 Open the address it prints and go to **Ask these specs**. Under **Try

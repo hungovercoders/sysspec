@@ -80,7 +80,7 @@ timed("check intent", sysspec("check", "intent", "--base", "main"));
 timed("change", sysspec("change", "--base", "main"));
 
 // The catalog: its data, then the site.
-timed("docs data", sysspec("docs", "data", "--base", "main"));
+timed("catalog data", sysspec("catalog", "data", "--base", "main"));
 if (!argv.includes("--no-catalog")) {
   const site = path.join(dir, "docs-site");
   run("npm", [existsSync(path.join(site, "package-lock.json")) ? "ci" : "install", "--no-audit", "--no-fund"], { cwd: site });

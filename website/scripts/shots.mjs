@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..', 'site');
 const out = path.resolve(here, '..', 'public');
 if (!existsSync(path.join(root, 'index.html'))) {
-  console.error(`no built catalog at ${root} - run 'task docs:build' first`);
+  console.error(`no built catalog at ${root} - run 'task catalog:build' first`);
   process.exit(1);
 }
 let chromium;
