@@ -7,7 +7,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/^Taskfile\\.yml$/"
+        "/^Taskfile\\.yml$/",
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
       "matchStrings": [
         "sysspec@(?<currentValue>[0-9.]+)"

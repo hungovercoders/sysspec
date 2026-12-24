@@ -25,6 +25,7 @@ export const PRESENCE_FLAGS = new Set([
   "external",
   "dry-run",
   "push",
+  "all-pages",
 ]);
 
 export class Args {
