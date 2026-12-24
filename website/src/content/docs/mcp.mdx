@@ -83,8 +83,10 @@ only then.
 Every answer is one JSON object in one block.
 
 - **A list is under a key**, with how many there are: `list_services`
-  returns `{ services, total, returned, truncated }`, and `next_offset`
-  when there is more. `list_channels` and `list_operations` are the same.
+  returns `{ services, total, returned, truncated }`, and every other
+  `list_` tool the same under its own key. The lists that page
+  (`list_services`, `list_channels`, `list_operations`) add `next_offset`
+  when there is more; the others answer whole, with `truncated: false`.
 - **A key an answer can carry is always there.** A service that calls
   nothing has `calls: []`, one with no team declared has `team: null`.
   A client can read `.clients.length` without asking whether there is one.

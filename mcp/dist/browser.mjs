@@ -10494,7 +10494,14 @@ function normalise(spec, raw) {
 async function callTool(source, name, raw) {
   const spec = byName.get(name);
   if (!spec) throw new Error(`No tool ${pyRepr(name)}. Tools: ${pyList(TOOL_NAMES)}`);
-  return spec.call(source, normalise(spec, raw));
+  const answer = await spec.call(source, normalise(spec, raw));
+  return name.startsWith("list_") ? counted(answer, name.slice("list_".length)) : answer;
+}
+function counted(answer, key) {
+  if (answer === null || typeof answer !== "object" || "total" in answer) return answer;
+  const items = answer[key];
+  if (!Array.isArray(items)) return answer;
+  return { ...answer, total: items.length, returned: items.length, truncated: false };
 }
 
 // src/source/bundle.ts

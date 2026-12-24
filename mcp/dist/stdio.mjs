@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "2.0.0",
+  version: "2.0.1",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -33129,7 +33129,14 @@ function normalise(spec, raw) {
 async function callTool(source, name, raw) {
   const spec = byName.get(name);
   if (!spec) throw new Error(`No tool ${pyRepr(name)}. Tools: ${pyList(TOOL_NAMES)}`);
-  return spec.call(source, normalise(spec, raw));
+  const answer = await spec.call(source, normalise(spec, raw));
+  return name.startsWith("list_") ? counted(answer, name.slice("list_".length)) : answer;
+}
+function counted(answer, key) {
+  if (answer === null || typeof answer !== "object" || "total" in answer) return answer;
+  const items = answer[key];
+  if (!Array.isArray(items)) return answer;
+  return { ...answer, total: items.length, returned: items.length, truncated: false };
 }
 
 // src/server.ts
