@@ -404,17 +404,36 @@ describe("gates in a scratch git repo", () => {
       ].join("\n"),
     );
 
-  test("version gate: missing base ref skips locally", () => {
+  test("version gate: the default base, missing, skips locally", () => {
     vi.stubEnv("CI", "");
-    expect(versionGate("origin/nope", "specs")).toBe(0);
-    expect(logs.join("\n")).toContain("nothing to diff against");
+    vi.stubEnv("GITHUB_BASE_REF", "");
+    expect(versionGate("origin/main", "specs")).toBe(0);
+    expect(logs.join("\n")).toContain("nothing to diff against, skipping");
+  });
+
+  // `--base origin/mian` used to print "skipping" and pass: a base somebody
+  // named is a mistake when it is not there, and nothing was checked.
+  test("diff gates: a base that was named and is not there could not run, locally too", () => {
+    vi.stubEnv("CI", "");
+    vi.stubEnv("GITHUB_BASE_REF", "");
+    expect(versionGate("origin/nope", "specs")).toBe(2);
+    expect(logs.join("\n")).toContain("base ref 'origin/nope' not found - it was named");
+    logs.length = 0;
+    expect(versionGate("origin/nope", "specs", true)).toBe(0);
+    expect(logs.join("\n")).toContain("--allow-missing-base: skipping");
+    // The pull request's base is the default there, not a name somebody typed.
+    logs.length = 0;
+    vi.stubEnv("GITHUB_BASE_REF", "release");
+    expect(versionGate("origin/release", "specs")).toBe(0);
+    expect(logs.join("\n")).toContain("nothing to diff against, skipping");
   });
 
   test("diff gates: missing base ref fails in CI unless explicitly allowed", () => {
     vi.stubEnv("CI", "true");
-    expect(versionGate("origin/nope", "specs")).toBe(1);
+    // Exit 2, not 1: nothing was refused, because nothing was checked.
+    expect(versionGate("origin/nope", "specs")).toBe(2);
     expect(logs.join("\n")).toContain("fetch-depth: 0");
-    expect(surfaceGate("origin/nope", "v.json", "version", ["surface.txt"])).toBe(1);
+    expect(surfaceGate("origin/nope", "v.json", "version", ["surface.txt"])).toBe(2);
 
     logs.length = 0;
     expect(versionGate("origin/nope", "specs", true)).toBe(0);
@@ -634,7 +653,8 @@ describe("gates in a scratch git repo", () => {
 
   test("diff gates: CI=false is not CI", () => {
     vi.stubEnv("CI", "false");
-    expect(versionGate("origin/nope", "specs")).toBe(0);
+    vi.stubEnv("GITHUB_BASE_REF", "");
+    expect(versionGate("origin/main", "specs")).toBe(0);
     expect(logs.join("\n")).toContain("nothing to diff against, skipping");
   });
 
@@ -643,7 +663,7 @@ describe("gates in a scratch git repo", () => {
     g("checkout", "-q", "--orphan", "unrelated");
     g("-c", "user.email=t@e.c", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "orphan");
     g("checkout", "-q", "main");
-    expect(versionGate("unrelated", "specs")).toBe(1);
+    expect(versionGate("unrelated", "specs")).toBe(2);
     expect(logs.join("\n")).toContain("base ref 'unrelated' shares no history with HEAD");
     logs.length = 0;
     expect(versionGate("unrelated", "specs", true)).toBe(0);
@@ -753,7 +773,7 @@ describe("gates in a scratch git repo", () => {
     const bare = mkdtempSync(path.join(tmpdir(), "sysspec-nogit-"));
     try {
       process.chdir(bare);
-      expect(versionGate("origin/main", "specs")).toBe(1);
+      expect(versionGate("origin/main", "specs")).toBe(2);
       expect(logs.join("\n")).toContain("not inside a git work tree");
       // --allow-missing-base skips here too, as it does everywhere else.
       logs.length = 0;

@@ -54,7 +54,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
 
   // The tools and the specs are fetched on first use, not with the page:
   // the specs as an index and parts, a part read when a call needs a
-  // file in it (`sysspec docs data` writes both).
+  // file in it (`sysspec catalog data` writes both).
   const whole = (m: any) => m.default ?? m;
   const parts = import.meta.glob('../data/specs-bundle/part-*.json');
   let loading: Promise<{ call: (n: string, a: Record<string, unknown>) => Promise<Outcome> }> | null = null;

@@ -130,7 +130,7 @@ git checkout main && git merge --ff-only claude/kiosk
 
 ## 4. Ask the services' side
 
-This is what the file is for. `task docs:serve`, **Ask these specs**,
+This is what the file is for. `task catalog:serve`, **Ask these specs**,
 and run `impact` for the service `badges` and the operation
 `get_badge_v1`, as the badges team would before changing it:
 

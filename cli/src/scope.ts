@@ -12,7 +12,7 @@ import { CLIENT_FILE, clientDirs } from "./clients.js";
 import { EXTERNAL_FILE, externalDirs } from "./externals.js";
 import { loadDomains } from "./domains.js";
 import { loadTeams } from "./teams.js";
-import { changedSince, Exit, loadYaml, mergeBase, nearest, run, scopedService, serviceDirs, splitLines } from "./util.js";
+import { changedSince, Exit, loadYaml, mergeBase, nearest, run, scopedService, serviceDirs, splitLines, Usage } from "./util.js";
 
 /** null is everything; a list is those services and clients, and may be empty. */
 export type Scope = string[] | null;
@@ -66,7 +66,7 @@ function members(specsDir: string): Member[] {
 function noSuch(kind: string, given: string, known: string[], specsDir: string): Exit {
   const near = nearest(given, known);
   const hint = near.length ? ` - did you mean ${near.join(" or ")}?` : known.length ? ` (there: ${known.slice(0, 8).join(", ")}${known.length > 8 ? ", ..." : ""})` : "";
-  return new Exit(`no such ${kind}: '${given}' under ${specsDir}/${hint}`);
+  return new Usage(`no such ${kind}: '${given}' under ${specsDir}/${hint}`);
 }
 
 /** What differs from the base, as a scope: the services and clients
@@ -133,7 +133,7 @@ export function scopeFrom(args: Args, specsDir: string, opts: { changed?: boolea
   const service = args.get("service");
   if (service !== null && service !== undefined) {
     const names = service.split(",").map((s) => s.trim()).filter(Boolean);
-    if (!names.length) throw new Exit("--service takes a service's name, or several with commas between");
+    if (!names.length) throw new Usage("--service takes a service's name, or several with commas between");
     narrow(names.map((n) => scopedService(specsDir, n)!));
   }
   const domain = args.get("domain");

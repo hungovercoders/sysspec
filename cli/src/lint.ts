@@ -142,7 +142,11 @@ export function features(only: string | readonly string[] | null, specsDir: stri
     const status = run(["npx", "-y", GHERKIN_LINT, ...(rc.config ? ["-c", rc.config] : []), ...dirs], { inherit: true }).status;
     const dupes = rc.held ? dupeFeatureNames(dirs) : [];
     for (const line of dupes) console.error(line);
-    return status !== 0 ? status : dupes.length ? 1 : 0;
+    if (status !== 0 || dupes.length) return status !== 0 ? status : 1;
+    // A lint that passes says so, like the others: silence reads as "did not run".
+    const files = dirs.flatMap((d) => readdirSync(d, { recursive: true }).filter((f) => String(f).endsWith(".feature")));
+    console.log(`${files.length} feature file(s): nothing against ${isFile(GHERKIN_RC) ? GHERKIN_RC : "gherkin-lint's defaults"}`);
+    return 0;
   } finally {
     if (rc.config) rmSync(path.dirname(rc.config), { recursive: true, force: true });
   }

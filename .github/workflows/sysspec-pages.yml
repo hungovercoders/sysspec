@@ -11,7 +11,9 @@ on:
   workflow_call:
     inputs:
       docs-task:
-        description: The task target that builds the site
+        # catalog:build in a suite scaffolded today, which answers to this
+        # older name too; a suite scaffolded before the rename has only this.
+        description: The task target that builds the catalog
         type: string
         default: docs:build
       site-dir:

@@ -19,7 +19,7 @@ import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { AXE_CORE, PLAYWRIGHT } from "./pins.js";
-import { Exit, run } from "./util.js";
+import { Exit, run, Usage } from "./util.js";
 
 export const WIDTHS = [390, 768, 1440];
 const THEMES = ["light", "dark"] as const;
@@ -250,7 +250,7 @@ async function browserProblems(
   try {
     browser = await tools.chromium.launch();
   } catch (e) {
-    throw new Exit(
+    throw new Usage(
       `site check: Chromium did not start - run 'npx -y ${PLAYWRIGHT} install chromium' and retry\n${String(e).split("\n")[0]}`,
     );
   }
@@ -395,11 +395,11 @@ export async function runSiteCheck(
   const weights = new Map<string, number>();
   const dir = path.resolve(dirArg);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-    throw new Exit(`site check: ${dirArg} is not a built site - build it first`);
+    throw new Usage(`site check: ${dirArg} is not a built site - build it first`);
   }
   const base = normalBase(baseArg);
   const pages = sitePages(dir, base);
-  if (!pages.length) throw new Exit(`site check: no pages under ${dirArg}`);
+  if (!pages.length) throw new Usage(`site check: no pages under ${dirArg}`);
 
   const problems = brokenLinks(dir, base);
   const loaded = sample && !linksOnly ? samplePages(dir, base) : pages;
@@ -407,12 +407,12 @@ export async function runSiteCheck(
     const tools = loadTools();
     if (!tools) {
       if (process.env[CHILD]) {
-        throw new Exit("site check: playwright and axe-core did not resolve under npx");
+        throw new Usage("site check: playwright and axe-core did not resolve under npx");
       }
       // Run again where the pinned tools resolve, as the other gates
       // run theirs: nothing to install by hand.
       const install = run(["npx", "-y", PLAYWRIGHT, "install", "chromium"], { inherit: true });
-      if (install.status !== 0) throw new Exit("site check: could not install Chromium for Playwright");
+      if (install.status !== 0) throw new Usage("site check: could not install Chromium for Playwright");
       const again = run(
         ["npx", "-y", "-p", PLAYWRIGHT, "-p", AXE_CORE, "node", process.argv[1], ...process.argv.slice(2)],
         { inherit: true, env: { ...process.env, [CHILD]: "1" } },

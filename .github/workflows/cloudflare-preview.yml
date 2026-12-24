@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - name: Build the docs site at the root base path
-        run: task docs:build
+        run: task catalog:build
         env:
           DOCS_SITE_BASE: /
       - name: Bake the specs bundle the Worker serves

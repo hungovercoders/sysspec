@@ -98,15 +98,15 @@ test("SYSSPEC_ALLOW_MISSING_BASE opts the diff gates out when the command line c
   execFileSync("git", ["add", "-A"], { cwd: tmp });
   execFileSync("git", ["-c", "user.email=t@e.c", "-c", "user.name=t", "commit", "-qm", "base"], { cwd: tmp });
   vi.stubEnv("CI", "true");
-  expect(await main(["check", "version", "--base", "origin/nope"])).toBe(1);
+  expect(await main(["check", "version", "--base", "origin/nope"])).toBe(2);
   vi.stubEnv("SYSSPEC_ALLOW_MISSING_BASE", "1");
   expect(await main(["check", "version", "--base", "origin/nope"])).toBe(0);
   expect(out.join("\n")).toContain("--allow-missing-base: skipping");
   vi.stubEnv("SYSSPEC_ALLOW_MISSING_BASE", "false");
-  expect(await main(["check", "version", "--base", "origin/nope"])).toBe(1);
+  expect(await main(["check", "version", "--base", "origin/nope"])).toBe(2);
   // Without --base, SYSSPEC_BASE names the base.
   vi.stubEnv("SYSSPEC_BASE", "origin/elsewhere");
-  expect(await main(["check", "version"])).toBe(1);
+  expect(await main(["check", "version"])).toBe(2);
   expect(out.join("\n")).toContain("base ref 'origin/elsewhere' not found");
 });
 
@@ -155,7 +155,7 @@ test("nearest offers only names close enough to be a slip", async () => {
 
 test("a flag a command does not use is refused, not ignored", async () => {
   // evidence check reads a run record: it has no target to stand in front of.
-  for (const flag of ["--target", "--port", "--events-url"]) {
+  for (const flag of ["--base-url", "--port", "--events-url"]) {
     await expect(main(["evidence", "check", flag, "x"])).rejects.toThrow(`unknown flag ${flag}`);
   }
   await expect(main(["outline", "http", "--format", "md"])).rejects.toThrow(
@@ -168,5 +168,6 @@ test("check's help names every gate it runs", async () => {
   expect(await main(["check", "--help"])).toBe(0);
   const text = spy.mock.calls.flat().join("\n");
   spy.mockRestore();
-  expect(text).toContain("usage: sysspec check version|compat|intent|surface|teams");
+  expect(text).toContain("usage: sysspec check [version|compat|intent]");
+  expect(text).toContain("sysspec check surface|teams");
 });

@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { Exit, loadYaml } from "./util.js";
+import { Exit, loadYaml, Usage } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -106,7 +106,7 @@ export function templateProblems(opts: TemplateCheckOptions): string[] {
   }
 
   if (opts.peer) {
-    if (!existsSync(opts.peer)) throw new Exit(`sysspec template check: no such peer directory ${opts.peer}`);
+    if (!existsSync(opts.peer)) throw new Usage(`sysspec template check: no such peer directory ${opts.peer}`);
     for (const rel of protocol.shared.files) {
       const mine = at(rel);
       const theirs = path.join(opts.peer, rel);
@@ -123,7 +123,7 @@ export function templateProblems(opts: TemplateCheckOptions): string[] {
 }
 
 export function runTemplateCheck(opts: TemplateCheckOptions): number {
-  if (!existsSync(opts.dir)) throw new Exit(`sysspec template check: no such directory ${opts.dir}`);
+  if (!existsSync(opts.dir)) throw new Usage(`sysspec template check: no such directory ${opts.dir}`);
   const protocol = opts.protocol ?? readProtocol();
   const problems = templateProblems({ ...opts, protocol });
   if (problems.length) {

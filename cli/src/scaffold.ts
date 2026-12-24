@@ -11,7 +11,7 @@ import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSyn
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SYSSPEC_MCP } from "./pins.js";
-import { Exit, ORG_RE } from "./util.js";
+import { Exit, ORG_RE, Usage } from "./util.js";
 
 const RENAMES: Record<string, string> = {
   gitignore: ".gitignore",
@@ -101,7 +101,7 @@ export function runInit(
   domain: string | null = null,
 ): number {
   if (!ORG_RE.test(org)) {
-    throw new Exit(`--org must be reverse-DNS (e.g. com.acme), got '${org}'`);
+    throw new Usage(`--org must be reverse-DNS (e.g. com.acme), got '${org}'`);
   }
   const target = targetDir;
   let existing: string[] = [];
@@ -111,15 +111,15 @@ export function runInit(
     existing = [];
   }
   if (existing.length) {
-    throw new Exit(`${target} exists and is not empty`);
+    throw new Usage(`${target} exists and is not empty`);
   }
   mkdirSync(target, { recursive: true });
 
   const version = ownVersion();
   const systemTitle = (system ?? systemTitleFrom(org)).trim();
   const systemDomain = (domain ?? "Examples").trim();
-  if (!systemTitle) throw new Exit("--system must not be empty");
-  if (!systemDomain) throw new Exit("--domain must not be empty");
+  if (!systemTitle) throw new Usage("--system must not be empty");
+  if (!systemDomain) throw new Usage("--domain must not be empty");
   const subs: Record<string, string> = {
     __ORG__: org,
     __SYSTEM_TITLE__: systemTitle,

@@ -116,7 +116,7 @@ count. Not asked for: 5XX and `default` responses, a 400 on an operation
 that takes no input, and a 429 once any operation of the same contract
 returned one.
 
-`sysspec proxy --target <url>` serves the proxy on its own, and
+`sysspec proxy --base-url <url>` serves the proxy on its own, and
 `sysspec evidence check` reads the record, for a suite that is not run
 through `verify`.
 

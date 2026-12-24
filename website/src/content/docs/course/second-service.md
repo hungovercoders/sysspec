@@ -213,7 +213,7 @@ git checkout main && git merge --ff-only claude/badges
 git tag badges/v1.0.0
 ```
 
-`task docs:serve` now draws both services with an arrow between them, and
+`task catalog:serve` now draws both services with an arrow between them, and
 gives `greeter.greeted.v1` a page of its own under **Channels**.
 
 ## Check yourself

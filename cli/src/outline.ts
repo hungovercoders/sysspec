@@ -13,7 +13,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { scenarios } from "./features.js";
 import { inline } from "./proxy.js";
-import { artifactFiles, Exit, loadYaml } from "./util.js";
+import { artifactFiles, Exit, loadYaml, Usage } from "./util.js";
 
 type Dict = Record<string, any>;
 
@@ -248,14 +248,14 @@ export function runOutline(
     summary = `${made.requests} request(s)`;
   } else if (what === "operations") {
     const made = outline(serviceDir);
-    if (opts.format !== "json" && opts.format !== "md") throw new Exit("sysspec outline: --format is json or md");
+    if (opts.format !== "json" && opts.format !== "md") throw new Usage("sysspec outline: --format is json or md");
     text = opts.format === "md" ? asMarkdown(made) : JSON.stringify(made, null, 2) + "\n";
     summary = `${made.operations.length} operation(s)`;
   } else {
-    throw new Exit("usage: sysspec outline operations|http [flags]");
+    throw new Usage("usage: sysspec outline operations|http [flags]");
   }
   if (opts.check) {
-    if (!opts.out) throw new Exit("sysspec outline: --check compares with a file - name it with --out");
+    if (!opts.out) throw new Usage("sysspec outline: --check compares with a file - name it with --out");
     if (!existsSync(opts.out) || readFileSync(opts.out, "utf-8") !== text) {
       console.error(
         `outline ${what}: ${opts.out} is not what the specs produce - run 'sysspec outline ${what} --out ${opts.out}' and commit it`,

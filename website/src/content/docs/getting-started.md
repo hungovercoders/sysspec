@@ -17,7 +17,7 @@ task ci                      # gates + mock cycle, green from the first commit
 
 `mise install` covers the toolchain; the mock cycle (`contract:test`,
 `mocks:test`) additionally needs a running Docker daemon. Without Docker,
-`task check` and `task lint` run every other gate.
+`task check` runs every other gate.
 
 The scaffold owns only its specs. Everything substantive arrives by
 reference and stays current without you copying anything:

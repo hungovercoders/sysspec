@@ -77,7 +77,7 @@ const titles: Record<string, string> = {
 
 // Doc artifacts carry their own h1; lift it into the page title. Their
 // ```mermaid fences become renderable diagram blocks (the parse gate in
-// `docs diagrams` already covers them).
+// `catalog diagrams` already covers them).
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 marked.use({

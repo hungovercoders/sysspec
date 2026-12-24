@@ -10,7 +10,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { asScope, inScope, scopeLabel } from "./scope.js";
-import { artifactFiles, Exit, inParallel, isFile, jobs, loadYaml, run, serviceDirs as allServiceDirs } from "./util.js";
+import { artifactFiles, Exit, inParallel, isFile, jobs, loadYaml, run, serviceDirs as allServiceDirs, Usage } from "./util.js";
 import { parse } from "yaml";
 
 type Dict = Record<string, any>;
@@ -36,7 +36,7 @@ export function composeFile(arg: string | null): string {
 function dc(file: string, ...args: string[]): void {
   const res = run(["docker", "compose", "-f", file, ...args], { inherit: true });
   if (res.status !== 0) {
-    throw new Exit(`docker compose ${args.join(" ")} failed (exit ${res.status})`);
+    throw new Usage(`docker compose ${args.join(" ")} failed (exit ${res.status})`);
   }
 }
 
@@ -59,7 +59,7 @@ async function http(
     // fetch reports a refused connection as a bare "fetch failed"; name
     // the endpoint and the likely fix instead.
     const cause = (err as { cause?: { code?: string } }).cause?.code ?? (err as Error).name;
-    throw new Exit(
+    throw new Usage(
       `cannot reach ${new URL(url).origin} (${cause}) - is the mock stack running? ` +
         "Start it with 'task mocks:up' (or 'sysspec mocks up'), or pass the right URL flag.",
     );
@@ -125,7 +125,7 @@ export async function pull(compose: string, attempts = 3): Promise<void> {
     const res = run(["docker", "compose", "-f", compose, "pull"], { inherit: true });
     if (res.status === 0) return;
     if (attempt === attempts) {
-      throw new Exit(`docker compose pull failed (exit ${res.status}) after ${attempts} attempts`);
+      throw new Usage(`docker compose pull failed (exit ${res.status}) after ${attempts} attempts`);
     }
     const backoff = 5 * 2 ** (attempt - 1);
     console.log(
@@ -191,7 +191,7 @@ export async function load(
       await sleep(2000);
     }
   }
-  throw new Exit("async-minion not responding after 60s (no HTTP response from /health)");
+  throw new Usage("async-minion not responding after 60s (no HTTP response from /health)");
 }
 
 const kept = new AsyncLocalStorage<string[]>();
