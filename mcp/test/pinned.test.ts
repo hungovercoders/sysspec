@@ -22,6 +22,9 @@ import { withoutCredentials } from "../src/source/types.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const demo = path.resolve(here, "..", "..", "specs");
+// The release the demo's orders is at: read, so a bump of the demo is not a change here.
+const VERSION = /^version: (\S+)$/m.exec(readFileSync(path.join(demo, "orders", "service.yaml"), "utf-8"))![1];
+const RELEASE = `orders/v${VERSION}`;
 
 let tmp: string;
 let repo: string;
@@ -65,7 +68,7 @@ beforeAll(() => {
   execFileSync("git", ["init", "-q", "-b", "main", repo]);
   git(repo, "add", "-A");
   git(repo, "commit", "-qm", "the suite");
-  git(repo, "tag", "orders/v5.3.0");
+  git(repo, "tag", RELEASE);
   sha = git(repo, "rev-parse", "HEAD");
   // The suite moves on after the release.
   writeFileSync(path.join(repo, "specs", "orders", "NOTES.md"), "Later.\n");
@@ -74,7 +77,7 @@ beforeAll(() => {
   fetchInto(path.join(work, ".contracts"), sha);
   writeFileSync(
     path.join(work, "contracts.lock"),
-    `repo: https://x-access-token:secret@example.com/acme/specs\nversion: orders/v5.3.0\nsha: ${sha}\n`,
+    `repo: https://x-access-token:secret@example.com/acme/specs\nversion: ${RELEASE}\nsha: ${sha}\n`,
   );
 });
 
@@ -138,7 +141,7 @@ describe("a suite says what it is serving", () => {
 
 describe("the pinned view", () => {
   let mcp: Awaited<ReturnType<typeof served>>;
-  const view = `orders/v5.3.0 @ `;
+  const view = `${RELEASE} @ `;
   beforeAll(async () => {
     mcp = await served(new FsSpecSource(path.join(work, ".contracts", "specs")));
   });
@@ -151,8 +154,8 @@ describe("the pinned view", () => {
     expect(out.serving).toMatchObject({
       view: "pin",
       service: "orders",
-      version: "5.3.0",
-      release: "orders/v5.3.0",
+      version: VERSION,
+      release: RELEASE,
       commit: sha,
       repository: "https://example.com/acme/specs",
     });
@@ -161,7 +164,7 @@ describe("the pinned view", () => {
     expect(out.serving.stale).toBeUndefined();
     // A fetch has no system.yaml, and that is not a suite without one.
     expect(out.present).toBe(false);
-    expect(out.note).toBe("This is the fetch of orders/v5.3.0, which holds that service and not the suite's system.yaml.");
+    expect(out.note).toBe(`This is the fetch of ${RELEASE}, which holds that service and not the suite's system.yaml.`);
     expect(out.service_count).toBe(1);
   });
 
@@ -172,7 +175,7 @@ describe("the pinned view", () => {
     const out = JSON.parse(texts[0]);
     expect(Object.keys(out)[0]).toBe("pinned_view");
     expect(out.pinned_view).toContain(`${view}${sha.slice(0, 12)} only`);
-    expect(out).toMatchObject({ name: "orders", version: "5.3.0" });
+    expect(out).toMatchObject({ name: "orders", version: VERSION });
     // The suite's later commit is not what is read.
     const later = await mcp.call("get_artifact", { service: "orders", path: "NOTES.md" });
     expect(later.isError).toBe(true);
@@ -217,7 +220,7 @@ describe("a pin that is not what is fetched", () => {
     const stale = path.join(tmp, "stale");
     mkdirSync(stale);
     fetchInto(path.join(stale, ".contracts"), git(repo, "rev-parse", "HEAD"));
-    writeFileSync(path.join(stale, "contracts.lock"), `repo: ${repo}\nversion: orders/v5.3.0\nsha: ${sha}\n`);
+    writeFileSync(path.join(stale, "contracts.lock"), `repo: ${repo}\nversion: ${RELEASE}\nsha: ${sha}\n`);
     const mcp = await served(new FsSpecSource(path.join(stale, ".contracts", "specs")));
     const out = JSON.parse((await mcp.call("get_service", { name: "orders" })).texts[0]);
     expect(out.pinned_view).toMatch(/What is fetched is commit [a-f0-9]{12}, not the pinned one: run `sysspec fetch`\./);
@@ -229,11 +232,11 @@ describe("a pin that is not what is fetched", () => {
   test("a pin that was never fetched says what makes the directory", async () => {
     const fresh = path.join(tmp, "fresh");
     mkdirSync(fresh);
-    writeFileSync(path.join(fresh, "contracts.lock"), `repo: ${repo}\nversion: orders/v5.3.0\nsha: ${sha}\n`);
+    writeFileSync(path.join(fresh, "contracts.lock"), `repo: ${repo}\nversion: ${RELEASE}\nsha: ${sha}\n`);
     const mcp = await served(new FsSpecSource(path.join(fresh, ".contracts", "specs")));
     const { texts, isError } = await mcp.call("get_service", { name: "orders" });
     expect(isError).toBe(true);
-    expect(texts[0]).toContain("this repository is pinned to orders/v5.3.0; run `sysspec fetch` to check that release out there");
+    expect(texts[0]).toContain(`this repository is pinned to ${RELEASE}; run \`sysspec fetch\` to check that release out there`);
     await mcp.close();
   });
 
@@ -241,10 +244,10 @@ describe("a pin that is not what is fetched", () => {
     const elsewhere = path.join(tmp, "elsewhere");
     mkdirSync(path.join(elsewhere, "locks"), { recursive: true });
     fetchInto(path.join(elsewhere, "fetched"), sha);
-    writeFileSync(path.join(elsewhere, "locks", "orders.lock"), `repo: ${repo}\nversion: orders/v5.3.0\nsha: ${sha}\n`);
+    writeFileSync(path.join(elsewhere, "locks", "orders.lock"), `repo: ${repo}\nversion: ${RELEASE}\nsha: ${sha}\n`);
     const specs = path.join(elsewhere, "fetched", "specs");
     const named = new FsSpecSource(specs, path.join(elsewhere, "locks", "orders.lock"));
-    expect(await named.pinned()).toMatchObject({ release: "orders/v5.3.0", commit: sha });
+    expect(await named.pinned()).toMatchObject({ release: RELEASE, commit: sha });
     expect(await new FsSpecSource(specs).pinned()).toBeNull();
     expect(await new FsSpecSource(path.join(repo, "specs")).pinned()).toBeNull();
     // A lock that is not one is no pin: `sysspec pin --check` reports it.

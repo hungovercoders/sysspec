@@ -13,7 +13,7 @@ Feature: Placing an order
   @operation:place_order_v5 @operation:publish_order_placed_v2
   Scenario: A valid order is accepted and its event is guaranteed
     When the customer places an order for 2 units of "SKU-RED" at 1250 pence
-    Then the response status is 201
+    Then it is accepted
     And the order status is "placed"
     And the order total is 2500 pence
     And an "order_placed_v2" event is guaranteed to be published for the order
@@ -22,7 +22,7 @@ Feature: Placing an order
   Scenario: The order and its event succeed or fail together
     Given event publication is unavailable
     When the customer places an order for 1 unit of "SKU-RED" at 1250 pence
-    Then the response status is 201
+    Then it is accepted
     And the "order_placed_v2" event is published once publication recovers
     And no order ever exists without its "order_placed_v2" event
 
@@ -30,7 +30,7 @@ Feature: Placing an order
   Scenario: Replaying an idempotency key returns the original order
     Given the customer placed an order with "Idempotency-Key" header "idem-99"
     When the same request is retried with "Idempotency-Key" header "idem-99"
-    Then the response status is 201
+    Then it is accepted
     And the same order_id is returned
     And no second "order_placed_v2" event is published
 
@@ -38,7 +38,7 @@ Feature: Placing an order
   Scenario: A conflicting body on a used idempotency key is rejected
     Given the customer placed an order with "Idempotency-Key" header "idem-99"
     When a different order body is sent with "Idempotency-Key" header "idem-99"
-    Then the response status is 409
+    Then it is refused as a conflict
     And the problem body carries an error_code and message
 
   @operation:publish_order_placed_v2
@@ -82,25 +82,25 @@ Feature: Placing an order
   Scenario: An order can be fetched by its id
     Given the customer placed an order via place_order_v5
     When the order is fetched by order_id via get_order_v5
-    Then the response status is 200
+    Then it is found
     And the order carries the order_id, customer_id, status and total_pence
 
   @operation:get_order_v5
-  Scenario: Fetching an unknown order returns 404
+  Scenario: An unknown order is not found
     When an unknown order_id is fetched via get_order_v5
-    Then the response status is 404
+    Then it is not found
     And the problem body carries an error_code and message
 
   @operation:get_order_v5
   Scenario: Fetching with an order_id that is not a UUID is refused
     When the order_id "not-a-uuid" is fetched via get_order_v5
-    Then the response status is 400
+    Then it is refused as invalid
     And the problem body carries an error_code and message
 
   @operation:place_order_v5 @rule:commerce.order.at-least-one-line
   Scenario Outline: Orders must have at least one valid line
     When the customer places an order with <lines>
-    Then the response status is 400
+    Then it is refused as invalid
     And the problem body carries an error_code and message
 
     Examples:

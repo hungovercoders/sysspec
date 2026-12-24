@@ -7,7 +7,7 @@ Feature: Shipping an order
   Scenario: A placed order ships and its event is guaranteed
     Given an "order_placed_v2" event arrived on "orders.placed.v2" for an order
     When that order is marked shipped with carrier "Royal Mail" and tracking reference "RM-123"
-    Then the response status is 201
+    Then it is accepted
     And the shipment carries the shipment_id, order_id, carrier, tracking_reference and shipped_at
     And an "order_shipped_v1" event is guaranteed to be published for the order
 
@@ -25,14 +25,14 @@ Feature: Shipping an order
   Scenario: An order ships once
     Given an order has already shipped
     When that order is marked shipped again
-    Then the response status is 409
+    Then it is refused as a conflict
     And the problem body carries an error_code and message
     And no second "order_shipped_v1" event is published
 
   @operation:ship_order_v1
   Scenario: An order Fulfilment has not seen placed cannot ship
     When an unknown order_id is marked shipped
-    Then the response status is 404
+    Then it is not found
     And the problem body carries an error_code and message
 
   @operation:receive_order_placed_v2
@@ -44,7 +44,7 @@ Feature: Shipping an order
   @operation:ship_order_v1
   Scenario Outline: A shipment must say what shipped and how
     When a shipment is sent with <fault>
-    Then the response status is 400
+    Then it is refused as invalid
     And the problem body carries an error_code and message
 
     Examples:
@@ -57,24 +57,24 @@ Feature: Shipping an order
   Scenario: A shipped order's shipment can be fetched by its order_id
     Given an order has already shipped with carrier "Royal Mail" and tracking reference "RM-123"
     When the shipment for that order is fetched via get_shipment_v1
-    Then the response status is 200
+    Then it is found
     And the shipment carries the shipment_id, order_id, carrier, tracking_reference and shipped_at
 
   @operation:get_shipment_v1 @operation:receive_order_placed_v2
   Scenario: A placed order that has not shipped has no shipment
     Given an "order_placed_v2" event arrived on "orders.placed.v2" for an order
     When the shipment for that order is fetched via get_shipment_v1
-    Then the response status is 404
+    Then it is not found
     And the problem body carries an error_code and message
 
   @operation:get_shipment_v1
-  Scenario: Fetching the shipment of an unknown order returns 404
+  Scenario: The shipment of an unknown order is not found
     When the shipment for an unknown order_id is fetched via get_shipment_v1
-    Then the response status is 404
+    Then it is not found
     And the problem body carries an error_code and message
 
   @operation:get_shipment_v1
   Scenario: Fetching a shipment with an order_id that is not a UUID is refused
     When the shipment for order_id "not-a-uuid" is fetched via get_shipment_v1
-    Then the response status is 400
+    Then it is refused as invalid
     And the problem body carries an error_code and message

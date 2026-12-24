@@ -391,7 +391,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
         path: "features/place-order.feature",
         scenarios: [
           "An order can be fetched by its id",
-          "Fetching an unknown order returns 404",
+          "An unknown order is not found",
           "Fetching with an order_id that is not a UUID is refused",
         ],
       },
@@ -405,7 +405,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       consumed_by: ["fulfilment", "notifications", "payments"],
     });
     expect(event.scenarios[0].scenarios).toContain("Order events are CloudEvents envelopes");
-    expect(event.scenarios[0].scenarios).not.toContain("Fetching an unknown order returns 404");
+    expect(event.scenarios[0].scenarios).not.toContain("An unknown order is not found");
     await expect(impact(source, { service: "orders", operation: "nope_v1" })).rejects.toThrow(
       /No operation 'nope_v1'.*get_order_v5/,
     );
@@ -428,7 +428,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     expect(out.features).toHaveLength(1);
     expect(out.features[0].matched.map((m: any) => m.name)).toEqual([
       "An order can be fetched by its id",
-      "Fetching an unknown order returns 404",
+      "An unknown order is not found",
       "Fetching with an order_id that is not a UUID is refused",
     ]);
     expect(out.features[0].matched[0].operations).toEqual(["get_order_v5"]);
@@ -443,7 +443,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       operation: "get_order_v5",
       scenario: "unknown",
     });
-    expect(narrowed.features[0].matched.map((m: any) => m.name)).toEqual(["Fetching an unknown order returns 404"]);
+    expect(narrowed.features[0].matched.map((m: any) => m.name)).toEqual(["An unknown order is not found"]);
     await expect(
       getAcceptanceCriteria(source, { service: "orders", operation: "nope_v1" }),
     ).rejects.toThrow(/No scenario tagged @operation:nope_v1.*place_order_v5/);
