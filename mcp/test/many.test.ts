@@ -256,10 +256,32 @@ describe("the server on many services", () => {
       ["get_system", {}],
       ["search_specs", { query: "parcel", limit: 100 }],
       ["get_service", { name: "nope" }],
+      ["list_channels", {}],
+      ["list_operations", {}],
+      ["list_operations", { limit: 500 }],
     ] as const) {
       const { texts } = await call(tool, args);
       expect(Buffer.byteLength(texts.join("")), tool).toBeLessThan(50_000);
     }
+  });
+
+  test("list_operations walks every contract in pages, with no operation twice or missing", async () => {
+    const seen: string[] = [];
+    let offset = 0;
+    for (;;) {
+      const { texts } = await call("list_operations", { offset });
+      const page = JSON.parse(texts[0]);
+      seen.push(...page.operations.map((o: any) => `${o.service} ${o.operation_id}`));
+      expect(page.total).toBeGreaterThanOrEqual(COUNT);
+      if (!page.truncated) break;
+      expect(page.operations).toHaveLength(100);
+      offset = page.next_offset;
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(new Set(seen.map((s) => s.split(" ")[0])).size).toBe(COUNT);
+    const one = JSON.parse((await call("list_operations", { service: name(7) })).texts[0]);
+    expect(one.operations.every((o: any) => o.service === name(7))).toBe(true);
+    expect(one.truncated).toBe(false);
   });
 
   test("one call scans the tree once, however many times the tool asks for the services", async () => {

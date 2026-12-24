@@ -30,7 +30,27 @@ import { ArtifactMeta, ArtifactMissingError, ServiceEntry, SpecSource } from "./
 import { parseNamed, UnreadableError } from "./unreadable.js";
 
 export const GATED_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo"]);
-export const SEARCH_KINDS = new Set(["asyncapi", "openapi", "data-contract", "feature", "slo", "doc", "manifest", "concept"]);
+export const SEARCH_KINDS = new Set([
+  "asyncapi",
+  "openapi",
+  "data-contract",
+  "feature",
+  "slo",
+  "doc",
+  "manifest",
+  "concept",
+  "client",
+  "team",
+  "domain",
+  "external",
+]);
+
+/** Words a question is asked with and a spec is full of: left out of a
+ * search when the query has any other word. */
+const STOP_WORDS = new Set(
+  ("a an and are as at be by do does for from how in is it its of on or that the this to what when where " +
+    "which who why with").split(" "),
+);
 export const DEFAULT_MAX_BYTES = 50_000;
 
 export function artifacts(svc: ServiceEntry): ArtifactMeta[] {
@@ -310,6 +330,8 @@ export async function getService(source: SpecSource, name: string): Promise<obje
     version: m.version != null ? String(m.version) : null,
     ...lifecycle(m),
     summary: summaryOf(m.summary),
+    // Where the code is, when the manifest says.
+    ...(typeof m.implementationRepo === "string" && m.implementationRepo ? { implementation_repo: m.implementationRepo } : {}),
     ...(team ? { team } : {}),
     ...(declared ? { in_domain: { name: declared.name, title: declared.title, owner: declared.owner } } : {}),
     produces: m.produces ?? [],
@@ -837,6 +859,30 @@ export async function conceptList(source: SpecSource): Promise<Concept[]> {
     }
   }
   return out;
+}
+
+/** A concept as the tools give it: what it is, whose it is, how it is
+ * identified, its terms and its rules. */
+export function conceptEntry(
+  c: Concept,
+  teams: Map<string, Team> | null,
+  services: Map<string, ServiceEntry>,
+): Record<string, unknown> {
+  const team = c.owner ? reach(teams, services.get(c.owner)?.manifest.owner) : undefined;
+  return {
+    concept: `${c.domain}/${c.name}`,
+    domain: c.domain,
+    name: c.name,
+    title: c.title,
+    definition: c.definition,
+    ...(c.external ? { external: true } : { owner: c.owner }),
+    ...(team ? { team } : {}),
+    ...(c.identified_by ? { identified_by: c.identified_by } : {}),
+    ...(c.relationships.length ? { relationships: c.relationships } : {}),
+    ...(c.terms.length ? { terms: c.terms } : {}),
+    ...(c.rules.length ? { rules: c.rules } : {}),
+    path: `concepts/${c.domain}.yaml`,
+  };
 }
 
 const NO_DOMAINS =
@@ -1489,13 +1535,17 @@ function pointerIn(doc: YamlDocument | null, offset: number): string | null {
 }
 
 interface SearchHit {
-  service: string;
+  /** The service whose file it is; absent on a client's journey. */
+  service?: string;
+  client?: string;
   kind: string;
   path: string;
   line: number;
   text: string;
   score: number;
   pointer?: string | null;
+  /** The tool that reads the file, where it is not a declared artifact. */
+  see?: string;
 }
 
 /** A hit before it is ranked: where its pointer is to be found, should
@@ -1520,7 +1570,18 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
   }
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
-  const terms = [...new Set(phrase.split(" ").filter(Boolean))];
+  const words = [...new Set(phrase.split(" ").filter(Boolean))];
+  // "what is it" has only such words, and is searched for as it is.
+  const meaning = words.filter((w) => !STOP_WORDS.has(w));
+  const terms = meaning.length ? meaning : words;
+  const ignored = meaning.length ? words.filter((w) => STOP_WORDS.has(w)) : [];
+  // A term matches where a word starts with it ("order" finds orders and
+  // order_placed), and a term of one or two letters only a whole word:
+  // matched anywhere, "it" is in every title.
+  const matchers = terms.map((t) => ({
+    term: t,
+    at: new RegExp(`(?:^| )${t.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}${t.length < 3 ? "(?: |$)" : ""}`),
+  }));
 
   // Score: one point per distinct term on the line, plus a bonus for the
   // whole phrase and a bigger one for the query verbatim - so exact
@@ -1528,7 +1589,7 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
   const score = (line: string): number => {
     const norm = normalizeForSearch(line);
     let points = 0;
-    for (const t of terms) if (norm.includes(t)) points += 1;
+    for (const m of matchers) if (norm.includes(m.term) && m.at.test(norm)) points += 1;
     if (points === 0) return 0;
     if (terms.length > 1 && norm.includes(phrase)) points += terms.length;
     if (line.toLowerCase().includes(needle)) points += terms.length + 1;
@@ -1554,28 +1615,52 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
       .filter((x) => x.points > 0)
       .filter((x) => !serviceName || x.c.owner === serviceName)
       .sort((a, b) => b.points - a.points);
-    for (const { c } of scored) {
-      const team = c.owner ? reach(teams, services.get(c.owner)?.manifest.owner) : undefined;
-      concepts.push({
-        concept: `${c.domain}/${c.name}`,
-        domain: c.domain,
-        name: c.name,
-        title: c.title,
-        definition: c.definition,
-        ...(c.external ? { external: true } : { owner: c.owner }),
-        ...(team ? { team } : {}),
-        ...(c.identified_by ? { identified_by: c.identified_by } : {}),
-        ...(c.relationships.length ? { relationships: c.relationships } : {}),
-        ...(c.terms.length ? { terms: c.terms } : {}),
-        ...(c.rules.length ? { rules: c.rules } : {}),
-        path: `concepts/${c.domain}.yaml`,
-      });
-    }
+    for (const { c } of scored) concepts.push(conceptEntry(c, teams, services));
   }
 
+  // What the query names that is not a service: a client, a team, a
+  // domain, a system outside the suite. Each says which tool describes it.
+  const entities: Record<string, unknown>[] = [];
   const hits: FoundHit[] = [];
+  if (!serviceName) {
+    // Named by the query: its words are in the name or title. Those the
+    // most of them name are kept, so "commerce team" is one team and not
+    // every team.
+    const named = (what: string, see: string, e: { name: string; title: string; summary: string }) => {
+      if (kind && kind !== what) return;
+      const label = normalizeForSearch(`${e.name} ${e.title}`);
+      const words = matchers.filter((m) => label.includes(m.term) && m.at.test(label)).length;
+      if (words > 0) entities.push({ kind: what, name: e.name, title: e.title, summary: e.summary, see, words });
+    };
+    for (const c of (await clientIndex(source)).values()) {
+      named("client", "get_client", c);
+      // Its journeys are gated feature files of its own.
+      if (kind && kind !== "client") continue;
+      for (const j of c.journeys) {
+        splitLines(j.text ?? "").forEach((line, i) => {
+          const points = score(line);
+          if (points === 0) return;
+          hits.push({
+            client: c.name,
+            kind: "journey",
+            path: j.path,
+            line: i + 1,
+            text: line.trim().slice(0, 200),
+            score: points,
+            see: "get_client",
+          });
+        });
+      }
+    }
+    for (const t of ((await teamIndex(source)) ?? new Map<string, Team>()).values()) named("team", "get_team", t);
+    for (const d of ((await domainIndex(source)) ?? new Map<string, Domain>()).values()) named("domain", "get_domain", d);
+    for (const e of await externalList(source)) named("external", "get_system", e);
+    const most = Math.max(0, ...entities.map((e) => e.words as number));
+    entities.splice(0, entities.length, ...entities.filter((e) => e.words === most).map(({ words: _, ...e }) => e));
+  }
+  const ENTITY_KINDS = new Set(["concept", "client", "team", "domain", "external"]);
   for (const svc of (await source.loadServices()).values()) {
-    if (kind === "concept") break;
+    if (kind && ENTITY_KINDS.has(kind)) break;
     if (serviceName && svc.name !== serviceName) continue;
     const files: { kind: string; path: string }[] = artifacts(svc).map((a) => ({
       kind: a.kind,
@@ -1613,7 +1698,9 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
           text: lines[i].trim().slice(0, 200),
           score: points,
         };
-        if (isYaml) {
+        // A manifest is not a declared artifact: get_service describes it.
+        if (f.kind === "manifest") hit.see = "get_service";
+        else if (isYaml) {
           const indent = lines[i].length - lines[i].trimStart().length;
           hit.at = { text, offset: offsets[i] + indent };
         }
@@ -1628,9 +1715,10 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
   for (const h of hits) {
     let queues = byScore.get(h.score);
     if (!queues) byScore.set(h.score, (queues = new Map()));
-    const queue = queues.get(h.service);
+    const owner = h.service ?? `client ${h.client}`;
+    const queue = queues.get(owner);
     if (queue) queue.push(h);
-    else queues.set(h.service, [h]);
+    else queues.set(owner, [h]);
   }
   const ranked: FoundHit[] = [];
   for (const points of [...byScore.keys()].sort((a, b) => b - a)) {
@@ -1655,8 +1743,10 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
     kind: kind ?? null,
     service: serviceName ?? null,
     terms,
+    ...(ignored.length ? { ignored_words: ignored } : {}),
     // Only when the query names one, or concepts were asked for.
     ...(concepts.length || kind === "concept" ? { concepts } : {}),
+    ...(entities.length || (kind && ENTITY_KINDS.has(kind) && kind !== "concept") ? { entities } : {}),
     hits: page,
     total_matches: hits.length,
     returned: page.length,

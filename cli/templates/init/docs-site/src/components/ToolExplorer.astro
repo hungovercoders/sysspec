@@ -108,8 +108,8 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
           'p',
           { class: `sc-explorer-verdict sc-explorer-verdict--${r.valid ? 'ok' : 'bad'}` },
           r.valid
-            ? `Meets ${r.message} (${r.source} v${r.contract_version})`
-            : `Does not meet ${r.message} (${r.source} v${r.contract_version}): ${r.errors.length} problem(s)`,
+            ? `Meets ${r.message ?? `the ${r.checked} of ${r.operation_id}`} (${r.source} v${r.contract_version})`
+            : `Does not meet ${r.message ?? `the ${r.checked} of ${r.operation_id}`} (${r.source} v${r.contract_version}): ${r.error_count ?? r.errors.length} problem(s)`,
         ),
       );
       if (!r.valid) {
@@ -120,6 +120,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
           ul.append(li);
         }
         box.append(ul);
+        if (r.note) box.append(el('p', {}, r.note));
       }
     } else if (tool === 'impact' && r.consumers) {
       box.append(

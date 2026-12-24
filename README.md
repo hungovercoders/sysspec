@@ -224,29 +224,33 @@ there is no second place to forget to update.
 
 ## Tools
 
-Eighteen read-only tools, the same ones behind both uses above:
+Twenty-two read-only tools, the same ones behind both uses above:
 
 | Tool | Use |
 | --- | --- |
 | `get_system()` | The system as a whole: name, domain, event namespace, summary. |
 | `list_services()` | Discovery, with the version each service is pinned at and its lifecycle status. Start here. |
-| `get_service(name)` | Artifact index, produce/consume edges, service level objectives and the owning team. No file contents. |
+| `get_service(name)` | Artifact index, produce/consume edges, service level objectives, the owning team and where the code is. No file contents. |
+| `list_channels()` | Every channel, with who produces and consumes it. |
+| `list_operations()` | Every HTTP and event operation, of the system, a domain or one service. |
 | `list_clients()` | What uses the system and publishes nothing: UIs, partner integrations, reports, jobs. |
 | `get_client(name)` | One client: everything it calls, consumes and reads, and the teams behind it. |
 | `list_domains()` | The business domains: the problem each is, the team that owns it and the services in it. |
 | `get_domain(name)` | One domain: its owner, services and channels, and the domains on the far end of them. |
+| `list_concepts()` | The business concepts the suite declares, each in a sentence. |
+| `get_concept(concept)` | What one concept is: its owner, identifier, terms, rules and the contracts that represent it. |
 | `list_teams()` | The teams that own the services: what each owns and how it is reached. |
 | `get_team(name)` | One team: its contacts, services and channels, and the teams on the far end of them. |
 | `get_message_schema(service, message)` | One event payload, the cheap call. |
-| `get_operation(service, operation_id)` | One OpenAPI operation, `$ref`s resolved. |
+| `get_operation(service, operation_id)` | One HTTP or event operation, `$ref`s resolved. |
 | `get_data_contract(service, table)` | An ODCS contract as tables, columns and reader context. |
 | `get_acceptance_criteria(service)` | Gherkin, labelled binding. |
 | `get_artifact(service, path)` | Any declared artifact, with its authority class. |
 | `trace_channel(address)` | Who produces and consumes it, i.e. who you break, and the team to talk to at each end. |
 | `impact(service, message \| column \| operation)` | Consumers, scenarios, records and relationships a change reaches; for an operation, exactly its tagged scenarios. |
 | `impact(concept \| rule)` | Every contract property that means a business concept, or the scenarios that hold one of its rules and who their operations reach. |
-| `validate_payload(service, message, payload)` | Does this JSON meet the contract? Leaf errors if not. |
-| `search_specs(query, kind)` | Ranked matching lines with JSON pointers, not whole files; a business concept the query names comes first. |
+| `validate_payload(service, message \| operation_id, payload)` | Does this JSON meet the contract: a message, a request body or a response? Leaf errors if not. |
+| `search_specs(query, kind)` | Ranked matching lines with JSON pointers, not whole files; a business concept, client, team or domain the query names comes first. |
 
 No write tool exists. Reads are confined to the service directory **and**
 to paths the manifest actually declares, so dropping a file into the tree

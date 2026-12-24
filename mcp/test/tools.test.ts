@@ -323,7 +323,9 @@ describe.each(sources)("%s source", (_label, makeSource) => {
     await expect(getOperation(source, { service: "orders", operation_id: "nope" })).rejects.toThrow(
       /Operations: .*place_order_v5/,
     );
-    await expect(getOperation(source, { service: "payments" })).rejects.toThrow(/no OpenAPI contract/);
+    await expect(getOperation(source, { service: "orders", operation_id: "nope" })).rejects.toThrow(
+      /send orders\.placed\.v2 \(publish_order_placed_v2\)/,
+    );
     await expect(getOperation(source, { service: "orders", method: "GET" })).rejects.toThrow(/go together/);
     const tight: any = await getOperation(source, { service: "orders", operation_id: "place_order_v5", max_bytes: 50 });
     expect(tight.refs_resolved).toBe(false);

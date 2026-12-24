@@ -14,7 +14,8 @@ below are the agent-specific sharp edges.
   gate is information, and the negative result gets reported as it is.
 - **Read the specs through the MCP tools when available** (`sysspec`
   server: `get_system`, `list_services`, `get_service`, `list_clients`,
-  `get_client`, `list_domains`, `get_domain`, `list_teams`, `get_team`, `get_artifact`,
+  `get_client`, `list_domains`, `get_domain`, `list_concepts`, `get_concept`,
+  `list_channels`, `list_operations`, `list_teams`, `get_team`, `get_artifact`,
   `get_message_schema`, `get_operation`, `get_data_contract`,
   `get_acceptance_criteria`, `trace_channel`, `impact`,
   `validate_payload`, `search_specs`) rather than grepping files. The
