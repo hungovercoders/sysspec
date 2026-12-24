@@ -40,6 +40,7 @@
  * generated catalog page carries - must be complete when it exists.
  */
 
+import { type Applied, applyBaseline, baselinePath, loadBaseline } from "./baseline.js";
 import { asScope, inScope, scopeLabel } from "./scope.js";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -690,13 +691,56 @@ function lintService(
   return problems;
 }
 
+interface Gathered {
+  /** Every problem, before the baseline is applied. */
+  problems: string[];
+  checked: number;
+  clients: number;
+  outside: number;
+  full: boolean;
+  /** The services a scoped run covered. */
+  scoped: Set<string>;
+}
+
+/** What the lint finds of the whole suite before the baseline is
+ * applied, and what the baseline makes of it; a string when the lint
+ * could not run. `sysspec baseline` reads it. */
+export function owedNow(specsDir: string): { raw: string[]; applied: Applied } | string {
+  const got = gather(null, specsDir);
+  if ("cannot" in got) return got.cannot;
+  return { raw: got.problems, applied: applyBaseline(loadBaseline(specsDir), got.problems, specsDir) };
+}
+
 export function runLint(only: string | readonly string[] | null, specsDir: string): number {
+  const got = gather(only, specsDir);
+  if ("cannot" in got) return couldNotRun(GATE, got.cannot);
+  const { problems, checked, clients, outside, full, scoped } = got;
+  if (full) for (const note of systemNotes(specsDir)) console.log(note);
+  // What contracts owed when they were brought in is recorded, and not a
+  // failure; a recorded debt that has been paid is.
+  const applied = applyBaseline(loadBaseline(specsDir), problems, specsDir, (service) => full || scoped.has(service));
+  if (applied.accepted.length) {
+    const contracts = [...new Set(applied.accepted.map((o) => `${o.service}/${o.file}`))];
+    console.log(
+      `owed: ${applied.accepted.length} finding(s) recorded in ${baselinePath(specsDir)} when ${contracts.join(", ")} ` +
+        "came in are not failures - sysspec baseline lists them",
+    );
+  }
+  if (applied.problems.length) return refuse(GATE, applied.problems, { specsDir });
+  const counted = [`${checked} manifest(s)`, ...(clients ? [`${clients} client(s)`] : []), ...(outside ? [`${outside} external system(s)`] : [])];
+  return pass(
+    GATE,
+    `${counted.length > 2 ? `${counted.slice(0, -1).join(", ")} and ${counted.at(-1)}` : counted.join(" and ")} consistent with contracts and specs graph`,
+  );
+}
+
+function gather(only: string | readonly string[] | null, specsDir: string): Gathered | { cannot: string } {
   const scope = asScope(only);
   const full = scope === null;
   const within = (dir: string): boolean => inScope(scope, path.basename(dir));
   const found = serviceDirs(specsDir);
   if (found.length === 0) {
-    return couldNotRun(GATE, `no service manifests found under ${specsDir}/*/service.yaml`);
+    return { cannot: `no service manifests found under ${specsDir}/*/service.yaml` };
   }
   // A manifest that is not YAML is reported and left out: one run names
   // every such file, and still holds the services that can be read.
@@ -858,13 +902,7 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
   // run reports its service's copies and the copies others hold of it.
   problems.push(...driftProblems(dirs, scope));
   if (!checked && !clients && !outside && unreadable.length === 0) {
-    return couldNotRun(GATE, `no such service: ${scopeLabel(scope)}`);
+    return { cannot: `no such service: ${scopeLabel(scope)}` };
   }
-  if (full) for (const note of systemNotes(specsDir)) console.log(note);
-  if (problems.length) return refuse(GATE, problems, { specsDir });
-  const counted = [`${checked} manifest(s)`, ...(clients ? [`${clients} client(s)`] : []), ...(outside ? [`${outside} external system(s)`] : [])];
-  return pass(
-    GATE,
-    `${counted.length > 2 ? `${counted.slice(0, -1).join(", ")} and ${counted.at(-1)}` : counted.join(" and ")} consistent with contracts and specs graph`,
-  );
+  return { problems, checked, clients, outside, full, scoped: new Set(dirs.filter(within).map((d) => path.basename(d))) };
 }

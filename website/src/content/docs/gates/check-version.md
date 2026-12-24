@@ -21,6 +21,12 @@ with it.
 A consumer pins a version. If a contract could change under the same
 version, a pin would mean nothing.
 
+It also holds [the baseline](/adopting/) to shrinking. An entry in
+`specs/baseline.yaml` that the base branch did not have is refused
+(`baseline-grew`) when its contract was already in the suite, or is a
+later major of one that was: a baseline is written when a contract is
+brought in, and never after.
+
 ## What red looks like
 
 A field was added to a contract and nothing else was touched:

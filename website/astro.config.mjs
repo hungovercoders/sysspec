@@ -57,6 +57,7 @@ export default defineConfig({
             { label: 'Getting started', link: '/getting-started/' },
             { label: 'The live demo', link: '/demo/' },
             { label: 'Setting up repositories', link: '/repositories/' },
+            { label: 'Adopting an existing API', link: '/adopting/' },
             { label: 'Upgrading', link: '/upgrading/' },
           ],
         },

@@ -1,5 +1,6 @@
 /** Static linters over the specs's specs, features and data contracts. */
 
+import { applyRules, baselinePath, loadBaseline, type RuleFinding } from "./baseline.js";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -157,8 +158,41 @@ export async function specs(only: string | readonly string[] | null, specsDir: s
   if (files.length === 0) return pass(SPECS, `no API contracts for '${scopeLabel(asScope(only))}'`);
   const res = await spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
   if (res.broken !== null) return couldNotRun(SPECS, res.broken);
-  if (res.found.length) return refuse(SPECS, res.found, { specsDir });
+  // A rule a contract did not meet when it was brought in is recorded,
+  // and not a failure; a recorded rule it now meets is.
+  const held = applyRules(loadBaseline(specsDir), res.found as (Found & RuleFinding)[], specsDir, files);
+  const where = baselinePath(specsDir);
+  const found: Found[] = [
+    ...held.standing,
+    ...held.stale.map((o) => ({
+      file: where,
+      line: null,
+      rule: "baseline-paid",
+      message: `${o.service}: ${o.file} now meets ${o.subject} - take the entry out (sysspec baseline prune does)`,
+    })),
+  ];
+  if (held.accepted.length) {
+    const rules = new Set(held.accepted.map((f) => `${f.file} ${f.rule}`));
+    console.log(
+      `owed: ${held.accepted.length} finding(s) of ${rules.size} rule(s) recorded in ${where} when ` +
+        `${[...new Set(held.accepted.map((f) => f.file))].join(", ")} came in are not failures - sysspec baseline lists them`,
+    );
+  }
+  if (found.length) return refuse(SPECS, found, { specsDir });
   return pass(SPECS, `${files.length} API contract(s): nothing at 'warn' or above against ${res.against}`);
+}
+
+/** What `lint specs` says of some contracts, as data: the baseline is
+ * written from it, and read against it. Null when Spectral could not run. */
+export async function specFindings(files: string[]): Promise<Found[] | null> {
+  if (files.length === 0) return [];
+  const res = await spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
+  return res.broken !== null ? null : res.found;
+}
+
+/** Every API contract of the suite. */
+export function apiContracts(specsDir: string): string[] {
+  return serviceDirs(specsDir, null).flatMap((d) => ["asyncapi", "openapi"].flatMap((kind) => artifactFiles(d, kind)));
 }
 
 export function features(only: string | readonly string[] | null, specsDir: string): number {

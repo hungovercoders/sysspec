@@ -47,6 +47,7 @@ import { buildChange, type ChangeReport } from "./change.js";
 import { conceptFiles } from "./concepts.js";
 import { loadDomains } from "./domains.js";
 import { isStarterText, unfilled } from "./starter-text.js";
+import { loadBaseline, owedByContract } from "./baseline.js";
 import { loadTeams } from "./teams.js";
 import { GitHistory } from "./git-history.js";
 import { GATED_KINDS } from "./versioning.js";
@@ -889,6 +890,10 @@ export function runData(specsDir: string, siteDir: string, mocksDir = "mocks", b
     }
     data.unfilled = starter;
   }
+  // What contracts that were brought in still owe is shown on their
+  // service's page: a reader is told which rules it is not yet held to.
+  const owed = owedByContract(loadBaseline(specsDir).owed);
+  if (owed.length) data.owed = owed;
   const change = changeAgainst(base, specsDir);
   if (change) data.change = change;
   const dataFile = path.join(siteDir, "src", "data", "specs.json");

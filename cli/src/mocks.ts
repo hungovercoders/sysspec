@@ -5,6 +5,7 @@
  * example files - nothing here knows any service by name.
  */
 
+import { baselinePath, EVENT_WITHOUT_EXAMPLE, loadBaseline, type Owed } from "./baseline.js";
 import { notAsTheContract } from "./examples-contract.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
@@ -266,6 +267,7 @@ function findings(failures: string[], rule: (message: string) => string): Found[
 
 /** What kind of failure a mock check's line is, from how it is said. */
 function mockRule(message: string): string {
+  if (message.includes("is no longer owed")) return "baseline-paid";
   if (message.includes("no event mock on") || message.includes("no message within")) return "event-without-example";
   if (message.includes("does not validate") || message.includes("the contract")) return "example-not-as-the-contract";
   return "mock-not-as-the-example";
@@ -543,16 +545,41 @@ async function validateSchema(instance: unknown, schema: Dict): Promise<void> {
   }
 }
 
-async function eventSmoke(service: string, doc: Dict, minionUrl: string): Promise<void> {
+async function eventSmoke(service: string, doc: Dict, minionUrl: string, owed: Set<string> = new Set()): Promise<void> {
   const [title, version] = info(doc);
   const wsBase = minionUrl.replace("http://", "ws://").replace("https://", "wss://");
   for (const op of sendOperations(doc)) {
+    if (owed.has(op)) {
+      console.log(`event mock owed: ${service}: ${title}/${op} - no example yet, recorded in the baseline when the contract came in`);
+      continue;
+    }
     const url = `${wsBase}/api/ws/${title.replaceAll(" ", "+")}/${version}/${op}`;
     const message = JSON.parse(await wsReceiveOne(url, 20_000));
     const schema = payloadSchema(doc, op);
     if (schema !== null) await validateSchema(message, schema);
     console.log(`event mock ok: ${service}: ${title}/${op} - envelope validates against the spec`);
   }
+}
+
+/** The baseline's events without an example that have one now, or that
+ * the contract no longer sends: paid, and to be taken out. */
+export function paidEvents(specsDir: string, mocksDir: string): Owed[] {
+  const out: Owed[] = [];
+  for (const o of loadBaseline(specsDir).owed.filter((e) => e.kind === EVENT_WITHOUT_EXAMPLE)) {
+    const file = path.join(specsDir, o.service, o.file);
+    let doc: Dict;
+    try {
+      doc = (loadYaml(file) ?? {}) as Dict;
+    } catch {
+      // The contract is gone: so is what it owed.
+      out.push(o);
+      continue;
+    }
+    const examples = eventExamples(mocksDir, o.service, file, doc);
+    const exampled = examples === file ? {} : (((loadYaml(examples) ?? {}) as Dict).operations ?? {});
+    if (`SEND ${o.subject}` in exampled || !sendOperations(doc).includes(o.subject)) out.push(o);
+  }
+  return out;
 }
 
 export async function test(
@@ -566,6 +593,8 @@ export async function test(
 ): Promise<number> {
   const smokes: (() => Promise<void>)[] = [];
   const held: (() => Promise<void>)[] = [];
+  const baseline = loadBaseline(specsDir);
+  const paid = paidEvents(specsDir, mocksDir);
   for (const d of serviceDirs(specsDir, only)) {
     const service = path.basename(d);
     for (const [, doc] of specDocs(d, "openapi")) {
@@ -585,7 +614,19 @@ export async function test(
     }
     for (const [file, doc] of specDocs(d, "asyncapi")) {
       const examples = eventExamples(mocksDir, service, file, doc);
-      smokes.push(() => forService(service, examples, () => eventSmoke(service, doc, minionUrl)));
+      // An event of a contract that was brought in may have no example
+      // yet: recorded, and not a failure; a recorded one that has an
+      // example now is.
+      const rel = path.relative(d, file).split(path.sep).join("/");
+      const owed = new Set(
+        baseline.owed.filter((o) => o.kind === EVENT_WITHOUT_EXAMPLE && o.service === service && o.file === rel).map((o) => o.subject),
+      );
+      for (const o of paid.filter((p) => p.service === service && p.file === rel)) {
+        const said = `${rel}: ${EVENT_WITHOUT_EXAMPLE} ${o.subject} is no longer owed - take the entry out (sysspec baseline prune does)`;
+        held.push(() => forService(service, baselinePath(specsDir), async () => { throw new Exit(said); }));
+        owed.delete(o.subject);
+      }
+      smokes.push(() => forService(service, examples, () => eventSmoke(service, doc, minionUrl, owed)));
     }
   }
   if (smokes.length === 0) throw new Exit(`${gate} validated nothing - no specs found`);

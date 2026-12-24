@@ -1,6 +1,6 @@
 /** The init scaffold: renames land, substitutions apply, refusals hold. */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -149,10 +149,37 @@ test("a non-reverse-DNS org is refused", () => {
   expect(() => runInit(path.join(tmp, "x"), "acme", "o/r")).toThrow("--org must be reverse-DNS");
 });
 
-test("a non-empty target is refused", () => {
+test("a directory that holds only git's own is as good as empty", () => {
+  const target = path.join(tmp, "cloned");
+  mkdirSync(path.join(target, ".git"), { recursive: true });
+  expect(runInit(target, "com.example", "o/r")).toBe(0);
+  expect(existsSync(path.join(target, "specs", "system.yaml"))).toBe(true);
+});
+
+test("in a repository with files of the scaffold's names, nothing is written until they are kept", () => {
   const target = path.join(tmp, "busy");
-  runInit(target, "com.example", "o/r");
-  expect(() => runInit(target, "com.example", "o/r")).toThrow("exists and is not empty");
+  mkdirSync(path.join(target, "src"), { recursive: true });
+  writeFileSync(path.join(target, "README.md"), "# My service\n");
+  writeFileSync(path.join(target, ".gitignore"), "node_modules/\nsite\n");
+  writeFileSync(path.join(target, "src", "index.js"), "// code\n");
+  expect(() => runInit(target, "com.example", "o/r")).toThrow(
+    /already has 2 files a suite is scaffolded with \(\.gitignore, README\.md\) - nothing was written\. Pass --keep-existing/,
+  );
+  expect(readdirSync(target).sort()).toEqual([".gitignore", "README.md", "src"]);
+
+  expect(runInit(target, "com.example", "o/r", null, null, { service: null, thing: null }, true)).toBe(0);
+  // Theirs are as they were, the suite is beside them...
+  expect(readFileSync(path.join(target, "README.md"), "utf-8")).toBe("# My service\n");
+  expect(readFileSync(path.join(target, "src", "index.js"), "utf-8")).toBe("// code\n");
+  expect(existsSync(path.join(target, "specs", "greeter", "service.yaml"))).toBe(true);
+  expect(existsSync(path.join(target, "Taskfile.yml"))).toBe(true);
+  // ...and what a build writes is ignored, each line once.
+  const ignored = readFileSync(path.join(target, ".gitignore"), "utf-8").split("\n");
+  expect(ignored.slice(0, 2)).toEqual(["node_modules/", "site"]);
+  expect(ignored).toContain(".sysspec/");
+  expect(ignored.filter((l) => l === "site" || l === "site/")).toEqual(["site"]);
+  // A second run has the whole scaffold in its way.
+  expect(() => runInit(target, "com.example", "o/r")).toThrow("nothing was written");
 });
 
 test("the scaffolded sysspec-mcp pin never runs ahead of the server package", () => {

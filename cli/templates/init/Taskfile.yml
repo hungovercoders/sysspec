@@ -81,6 +81,16 @@ tasks:
     cmds:
       - npx -y {{.SYSSPEC}} add {{.CLI_ARGS}}
 
+  import:
+    desc: 'Bring in a contract that already has callers, as it stands - task import -- openapi ../api/openapi.yaml --service orders'
+    cmds:
+      - npx -y {{.SYSSPEC}} import {{.CLI_ARGS}}
+
+  baseline:
+    desc: 'What the contracts that were brought in still owe - task baseline, and task baseline -- prune to take out what has been paid'
+    cmds:
+      - npx -y {{.SYSSPEC}} baseline {{.CLI_ARGS}}
+
   list:
     desc: 'What the suite has, as a table - task list, or task list -- channels (also clients, domains, teams, operations, concepts)'
     cmds:

@@ -23,7 +23,7 @@ import {
   teamHref,
   unconsumed,
   serviceSidebar,
-  withBase, externalByName, externalHref, externalSenders,
+  withBase, externalByName, externalHref, externalSenders, owed,
 } from '../../../lib/specs';
 import type { Artifact } from '../../../lib/specs';
 
@@ -32,6 +32,7 @@ export function getStaticPaths() {
 }
 
 const { service } = Astro.props;
+const owedHere = owed.filter((o) => o.service === service.name);
 
 const FORMATS: Record<Artifact['kind'], string> = {
   openapi: 'OpenAPI',
@@ -130,6 +131,18 @@ const headings = [
     <p class="sc-notice">
       <strong>Deprecated.</strong> {service.deprecation}
     </p>
+  )}
+  {owedHere.length > 0 && (
+    <div class="sc-notice sc-unfilled" role="note">
+      <p>
+        <strong>Brought in as it stood.</strong> {owedHere.length === 1 ? 'A contract' : 'Contracts'} of this
+        service existed before this suite held {owedHere.length === 1 ? 'it' : 'them'}. Every change is gated;
+        this is what {owedHere.length === 1 ? 'it' : 'they'} still owe{owedHere.length === 1 ? 's' : ''}:
+      </p>
+      <ul>
+        {owedHere.map((o) => <li><code>{o.contract}</code>: {o.says.join('; ')}</li>)}
+      </ul>
+    </div>
   )}
   {service.status === 'draft' && (
     <p class="sc-notice">

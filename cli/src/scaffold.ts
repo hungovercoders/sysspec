@@ -7,7 +7,8 @@
  * leading dot so packaging tools cannot drop them.
  */
 
-import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type AddOptions, runAdd } from "./add.js";
@@ -101,6 +102,19 @@ function copy(
   return written;
 }
 
+/** What a file the scaffold did not write is needed for, said when an
+ * existing one is kept in its place. */
+const KEPT_NOTE: Record<string, string> = {
+  "Taskfile.yml": "every sysspec task is in the scaffold's; add them to this one, or include it",
+  "README.md": "the scaffold's has the layout and where each kind of file goes",
+  "AGENTS.md": "the scaffold's tells an agent the specs are gated and which skill to follow",
+  "CLAUDE.md": "the scaffold's imports AGENTS.md",
+  ".github/workflows/ci.yml": "the scaffold's runs task ci as parallel jobs; call sysspec-ci.yml from this one",
+  "renovate.json": "the scaffold's moves the sysspec pins",
+  ".mcp.json": "the scaffold's serves these specs to an agent; add its sysspec server to this one",
+  "mise.toml": "the scaffold's pins task, oasdiff and uv; add them to this one",
+};
+
 /** What the scaffold starts with: the `greeter` starter, or a starter
  * service under the name given. */
 export interface Starter {
@@ -126,6 +140,9 @@ export function runInit(
   system: string | null = null,
   domain: string | null = null,
   starter: Starter = { service: null, thing: null },
+  /** `--keep-existing`: in a directory that has files of the scaffold's
+   * names already, leave those and write the rest. */
+  keepExisting = false,
 ): number {
   if (!ORG_RE.test(org)) {
     throw new Usage(`--org must be reverse-DNS (e.g. com.acme), got '${org}'`);
@@ -136,16 +153,18 @@ export function runInit(
   if (starter.thing !== null && starter.service === null) {
     throw new Usage("sysspec init: --thing says what --service is about - pass --service <name> with it");
   }
-  const target = targetDir;
   let existing: string[] = [];
   try {
-    existing = readdirSync(target);
+    existing = readdirSync(targetDir);
   } catch {
     existing = [];
   }
-  if (existing.length) {
-    throw new Usage(`${target} exists and is not empty`);
-  }
+  // A directory with nothing in it but git's own is as good as empty.
+  // One with a repository's files in it is scaffolded beside them: staged
+  // first, so that nothing is written if a file of theirs is in the way.
+  const occupied = existing.some((name) => name !== ".git");
+  const stage = occupied ? mkdtempSync(path.join(tmpdir(), "sysspec-init-")) : null;
+  const target = stage ?? targetDir;
   mkdirSync(target, { recursive: true });
 
   const version = ownVersion();
@@ -198,14 +217,60 @@ export function runInit(
     // service is what the suite's gates and mocks are tried on.
     written.push(...starterService(target, starter.service, thing, org, titled(starter.service)));
   }
-  for (const p of written.sort()) {
-    console.log(`  ${path.relative(target, p)}`);
+  let kept: string[] = [];
+  let count = written.length;
+  if (stage === null) {
+    for (const p of written.sort()) console.log(`  ${path.relative(target, p)}`);
+  } else {
+    try {
+      const staged = written.map((p) => path.relative(stage, p)).sort();
+      kept = staged.filter((rel) => existsSync(path.join(targetDir, rel)));
+      if (kept.length && !keepExisting) {
+        throw new Usage(
+          `${targetDir} already has ${kept.length === 1 ? "a file" : `${kept.length} files`} a suite is scaffolded with ` +
+            `(${kept.join(", ")}) - nothing was written. Pass --keep-existing to leave ` +
+            `${kept.length === 1 ? "it" : "them"} as ${kept.length === 1 ? "it is" : "they are"} and write the rest`,
+        );
+      }
+      for (const rel of staged.filter((r) => !kept.includes(r))) {
+        const out = path.join(targetDir, rel);
+        mkdirSync(path.dirname(out), { recursive: true });
+        copyFileSync(path.join(stage, rel), out);
+        chmodSync(out, statSync(path.join(stage, rel)).mode & 0o777);
+        console.log(`  ${rel}`);
+      }
+      count = staged.length - kept.length;
+      // What a build writes must be ignored whoever wrote the file.
+      if (kept.includes(".gitignore")) {
+        const file = path.join(targetDir, ".gitignore");
+        const have = readFileSync(file, "utf-8");
+        const lines = new Set(have.split("\n").map((l) => l.trim()));
+        const missing = readFileSync(path.join(stage, ".gitignore"), "utf-8")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l && !l.startsWith("#") && !lines.has(l) && !lines.has(l.replace(/\/$/, "")));
+        if (missing.length) {
+          writeFileSync(file, `${have}${have.endsWith("\n") || have === "" ? "" : "\n"}${missing.join("\n")}\n`);
+          console.log(`  .gitignore (kept, with ${missing.join(", ")} added: what a build writes)`);
+        }
+      }
+      for (const rel of kept) {
+        console.log(`  kept as it is: ${rel}${KEPT_NOTE[rel] ? ` - ${KEPT_NOTE[rel]}` : ""}`);
+      }
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
   }
+  const into = targetDir;
   console.log(
-    `\nscaffolded ${written.length} file(s) into ${target} ` +
+    `\nscaffolded ${count} file(s) into ${into} ` +
       `(sysspec ${version}, org ${org}, system ${systemTitle})\n\n` +
+      (kept.length
+        ? `${kept.length} file(s) were here already and are as they were. What the scaffold would have\n` +
+          "written in their place: sysspec init <an empty directory> with the same flags.\n\n"
+        : "") +
       "Next steps:\n" +
-      "  git init -b main\n" +
+      (existing.includes(".git") ? "" : "  git init -b main\n") +
       "  mise install && task setup  # pinned toolchain + the git hooks\n" +
       "  git add -A && git commit -m 'chore: scaffold specs'   # through the hook\n" +
       "  task ci                     # every gate, the catalog and the mocks: green from the start, no Docker\n" +

@@ -16,6 +16,11 @@ a suite takes more or fewer of them.
 Errors and warnings both refuse. What Spectral only remarks on
 (information, hints) is not a finding.
 
+A contract that was [brought in as it stood](/adopting/) is not held to
+the rules `specs/baseline.yaml` lists for it under `lint-rules`, and is
+held to every other. Once it meets a listed rule the entry is a finding
+(`baseline-paid`) until `task baseline -- prune` takes it out.
+
 ## What red looks like
 
 A contract as most people first write it:

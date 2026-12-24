@@ -32,7 +32,10 @@ those examples and what serves them:
   that validated nothing is a failure.
 
 An event contract with no example is a finding: nobody can build
-against it.
+against it. The one exception is an event of a contract that was
+[brought in as it stood](/adopting/), recorded in `specs/baseline.yaml`
+as having none on that day; once it has one, the entry is a finding
+until `task baseline -- prune` takes it out.
 
 Every line names the service it is about, so a suite's run can be read
 when a hundred services' lines are in it.

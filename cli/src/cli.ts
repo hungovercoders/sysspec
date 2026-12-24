@@ -31,6 +31,8 @@ import { runAdd } from "./add.js";
 import { runImpact, runList, runTool, runTrace } from "./ask.js";
 import { catalogDir, runCatalogBuild, runCatalogEject, runCatalogServe } from "./catalog.js";
 import { runCi } from "./ci.js";
+import { runBaseline } from "./baseline-cmd.js";
+import { runImport } from "./import.js";
 import { runRelease } from "./release.js";
 import { runSiteCheck } from "./site-check.js";
 import { readProtocol, runTemplateCheck } from "./template-check.js";
@@ -57,6 +59,8 @@ commands:
   doctor [--format json]                 the tools these commands need, and whether this machine has them
   init <dir> --org <reverse-dns> [--system <title>] [--domain <name>] [--service <name>]
   add service|client|team|domain|concepts <name>   one more of them, in a suite that exists
+  import openapi|asyncapi <file> --service <name>   a contract that already exists, brought in as it stands
+  baseline [prune]                       what the contracts that were brought in still owe
   list [services|clients|domains|teams|channels|operations|concepts]   what the suite has
   impact --service <name> --message|--operation-id|--column <it>   who and what a change would reach
   trace <channel address>                who produces a channel, who listens, who to talk to
@@ -330,7 +334,63 @@ flags:
   --thing <name>           with --service: what it is about, as the
                            contracts spell it (order, gift_card)
   --sysspec-repo <o/r>     where the reusable workflows live
-                           (default hungovercoders/sysspec)`,
+                           (default hungovercoders/sysspec)
+  --keep-existing          in a directory that already has files of the
+                           scaffold's names (a README.md, a .gitignore),
+                           leave those as they are and write the rest
+
+  <dir> may be a repository that exists: the suite is written beside what
+  is there. If a file of the scaffold's is in the way nothing is written,
+  and the files are named; --keep-existing leaves them and says what each
+  was for. A .gitignore that is kept has what a build writes added to it.`,
+  import: `usage: sysspec import openapi|asyncapi <file> --service <name> [flags]
+
+  A contract that already exists, with callers, brought under the gates
+  as it stands. The file is copied to specs/<name>/contracts/ under the
+  major it states (YAML byte for byte), the manifest declares it at the
+  version it states, and a feature file is written with a stub for each
+  operation, commented out, for a person to fill. No scenario and no
+  example is made up, and the contract is not rewritten.
+
+  What it does not meet on that day is recorded in specs/baseline.yaml,
+  not failed on: that its paths and operation ids stay as published (for
+  the life of that major; the next one meets the dialect), the operations
+  with no scenario or no operationId, the events with no example, and the
+  lint rules it does not meet. Everything else holds from the first day:
+  every change to it is versioned, checked for compatibility and asked
+  for a scenario. The baseline only shrinks (see 'sysspec baseline').
+
+flags:
+  --service <name>     the service it is a contract of (required); one
+                       the suite has, or a new one
+  --summary <text>     for a new service: what it is for. Taken from the
+                       contract's info.description where it has one
+  --owner <team>       for a new service: one of teams.yaml (the only
+                       team, where there is one)
+  --domain <name>      for a new service: one of domains.yaml
+  --title <title>      for a new service (default: the contract's title)
+  --specs-dir <dir>    the specs root (default specs)
+  --mocks-dir <dir>    mock examples (default mocks)`,
+  baseline: `usage: sysspec baseline [prune] [--format text|json]
+
+  What the contracts that were brought in with 'sysspec import' still owe
+  the suite's rules, from specs/baseline.yaml: what can be paid (an
+  operation with no scenario or no operationId, an event with no
+  example), what stays for the life of a major (its paths and operation
+  ids, as published), and the lint rules not held on a contract yet.
+
+  prune    take out what has been paid. The lints and the mock check fail
+           on an entry that is no longer owed, so a debt that is paid
+           leaves the file in the same change.
+
+  The file only shrinks: 'check version' refuses an entry added for a
+  contract that was already in the suite, and for a major above one the
+  service already had. Nothing a diff gate says is ever recorded here.
+
+flags:
+  --format <text|json>   json: one document on stdout
+  --specs-dir <dir>      the specs root (default specs)
+  --mocks-dir <dir>      mock examples (default mocks)`,
   add: `usage: sysspec add service|client|team|domain|concepts <name> [flags]
 
   One more of them, in a suite that exists. Each writes what the manifest
@@ -732,6 +792,8 @@ async function dispatch(argv: string[]): Promise<number> {
   if ((command === "fetch" || command === "verify" || command === "proxy") && sub) extra.unshift(sub);
   // add's <name> follows what is added: `sysspec add service orders`.
   const addName = command === "add" ? extra.shift() : undefined;
+  // import's <file> follows the kind: `sysspec import openapi api.yaml`.
+  const importFile = command === "import" ? extra.shift() : undefined;
   const usage = `sysspec ${command ?? ""} ${sub ?? ""}`.trim();
   args.usage = usage;
   // Stray words must not be silently ignored: `lint specs orders` would
@@ -890,7 +952,7 @@ async function dispatch(argv: string[]): Promise<number> {
   if (command === "init") {
     // argparse form: sysspec init <dir> --org com.acme [--system "Acme Commerce"]
     //                [--domain Commerce] [--sysspec-repo o/r]
-    args.only("org", "system", "domain", "sysspec-repo", "service", "thing");
+    args.only("org", "system", "domain", "sysspec-repo", "service", "thing", "keep-existing");
     const dir = sub;
     if (!dir) throw new Usage("sysspec init: a target directory is required");
     return runInit(
@@ -900,7 +962,24 @@ async function dispatch(argv: string[]): Promise<number> {
       args.get("system"),
       args.get("domain"),
       { service: args.get("service"), thing: args.get("thing") },
+      args.bool("keep-existing"),
     );
+  }
+  if (command === "import") {
+    args.only("service", "owner", "domain", "summary", "title", "specs-dir", "mocks-dir");
+    return runImport(sub, importFile, {
+      specsDir: args.get("specs-dir", specsDefault())!,
+      mocksDir: args.get("mocks-dir", "mocks")!,
+      service: args.get("service"),
+      owner: args.get("owner"),
+      domain: args.get("domain"),
+      summary: args.get("summary"),
+      title: args.get("title"),
+    });
+  }
+  if (command === "baseline") {
+    args.only("specs-dir", "mocks-dir", "format");
+    return runBaseline(sub, args.get("specs-dir", specsDefault())!, args.get("format", "text")!, args.get("mocks-dir", "mocks")!);
   }
   if (command === "add") {
     args.only(
