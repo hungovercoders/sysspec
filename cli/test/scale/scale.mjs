@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // How a suite of N services behaves, held to a budget.
 //
-//   node cli/test/scale/scale.mjs <services> [--dir <dir>] [--tags <n>] [--no-catalog] [--json <file>]
+//   node cli/test/scale/scale.mjs <services> [--dir <dir>] [--tags <n>] [--no-catalog] [--site-check] [--json <file>]
 //   task scale COUNT=100
 //
 // It writes a realistic suite (fixtures/scale-suite.mjs), runs each thing
@@ -25,7 +25,7 @@ const argv = process.argv.slice(2);
 const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const count = Number(argv[0]);
 if (!Number.isInteger(count) || count < 1) {
-  console.error("usage: node scale.mjs <services> [--dir <dir>] [--tags <n>] [--no-catalog] [--json <file>]");
+  console.error("usage: node scale.mjs <services> [--dir <dir>] [--tags <n>] [--no-catalog] [--site-check] [--json <file>]");
   process.exit(2);
 }
 const dir = path.resolve(flag("--dir") ?? path.join(repo, ".scale", String(count)));
@@ -108,6 +108,10 @@ if (!argv.includes("--no-catalog")) {
   const first = readdirSync(path.join(out, "services")).filter((e) => statSync(path.join(out, "services", e)).isDirectory()).sort()[0];
   record("catalog service page", "KB", kb("services", first, "index.html"));
   record("catalog overview", "KB", kb("index.html"));
+  // The check a push waits for: every link, and one page of each kind in
+  // a browser. It is the only run of the large suite's pages - the
+  // overview by domain, the services index, the paged indexes - in one.
+  if (argv.includes("--site-check")) timed("site check", sysspec("site", "check", "--dir", "site", "--sample"));
 }
 
 // The MCP server: how long until it answers, then each kind of question.

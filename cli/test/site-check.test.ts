@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { brokenLinks, normalBase, resolveFile, runSiteCheck, sitePages } from "../src/site-check.js";
+import { brokenLinks, normalBase, pageKind, resolveFile, runSiteCheck, SAMPLE_OVER, samplePages, sitePages } from "../src/site-check.js";
 
 let dir: string;
 const page = (rel: string, body: string) => {
@@ -62,4 +62,72 @@ test("a link to a missing page and a link to a missing anchor are both named", a
 
 test("a directory that is not a built site is refused", async () => {
   await expect(runSiteCheck(path.join(dir, "absent"), undefined, true)).rejects.toThrow(/not a built site/);
+});
+
+// -- the sample -------------------------------------------------------------
+
+test("a page's kind is what it is made of, not what it says", () => {
+  const service = (name: string, rows: number) =>
+    `<main class="page"><h1>${name}</h1><table class="sc-table">${"<tr><td>x</td></tr>".repeat(rows)}</table></main>`;
+  expect(pageKind(service("Orders", 3))).toBe(pageKind(service("A much longer name than that", 40)));
+  // Another element, or another class, is another kind.
+  expect(pageKind(service("Orders", 3))).not.toBe(pageKind(service("Orders", 3).replace("</main>", "<pre>x</pre></main>")));
+  expect(pageKind(service("Orders", 3))).not.toBe(pageKind(service("Orders", 3).replace("sc-table", "sc-table sc-wide")));
+  // The order classes are written in is not a difference.
+  expect(pageKind('<p class="a b">x</p>')).toBe(pageKind('<p class="b  a">y</p>'));
+});
+
+test("the sample is the largest page of a kind of many, and every page of a kind of few", () => {
+  const site = mkdtempSync(path.join(tmpdir(), "sysspec-sample-"));
+  const put = (rel: string, body: string) => {
+    mkdirSync(path.dirname(path.join(site, rel)), { recursive: true });
+    writeFileSync(path.join(site, rel), `<html><body>${body}</body></html>`);
+  };
+  try {
+    put("index.html", '<h1 class="home">Home</h1>');
+    put("about/index.html", "<h1>About</h1><p>words</p>");
+    // Twelve service pages of one template; svc07 has the most in it.
+    for (let i = 0; i < 12; i++) {
+      const name = `svc${String(i).padStart(2, "0")}`;
+      put(`services/${name}/index.html`, `<h1 class="svc">${name}</h1><ul class="ops">${"<li>op</li>".repeat(i === 7 ? 30 : 2)}</ul>`);
+    }
+    // Eight team pages of one template: few enough to load them all.
+    for (let i = 0; i < SAMPLE_OVER; i++) put(`teams/t${i}/index.html`, `<h1 class="team">t${i}</h1>`);
+    // One service page with a section the others lack is its own kind.
+    put("services/svc99/index.html", '<h1 class="svc">svc99</h1><ul class="ops"><li>op</li></ul><table class="slo"></table>');
+
+    const sample = samplePages(site);
+    expect(sample.filter((p) => p.startsWith("/services/"))).toEqual(["/services/svc07/", "/services/svc99/"]);
+    expect(sample.filter((p) => p.startsWith("/teams/"))).toHaveLength(SAMPLE_OVER);
+    expect(sample).toContain("/");
+    expect(sample).toContain("/about/");
+    expect(sample).toHaveLength(2 + SAMPLE_OVER + 2);
+    // Its order is the site's, and it is the same every time.
+    expect(sample).toEqual(sitePages(site).filter((p) => sample.includes(p)));
+    expect(samplePages(site)).toEqual(sample);
+    // Under a base path too.
+    expect(samplePages(site, "/docs/")).toEqual(sample.map((p) => `/docs${p}`));
+  } finally {
+    rmSync(site, { recursive: true, force: true });
+  }
+});
+
+test("a small site's sample is the whole site", () => {
+  expect(samplePages(dir)).toEqual(sitePages(dir));
+});
+
+test("the sample checks every link of every page all the same", async () => {
+  // A broken link on a page the sample does not load is still found:
+  // the link check reads every page.
+  const site = mkdtempSync(path.join(tmpdir(), "sysspec-sample-links-"));
+  try {
+    for (let i = 0; i < 12; i++) {
+      mkdirSync(path.join(site, `s${i}`), { recursive: true });
+      writeFileSync(path.join(site, `s${i}`, "index.html"), `<html><body><h1>s${i}</h1>${i === 11 ? '<a href="/gone/">x</a>' : ""}</body></html>`);
+    }
+    expect(samplePages(site)).toHaveLength(2); // the kind with the link, and the kind without
+    expect(brokenLinks(site)).toEqual(["/s11/: link to /gone/ - no such page"]);
+  } finally {
+    rmSync(site, { recursive: true, force: true });
+  }
 });

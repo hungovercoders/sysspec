@@ -12,6 +12,7 @@
  * the pinned versions, as the other gates run their tools.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -67,6 +68,53 @@ export function sitePages(dir: string, base = "/"): string[] {
       const rel = path.relative(dir, f).split(path.sep).join("/");
       return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
     });
+}
+
+/** More pages of one kind than this, and `--sample` loads one of them. */
+export const SAMPLE_OVER = 8;
+
+/** What kind of page this is: the elements and the classes it is made
+ * of, whatever it says. Two pages one template made differ in their
+ * words and their rows, and not in this; a page written by hand, or a
+ * template given a section the others lack, is a kind of its own. */
+export function pageKind(html: string): string {
+  const tags = new Set([...html.matchAll(/<([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
+  const classes = new Set(
+    [...html.matchAll(/\sclass\s*=\s*["']([^"']*)["']/g)].flatMap((m) => m[1].split(/\s+/).filter(Boolean)),
+  );
+  return createHash("sha256")
+    .update([...tags].sort().join(" "))
+    .update("|")
+    .update([...classes].sort().join(" "))
+    .digest("hex")
+    .slice(0, 16);
+}
+
+/** The pages `--sample` loads in a browser. A site of hundreds of pages
+ * is a handful of templates, and loading each page six times takes
+ * hours. Of every kind with more than SAMPLE_OVER pages it takes the
+ * largest, where a long name or a wide table is likeliest. A kind of
+ * fewer pages is loaded whole, so a small site is checked as it always
+ * was. */
+export function samplePages(dir: string, base = "/"): string[] {
+  const kinds = new Map<string, { page: string; size: number }[]>();
+  for (const page of sitePages(dir, base)) {
+    const html = readFileSync(resolveFile(dir, base, page)!, "utf-8");
+    const kind = pageKind(html);
+    if (!kinds.has(kind)) kinds.set(kind, []);
+    kinds.get(kind)!.push({ page, size: html.length });
+  }
+  const chosen = new Set<string>();
+  for (const pages of kinds.values()) {
+    if (pages.length <= SAMPLE_OVER) {
+      for (const p of pages) chosen.add(p.page);
+      continue;
+    }
+    // The first of the largest, so the choice does not move between runs.
+    chosen.add(pages.reduce((a, b) => (b.size > a.size ? b : a)).page);
+  }
+  // In the site's own order, so a run reads as the full one does.
+  return sitePages(dir, base).filter((p) => chosen.has(p));
 }
 
 /** The file a URL path of the site is served from, or null. */
@@ -341,6 +389,8 @@ export async function runSiteCheck(
   baseArg: string | undefined,
   linksOnly: boolean,
   budgetKb = DEFAULT_BUDGET_KB,
+  /** Load one page of each kind in the browser, not every page. */
+  sample = false,
 ): Promise<number> {
   const weights = new Map<string, number>();
   const dir = path.resolve(dirArg);
@@ -352,6 +402,7 @@ export async function runSiteCheck(
   if (!pages.length) throw new Exit(`site check: no pages under ${dirArg}`);
 
   const problems = brokenLinks(dir, base);
+  const loaded = sample && !linksOnly ? samplePages(dir, base) : pages;
   if (!linksOnly) {
     const tools = loadTools();
     if (!tools) {
@@ -371,7 +422,7 @@ export async function runSiteCheck(
     const server = await serve(dir, base);
     try {
       const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-      problems.push(...(await browserProblems(tools, origin, pages, budgetKb, weights)));
+      problems.push(...(await browserProblems(tools, origin, loaded, budgetKb, weights)));
     } finally {
       server.close();
     }
@@ -382,9 +433,12 @@ export async function runSiteCheck(
     for (const p of problems) console.error(`  ${p}`);
     return 1;
   }
+  const browser = `sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
   const what = linksOnly
     ? "every internal link resolves"
-    : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
+    : loaded.length < pages.length
+      ? `every link; ${loaded.length} of them in a browser, the largest of each kind of page, for ${browser}`
+      : `links, ${browser}`;
   console.log(`site check: ${pages.length} page(s) in ${dirArg} - ${what}`);
   const heaviest = [...weights].sort((a, b) => b[1] - a[1])[0];
   if (heaviest) {

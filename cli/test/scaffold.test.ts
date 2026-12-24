@@ -81,6 +81,11 @@ test("scaffold writes renamed dotfiles and substituted pins", () => {
   expect(change).toContain(`/.github/workflows/sysspec-change.yml@v${ownVersion.split(".")[0]}`);
   expect(change).toContain("pull-requests: write");
   expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).toContain("npx -y {{.SYSSPEC}} change --base");
+  // The site check a push waits for loads one page of each kind, and
+  // every page when asked.
+  expect(readFileSync(path.join(target, "Taskfile.yml"), "utf-8")).toContain(
+    'site check --dir site --base "${base:-/}" {{if not .ALL}}--sample{{end}}',
+  );
 
   const asyncapi = readFileSync(
     path.join(target, "specs", "greeter", "contracts", "asyncapi.v1.yaml"),

@@ -14057,7 +14057,7 @@ var require_websocket = __commonJS({
     var http3 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes, createHash: createHash3 } = __require("crypto");
+    var { randomBytes, createHash: createHash4 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -14725,7 +14725,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash3("sha1").update(key + GUID).digest("base64");
+        const digest = createHash4("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -15094,7 +15094,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http3 = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash3 } = __require("crypto");
+    var { createHash: createHash4 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -15401,7 +15401,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash3("sha1").update(key + GUID).digest("base64");
+        const digest = createHash4("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -27125,6 +27125,7 @@ Next steps:
 // src/site-check.ts
 init_pins();
 init_util();
+import { createHash as createHash3 } from "crypto";
 import { existsSync as existsSync3, readFileSync as readFileSync22, readdirSync as readdirSync13, realpathSync, statSync as statSync5 } from "fs";
 import http2 from "http";
 import { createRequire } from "module";
@@ -27168,6 +27169,32 @@ function sitePages(dir, base = "/") {
     const rel = path25.relative(dir, f).split(path25.sep).join("/");
     return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
   });
+}
+var SAMPLE_OVER = 8;
+function pageKind(html) {
+  const tags = new Set([...html.matchAll(/<([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
+  const classes = new Set(
+    [...html.matchAll(/\sclass\s*=\s*["']([^"']*)["']/g)].flatMap((m) => m[1].split(/\s+/).filter(Boolean))
+  );
+  return createHash3("sha256").update([...tags].sort().join(" ")).update("|").update([...classes].sort().join(" ")).digest("hex").slice(0, 16);
+}
+function samplePages(dir, base = "/") {
+  const kinds = /* @__PURE__ */ new Map();
+  for (const page of sitePages(dir, base)) {
+    const html = readFileSync22(resolveFile(dir, base, page), "utf-8");
+    const kind = pageKind(html);
+    if (!kinds.has(kind)) kinds.set(kind, []);
+    kinds.get(kind).push({ page, size: html.length });
+  }
+  const chosen = /* @__PURE__ */ new Set();
+  for (const pages of kinds.values()) {
+    if (pages.length <= SAMPLE_OVER) {
+      for (const p of pages) chosen.add(p.page);
+      continue;
+    }
+    chosen.add(pages.reduce((a, b) => b.size > a.size ? b : a).page);
+  }
+  return sitePages(dir, base).filter((p) => chosen.has(p));
 }
 function resolveFile(dir, base, urlPath) {
   let p;
@@ -27378,7 +27405,7 @@ ${String(e).split("\n")[0]}`
   }
   return found.flat();
 }
-async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB) {
+async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB, sample2 = false) {
   const weights = /* @__PURE__ */ new Map();
   const dir = path25.resolve(dirArg);
   if (!existsSync3(dir) || !statSync5(dir).isDirectory()) {
@@ -27388,6 +27415,7 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
   const pages = sitePages(dir, base);
   if (!pages.length) throw new Exit(`site check: no pages under ${dirArg}`);
   const problems = brokenLinks(dir, base);
+  const loaded = sample2 && !linksOnly ? samplePages(dir, base) : pages;
   if (!linksOnly) {
     const tools = loadTools();
     if (!tools) {
@@ -27405,7 +27433,7 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
     const server = await serve3(dir, base);
     try {
       const origin = `http://127.0.0.1:${server.address().port}`;
-      problems.push(...await browserProblems(tools, origin, pages, budgetKb, weights));
+      problems.push(...await browserProblems(tools, origin, loaded, budgetKb, weights));
     } finally {
       server.close();
     }
@@ -27415,7 +27443,8 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
     for (const p of problems) console.error(`  ${p}`);
     return 1;
   }
-  const what = linksOnly ? "every internal link resolves" : `links, sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
+  const browser = `sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
+  const what = linksOnly ? "every internal link resolves" : loaded.length < pages.length ? `every link; ${loaded.length} of them in a browser, the largest of each kind of page, for ${browser}` : `links, ${browser}`;
   console.log(`site check: ${pages.length} page(s) in ${dirArg} - ${what}`);
   const heaviest = [...weights].sort((a, b) => b[1] - a[1])[0];
   if (heaviest) {
@@ -28682,6 +28711,13 @@ flags:
   --base <path>     the path the site is served under (default /)
   --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
   --links-only      the link check alone: no browser is started
+  --sample          load in the browser the largest page of each kind,
+                    where a kind has more than 8 pages: a catalog of
+                    hundreds of services is a handful of templates.
+                    Every link of every page is still checked. A
+                    page's kind is the elements and classes it is made
+                    of, so use it on a generated site, not one written
+                    by hand
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
@@ -28999,7 +29035,7 @@ async function main(argv = process.argv.slice(2)) {
     }
   }
   if (command === "site" && sub === "check") {
-    args.only("dir", "base", "links-only", "budget-kb");
+    args.only("dir", "base", "links-only", "budget-kb", "sample");
     const budget = args.get("budget-kb");
     if (budget !== void 0 && budget !== null && !/^\d+$/.test(budget)) {
       throw new Exit("site check: --budget-kb takes a whole number of KB (0 turns the budget off)");
@@ -29008,7 +29044,8 @@ async function main(argv = process.argv.slice(2)) {
       args.get("dir", "site"),
       args.get("base") ?? void 0,
       args.bool("links-only"),
-      budget ? Number(budget) : void 0
+      budget ? Number(budget) : void 0,
+      args.bool("sample")
     );
   }
   if (command === "mocks") {

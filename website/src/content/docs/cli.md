@@ -220,8 +220,17 @@ list of what to fix.
   unless you say otherwise), and no serious accessibility violation (axe, WCAG 2 A and AA) in the light or
   the dark theme. Playwright and axe-core are fetched by `npx` at pinned
   versions when they are not already installed.
+  `--sample` loads one page of each kind where a kind has more than
+  eight: the largest, where a long name or a wide table is likeliest.
+  A page's kind is the elements and classes it is made of, so the pages
+  one template made are one kind whatever they say, and a kind of eight
+  pages or fewer is loaded whole. Every link of every page is checked
+  either way. It is for a generated site, the catalog: 2,242 pages of a
+  300-service catalog are 32 in the browser, and under two minutes
+  where every page is hours. A site written by hand has a kind a page
+  or nearly, and is better checked whole.
   Flags: `--dir` (default `site`), `--base` (the path the site is served
-  under, default `/`), `--links-only` (no browser).
+  under, default `/`), `--links-only` (no browser), `--sample`.
 
 ### `init`
 
@@ -498,6 +507,13 @@ flags:
   --base <path>     the path the site is served under (default /)
   --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
   --links-only      the link check alone: no browser is started
+  --sample          load in the browser the largest page of each kind,
+                    where a kind has more than 8 pages: a catalog of
+                    hundreds of services is a handful of templates.
+                    Every link of every page is still checked. A
+                    page's kind is the elements and classes it is made
+                    of, so use it on a generated site, not one written
+                    by hand
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.

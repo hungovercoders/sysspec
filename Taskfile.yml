@@ -372,16 +372,16 @@ tasks:
     desc: CI group - a generated suite of 100 services, then of 300, with every step held to its budget
     cmds:
       - task: scale
-        vars: { COUNT: 100 }
+        vars: { COUNT: 100, SITE_CHECK: "--site-check" }
       - task: scale
         vars: { COUNT: 300 }
 
   scale:
-    desc: Write a realistic suite of COUNT services into .scale/ and measure the lints, the diff gates, the catalog and the MCP server against cli/test/scale/budgets.json (COUNT=100)
+    desc: Write a realistic suite of COUNT services into .scale/ and measure the lints, the diff gates, the catalog and the MCP server against cli/test/scale/budgets.json (COUNT=100; SITE_CHECK=--site-check holds its catalog to the sampled site check too)
     vars:
       COUNT: '{{.COUNT | default "100"}}'
     cmds:
-      - node cli/test/scale/scale.mjs {{.COUNT}}
+      - node cli/test/scale/scale.mjs {{.COUNT}} {{.SITE_CHECK}}
 
   ci:mocks:
     desc: CI group - the Microcks mock cycle (needs Docker)

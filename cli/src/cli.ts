@@ -198,6 +198,13 @@ flags:
   --base <path>     the path the site is served under (default /)
   --budget-kb <n>   what a page may weigh as served (default 1500; 0 is off)
   --links-only      the link check alone: no browser is started
+  --sample          load in the browser the largest page of each kind,
+                    where a kind has more than 8 pages: a catalog of
+                    hundreds of services is a handful of templates.
+                    Every link of every page is still checked. A
+                    page's kind is the elements and classes it is made
+                    of, so use it on a generated site, not one written
+                    by hand
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
@@ -532,7 +539,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     }
   }
   if (command === "site" && sub === "check") {
-    args.only("dir", "base", "links-only", "budget-kb");
+    args.only("dir", "base", "links-only", "budget-kb", "sample");
     const budget = args.get("budget-kb");
     if (budget !== undefined && budget !== null && !/^\d+$/.test(budget)) {
       throw new Exit("site check: --budget-kb takes a whole number of KB (0 turns the budget off)");
@@ -542,6 +549,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       args.get("base") ?? undefined,
       args.bool("links-only"),
       budget ? Number(budget) : undefined,
+      args.bool("sample"),
     );
   }
   if (command === "mocks") {
