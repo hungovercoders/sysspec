@@ -19,7 +19,10 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'sysspec-loop-'));
 const dir = path.join(tmp, 'my-specs');
 
 const sh = (cmd, args, cwd = dir) => {
-  const res = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: { ...process.env, SYSSPEC_BASE: 'main' } });
+  // What a person reads at a terminal: in GitHub Actions a gate also
+  // prints the marks it puts on a pull request, which are not the loop's.
+  const env = { ...process.env, SYSSPEC_BASE: 'main', GITHUB_ACTIONS: '', GITHUB_STEP_SUMMARY: '' };
+  const res = spawnSync(cmd, args, { cwd, encoding: 'utf8', env });
   return { exit: res.status ?? 1, output: `${res.stdout}${res.stderr}`.trim() };
 };
 const must = (...args) => {

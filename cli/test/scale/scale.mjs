@@ -21,6 +21,12 @@ const repo = path.resolve(here, "..", "..", "..");
 const CLI = path.join(repo, "cli", "dist", "cli.mjs");
 const MCP = path.join(repo, "mcp", "dist", "stdio.mjs");
 
+// The gates are run on a suite written for the measurement: in GitHub
+// Actions their verdicts are not this repository's, and are kept off
+// the pull request and out of the job summary.
+process.env.GITHUB_ACTIONS = "";
+process.env.GITHUB_STEP_SUMMARY = "";
+
 const argv = process.argv.slice(2);
 const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const count = Number(argv[0]);
