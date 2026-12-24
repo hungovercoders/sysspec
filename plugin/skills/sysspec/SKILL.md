@@ -55,7 +55,11 @@ Every `get_artifact` response tells you which class it is. Believe it.
 3. Then fetch narrowly:
    - `get_message_schema(service)`, with no message argument, to list
      message and schema names; `get_message_schema(service, message)` for
-     one payload (AsyncAPI messages and OpenAPI schemas both resolve here)
+     one payload (AsyncAPI messages and OpenAPI schemas both resolve here).
+     A service with two live majors declares the same schema name in both
+     files: the answer is from the newest and `also_in` names the others;
+     pass `path=` (as the listing gives it) for the major you are working
+     against. `validate_payload` takes the same `path=`.
    - `get_acceptance_criteria(service, names_only=true)` for the scenario
      index; then `scenario="..."` or `path="..."` for just the ones you
      need. Omit all filters only when implementing the whole service.

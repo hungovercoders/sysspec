@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.1",
+  version: "1.15.2",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -30980,7 +30980,51 @@ async function getArtifact(source, args) {
   }
   return out;
 }
-async function getMessageSchema(source, serviceName, message) {
+function contractMajor(a) {
+  const named = /\.v(\d+)\.[a-z]+$/i.exec(a.path);
+  if (named) return Number(named[1]);
+  const major = Number(String(a.version ?? "").split(".")[0]);
+  return Number.isFinite(major) ? major : 0;
+}
+function versionParts(a) {
+  return String(a.version ?? "").split(/[.+-]/).slice(0, 3).map((n) => /^\d+$/.test(n) ? Number(n) : 0);
+}
+function newestFirst(a, b) {
+  if (contractMajor(a) !== contractMajor(b)) return contractMajor(b) - contractMajor(a);
+  const [x, y] = [versionParts(a), versionParts(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+  return 0;
+}
+function chooseContract(candidates, path2, what) {
+  if (candidates.length === 0) return null;
+  if (path2 !== null && path2 !== void 0) {
+    const hit = candidates.find(([a]) => a.path === path2);
+    if (!hit) {
+      throw new Error(
+        `${what} is not declared in ${pyRepr(path2)}. It is declared in: ${pyList(candidates.map(([a]) => a.path))}.`
+      );
+    }
+    return { artifact: hit[0], value: hit[1], others: candidates.filter((c) => c !== hit).map(([a]) => a) };
+  }
+  const events = candidates.filter(([a]) => a.kind === "asyncapi");
+  const ordered = [...events.length ? events : candidates].sort(([a], [b]) => newestFirst(a, b));
+  const rest = candidates.filter((c) => !ordered.includes(c)).sort(([a], [b]) => newestFirst(a, b));
+  return {
+    artifact: ordered[0][0],
+    value: ordered[0][1],
+    others: [...ordered.slice(1), ...rest].map(([a]) => a)
+  };
+}
+function alsoIn(chosen, explicit) {
+  if (chosen.others.length === 0) return {};
+  return {
+    also_in: chosen.others.map((a) => ({ path: a.path, contract_version: a.version ?? null })),
+    ...explicit ? {} : {
+      note: `This name is declared in ${chosen.others.length + 1} contracts of the service. This answer is from the newest, ${chosen.artifact.path}; pass path= for another.`
+    }
+  };
+}
+async function getMessageSchema(source, serviceName, message, path2) {
   const svc = await service(source, serviceName);
   const asyncapiMessages = [];
   const openapiSchemas = [];
@@ -31017,29 +31061,28 @@ async function getMessageSchema(source, serviceName, message) {
     const concepts = await conceptLabels(source, svc, doc, at, payload);
     return concepts.length ? { concepts } : {};
   };
-  for (const [a, name, body] of asyncapiMessages) {
-    if (name === message) {
-      return {
-        service: svc.name,
-        message,
-        source: "asyncapi",
-        contract_version: a.version ?? null,
-        payload: body.payload ?? {},
-        ...await labelled(a, `/components/messages/${name}`, body.payload ?? {})
-      };
-    }
-  }
-  for (const [a, name, body] of openapiSchemas) {
-    if (name === message) {
-      return {
-        service: svc.name,
-        message,
-        source: "openapi",
-        contract_version: a.version ?? null,
-        payload: body,
-        ...await labelled(a, `/components/schemas/${name}`, body)
-      };
-    }
+  const explicit = path2 !== null && path2 !== void 0;
+  const chosen = chooseContract(
+    [
+      ...asyncapiMessages.filter(([, name]) => name === message).map(([a, , body]) => [a, body.payload ?? {}]),
+      ...openapiSchemas.filter(([, name]) => name === message).map(([a, , body]) => [a, body])
+    ],
+    path2,
+    `${pyRepr(message)} on service ${pyRepr(serviceName)}`
+  );
+  if (chosen) {
+    const a = chosen.artifact;
+    const pool = a.kind === "asyncapi" ? "messages" : "schemas";
+    return {
+      service: svc.name,
+      message,
+      source: a.kind,
+      path: a.path,
+      contract_version: a.version ?? null,
+      payload: chosen.value,
+      ...await labelled(a, `/components/${pool}/${message}`, chosen.value),
+      ...alsoIn(chosen, explicit)
+    };
   }
   throw new Error(
     `No message or schema ${pyRepr(message)} on service ${pyRepr(serviceName)}. Messages: ${pyList(pySorted(asyncapiMessages.map(([, n]) => n)))}. Schemas: ${pyList(pySorted(openapiSchemas.map(([, n]) => n)))}.`
@@ -31847,37 +31890,44 @@ async function validatePayload(source, args) {
       throw new Error(`payload is not valid JSON: ${err instanceof Error ? err.message : err}`);
     }
   }
-  let schema = null;
-  let origin = "";
-  let version2 = null;
+  if (payload === void 0) {
+    throw new Error("payload is required: the JSON value to validate, as an object or a JSON string.");
+  }
+  const explicit = args.path !== null && args.path !== void 0;
+  const what = `${pyRepr(args.message)} on ${pyRepr(svc.name)}`;
   const known = [];
+  const candidates = [];
   for (const kind of ["asyncapi", "openapi"]) {
     for (const a of artifacts(svc).filter((x) => x.kind === kind)) {
       const doc = await yamlDoc(source, svc, a);
       const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
       known.push(...Object.keys(pool));
-      if (schema === null && isRecord3(pool[args.message])) {
-        const body = pool[args.message];
-        schema = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
-        if (kind === "openapi") schema = nullableToUnion(schema);
-        origin = kind;
-        version2 = a.version ?? null;
-      }
+      if (!isRecord3(pool[args.message])) continue;
+      const body = pool[args.message];
+      let schema2 = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
+      if (kind === "openapi") schema2 = nullableToUnion(schema2);
+      candidates.push([a, { kind, schema: schema2 }]);
     }
   }
-  if (schema === null) {
+  const chosen = chooseContract(candidates, args.path, what);
+  if (chosen === null) {
     throw new Error(
       `No message or schema ${pyRepr(args.message)} on ${pyRepr(svc.name)}. Known: ${pyList(pySorted(new Set(known)))}`
     );
   }
+  const schema = chosen.value.schema;
+  const origin = chosen.value.kind;
+  const version2 = chosen.artifact.version ?? null;
   const result = new Validator(schema, "7", false).validate(payload);
   return {
     service: svc.name,
     message: args.message,
     source: origin,
+    path: chosen.artifact.path,
     contract_version: version2,
     valid: result.valid,
-    errors: result.valid ? [] : leafErrors(result.errors, schema)
+    errors: result.valid ? [] : leafErrors(result.errors, schema),
+    ...alsoIn(chosen, explicit)
   };
 }
 var WRAPPERS = /* @__PURE__ */ new Set(["properties", "items", "prefixItems", "allOf", "$ref", "false"]);
@@ -32018,10 +32068,14 @@ function createServer(source) {
   registerTool(
     "get_message_schema",
     {
-      description: "Return one named payload schema \u2014 an AsyncAPI message or, failing\nthat, an OpenAPI component schema.\n\nCall with no message first to list the names available on a service \u2014\nthe response carries names only, no schema bodies. This is the\ncheapest schema accessor for the caller; prefer it over get_artifact\nwhenever you only need a shape.\n\nWhere the suite declares business concepts, concepts lists the fields\nof the payload that mean one (pointer into payload, the concept as\n<domain>/<name>, and how: its own domain, a copy of the producer's\nmessage, or a reference to another domain's concept).",
-      inputSchema: { service: external_exports.string(), message: external_exports.string().nullable().optional() }
+      description: "Return one named payload schema \u2014 an AsyncAPI message or, failing\nthat, an OpenAPI component schema.\n\nA service with two live majors can declare the same name in both\nfiles. Without path the newest major answers, and also_in names the\nother files; pass path (as the listing gives it) to choose. The\nanswer always says which file it came from.\n\nCall with no message first to list the names available on a service \u2014\nthe response carries names only, no schema bodies. This is the\ncheapest schema accessor for the caller; prefer it over get_artifact\nwhenever you only need a shape.\n\nWhere the suite declares business concepts, concepts lists the fields\nof the payload that mean one (pointer into payload, the concept as\n<domain>/<name>, and how: its own domain, a copy of the producer's\nmessage, or a reference to another domain's concept).",
+      inputSchema: {
+        service: external_exports.string(),
+        message: external_exports.string().nullable().optional(),
+        path: external_exports.string().nullable().optional()
+      }
     },
-    async ({ service: service2, message }) => run(() => getMessageSchema(source, service2, message))
+    async ({ service: service2, message, path: path2 }) => run(() => getMessageSchema(source, service2, message, path2))
   );
   registerTool(
     "get_acceptance_criteria",
@@ -32123,11 +32177,12 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
   registerTool(
     "validate_payload",
     {
-      description: "Validate a JSON payload against a message schema \u2014 an AsyncAPI\nmessage's payload or, failing that, an OpenAPI component schema \u2014\nwith $refs resolved.\n\nReturns valid plus leaf errors (instance path and message). Use it to\ncheck an example, a fixture or a captured event against the contract\nof record; a failure is a finding about the payload, not the schema.",
+      description: "Validate a JSON payload against a message schema \u2014 an AsyncAPI\nmessage's payload or, failing that, an OpenAPI component schema \u2014\nwith $refs resolved.\n\nReturns valid plus leaf errors (instance path and message). Use it to\ncheck an example, a fixture or a captured event against the contract\nof record; a failure is a finding about the payload, not the schema.\n\nWhere two live majors declare the name, the newest answers unless\npath names the contract; the result says which file it validated\nagainst and, in also_in, which others declare the name.",
       inputSchema: {
         service: external_exports.string(),
         message: external_exports.string(),
-        payload: external_exports.unknown()
+        payload: external_exports.unknown(),
+        path: external_exports.string().nullable().optional()
       }
     },
     async (args) => run(() => validatePayload(source, args))

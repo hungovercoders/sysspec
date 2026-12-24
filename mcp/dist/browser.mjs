@@ -8347,7 +8347,51 @@ async function getArtifact(source, args) {
   }
   return out;
 }
-async function getMessageSchema(source, serviceName, message) {
+function contractMajor(a) {
+  const named = /\.v(\d+)\.[a-z]+$/i.exec(a.path);
+  if (named) return Number(named[1]);
+  const major = Number(String(a.version ?? "").split(".")[0]);
+  return Number.isFinite(major) ? major : 0;
+}
+function versionParts(a) {
+  return String(a.version ?? "").split(/[.+-]/).slice(0, 3).map((n) => /^\d+$/.test(n) ? Number(n) : 0);
+}
+function newestFirst(a, b) {
+  if (contractMajor(a) !== contractMajor(b)) return contractMajor(b) - contractMajor(a);
+  const [x, y] = [versionParts(a), versionParts(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+  return 0;
+}
+function chooseContract(candidates, path, what) {
+  if (candidates.length === 0) return null;
+  if (path !== null && path !== void 0) {
+    const hit = candidates.find(([a]) => a.path === path);
+    if (!hit) {
+      throw new Error(
+        `${what} is not declared in ${pyRepr(path)}. It is declared in: ${pyList(candidates.map(([a]) => a.path))}.`
+      );
+    }
+    return { artifact: hit[0], value: hit[1], others: candidates.filter((c) => c !== hit).map(([a]) => a) };
+  }
+  const events = candidates.filter(([a]) => a.kind === "asyncapi");
+  const ordered = [...events.length ? events : candidates].sort(([a], [b]) => newestFirst(a, b));
+  const rest = candidates.filter((c) => !ordered.includes(c)).sort(([a], [b]) => newestFirst(a, b));
+  return {
+    artifact: ordered[0][0],
+    value: ordered[0][1],
+    others: [...ordered.slice(1), ...rest].map(([a]) => a)
+  };
+}
+function alsoIn(chosen, explicit) {
+  if (chosen.others.length === 0) return {};
+  return {
+    also_in: chosen.others.map((a) => ({ path: a.path, contract_version: a.version ?? null })),
+    ...explicit ? {} : {
+      note: `This name is declared in ${chosen.others.length + 1} contracts of the service. This answer is from the newest, ${chosen.artifact.path}; pass path= for another.`
+    }
+  };
+}
+async function getMessageSchema(source, serviceName, message, path) {
   const svc = await service(source, serviceName);
   const asyncapiMessages = [];
   const openapiSchemas = [];
@@ -8384,29 +8428,28 @@ async function getMessageSchema(source, serviceName, message) {
     const concepts = await conceptLabels(source, svc, doc, at, payload);
     return concepts.length ? { concepts } : {};
   };
-  for (const [a, name, body] of asyncapiMessages) {
-    if (name === message) {
-      return {
-        service: svc.name,
-        message,
-        source: "asyncapi",
-        contract_version: a.version ?? null,
-        payload: body.payload ?? {},
-        ...await labelled(a, `/components/messages/${name}`, body.payload ?? {})
-      };
-    }
-  }
-  for (const [a, name, body] of openapiSchemas) {
-    if (name === message) {
-      return {
-        service: svc.name,
-        message,
-        source: "openapi",
-        contract_version: a.version ?? null,
-        payload: body,
-        ...await labelled(a, `/components/schemas/${name}`, body)
-      };
-    }
+  const explicit = path !== null && path !== void 0;
+  const chosen = chooseContract(
+    [
+      ...asyncapiMessages.filter(([, name]) => name === message).map(([a, , body]) => [a, body.payload ?? {}]),
+      ...openapiSchemas.filter(([, name]) => name === message).map(([a, , body]) => [a, body])
+    ],
+    path,
+    `${pyRepr(message)} on service ${pyRepr(serviceName)}`
+  );
+  if (chosen) {
+    const a = chosen.artifact;
+    const pool = a.kind === "asyncapi" ? "messages" : "schemas";
+    return {
+      service: svc.name,
+      message,
+      source: a.kind,
+      path: a.path,
+      contract_version: a.version ?? null,
+      payload: chosen.value,
+      ...await labelled(a, `/components/${pool}/${message}`, chosen.value),
+      ...alsoIn(chosen, explicit)
+    };
   }
   throw new Error(
     `No message or schema ${pyRepr(message)} on service ${pyRepr(serviceName)}. Messages: ${pyList(pySorted(asyncapiMessages.map(([, n]) => n)))}. Schemas: ${pyList(pySorted(openapiSchemas.map(([, n]) => n)))}.`
@@ -9214,37 +9257,44 @@ async function validatePayload(source, args) {
       throw new Error(`payload is not valid JSON: ${err instanceof Error ? err.message : err}`);
     }
   }
-  let schema4 = null;
-  let origin = "";
-  let version = null;
+  if (payload === void 0) {
+    throw new Error("payload is required: the JSON value to validate, as an object or a JSON string.");
+  }
+  const explicit = args.path !== null && args.path !== void 0;
+  const what = `${pyRepr(args.message)} on ${pyRepr(svc.name)}`;
   const known = [];
+  const candidates = [];
   for (const kind of ["asyncapi", "openapi"]) {
     for (const a of artifacts(svc).filter((x) => x.kind === kind)) {
       const doc = await yamlDoc(source, svc, a);
       const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
       known.push(...Object.keys(pool));
-      if (schema4 === null && isRecord3(pool[args.message])) {
-        const body = pool[args.message];
-        schema4 = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
-        if (kind === "openapi") schema4 = nullableToUnion(schema4);
-        origin = kind;
-        version = a.version ?? null;
-      }
+      if (!isRecord3(pool[args.message])) continue;
+      const body = pool[args.message];
+      let schema5 = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
+      if (kind === "openapi") schema5 = nullableToUnion(schema5);
+      candidates.push([a, { kind, schema: schema5 }]);
     }
   }
-  if (schema4 === null) {
+  const chosen = chooseContract(candidates, args.path, what);
+  if (chosen === null) {
     throw new Error(
       `No message or schema ${pyRepr(args.message)} on ${pyRepr(svc.name)}. Known: ${pyList(pySorted(new Set(known)))}`
     );
   }
+  const schema4 = chosen.value.schema;
+  const origin = chosen.value.kind;
+  const version = chosen.artifact.version ?? null;
   const result = new Validator(schema4, "7", false).validate(payload);
   return {
     service: svc.name,
     message: args.message,
     source: origin,
+    path: chosen.artifact.path,
     contract_version: version,
     valid: result.valid,
-    errors: result.valid ? [] : leafErrors(result.errors, schema4)
+    errors: result.valid ? [] : leafErrors(result.errors, schema4),
+    ...alsoIn(chosen, explicit)
   };
 }
 var WRAPPERS = /* @__PURE__ */ new Set(["properties", "items", "prefixItems", "allOf", "$ref", "false"]);
@@ -9376,7 +9426,7 @@ function createTools(bundle) {
     list_teams: () => listTeams(source),
     get_team: (a) => getTeam(source, a.name),
     get_artifact: (a) => getArtifact(source, a),
-    get_message_schema: (a) => getMessageSchema(source, a.service, a.message),
+    get_message_schema: (a) => getMessageSchema(source, a.service, a.message, a.path),
     get_acceptance_criteria: (a) => getAcceptanceCriteria(source, a),
     trace_channel: (a) => traceChannel(source, a.address),
     search_specs: (a) => searchSpecs(source, a),

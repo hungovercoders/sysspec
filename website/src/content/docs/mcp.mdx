@@ -44,14 +44,14 @@ down are written from the server's own tool definitions.
 | `list_teams()` | List the teams that own the system's services: each team's title, how it is reached (contacts: slack, email, ...) and the services it owns. |
 | `get_team(name)` | Describe one team: how it is reached, its links, the services it owns, the channels those produce and consume, and the other teams on the far end of them (consumed_by_teams read what this team publishes; depends_on_teams publish what it reads). |
 | `get_artifact(service, path, section?, max_bytes?)` | Fetch one declared artifact, or one section of it. |
-| `get_message_schema(service, message?)` | Return one named payload schema — an AsyncAPI message or, failing that, an OpenAPI component schema. |
+| `get_message_schema(service, message?, path?)` | Return one named payload schema — an AsyncAPI message or, failing that, an OpenAPI component schema. |
 | `get_acceptance_criteria(service, path?, scenario?, operation?, names_only?, max_bytes?)` | Return Gherkin acceptance criteria for a service — narrowly. |
 | `trace_channel(address)` | Find which services produce and consume a channel address, and (talk_to) the team that owns each and how it is reached. |
 | `search_specs(query, kind?, service?, limit?)` | Search artifact contents (and service manifests) across services. |
 | `get_operation(service, operation_id?, method?, path?, max_bytes?)` | Return one OpenAPI operation with its $refs resolved: parameters (path-level included), request body and every response, inline. |
 | `get_data_contract(service, path?, table?)` | Read an ODCS data contract as tables and columns rather than YAML. |
 | `impact(service?, message?, column?, operation?, concept?, rule?)` | Who and what a change would reach. Pass exactly one of: - message= an AsyncAPI message: its channels, their producers and consumers (talk_to: the team behind each consumer and how it is reached), the operations that carry it and the scenarios tagged with them (scenarios), every scenario in any service naming it or its channel (features), and the data contracts that record the stream; - operation= an operationId or AsyncAPI operation: where it is declared, exactly the scenarios tagged @operation:&lt;it>, and for an HTTP operation the client journeys that take it (journeys); - column= '&lt;table>.&lt;column>' in one of the service's data contracts: every ODCS relationship pointing at it, and the scenarios naming it; - concept= '&lt;domain>/&lt;name>', a business concept a domain declares: what represents it, every contract property that means it (carried_by: in its own domain, in consumers' copies of its messages, and in domains that refer to it), its rules with the scenarios holding each, and the teams to talk to; - rule= '&lt;domain>.&lt;concept>.&lt;rule>', one of a concept's rules: the scenarios tagged @rule:&lt;it>, the operations they are about, and who consumes or calls those. |
-| `validate_payload(service, message, payload?)` | Validate a JSON payload against a message schema — an AsyncAPI message's payload or, failing that, an OpenAPI component schema — with $refs resolved. |
+| `validate_payload(service, message, payload?, path?)` | Validate a JSON payload against a message schema — an AsyncAPI message's payload or, failing that, an OpenAPI component schema — with $refs resolved. |
 
 {/* generated:mcp-tools:end - task site:reference */}
 
@@ -210,6 +210,11 @@ implementation is wrong — do not edit the artifact to make it pass.
 Return one named payload schema — an AsyncAPI message or, failing
 that, an OpenAPI component schema.
 
+A service with two live majors can declare the same name in both
+files. Without path the newest major answers, and also_in names the
+other files; pass path (as the listing gives it) to choose. The
+answer always says which file it came from.
+
 Call with no message first to list the names available on a service —
 the response carries names only, no schema bodies. This is the
 cheapest schema accessor for the caller; prefer it over get_artifact
@@ -346,6 +351,10 @@ with $refs resolved.
 Returns valid plus leaf errors (instance path and message). Use it to
 check an example, a fixture or a captured event against the contract
 of record; a failure is a finding about the payload, not the schema.
+
+Where two live majors declare the name, the newest answers unless
+path names the contract; the result says which file it validated
+against and, in also_in, which others declare the name.
 ```
 
 {/* generated:mcp-descriptions:end - task site:reference */}

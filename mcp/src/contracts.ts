@@ -10,9 +10,12 @@
 import { Validator } from "@cfworker/json-schema";
 import { parse } from "yaml";
 import {
+  alsoIn,
   artifactMeta,
   artifacts,
   callersOf,
+  Chosen,
+  chooseContract,
   journeysTaking,
   clientsConsuming,
   DEFAULT_MAX_BYTES,
@@ -624,6 +627,8 @@ export interface ValidatePayloadArgs {
   service: string;
   message: string;
   payload: unknown;
+  /** The contract to validate against, where more than one declares the name. */
+  path?: string | null;
 }
 
 /** OpenAPI 3.0 spells "may be null" as nullable: true beside the type;
@@ -649,39 +654,50 @@ export async function validatePayload(source: SpecSource, args: ValidatePayloadA
     }
   }
 
-  let schema: unknown = null;
-  let origin = "";
-  let version: string | null = null;
+  if (payload === undefined) {
+    throw new Error("payload is required: the JSON value to validate, as an object or a JSON string.");
+  }
+
+  const explicit = args.path !== null && args.path !== undefined;
+  const what = `${pyRepr(args.message)} on ${pyRepr(svc.name)}`;
   const known: string[] = [];
+  // The contract named by path=, else an AsyncAPI message before an
+  // OpenAPI schema of the same name, and within a kind the newest live
+  // major.
+  const candidates: [ArtifactMeta, { kind: string; schema: unknown }][] = [];
   for (const kind of ["asyncapi", "openapi"]) {
     for (const a of artifacts(svc).filter((x) => x.kind === kind)) {
       const doc = await yamlDoc(source, svc, a);
       const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
       known.push(...Object.keys(pool));
-      if (schema === null && isRecord(pool[args.message])) {
-        const body = pool[args.message];
-        schema = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
-        if (kind === "openapi") schema = nullableToUnion(schema);
-        origin = kind;
-        version = a.version ?? null;
-      }
+      if (!isRecord(pool[args.message])) continue;
+      const body = pool[args.message];
+      let schema = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
+      if (kind === "openapi") schema = nullableToUnion(schema);
+      candidates.push([a, { kind, schema }]);
     }
   }
-  if (schema === null) {
+  const chosen: Chosen<{ kind: string; schema: unknown }> | null = chooseContract(candidates, args.path, what);
+  if (chosen === null) {
     throw new Error(
       `No message or schema ${pyRepr(args.message)} on ${pyRepr(svc.name)}. ` +
         `Known: ${pyList(pySorted(new Set(known)))}`,
     );
   }
+  const schema = chosen.value.schema;
+  const origin = chosen.value.kind;
+  const version = chosen.artifact.version ?? null;
 
   const result = new Validator(schema as Dict, "7", false).validate(payload);
   return {
     service: svc.name,
     message: args.message,
     source: origin,
+    path: chosen.artifact.path,
     contract_version: version,
     valid: result.valid,
     errors: result.valid ? [] : leafErrors(result.errors, schema as Dict),
+    ...alsoIn(chosen, explicit),
   };
 }
 

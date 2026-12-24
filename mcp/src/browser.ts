@@ -80,7 +80,7 @@ export function createTools(bundle: SpecsBundle): {
     list_teams: () => listTeams(source),
     get_team: (a) => getTeam(source, a.name),
     get_artifact: (a) => getArtifact(source, a as any),
-    get_message_schema: (a) => getMessageSchema(source, a.service, a.message),
+    get_message_schema: (a) => getMessageSchema(source, a.service, a.message, a.path),
     get_acceptance_criteria: (a) => getAcceptanceCriteria(source, a as any),
     trace_channel: (a) => traceChannel(source, a.address),
     search_specs: (a) => searchSpecs(source, a as any),
