@@ -73,6 +73,7 @@ own Taskfile.
 | `task check:fast` | Pre-commit tier - the lints over what changed, and the diff gates |
 | `task check` | Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks) |
 | `task base` | Fetch the base the diff gates compare against - once, however many gates run |
+| `task add` | One more service, client, team, domain or concepts file - task add -- service orders --http --events (task add -- --help lists the flags) |
 | `task bump` | Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file |
 | `task change` | What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json) |
 | `task check:gates` | The diff gates together - version, compat and intent (scope with SERVICE=&lt;name,...>) |

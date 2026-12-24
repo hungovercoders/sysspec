@@ -39,7 +39,10 @@ tag, which is the release hook the
 
 - A `specs/` tree with a starter service (manifest, an OpenAPI contract,
   an AsyncAPI contract, a data contract and a feature file) that already
-  passes every gate. Swap it for your first real service.
+  passes every gate. It is called `greeter`, which is the service
+  [the course](/course/) works on. To start under your own service's
+  name, add `--service orders --thing order` to `init`: the same starter,
+  named for the service and for what it is about.
 - A `specs/system.yaml` naming the system those services add up to, with
   its title, event namespace and, optionally, the `mcp:`
   endpoint your specs are served on. It annotates every page of your
@@ -64,6 +67,34 @@ tag, which is the release hook the
 - An `AGENTS.md` (and a `CLAUDE.md` that imports it), so a coding agent
   opening the repository knows the specs are gated, that requirements are
   yours to state, and which skill to follow to write one.
+
+## Add to it
+
+After `init`, each addition is one command, run at the root of the spec
+repo. Each writes what the manifest lint asks of the thing added, and
+prints the files it wrote:
+
+```bash title="in the spec repo"
+task add -- team team-payments --contact 'slack:#payments'
+task add -- domain payments --owner team-payments --summary "Taking money, and giving it back."
+task add -- service payments --http --events --thing payment --domain payments --owner team-payments
+task add -- client storefront --type ui --summary "The shop customers buy from." \
+  --calls payments:create_payment_v1
+```
+
+- **A service** is added as a draft: it has no releases, and the version
+  gates leave it alone, until `status: draft` is taken out of its
+  manifest. With `--http`, `--events` or `--data` it gets a starter
+  contract of that kind, a feature file with a tagged scenario for every
+  operation, and the mock examples. The starter records a name and looks
+  the record up; it is there so that the gates and the mocks have
+  something to run, and to be replaced. With no flag it gets its
+  manifest and nothing else.
+- **What is the owner's to say is asked for, never filled in**: a team's
+  contact, a domain's summary and what a client uses are required, and a
+  concepts file starts with one concept and its definition
+  (`task add -- concepts payments --concept payment --definition "..." --owner payments`).
+- `task add -- --help` lists every flag.
 
 New to this? The [tutorial](/tutorial/) takes one change through the
 gates, red then green, in about ten minutes. It is the first lesson of

@@ -359,6 +359,7 @@ tasks:
       - task: check:cli:dist
       - task: test:cli
       - task: check:init
+      - task: check:add
       - task: check:conventions
       - task: check:rules
       - task: check:null
@@ -427,6 +428,34 @@ tasks:
         (cd docs-site && npm ci --no-audit --no-fund && npm run build)
         test -s site/third-party-notices.txt || { echo "check:init: the scaffolded catalog wrote no third-party-notices.txt"; exit 1; }
         grep -q 'third-party-notices.txt' site/index.html || { echo "check:init: the scaffolded catalog's footer does not link the notices"; exit 1; }
+        cd / && rm -rf "$tmp"
+
+  check:add:
+    desc: What 'sysspec add' and 'init --service' write must pass the gates as written
+    cmds:
+      - |
+        tmp=$(mktemp -d)
+        sysspec="node {{.ROOT_DIR}}/cli/dist/cli.mjs"
+        $sysspec init "$tmp" --org com.example --domain Commerce --service orders --thing order
+        cd "$tmp"
+        git init -q -b main . && git add -A && git -c user.email=ci@example.com -c user.name=ci commit -qm "chore: scaffold"
+        $sysspec lint
+        $sysspec mocks test --serve
+        git checkout -q -b claude/add
+        $sysspec add team team-payments --contact 'slack:#payments'
+        $sysspec add domain payments --owner team-payments --summary "Taking money, and giving it back."
+        $sysspec add service payments --http --thing payment --domain payments --owner team-payments
+        $sysspec add service gift-cards --events --thing gift_card --domain commerce --owner team-orders
+        $sysspec add service ledger --data --domain payments --owner team-payments
+        $sysspec add service returns --domain commerce --owner team-orders
+        $sysspec add service refunds --http --events --data --thing refund --published --domain payments --owner team-payments
+        $sysspec add client storefront --type ui --summary "The shop." --domain commerce --owner team-orders --calls orders:create_order_v1 --consumes refunds.created.v1 --reads ledger:contracts/datacontract.v1.yaml
+        $sysspec add concepts commerce --concept order --definition "What a customer has asked to buy." --owner orders
+        git add -A && git -c user.email=ci@example.com -c user.name=ci commit -qm "feat: more of the suite"
+        $sysspec lint
+        $sysspec check --base main
+        $sysspec mocks test --serve
+        $sysspec catalog data
         cd / && rm -rf "$tmp"
 
   check:init:mocks:

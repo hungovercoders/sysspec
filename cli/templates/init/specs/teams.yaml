@@ -6,12 +6,12 @@
 apiVersion: sysspec/v1
 kind: Teams
 teams:
-  - name: team-greeter
-    title: Greeter
-    summary: Owns the starter service. Replace it with your first real team.
+  - name: __STARTER_TEAM__
+    title: __STARTER_TEAM_TITLE__
+    summary: __TEAM_SUMMARY__
     contacts:
       # Any kind you use: slack, email, teams, ...
       - kind: email
-        address: team-greeter@example.com
-    # github: your-org/greeter
+        address: __STARTER_TEAM__@example.com
+    # github: your-org/__STARTER__
     # members: [a-github-login]

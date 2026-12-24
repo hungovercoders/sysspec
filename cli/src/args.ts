@@ -18,6 +18,11 @@ export const PRESENCE_FLAGS = new Set([
   "no-mcp",
   "protocol",
   "require-record",
+  "http",
+  "events",
+  "data",
+  "published",
+  "external",
 ]);
 
 export class Args {

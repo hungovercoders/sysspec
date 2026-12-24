@@ -1,0 +1,48 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: APIExamples
+metadata:
+  name: __SERVICE_TITLE__ API
+  version: 1.0.0
+operations:
+  'POST /v1/__SERVICE__':
+    created:
+      request:
+        headers:
+          Content-Type: application/json
+        body: |-
+          { "name": "Ada" }
+      response:
+        status: "201"
+        mediaType: application/json
+        body: |-
+          {
+            "__THING___id": "11111111-1111-1111-1111-111111111111",
+            "name": "Ada",
+            "created_at": "2026-01-01T09:00:00Z"
+          }
+  'GET /v1/__SERVICE__/{__THING___id}':
+    created:
+      request:
+        parameters:
+          __THING___id: 11111111-1111-1111-1111-111111111111
+      response:
+        status: "200"
+        mediaType: application/json
+        body: |-
+          {
+            "__THING___id": "11111111-1111-1111-1111-111111111111",
+            "name": "Ada",
+            "created_at": "2026-01-01T09:00:00Z"
+          }
+    not_found:
+      request:
+        parameters:
+          __THING___id: 99999999-9999-9999-9999-999999999999
+      response:
+        status: "404"
+        mediaType: application/problem+json
+        body: |-
+          {
+            "error_code": "__THING___not_found",
+            "message": "No __THING_WORDS__ 99999999-9999-9999-9999-999999999999"
+          }

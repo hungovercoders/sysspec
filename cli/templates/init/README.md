@@ -17,6 +17,10 @@ system intent as versioned, gated artifacts. Built on
   versions the change owes to `service.yaml`; merges
   to main publish each changed service as a `<service>/v<version>` git tag
   that implementation and consumer repos pin.
+- `task add -- service <name>` adds a service, as a draft, with starter
+  contracts by flag (`--http`, `--events`, `--data`); `task add -- team`,
+  `domain`, `client` and `concepts` add those. `task add -- --help` lists
+  the flags.
 - `task change` says what the change in front of you does before it
   merges: what it changes, whether the gates allow it, and which
   services, clients and teams it reaches. A pull request gets the same
@@ -70,19 +74,19 @@ system intent as versioned, gated artifacts. Built on
   apiVersion: sysspec/v1
   kind: Concepts
   concepts:
-    - name: greeting
-      title: Greeting
-      owner: greeter                # the service that is its source of truth
-      definition: What the greeter says to someone it has been given the name of.
-      identified_by: greeting_id    # the field that means it in this domain's contracts
+    - name: __CONCEPT__
+      title: __CONCEPT_TITLE__
+      owner: __STARTER__                # the service that is its source of truth
+      definition: __CONCEPT_DEFINITION__
+      identified_by: __CONCEPT___id    # the field that means it in this domain's contracts
       represented_by:               # pointers into contracts, never copies
-        - { service: greeter, path: contracts/openapi.v1.yaml, pointer: /components/schemas/Greeting }
+        - { service: __STARTER__, path: contracts/openapi.v1.yaml, pointer: /components/schemas/__CONCEPT_TITLE__ }
   ```
 
   `lint:manifest` then fails a pointer to a field the contract does not
   have. A concept may also list `rules`, each held by the scenarios
   tagged `@rule:__DOMAIN_NAME__.<concept>.<rule>`, and the MCP tools
-  answer "what is a Greeting?" from the file.
+  answer "what is a __CONCEPT_TITLE__?" from the file.
 
 - `specs/teams.yaml` declares the teams that own the services and how
   each is reached. A service's `owner` must be one of them. A team may
@@ -91,6 +95,4 @@ system intent as versioned, gated artifacts. Built on
   on a schedule (it needs the secret `ORG_MEMBERS_READ_TOKEN` once a team
   declares members).
 
-The `greeter` service is scaffold output - an HTTP contract, an event
-contract, a data contract and a feature file - replace it with your first
-real service.
+__README_STARTER__

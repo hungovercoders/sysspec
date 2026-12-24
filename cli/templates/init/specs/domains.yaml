@@ -9,5 +9,5 @@ kind: Domains
 domains:
   - name: __DOMAIN_NAME__
     title: __SYSTEM_DOMAIN__
-    summary: Holds the starter service. Replace it with your first real business domain.
-    owner: team-greeter
+    summary: __DOMAIN_SUMMARY__
+    owner: __STARTER_TEAM__
