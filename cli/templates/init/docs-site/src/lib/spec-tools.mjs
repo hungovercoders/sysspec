@@ -7746,7 +7746,7 @@ ${operation}`, { service: service2, operation });
     } catch {
       continue;
     }
-    const { features: _f, slos: _s, note: _n, talk_to: _t, ...rest } = found;
+    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
     operations.push(rest);
     for (const name of [...found.called_by ?? [], ...found.consumed_by ?? []]) reached.add(name);
     for (const name of [...found.called_by_clients ?? [], ...found.consumed_by_clients ?? []]) reachedClients.add(name);
@@ -9031,6 +9031,30 @@ async function getDataContract(source, args) {
     quality: doc.quality ?? []
   };
 }
+var GROWING = ["features", "scenarios", "relationships", "data_contracts", "journeys", "carried_by", "talk_to"];
+function boundLists(result, maxBytes) {
+  const size = (v) => utf8Len(JSON.stringify(v, null, 2));
+  if (size(result) <= maxBytes) return result;
+  const out = { ...result };
+  const totals = {};
+  for (; ; ) {
+    const longest = GROWING.filter((k) => Array.isArray(out[k]) && out[k].length > 1).sort(
+      (a, b) => size(out[b]) - size(out[a])
+    )[0];
+    if (!longest) break;
+    totals[longest] ??= out[longest].length;
+    out[longest] = out[longest].slice(0, Math.ceil(out[longest].length / 2));
+    if (size(out) <= maxBytes) break;
+  }
+  const truncated = Object.fromEntries(
+    Object.entries(totals).map(([k, total]) => [k, { returned: out[k].length, total }])
+  );
+  return {
+    ...out,
+    truncated,
+    truncated_note: `Kept to ${maxBytes} bytes: the lists in truncated are cut short, each with how many of how many it kept. Raise max_bytes for the rest.`
+  };
+}
 async function taggedScenarios(source, svc, operations) {
   const out = [];
   for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
@@ -9086,17 +9110,27 @@ async function operationImpact(source, svc, operation) {
         const channelKey = String(op.channel?.$ref ?? "").split("/").pop() ?? "";
         const address = doc.channels?.[channelKey]?.address;
         const messages = (Array.isArray(op.messages) ? op.messages : []).map((m) => String(m?.$ref ?? "").split("/").pop()).filter(Boolean);
-        const services = await source.loadServices();
+        const services = [...(await source.loadServices()).values()];
+        const receives = op.action === "receive";
+        const producers = address ? pySorted(services.filter((s) => (s.manifest.produces ?? []).includes(String(address))).map((s) => s.name)) : [];
+        const consumers = address ? pySorted(
+          services.filter((s) => (s.manifest.consumes ?? []).includes(String(address))).map((s) => s.name).filter((name) => !(receives && name === svc.name))
+        ) : [];
+        const readers = address ? await clientsConsuming(source, String(address)) : [];
+        const talk = receives ? await talkTo(source, producers.filter((p) => p !== svc.name)) : await talkTo(source, consumers, readers);
         found = {
           kind: "event",
           declared_in: a.path,
           action: op.action,
           channel: address ?? null,
           messages,
-          consumed_by: address ? pySorted(
-            [...services.values()].filter((s) => (s.manifest.consumes ?? []).includes(String(address))).map((s) => s.name)
-          ) : [],
-          consumed_by_clients: address ? await clientsConsuming(source, String(address)) : []
+          produced_by: producers,
+          consumed_by: consumers,
+          consumed_by_clients: readers,
+          ...talk.length ? { talk_to: talk } : {},
+          ...receives ? {
+            receive_note: `${svc.name} receives this: the message is ${producers.filter((p) => p !== svc.name).join(", ") || "its producer"}'s to change, and what ${svc.name} does with it is what the scenarios below state. consumed_by is who else listens.`
+          } : {}
         };
       }
     }
@@ -9115,12 +9149,14 @@ async function operationImpact(source, svc, operation) {
     service: svc.name,
     operation,
     ...found,
-    features,
+    // The same key as message=: scenarios are the ones tagged with the
+    // operation; features, where a mode has it, is text that names a thing.
+    scenarios: features,
     ...slos.length ? { slos } : {},
     note: `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it must keep or deliberately restate. Changing or removing one is a behaviour change (check:compat lists it and asks for at least a minor).`
   };
 }
-async function featureMentions(source, needles) {
+async function featureMentions(source, needles, names) {
   const out = [];
   for (const svc of (await source.loadServices()).values()) {
     for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
@@ -9131,11 +9167,15 @@ async function featureMentions(source, needles) {
         if (err instanceof ArtifactMissingError) continue;
         throw err;
       }
-      const scenarios = splitGherkin(text).scenarios.filter((s) => needles.some((n) => s.gherkin.includes(n))).map((s) => s.name);
+      const scenarios = splitGherkin(text).scenarios.filter((s) => names ? names(s.gherkin, svc.name) : needles.some((n) => s.gherkin.includes(n))).map((s) => s.name);
       if (scenarios.length) out.push({ service: svc.name, path: a.path, scenarios });
     }
   }
   return out;
+}
+function namesWord(text, word) {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`).test(text);
 }
 async function messageImpact(source, svc, message) {
   const addresses = /* @__PURE__ */ new Set();
@@ -9192,6 +9232,21 @@ async function messageImpact(source, svc, message) {
   }
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
   const clients = pySorted(new Set([...clientReaders.values()].flat()));
+  const owners = pySorted(new Set(channels.flatMap((c) => c.produced_by))).filter((p) => p !== svc.name);
+  const isCopy = channels.length > 0 && channels.every((c) => !c.produced_by.includes(svc.name)) && owners.length > 0;
+  if (isCopy) {
+    const talk2 = await talkTo(source, owners);
+    return {
+      service: svc.name,
+      message,
+      copy_of: owners.map((owner) => ({ service: owner, message })),
+      channels,
+      ...talk2.length ? { talk_to: talk2 } : {},
+      operations,
+      scenarios: await taggedScenarios(source, svc, operations),
+      note: `${svc.name} receives ${message}: this is its copy of what ${owners.join(", ")} publishes, and it is ${owners.join(", ")}'s to change. For who a change reaches, ask impact(service=${pyRepr(owners[0])}, message=${pyRepr(message)}). What ${svc.name} does with the message is what the scenarios above state.`
+    };
+  }
   const talk = await talkTo(source, consumers, clients);
   return {
     service: svc.name,
@@ -9265,12 +9320,24 @@ async function columnImpact(source, svc, target) {
       }
     }
   }
+  const readers = pySorted(
+    [...(await clientIndex(source)).values()].filter((c) => c.reads.some((r) => r.service === svc.name && r.path === found.file)).map((c) => c.name)
+  );
+  const talk = await talkTo(source, [], readers);
+  const features = await featureMentions(
+    source,
+    [],
+    (gherkin, name) => name === svc.name ? namesWord(gherkin, col) : namesWord(gherkin, `${table}.${col}`) || namesWord(gherkin, table) && namesWord(gherkin, col)
+  );
   return {
     service: svc.name,
     column: target,
+    declared_in: found.file,
     relationships,
-    features: await featureMentions(source, [col]),
-    note: "Removing or retyping a column is breaking (check:compat asks for a major); every relationship listed above stops resolving if it goes."
+    read_by_clients: readers,
+    ...talk.length ? { talk_to: talk } : {},
+    features,
+    note: "Removing or retyping a column is breaking (check:compat asks for a major); every relationship listed above stops resolving if it goes" + (readers.length ? `, and ${readers.join(", ")} read${readers.length === 1 ? "s" : ""} this data contract.` : ".")
   };
 }
 async function impact(source, args) {
@@ -9284,11 +9351,20 @@ async function impact(source, args) {
       "Pass exactly one of message= (an AsyncAPI message), column= (<table>.<column>), operation= (an operationId or AsyncAPI operation), concept= (<domain>/<name>) or rule= (<domain>.<concept>.<rule>)"
     );
   }
-  if (concept !== null) return conceptImpact(source, concept);
-  if (rule !== null) return ruleImpact(source, rule, (s, op) => operationImpact(source, s, op));
+  const budget = args.max_bytes ?? DEFAULT_MAX_BYTES;
+  if (concept !== null) return boundLists(await conceptImpact(source, concept), budget);
+  if (rule !== null) {
+    return boundLists(
+      await ruleImpact(source, rule, (s, op) => operationImpact(source, s, op)),
+      budget
+    );
+  }
   if (!args.service) throw new Error("service= is required with message=, column= or operation=");
   const svc = await service(source, args.service);
-  const out = operation !== null ? await operationImpact(source, svc, operation) : message !== null ? await messageImpact(source, svc, message) : await columnImpact(source, svc, col);
+  const out = boundLists(
+    operation !== null ? await operationImpact(source, svc, operation) : message !== null ? await messageImpact(source, svc, message) : await columnImpact(source, svc, col),
+    budget
+  );
   const life = lifecycle(svc.manifest);
   if (life.status === "published") return out;
   return {

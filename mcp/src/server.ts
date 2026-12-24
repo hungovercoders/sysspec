@@ -392,12 +392,19 @@ export function createServer(source: SpecSource): McpServer {
         "  consumers (talk_to: the team behind each consumer and how it is\n" +
         "  reached), the operations that carry it and the scenarios tagged\n" +
         "  with them (scenarios), every scenario in any service naming it or\n" +
-        "  its channel (features), and the data contracts that record the stream;\n" +
+        "  its channel (features), and the data contracts that record the\n" +
+        "  stream. Asked of a service that only receives the message, the\n" +
+        "  answer says whose it is (copy_of) and to ask there;\n" +
         "- operation= an operationId or AsyncAPI operation: where it is\n" +
-        "  declared, exactly the scenarios tagged @operation:<it>, and for an\n" +
-        "  HTTP operation the client journeys that take it (journeys);\n" +
+        "  declared, exactly the scenarios tagged @operation:<it> (scenarios),\n" +
+        "  for an HTTP operation its callers and the client journeys that take\n" +
+        "  it (journeys), for an event operation who produces the channel and\n" +
+        "  who listens, and in each case who to talk to;\n" +
         "- column= '<table>.<column>' in one of the service's data contracts:\n" +
-        "  every ODCS relationship pointing at it, and the scenarios naming it;\n" +
+        "  every ODCS relationship pointing at it, the clients that declare\n" +
+        "  they read the contract (read_by_clients), and the scenarios that\n" +
+        "  name it (features): the service's own naming the column, and any\n" +
+        "  other naming it with its table;\n" +
         "- concept= '<domain>/<name>', a business concept a domain declares:\n" +
         "  what represents it, every contract property that means it\n" +
         "  (carried_by: in its own domain, in consumers' copies of its\n" +
@@ -408,6 +415,10 @@ export function createServer(source: SpecSource): McpServer {
         "  consumes or calls those.\n\n" +
         "service= is required with message, operation and column, and not used\n" +
         "with concept and rule (search_specs finds a concept by name).\n\n" +
+        "Everywhere, scenarios are the ones tagged with an operation and\n" +
+        "features are scenarios whose text names the thing. The answer is\n" +
+        "kept to max_bytes: lists cut short are named in truncated, each with\n" +
+        "how many of how many it kept.\n\n" +
         "Use before changing a contract: what is listed is what you break.",
       inputSchema: {
         service: z.string().nullable().optional(),
@@ -416,6 +427,7 @@ export function createServer(source: SpecSource): McpServer {
         operation: z.string().nullable().optional(),
         concept: z.string().nullable().optional(),
         rule: z.string().nullable().optional(),
+        max_bytes: MAX_BYTES,
       },
     },
     async (args) => run(source, () => impact(source, args)),

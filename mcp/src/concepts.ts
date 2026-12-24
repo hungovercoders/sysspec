@@ -348,7 +348,7 @@ export async function ruleImpact(
     } catch {
       continue; // tagged with an operation its service does not declare: the lint's to report
     }
-    const { features: _f, slos: _s, note: _n, talk_to: _t, ...rest } = found;
+    const { scenarios: _f, slos: _s, note: _n, talk_to: _t, receive_note: _r, ...rest } = found;
     operations.push(rest);
     for (const name of [...(found.called_by ?? []), ...(found.consumed_by ?? [])]) reached.add(name);
     for (const name of [...(found.called_by_clients ?? []), ...(found.consumed_by_clients ?? [])]) reachedClients.add(name);
