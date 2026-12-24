@@ -60,6 +60,8 @@ own Taskfile.
 | `task check:version` | Gated artifacts must bump their manifest versions when they change |
 | `task check:compat` | Breaking contract changes must carry a major version bump |
 | `task check:intent` | Added schema elements must be named in the service's features |
+| `task codeowners` | Write CODEOWNERS from who owns what in the manifests - each owner as the GitHub team specs/teams.yaml names for it |
+| `task check:codeowners` | CODEOWNERS is what the manifests say (passes until task codeowners has written one) |
 | `task check:teams` | Members declared in specs/teams.yaml are the members of the GitHub teams it names (needs GH_TOKEN; not in ci - run it on a schedule) |
 | `task lint` | Lint specs, features, data contracts and manifests (scope with SERVICE=&lt;name,...>, or CHANGED=true for what differs from the base) |
 | `task lint:specs` | Spectral over the OpenAPI and AsyncAPI contracts |

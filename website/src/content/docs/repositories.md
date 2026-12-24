@@ -58,6 +58,52 @@ repositories that each hold "the" contract will drift, and nothing can
 check one against the other. Move the specs into a spec repo then, and
 have the API pin them like every other implementation.
 
+## One spec repo, many teams
+
+Sharing a repository does not mean anyone can change anyone's contract.
+Four things make one repo work for many teams:
+
+- **A contract's owner approves a change to it.** Every service, client
+  and domain names its owning team, and [`teams.yaml`](/model/#teams)
+  can name each team's GitHub team. `task codeowners` writes GitHub's
+  `CODEOWNERS` from them: a service's folder and mock examples to its
+  owner, a client's folder to its owner, a domain's concepts to the
+  domain's owner, and the rest of `specs/` to the `owner` in
+  `system.yaml`. Turn on "Require review from Code Owners" for the
+  default branch. The file is never kept by hand: it is a marked block
+  that the command replaces, and `task check` fails when it is not what
+  the manifests say.
+- **One check is required.** CI runs as parallel groups, and `ci green`
+  passes when all of them have. Require that one, and a group added later
+  is required with it.
+- **The teams a change reaches are told, not asked.** The
+  [change report](/gates-and-ci/#what-a-change-reaches-before-it-merges) on each pull request names the services, clients
+  and teams that use what changed. A consumer should hear of a change; it
+  is the owner who approves it.
+- **A push waits for what it changed.** The pre-commit hook lints the
+  services a change touches, and every lint and gate takes
+  [a scope](/cli/#scoping-a-run): some services, a domain or a team.
+  [How big a suite can get](/scale/) says what a full run costs at 100
+  and 300 services.
+
+### A private spec repo
+
+The tools fetch contracts with git itself. `contracts.lock` names the
+spec repo as `owner/repo`, which is read as its `https://github.com`
+address, or as any address git accepts. Whatever builds from the specs
+needs read access to them:
+
+- an implementation or client repo's CI, through a deploy key or a token
+  that git is configured to use for the spec repo
+- Renovate, which bumps the pins: it has to be able to read the spec
+  repo's tags
+
+### GitHub
+
+The workflows, the catalog's publishing, `check teams`, `codeowners` and
+the `owner/repo` shorthand are written for GitHub. The lints, the gates,
+the mocks and `verify` need only git, and run anywhere.
+
 ## Splitting the spec repo
 
 Keep one spec repo for as long as you can. Split it by domain only when

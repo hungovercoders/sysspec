@@ -116,17 +116,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path28) {
-      const ctrl = callVisitor(key, node, visitor, path28);
+    function visit_(key, node, visitor, path29) {
+      const ctrl = callVisitor(key, node, visitor, path29);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path28, ctrl);
-        return visit_(key, ctrl, visitor, path28);
+        replaceNode(key, path29, ctrl);
+        return visit_(key, ctrl, visitor, path29);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path28 = Object.freeze(path28.concat(node));
+          path29 = Object.freeze(path29.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path28);
+            const ci = visit_(i, node.items[i], visitor, path29);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -137,13 +137,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path28 = Object.freeze(path28.concat(node));
-          const ck = visit_("key", node.key, visitor, path28);
+          path29 = Object.freeze(path29.concat(node));
+          const ck = visit_("key", node.key, visitor, path29);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path28);
+          const cv = visit_("value", node.value, visitor, path29);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -164,17 +164,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path28) {
-      const ctrl = await callVisitor(key, node, visitor, path28);
+    async function visitAsync_(key, node, visitor, path29) {
+      const ctrl = await callVisitor(key, node, visitor, path29);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path28, ctrl);
-        return visitAsync_(key, ctrl, visitor, path28);
+        replaceNode(key, path29, ctrl);
+        return visitAsync_(key, ctrl, visitor, path29);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path28 = Object.freeze(path28.concat(node));
+          path29 = Object.freeze(path29.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path28);
+            const ci = await visitAsync_(i, node.items[i], visitor, path29);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -185,13 +185,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path28 = Object.freeze(path28.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path28);
+          path29 = Object.freeze(path29.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path29);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path28);
+          const cv = await visitAsync_("value", node.value, visitor, path29);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -218,23 +218,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path28) {
+    function callVisitor(key, node, visitor, path29) {
       if (typeof visitor === "function")
-        return visitor(key, node, path28);
+        return visitor(key, node, path29);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path28);
+        return visitor.Map?.(key, node, path29);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path28);
+        return visitor.Seq?.(key, node, path29);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path28);
+        return visitor.Pair?.(key, node, path29);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path28);
+        return visitor.Scalar?.(key, node, path29);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path28);
+        return visitor.Alias?.(key, node, path29);
       return void 0;
     }
-    function replaceNode(key, path28, node) {
-      const parent = path28[path28.length - 1];
+    function replaceNode(key, path29, node) {
+      const parent = path29[path29.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -844,10 +844,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path28, value) {
+    function collectionFromPath(schema, path29, value) {
       let v = value;
-      for (let i = path28.length - 1; i >= 0; --i) {
-        const k = path28[i];
+      for (let i = path29.length - 1; i >= 0; --i) {
+        const k = path29[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -866,7 +866,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path28) => path28 == null || typeof path28 === "object" && !!path28[Symbol.iterator]().next().done;
+    var isEmptyPath = (path29) => path29 == null || typeof path29 === "object" && !!path29[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -896,11 +896,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path28, value) {
-        if (isEmptyPath(path28))
+      addIn(path29, value) {
+        if (isEmptyPath(path29))
           this.add(value);
         else {
-          const [key, ...rest] = path28;
+          const [key, ...rest] = path29;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -914,8 +914,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path28) {
-        const [key, ...rest] = path28;
+      deleteIn(path29) {
+        const [key, ...rest] = path29;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -929,8 +929,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path28, keepScalar) {
-        const [key, ...rest] = path28;
+      getIn(path29, keepScalar) {
+        const [key, ...rest] = path29;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -948,8 +948,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path28) {
-        const [key, ...rest] = path28;
+      hasIn(path29) {
+        const [key, ...rest] = path29;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -959,8 +959,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path28, value) {
-        const [key, ...rest] = path28;
+      setIn(path29, value) {
+        const [key, ...rest] = path29;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3475,9 +3475,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path28, value) {
+      addIn(path29, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path28, value);
+          this.contents.addIn(path29, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3552,14 +3552,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path28) {
-        if (Collection.isEmptyPath(path28)) {
+      deleteIn(path29) {
+        if (Collection.isEmptyPath(path29)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path28) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path29) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3574,10 +3574,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path28, keepScalar) {
-        if (Collection.isEmptyPath(path28))
+      getIn(path29, keepScalar) {
+        if (Collection.isEmptyPath(path29))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path28, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path29, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path28) {
-        if (Collection.isEmptyPath(path28))
+      hasIn(path29) {
+        if (Collection.isEmptyPath(path29))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path28) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path29) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3608,13 +3608,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path28, value) {
-        if (Collection.isEmptyPath(path28)) {
+      setIn(path29, value) {
+        if (Collection.isEmptyPath(path29)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path28), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path29), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path28, value);
+          this.contents.setIn(path29, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path28) => {
+    visit.itemAtPath = (cst, path29) => {
       let item = cst;
-      for (const [field, index] of path28) {
+      for (const [field, index] of path29) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path28) => {
-      const parent = visit.itemAtPath(cst, path28.slice(0, -1));
-      const field = path28[path28.length - 1][0];
+    visit.parentCollection = (cst, path29) => {
+      const parent = visit.itemAtPath(cst, path29.slice(0, -1));
+      const field = path29[path29.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path28, item, visitor) {
-      let ctrl = visitor(item, path28);
+    function _visit(path29, item, visitor) {
+      let ctrl = visitor(item, path29);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path28.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path29.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path28);
+            ctrl = ctrl(item, path29);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path28) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path29) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7427,8 +7427,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path28) {
-  const res = run(["git", "show", `${ref}:${fromHere(path28)}`]);
+function blob(ref, path29) {
+  const res = run(["git", "show", `${ref}:${fromHere(path29)}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function jobs() {
@@ -8387,7 +8387,7 @@ function scopeLabel(scope) {
   return scope === null ? "*" : scope.join(", ");
 }
 function members(specsDir) {
-  const read = (dir, file) => {
+  const read2 = (dir, file) => {
     let m = {};
     try {
       m = loadYaml(path5.join(dir, file)) ?? {};
@@ -8396,8 +8396,8 @@ function members(specsDir) {
     return { name: path5.basename(dir), owner: String(m.owner ?? ""), domain: String(m.domain ?? "") };
   };
   return [
-    ...serviceDirs(specsDir).map((d) => read(d, "service.yaml")),
-    ...clientDirs(specsDir).map((d) => read(d, CLIENT_FILE))
+    ...serviceDirs(specsDir).map((d) => read2(d, "service.yaml")),
+    ...clientDirs(specsDir).map((d) => read2(d, CLIENT_FILE))
   ];
 }
 function noSuch(kind, given, known, specsDir) {
@@ -8876,10 +8876,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line)) continue;
     const cells = line.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path28 = cells[severity + 2];
+    const path29 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path28) continue;
-    const detail = oldValue ? `${path28} (was ${oldValue})` : path28;
+    if (!path29) continue;
+    const detail = oldValue ? `${path29} (was ${oldValue})` : path29;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -9732,9 +9732,9 @@ var init_git_history = __esm({
         this.seen = new Int32Array(lines.length);
         const touched = git2(["log", "--no-merges", "--full-history", "--format=%x01%H%x00%s", "--name-only", ...tips, "--", this.specsDir]);
         if (touched === null) return;
-        for (const block of touched.toString("utf-8").split("")) {
-          if (!block) continue;
-          const [first, ...names] = block.split("\n");
+        for (const block2 of touched.toString("utf-8").split("")) {
+          if (!block2) continue;
+          const [first, ...names] = block2.split("\n");
           const [sha, subject] = first.split("\0");
           const at = this.index.get(sha);
           if (at === void 0) continue;
@@ -11268,13 +11268,13 @@ import { createHash as createHash2 } from "crypto";
 import { mkdirSync as mkdirSync2, readFileSync as readFileSync10, writeFileSync as writeFileSync5 } from "fs";
 import path13 from "path";
 function verdictKey(mergeBaseSha, specsDir) {
-  const read = (...args) => {
+  const read2 = (...args) => {
     const res = run(["git", ...args]);
     return res.status === 0 ? res.stdout : null;
   };
-  const tracked = read("ls-files", "--", specsDir);
-  const diff = read("diff", "--no-ext-diff", "--full-index", "--binary", mergeBaseSha, "--", specsDir);
-  const untracked = read("ls-files", "--others", "--exclude-standard", "--", specsDir);
+  const tracked = read2("ls-files", "--", specsDir);
+  const diff = read2("diff", "--no-ext-diff", "--full-index", "--binary", mergeBaseSha, "--", specsDir);
+  const untracked = read2("ls-files", "--others", "--exclude-standard", "--", specsDir);
   if (tracked === null || diff === null || untracked === null) return null;
   const hash = createHash2("sha256");
   for (const part of [mergeBaseSha, specsDir, tracked, diff, untracked]) hash.update(part).update("\0");
@@ -17246,14 +17246,14 @@ var require_code2 = __commonJS({
     }
     exports.callValidateCode = callValidateCode;
     var newRegExp = (0, codegen_1._)`new RegExp`;
-    function usePattern({ gen, it: { opts } }, pattern) {
+    function usePattern({ gen, it: { opts } }, pattern2) {
       const u = opts.unicodeRegExp ? "u" : "";
       const { regExp } = opts.code;
-      const rx = regExp(pattern, u);
+      const rx = regExp(pattern2, u);
       return gen.scopeValue("pattern", {
         key: rx.toString(),
         ref: rx,
-        code: (0, codegen_1._)`${regExp.code === "new RegExp" ? newRegExp : (0, util_2.useFunc)(gen, regExp)}(${pattern}, ${u})`
+        code: (0, codegen_1._)`${regExp.code === "new RegExp" ? newRegExp : (0, util_2.useFunc)(gen, regExp)}(${pattern2}, ${u})`
       });
     }
     exports.usePattern = usePattern;
@@ -18730,8 +18730,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path28) {
-      let input = path28;
+    function removeDotSegments(path29) {
+      let input = path29;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -19140,8 +19140,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path28 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path28 && path28 !== "/" ? path28 : void 0;
+        const path29 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path29 && path29 !== "/" ? path29 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -21185,7 +21185,7 @@ var require_contains = __commonJS({
           const count = gen.let("count", 0);
           validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)));
         }
-        function validateItems(_valid, block) {
+        function validateItems(_valid, block2) {
           gen.forRange("i", 0, len, (i) => {
             cxt.subschema({
               keyword: "contains",
@@ -21193,7 +21193,7 @@ var require_contains = __commonJS({
               dataPropType: util_1.Type.Num,
               compositeRule: true
             }, _valid);
-            block();
+            block2();
           });
         }
         function checkLimits(count) {
@@ -23766,7 +23766,7 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
   const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const writes = /* @__PURE__ */ new Map();
-  const read = (file) => writes.get(file) ?? readFileSync5(file, "utf-8");
+  const read2 = (file) => writes.get(file) ?? readFileSync5(file, "utf-8");
   let bumped = 0;
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
@@ -23774,7 +23774,7 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
     if (!inScope(asScope(only), service)) continue;
     const baseManifest = blob(mb, manifestPath);
     if (baseManifest === null) continue;
-    let manifest = read(manifestPath);
+    let manifest = read2(manifestPath);
     if (serviceStatus(manifest) === "draft" || serviceStatus(baseManifest) === "draft") {
       console.log(`draft, nothing to bump: ${service}`);
       continue;
@@ -23824,13 +23824,13 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
       manifest = edited;
       const at = inFileVersionPath(kind);
       if (at) {
-        const text5 = read(full);
+        const text5 = read2(full);
         const inFile = String((0, import_yaml5.parseDocument)(text5).getIn(at) ?? "");
         const fileEdited = setScalar(text5, at, next);
         if (fileEdited === null) throw new Exit(`${full}: no ${at.join(".")} to set`);
         writes.set(full, fileEdited);
         if (kind !== "data-contract") {
-          examples(mocksDir, service, String((0, import_yaml5.parseDocument)(text5).getIn(["info", "title"]) ?? ""), inFile, next, read, writes);
+          examples(mocksDir, service, String((0, import_yaml5.parseDocument)(text5).getIn(["info", "title"]) ?? ""), inFile, next, read2, writes);
         }
       }
       console.log(`bump: ${full} ${versionBefore} -> ${next} (${to})`);
@@ -23853,14 +23853,14 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
         bumped += 1;
       }
     }
-    if (manifest !== read(manifestPath)) writes.set(manifestPath, manifest);
+    if (manifest !== read2(manifestPath)) writes.set(manifestPath, manifest);
   }
   for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
     const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     if (!inScope(asScope(only), clientDir.split("/").pop())) continue;
     const baseManifest = blob(mb, manifestPath);
     if (baseManifest === null) continue;
-    let manifest = read(manifestPath);
+    let manifest = read2(manifestPath);
     const before = journeyVersions(baseManifest);
     const journeys = journeyList(((0, import_yaml5.parseDocument)(manifest).toJS() ?? {}).journeys) ?? [];
     journeys.forEach((j, index) => {
@@ -23887,7 +23887,7 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
       console.log(`bump: ${full} ${versionBefore} -> ${next} (${to})`);
       bumped += 1;
     });
-    if (manifest !== read(manifestPath)) writes.set(manifestPath, manifest);
+    if (manifest !== read2(manifestPath)) writes.set(manifestPath, manifest);
   }
   for (const [file, text5] of writes) writeFileSync2(file, text5);
   console.log(
@@ -23896,7 +23896,7 @@ ${bumped} version(s) bumped in ${writes.size} file(s) - check:version and check:
   );
   return 0;
 }
-function examples(mocksDir, service, title, from, to, read, writes) {
+function examples(mocksDir, service, title, from, to, read2, writes) {
   let files = [];
   try {
     files = readdirSync3(mocksDir).filter(
@@ -23908,7 +23908,7 @@ function examples(mocksDir, service, title, from, to, read, writes) {
   for (const f of files) {
     const file = path7.join(mocksDir, f);
     if (!isFile(file)) continue;
-    const text5 = read(file);
+    const text5 = read2(file);
     const meta = ((0, import_yaml5.parseDocument)(text5).toJS() ?? {}).metadata ?? {};
     if (String(meta.name) !== title || String(meta.version) !== from) continue;
     const edited = setScalar(text5, ["metadata", "version"], to);
@@ -26698,6 +26698,11 @@ function runLint(only, specsDir) {
   }
   const teams = readTeams(specsDir);
   if (full) problems.push(...teams.problems);
+  if (full) {
+    const system = path22.join(specsDir, "system.yaml");
+    const owner = isFile(system) ? readYaml4(system).owner : void 0;
+    if (owner !== void 0) problems.push(...ownerProblems(system, owner, teams.names ?? /* @__PURE__ */ new Set()));
+  }
   const domains = readDomains(specsDir, teams.names);
   if (full) {
     problems.push(...domains.problems);
@@ -27456,10 +27461,10 @@ function templateProblems(opts) {
   if (existsSync4(recordFile)) {
     try {
       const record = JSON.parse(readFileSync23(recordFile, "utf-8"));
-      const pattern = new RegExp(protocol.runRecord.pattern);
+      const pattern2 = new RegExp(protocol.runRecord.pattern);
       if (!Array.isArray(record)) problems.push(`${protocol.runRecord.file} is not ${protocol.runRecord.format}`);
       else {
-        const bad = record.filter((entry) => typeof entry !== "string" || !pattern.test(entry));
+        const bad = record.filter((entry) => typeof entry !== "string" || !pattern2.test(entry));
         if (bad.length) {
           problems.push(
             `${protocol.runRecord.file}: ${bad.length} entr${bad.length === 1 ? "y is" : "ies are"} not '<operationId> <status>', first ${JSON.stringify(bad[0])}`
@@ -28246,13 +28251,13 @@ async function githubMembers(apiUrl, token, team) {
 }
 async function runTeamsCheck(specsDir, opts) {
   const where = path27.join(specsDir, TEAMS_FILE);
-  const read = readTeams(specsDir);
-  if (read.names === null) {
+  const read2 = readTeams(specsDir);
+  if (read2.names === null) {
     console.log(`no ${where} - no teams to check.`);
     return 0;
   }
-  if (read.problems.length) {
-    for (const p of read.problems) console.error(p);
+  if (read2.problems.length) {
+    for (const p of read2.problems) console.error(p);
     console.error(`
 ${where} is not valid - fix it (sysspec lint manifest) before checking it against GitHub.`);
     return 1;
@@ -28262,7 +28267,7 @@ ${where} is not valid - fix it (sysspec lint manifest) before checking it agains
   if (opts.team !== null) {
     teams = teams.filter((t) => t.name === opts.team);
     if (!teams.length) {
-      console.error(`${where}: no team '${opts.team}' (${[...read.names].sort().join(", ")})`);
+      console.error(`${where}: no team '${opts.team}' (${[...read2.names].sort().join(", ")})`);
       return 1;
     }
   }
@@ -28317,6 +28322,182 @@ ${failed} of ${held.length} team(s) failed. ${TEAMS_FILE} says who should be on 
   return 1;
 }
 
+// src/codeowners.ts
+init_clients();
+init_concepts();
+init_domains();
+init_teams();
+init_util();
+import { existsSync as existsSync5, mkdirSync as mkdirSync8, readFileSync as readFileSync25, writeFileSync as writeFileSync12 } from "fs";
+import path28 from "path";
+var START = "# sysspec:codeowners:start";
+var END = "# sysspec:codeowners:end";
+var HEADER = [
+  START,
+  "# Written by `sysspec codeowners` from the manifests under the specs root:",
+  "# who owns each service, client and domain, and each team's GitHub team.",
+  "# Change an owner there and run it again; what is between these two",
+  "# markers is replaced. Lines outside them are yours."
+];
+function read(file) {
+  if (!isFile(file)) return {};
+  try {
+    const doc = loadYaml(file);
+    return doc && typeof doc === "object" && !Array.isArray(doc) ? doc : {};
+  } catch {
+    return {};
+  }
+}
+function pattern(top, target, directory) {
+  const rel = path28.relative(top, path28.resolve(target)).split(path28.sep).join("/");
+  return "/" + rel.replace(/ /g, "\\ ") + (directory ? "/" : "");
+}
+function codeowners(specsDir, mocksDir, top) {
+  const teams = read(path28.join(specsDir, TEAMS_FILE));
+  if (!Array.isArray(teams.teams)) {
+    throw new Exit(
+      `sysspec codeowners: ${path28.join(specsDir, TEAMS_FILE)} declares no teams - an owner is a team there, with its GitHub team as github: <org>/<team-slug>`
+    );
+  }
+  const handle = /* @__PURE__ */ new Map();
+  for (const t of teams.teams) {
+    if (typeof t?.name !== "string") continue;
+    handle.set(t.name, typeof t.github === "string" && t.github.includes("/") ? `@${t.github}` : null);
+  }
+  const rules = [];
+  const warnings = [];
+  const add = (what, label, owner, patterns) => {
+    if (typeof owner !== "string" || !owner.trim()) {
+      warnings.push(`${label} names no owner - left out`);
+      return;
+    }
+    if (!handle.has(owner)) {
+      warnings.push(`${label} is owned by '${owner}', which is not a team in ${TEAMS_FILE} - left out`);
+      return;
+    }
+    const at = handle.get(owner);
+    if (!at) {
+      warnings.push(`${label} is owned by '${owner}', which names no GitHub team (github: <org>/<team-slug>) - left out`);
+      return;
+    }
+    for (const p of patterns) rules.push({ pattern: p, owner: at, what });
+  };
+  const system = read(path28.join(specsDir, "system.yaml"));
+  if (system.owner !== void 0) {
+    add("suite", `the suite (${path28.join(specsDir, "system.yaml")})`, system.owner, [pattern(top, specsDir, true)]);
+  }
+  const domains = read(path28.join(specsDir, DOMAINS_FILE));
+  const domainOwner = new Map(
+    (Array.isArray(domains.domains) ? domains.domains : []).filter((d) => typeof d?.name === "string").map((d) => [d.name, d.owner])
+  );
+  for (const [domain, file] of [...conceptFiles(specsDir)].sort(([a], [b]) => a < b ? -1 : 1)) {
+    if (!domainOwner.has(domain)) {
+      warnings.push(`${path28.join(CONCEPTS_DIR, path28.basename(file))} is for '${domain}', which is not a domain in ${DOMAINS_FILE} - left out`);
+      continue;
+    }
+    add("concepts", `the concepts of domain '${domain}'`, domainOwner.get(domain), [pattern(top, file, false)]);
+  }
+  const hasMocks = existsSync5(mocksDir);
+  for (const dir of serviceDirs(specsDir)) {
+    const name = path28.basename(dir);
+    const patterns = [pattern(top, dir, true)];
+    if (hasMocks) patterns.push(pattern(top, path28.join(mocksDir, name), false) + ".*");
+    add("service", `service '${name}'`, read(path28.join(dir, "service.yaml")).owner, patterns);
+  }
+  for (const dir of clientDirs(specsDir)) {
+    add("client", `client '${path28.basename(dir)}'`, read(path28.join(dir, CLIENT_FILE)).owner, [pattern(top, dir, true)]);
+  }
+  return { rules, warnings, strict: domains.strict_ownership === true };
+}
+var TITLES = {
+  suite: "The suite's own files, and anything below that no later line takes",
+  concepts: "A domain's concepts, to the domain's owner",
+  service: "A service's specs and its mock examples, to the service's owner",
+  client: "A client's manifest and journeys, to the client's owner"
+};
+function block(rules) {
+  const width = Math.max(...rules.map((r) => r.pattern.length));
+  const lines = [...HEADER];
+  for (const what of ["suite", "concepts", "service", "client"]) {
+    const group = rules.filter((r) => r.what === what);
+    if (!group.length) continue;
+    lines.push("", `# ${TITLES[what]}`);
+    for (const r of group) lines.push(`${r.pattern.padEnd(width)}  ${r.owner}`);
+  }
+  lines.push(END);
+  return lines.join("\n");
+}
+function blockIn(text5) {
+  const from = text5.indexOf(START);
+  const to = text5.indexOf(END);
+  return from === -1 || to < from ? null : text5.slice(from, to + END.length);
+}
+function defaultFile(top) {
+  const places = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"].map((p) => path28.join(top, p));
+  return places.find((p) => isFile(p)) ?? places[0];
+}
+function repositoryTop() {
+  try {
+    return git("rev-parse", "--show-toplevel").trim() || process.cwd();
+  } catch {
+    return process.cwd();
+  }
+}
+function runCodeowners(specsDir, opts) {
+  const top = repositoryTop();
+  const file = opts.out ? path28.resolve(opts.out) : defaultFile(top);
+  const shown = path28.relative(process.cwd(), file) || file;
+  const held = isFile(file) ? blockIn(readFileSync25(file, "utf-8")) : null;
+  if (opts.check && held === null) {
+    console.log(`${shown} has no block written by sysspec - nothing to hold. \`sysspec codeowners\` writes one.`);
+    return 0;
+  }
+  const { rules, warnings, strict } = codeowners(specsDir, opts.mocksDir, top);
+  if (strict && warnings.length) {
+    for (const w of warnings) console.error(w.replace(/ - left out$/, ""));
+    console.error(
+      `
+${path28.join(specsDir, DOMAINS_FILE)} sets strict_ownership: every owner names a GitHub team, so that every contract has someone who must approve a change to it.`
+    );
+    return 1;
+  }
+  for (const w of warnings) console.error(`warning: ${w}`);
+  if (!rules.length) {
+    throw new Exit(
+      `sysspec codeowners: no owner names a GitHub team - add github: <org>/<team-slug> to a team in ${path28.join(specsDir, TEAMS_FILE)}`
+    );
+  }
+  const wanted = block(rules);
+  if (opts.check) {
+    if (held === wanted) {
+      console.log(`${shown}: ${rules.length} line(s), as the manifests say.`);
+      return 0;
+    }
+    console.error(
+      `${shown} is not what the manifests say: an owner, a service, a client or a domain has changed since it was written.
+Run \`sysspec codeowners\` and commit the result.`
+    );
+    return 1;
+  }
+  let text5;
+  if (held !== null) {
+    text5 = readFileSync25(file, "utf-8").replace(held, () => wanted);
+  } else if (isFile(file)) {
+    const was = readFileSync25(file, "utf-8");
+    text5 = was + (was.endsWith("\n") || was === "" ? "" : "\n") + (was.trim() ? "\n" : "") + wanted + "\n";
+  } else {
+    mkdirSync8(path28.dirname(file), { recursive: true });
+    text5 = wanted + "\n";
+  }
+  if (isFile(file) && readFileSync25(file, "utf-8") === text5) {
+    console.log(`${shown}: ${rules.length} line(s), already as the manifests say.`);
+    return 0;
+  }
+  writeFileSync12(file, text5);
+  console.log(`${shown}: ${rules.length} line(s) written from the manifests.`);
+  return 0;
+}
+
 // src/cli.ts
 init_util();
 init_scope();
@@ -28327,6 +28508,7 @@ var USAGE = `usage: sysspec <command> <subcommand> [flags]
 commands:
   check version|compat|intent|surface   diff-based gates against a base ref
   check teams                           declared team members against GitHub's
+  codeowners [--check]                  CODEOWNERS, written from who owns what
   bump [--level patch|minor|major]       write the version bumps a spec change owes
   change [--base <ref>] [--format md|json] what a change does, whether the gates allow it, who it reaches
   lint manifest|specs|features|datacontracts
@@ -28374,6 +28556,28 @@ flags:
   --allow-missing-base     skip, even in CI, when the base ref does not exist
   --api-url <url>          teams: the GitHub API (default $GITHUB_API_URL,
                            else https://api.github.com)`,
+  codeowners: `usage: sysspec codeowners [flags]
+
+  Write GitHub's CODEOWNERS from the manifests: each service's folder and
+  mock examples to its owner, each client's folder to its owner, each
+  domain's concepts file to the domain's owner, and the rest of the specs
+  root to the owner system.yaml names. An owner is a team in teams.yaml,
+  and is written as the GitHub team it names (github: <org>/<team-slug>).
+
+  It writes a marked block and leaves every other line of the file as it
+  is. With "require review from Code Owners" on the branch, a change to a
+  contract then needs its owner's approval.
+
+  An owner that names no GitHub team is left out with a warning; where
+  domains.yaml sets strict_ownership, it is refused.
+
+flags:
+  --check                  fail when the committed block is not what the
+                           manifests say; a file with no such block passes
+  --out <file>             the file (default: the CODEOWNERS the repository
+                           has, else .github/CODEOWNERS)
+  --specs-dir <dir>        specs root (default specs)
+  --mocks-dir <dir>        mock examples (default mocks)`,
   change: `usage: sysspec change [flags]
 
   What the working tree would do if it merged, against the base:
@@ -28701,6 +28905,16 @@ async function main(argv = process.argv.slice(2)) {
         allowMissing
       );
     }
+  }
+  if (command === "codeowners") {
+    if (sub) extra.unshift(sub);
+    if (extra.length) throw new Exit(`sysspec codeowners: unexpected argument '${extra[0]}'`);
+    args.only("specs-dir", "mocks-dir", "out", "check");
+    return runCodeowners(args.get("specs-dir", "specs"), {
+      out: args.get("out") ?? null,
+      check: args.bool("check"),
+      mocksDir: args.get("mocks-dir", "mocks")
+    });
   }
   if (command === "change") {
     if (sub) extra.unshift(sub);
