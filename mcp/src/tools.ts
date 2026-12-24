@@ -80,8 +80,8 @@ export const TOOLS: ToolSpec[] = [
   {
     name: "get_system",
     description:
-      "Describe the system these specs specify: its name, title, business\n" +
-      "domain, event namespace (org), summary and hosted MCP endpoint, and\n" +
+      "Describe the system these specs specify: its name, title, event\n" +
+      "namespace (org), summary and hosted MCP endpoint, and\n" +
       "(externals) the systems outside it that its services depend on: what\n" +
       "each sends and offers, which services use it, and the team to ask.\n\n" +
       "Also says what is being served (serving): where the specs are read\n" +

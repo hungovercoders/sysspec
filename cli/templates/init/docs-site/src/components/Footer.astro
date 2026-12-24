@@ -12,7 +12,7 @@ const repo = process.env.DOCS_SITE_REPO ?? process.env.GITHUB_REPOSITORY ?? null
 <div class="ss-pagination"><Pagination /></div>
 <footer class="ss-cat-footer">
   <span>
-    Specs of record{system.name && <> · {system.title}</>}{system.domain && <> ({system.domain})</>}
+    Specs of record{system.name && <> · {system.title}</>}
     {repo && <> · <a href={`https://github.com/${repo}`}>{repo}</a></>}
   </span>
   <span>

@@ -17,7 +17,7 @@ const specs = existsSync(dataFile)
 const system = specs.system ?? {};
 const siteTitle = system.title || 'System specs';
 const siteDescription = system.summary
-  ? `${siteTitle}${system.domain ? ` (${system.domain})` : ''}. ${system.summary}`
+  ? `${siteTitle}. ${system.summary}`
   : 'Specs of record: contracts and acceptance criteria, gated and versioned.';
 
 // On GitHub Pages the site lives under /<repo>; locally at /. Other hosts

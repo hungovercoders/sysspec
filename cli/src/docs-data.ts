@@ -583,7 +583,6 @@ export function systemEntry(manifests: Dict[], raw: Dict | null, titles: Map<str
   return {
     name: text(raw?.name),
     title: text(raw?.title) ?? "System specs",
-    domain: text(raw?.domain),
     org: text(raw?.org),
     summary: text(raw?.summary) ?? "",
     // Where these specs can be asked questions, if they are served

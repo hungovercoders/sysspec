@@ -10,7 +10,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 // The system manifest is optional; with nothing in it there is no
 // annotation line to draw.
-const annotated = Boolean(system.domain || system.org || system.domains.length > 1);
+const annotated = Boolean(system.org || system.domains.length);
 
 const gatedCount = services.reduce(
   (n, s) => n + s.artifacts.filter((a) => a.gated).length,
@@ -41,10 +41,9 @@ const headings = [
 >
   {annotated && (
     <p class="sc-system-meta">
-      {system.domain && <span class="sc-chip sc-chip--domain">{system.domain}</span>}
       {system.org && <code>{system.org}</code>}
-      {system.domains.length > 1 && (
-        <span>{system.domains.length} domains · {system.domains.join(', ')}</span>
+      {system.domains.length > 0 && (
+        <span>{system.domains.length === 1 ? '1 domain' : `${system.domains.length} domains`} · {system.domains.join(', ')}</span>
       )}
     </p>
   )}

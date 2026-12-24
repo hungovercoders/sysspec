@@ -110,12 +110,25 @@ test("a data contract whose own version drifts from the manifest is drift", () =
   expect(errs.join("\n")).toContain("!= manifest version");
 });
 
-test("a system manifest missing its domain is drift", () => {
-  const errs = captureErr();
+// `domain` in system.yaml was the line of business the system sits in,
+// beside the domains the system is divided into: one word, two things.
+// It is no longer read. A suite that still has it is told, and passes.
+test("a system manifest's domain is no longer read: said, and not a failure", () => {
+  const logs: string[] = [];
+  vi.spyOn(console, "log").mockImplementation((m) => logs.push(String(m)));
   const f = path.join(specs, "system.yaml");
-  writeFileSync(f, readFileSync(f, "utf-8").replace(/^domain:.*$/m, ""));
-  expect(runLint(null, specs)).toBe(1);
-  expect(errs.join("\n")).toContain("domain is required");
+  expect(readFileSync(f, "utf-8")).toMatch(/^domain: /m);
+  expect(runLint(null, specs)).toBe(0);
+  expect(logs.join("\n")).toContain("system.yaml: 'domain' is no longer read");
+  // A scoped run is about its services, not the suite's own files.
+  logs.length = 0;
+  expect(runLint("orders", specs)).toBe(0);
+  expect(logs.join("\n")).not.toContain("no longer read");
+  // Without the line there is nothing to say, and nothing missing.
+  logs.length = 0;
+  writeFileSync(f, readFileSync(f, "utf-8").replace(/^domain:.*\n/m, ""));
+  expect(runLint(null, specs)).toBe(0);
+  expect(logs.join("\n")).not.toContain("no longer read");
 });
 
 test("a system manifest's org is a name: any form its event types use, but not prose", () => {
