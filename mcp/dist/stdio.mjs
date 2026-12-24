@@ -923,10 +923,10 @@ var require_codegen = __commonJS({
         return this._leafNode(new Throw(error2));
       }
       // start self-balancing block
-      block(body, nodeCount) {
+      block(body2, nodeCount) {
         this._blockStarts.push(this._nodes.length);
-        if (body)
-          this.code(body).endBlock(nodeCount);
+        if (body2)
+          this.code(body2).endBlock(nodeCount);
         return this;
       }
       // end the current self-balancing block
@@ -2351,15 +2351,15 @@ var require_validate = __commonJS({
       validateFunction(it, () => (0, boolSchema_1.topBoolOrEmptySchema)(it));
     }
     exports.validateFunctionCode = validateFunctionCode;
-    function validateFunction({ gen, validateName, schema, schemaEnv, opts }, body) {
+    function validateFunction({ gen, validateName, schema, schemaEnv, opts }, body2) {
       if (opts.code.es5) {
         gen.func(validateName, (0, codegen_1._)`${names_1.default.data}, ${names_1.default.valCxt}`, schemaEnv.$async, () => {
           gen.code((0, codegen_1._)`"use strict"; ${funcSourceUrl(schema, opts)}`);
           destructureValCxtES5(gen, opts);
-          gen.code(body);
+          gen.code(body2);
         });
       } else {
-        gen.func(validateName, (0, codegen_1._)`${names_1.default.data}, ${destructureValCxt(opts)}`, schemaEnv.$async, () => gen.code(funcSourceUrl(schema, opts)).code(body));
+        gen.func(validateName, (0, codegen_1._)`${names_1.default.data}, ${destructureValCxt(opts)}`, schemaEnv.$async, () => gen.code(funcSourceUrl(schema, opts)).code(body2));
       }
     }
     function destructureValCxt(opts) {
@@ -8502,10 +8502,10 @@ ${indent}`) + "'";
             literalFallback = true;
           };
         }
-        const body = foldFlowLines.foldFlowLines(`${start}${foldedValue}${end}`, indent, foldFlowLines.FOLD_BLOCK, foldOptions);
+        const body2 = foldFlowLines.foldFlowLines(`${start}${foldedValue}${end}`, indent, foldFlowLines.FOLD_BLOCK, foldOptions);
         if (!literalFallback)
           return `>${header}
-${indent}${body}`;
+${indent}${body2}`;
       }
       value = value.replace(/\n+/g, `$&${indent}`);
       return `|${header}
@@ -10521,13 +10521,13 @@ var require_stringifyDocument = __commonJS({
           contentComment = doc.contents.comment;
         }
         const onChompKeep = contentComment ? void 0 : () => chompKeep = true;
-        let body = stringify2.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
+        let body2 = stringify2.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
         if (contentComment)
-          body += stringifyComment.lineComment(body, "", commentString(contentComment));
-        if ((body[0] === "|" || body[0] === ">") && lines[lines.length - 1] === "---") {
-          lines[lines.length - 1] = `--- ${body}`;
+          body2 += stringifyComment.lineComment(body2, "", commentString(contentComment));
+        if ((body2[0] === "|" || body2[0] === ">") && lines[lines.length - 1] === "---") {
+          lines[lines.length - 1] = `--- ${body2}`;
         } else
-          lines.push(body);
+          lines.push(body2);
       } else {
         lines.push(stringify2.stringify(doc.contents, ctx));
       }
@@ -12519,13 +12519,13 @@ var require_cst_scalar = __commonJS({
         case ">": {
           const he = source.indexOf("\n");
           const head = source.substring(0, he);
-          const body = source.substring(he + 1) + "\n";
+          const body2 = source.substring(he + 1) + "\n";
           const props = [
             { type: "block-scalar-header", offset, indent, source: head }
           ];
           if (!addEndtoBlockProps(props, end))
             props.push({ type: "newline", offset: -1, indent, source: "\n" });
-          return { type: "block-scalar", offset, indent, props, source: body };
+          return { type: "block-scalar", offset, indent, props, source: body2 };
         }
         case '"':
           return { type: "double-quoted-scalar", offset, indent, source, end };
@@ -12582,13 +12582,13 @@ var require_cst_scalar = __commonJS({
     function setBlockScalarValue(token, source) {
       const he = source.indexOf("\n");
       const head = source.substring(0, he);
-      const body = source.substring(he + 1) + "\n";
+      const body2 = source.substring(he + 1) + "\n";
       if (token.type === "block-scalar") {
         const header = token.props[0];
         if (header.type !== "block-scalar-header")
           throw new Error("Invalid block scalar header");
         header.source = head;
-        token.source = body;
+        token.source = body2;
       } else {
         const { offset } = token;
         const indent = "indent" in token ? token.indent : -1;
@@ -12600,7 +12600,7 @@ var require_cst_scalar = __commonJS({
         for (const key of Object.keys(token))
           if (key !== "type" && key !== "offset")
             delete token[key];
-        Object.assign(token, { type: "block-scalar", indent, props, source: body });
+        Object.assign(token, { type: "block-scalar", indent, props, source: body2 });
       }
     }
     function addEndtoBlockProps(props, end) {
@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "2.0.3",
+  version: "2.0.4",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -28909,6 +28909,54 @@ var package_default = {
     typescript: "^5.9.3",
     vitest: "^3.2.4"
   }
+};
+
+// src/limits.ts
+var LIMITS = {
+  /** An HTTP request body, in bytes. */
+  bodyBytes: 1024 * 1024,
+  /** JSON-RPC messages in one HTTP request. */
+  batch: 16,
+  /** A string argument, in characters: a name, a path, an address, a
+   * query. An argument that is refused is often said back, so this is
+   * also the most of a caller's own words an answer repeats. */
+  argumentChars: 500,
+  /** The different words of search_specs' query. */
+  queryTerms: 32,
+  /** validate_payload's payload, as JSON, in bytes. */
+  payloadBytes: 256 * 1024,
+  /** One answer, in bytes. */
+  answerBytes: 1024 * 1024,
+  /** One call, in milliseconds, where a call can be stopped part way. */
+  callMs: 5e3
+};
+var Budget = class {
+  constructor(tool, ms = LIMITS.callMs) {
+    this.tool = tool;
+    this.ms = ms;
+  }
+  tool;
+  ms;
+  started = Date.now();
+  /** Throws when the call has taken longer than it may. */
+  check() {
+    if (Date.now() - this.started > this.ms) {
+      throw new Error(
+        `${this.tool} was stopped after ${this.ms / 1e3} seconds, the most one call may take. Ask for less: narrow it to a service or a kind, or use a shorter query.`
+      );
+    }
+  }
+};
+var encoder = new TextEncoder();
+function bytes(text) {
+  return text.length * 3 <= LIMITS.answerBytes ? text.length : encoder.encode(text).length;
+}
+var REFUSALS = {
+  body: (most) => `The request body is more than ${most} bytes, the most this server reads.`,
+  batch: (held) => `The request holds ${held} messages, and the most one request may hold is ${LIMITS.batch}.`,
+  /** perMinute is null where the host counts and does not say its limit. */
+  rate: (perMinute, wait) => `Too many requests${perMinute ? `: ${perMinute} a minute is the limit` : ""}. Try again in ${wait} seconds.`,
+  notJson: "The request body is not JSON."
 };
 
 // src/core.ts
@@ -30021,13 +30069,13 @@ async function getMessageSchema(source, serviceName, message, path2) {
   for (const a of artifacts(svc)) {
     if (a.kind === "asyncapi") {
       const doc = await readYaml(source, svc, a.path) ?? {};
-      for (const [name2, body] of Object.entries(doc.components?.messages ?? {})) {
-        asyncapiMessages.push([a, name2, body ?? {}]);
+      for (const [name2, body2] of Object.entries(doc.components?.messages ?? {})) {
+        asyncapiMessages.push([a, name2, body2 ?? {}]);
       }
     } else if (a.kind === "openapi") {
       const doc = await readYaml(source, svc, a.path) ?? {};
-      for (const [name2, body] of Object.entries(doc.components?.schemas ?? {})) {
-        openapiSchemas.push([a, name2, body]);
+      for (const [name2, body2] of Object.entries(doc.components?.schemas ?? {})) {
+        openapiSchemas.push([a, name2, body2]);
       }
     }
   }
@@ -30054,8 +30102,8 @@ async function getMessageSchema(source, serviceName, message, path2) {
   const explicit = path2 !== null && path2 !== void 0;
   const chosen = chooseContract(
     [
-      ...asyncapiMessages.filter(([, name2]) => name2 === message).map(([a, , body]) => [a, body.payload ?? {}]),
-      ...openapiSchemas.filter(([, name2]) => name2 === message).map(([a, , body]) => [a, body])
+      ...asyncapiMessages.filter(([, name2]) => name2 === message).map(([a, , body2]) => [a, body2.payload ?? {}]),
+      ...openapiSchemas.filter(([, name2]) => name2 === message).map(([a, , body2]) => [a, body2])
     ],
     path2,
     `${pyRepr(message)} on service ${pyRepr(serviceName)}`
@@ -30338,7 +30386,7 @@ function pointerIn(doc, offset) {
   if (tokens.length === 0) return null;
   return "/" + tokens.map((t) => t.replaceAll("~", "~0").replaceAll("/", "~1")).join("/");
 }
-async function searchSpecs(source, args) {
+async function searchSpecs(source, args, budget) {
   const { query, kind = null, service: serviceName = null } = args;
   const asked = args.limit ?? 20;
   const limit = Math.max(1, Math.min(asked, 100));
@@ -30355,6 +30403,11 @@ async function searchSpecs(source, args) {
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
   const words = [...new Set(phrase.split(" ").filter(Boolean))];
+  if (words.length > LIMITS.queryTerms) {
+    throw new Error(
+      `query has ${words.length} different words, and the most a search takes is ${LIMITS.queryTerms}. Search for a message, field, channel or phrase.`
+    );
+  }
   const meaning = words.filter((w) => !STOP_WORDS.has(w));
   const terms = meaning.length ? meaning : words;
   const ignored = meaning.length ? words.filter((w) => STOP_WORDS.has(w)) : [];
@@ -30423,6 +30476,7 @@ async function searchSpecs(source, args) {
   for (const svc of (await source.loadServices()).values()) {
     if (kind && ENTITY_KINDS.has(kind)) break;
     if (serviceName && svc.name !== serviceName) continue;
+    budget?.check();
     const files = artifacts(svc).map((a) => ({
       kind: a.kind,
       path: a.path
@@ -32012,12 +32066,12 @@ async function getOperation(source, args) {
         $ref: `#/components/messages/${name}`
       }));
       const carried = (resolve) => refs.map((ref) => {
-        const body = resolveRefs(ref, doc);
-        const payload = doc.components?.messages?.[refName(ref)]?.payload ?? body.payload ?? {};
+        const body2 = resolveRefs(ref, doc);
+        const payload = doc.components?.messages?.[refName(ref)]?.payload ?? body2.payload ?? {};
         return {
           name: refName(ref),
-          ...summaryOf(body.summary ?? body.title) ? { summary: summaryOf(body.summary ?? body.title) } : {},
-          ...typeof body.contentType === "string" ? { content_type: body.contentType } : {},
+          ...summaryOf(body2.summary ?? body2.title) ? { summary: summaryOf(body2.summary ?? body2.title) } : {},
+          ...typeof body2.contentType === "string" ? { content_type: body2.contentType } : {},
           payload: resolve ? resolveRefs(payload, doc) : payload
         };
       });
@@ -32571,8 +32625,8 @@ async function validatePayload(source, args) {
         const pool = (kind === "asyncapi" ? doc.components?.messages : doc.components?.schemas) ?? {};
         known.push(...Object.keys(pool));
         if (!isRecord4(pool[args.message])) continue;
-        const body = pool[args.message];
-        let schema2 = resolveRefs(kind === "asyncapi" ? body.payload ?? {} : body, doc);
+        const body2 = pool[args.message];
+        let schema2 = resolveRefs(kind === "asyncapi" ? body2.payload ?? {} : body2, doc);
         if (kind === "openapi") schema2 = nullableToUnion(schema2);
         candidates.push([a, { kind, schema: schema2 }]);
         continue;
@@ -32591,10 +32645,10 @@ async function validatePayload(source, args) {
             `${pyRepr(operationId)} carries ${names.length} messages (${pyList(names)}), so which one to check against is not said. Pass message= instead.`
           );
         }
-        const body = doc.components?.messages?.[names[0]];
+        const body2 = doc.components?.messages?.[names[0]];
         candidates.push([
           a,
-          { kind, schema: resolveRefs(isRecord4(body) ? body.payload ?? {} : {}, doc), part: `message ${names[0]}` }
+          { kind, schema: resolveRefs(isRecord4(body2) ? body2.payload ?? {} : {}, doc), part: `message ${names[0]}` }
         ]);
         continue;
       }
@@ -33028,7 +33082,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
       { name: "limit", type: "integer", description: "How many hits to return: 1 to 100.", fallback: 20 },
       { name: "offset", type: "integer", description: "Where to start, for the page after a truncated one: its next_offset.", fallback: 0 }
     ],
-    call: (source, a) => searchSpecs(source, a)
+    call: (source, a, budget) => searchSpecs(source, a, budget)
   },
   {
     name: "get_operation",
@@ -33087,7 +33141,15 @@ function usage(spec) {
 }
 function typed(spec, arg, value) {
   const wrong = (wanted) => new Error(`${spec.name}: ${arg.name} must be ${wanted}, and ${JSON.stringify(value)} is not.`);
-  if (arg.type === "json") return value;
+  if (arg.type === "json") {
+    const size = typeof value === "string" ? value.length : JSON.stringify(value)?.length ?? 0;
+    if (size > LIMITS.payloadBytes) {
+      throw new Error(
+        `${spec.name}: ${arg.name} is ${size} bytes of JSON, and the most it may be is ${LIMITS.payloadBytes}.`
+      );
+    }
+    return value;
+  }
   if (arg.type === "boolean") {
     if (typeof value === "boolean") return value;
     if (value === "true" || value === "false") return value === "true";
@@ -33102,6 +33164,11 @@ function typed(spec, arg, value) {
   }
   if (typeof value === "number" && arg.number) return String(value);
   if (typeof value !== "string") throw wrong("a string");
+  if (value.length > LIMITS.argumentChars) {
+    throw new Error(
+      `${spec.name}: ${arg.name} is ${value.length} characters, and the most it may be is ${LIMITS.argumentChars}.`
+    );
+  }
   if (arg.choices && !arg.choices.includes(value)) throw wrong(`one of ${pyList([...arg.choices])}`);
   return value;
 }
@@ -33131,7 +33198,7 @@ function normalise(spec, raw) {
 async function callTool(source, name, raw) {
   const spec = byName.get(name);
   if (!spec) throw new Error(`No tool ${pyRepr(name)}. Tools: ${pyList(TOOL_NAMES)}`);
-  const answer = await spec.call(source, normalise(spec, raw));
+  const answer = await spec.call(source, normalise(spec, raw), new Budget(name));
   return name.startsWith("list_") ? counted(answer, name.slice("list_".length)) : answer;
 }
 function counted(answer, key) {
@@ -33143,9 +33210,18 @@ function counted(answer, key) {
 
 // src/server.ts
 function ok(result, unreadable) {
-  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }] };
+  if (unreadable.length === 0) return sized(JSON.stringify(result));
   const note = "These files could not be read or used, so this answer is without them. Fix them, or run `sysspec lint manifest`, which reports each.";
-  return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
+  return sized(JSON.stringify({ ...result, unreadable, unreadable_note: note }));
+}
+function sized(text) {
+  const size = bytes(text);
+  if (size <= LIMITS.answerBytes) return { content: [{ type: "text", text }] };
+  return fail(
+    new Error(
+      `The answer is ${size} bytes, and the most one answer may be is ${LIMITS.answerBytes}. Ask for less: a smaller limit, names_only, one service, or one part of a contract by its pointer.`
+    )
+  );
 }
 function fail(err) {
   const text = err instanceof Error ? err.message : String(err);
@@ -33861,9 +33937,9 @@ var Response$1 = class Response$12 {
       headers: liveHeaders
     } : this.#init);
   }
-  constructor(body, init) {
+  constructor(body2, init) {
     let headers;
-    this.#body = body;
+    this.#body = body2;
     if (init instanceof GlobalResponse) {
       const cachedGlobalResponse = init[responseCache];
       if (cachedGlobalResponse) {
@@ -33874,9 +33950,9 @@ var Response$1 = class Response$12 {
       this.#init = init instanceof Response$12 ? init.#init : init;
       headers = new Headers(init.headers);
     } else this.#init = init;
-    if (body == null || typeof body === "string" || typeof body?.getReader !== "undefined" || body instanceof Blob || body instanceof Uint8Array) this[cacheKey] = [
+    if (body2 == null || typeof body2 === "string" || typeof body2?.getReader !== "undefined" || body2 instanceof Blob || body2 instanceof Uint8Array) this[cacheKey] = [
       init?.status || 200,
-      body ?? null,
+      body2 ?? null,
       headers || init?.headers
     ];
   }
@@ -33960,15 +34036,15 @@ Object.defineProperty(Response$1, "redirect", {
 });
 Object.defineProperty(Response$1, "json", {
   value: function json(data, init) {
-    const body = JSON.stringify(data);
-    if (body === void 0) throw new TypeError("The data is not JSON serializable");
+    const body2 = JSON.stringify(data);
+    if (body2 === void 0) throw new TypeError("The data is not JSON serializable");
     const initHeaders = init?.headers;
     let headers;
     if (initHeaders) {
       headers = new Headers(initHeaders);
       if (!headers.has("content-type")) headers.set("content-type", "application/json");
     } else headers = { "content-type": "application/json" };
-    return new Response$1(body, {
+    return new Response$1(body2, {
       status: init?.status ?? 200,
       statusText: init?.statusText,
       headers
@@ -34082,8 +34158,8 @@ var makeCloseHandler = (req, incoming, outgoing, needsBodyCleanup) => () => {
 };
 var isImmediateCacheableResponse = (res) => {
   if (!(cacheKey in res)) return false;
-  const body = res[cacheKey][1];
-  return body === null || typeof body === "string" || body instanceof Uint8Array;
+  const body2 = res[cacheKey][1];
+  return body2 === null || typeof body2 === "string" || body2 instanceof Uint8Array;
 };
 var handleRequestError = () => new Response(null, { status: 400 });
 var handleFetchError = (e) => new Response(null, { status: e instanceof Error && (e.name === "TimeoutError" || e.constructor.name === "TimeoutError") ? 504 : 500 });
@@ -34101,33 +34177,33 @@ var flushHeaders = (outgoing) => {
   if ("flushHeaders" in outgoing && outgoing.writable) outgoing.flushHeaders();
 };
 var responseViaCache = async (res, outgoing) => {
-  let [status, body, header] = res[cacheKey];
+  let [status, body2, header] = res[cacheKey];
   if (!header) {
-    if (body === null) {
+    if (body2 === null) {
       outgoing.writeHead(status);
       outgoing.end();
-    } else if (typeof body === "string") {
+    } else if (typeof body2 === "string") {
       outgoing.writeHead(status, {
         "Content-Type": defaultContentType,
-        "Content-Length": Buffer.byteLength(body)
+        "Content-Length": Buffer.byteLength(body2)
       });
-      outgoing.end(body);
-    } else if (body instanceof Uint8Array) {
+      outgoing.end(body2);
+    } else if (body2 instanceof Uint8Array) {
       outgoing.writeHead(status, {
         "Content-Type": defaultContentType,
-        "Content-Length": body.byteLength
+        "Content-Length": body2.byteLength
       });
-      outgoing.end(body);
-    } else if (body instanceof Blob) {
+      outgoing.end(body2);
+    } else if (body2 instanceof Blob) {
       outgoing.writeHead(status, {
         "Content-Type": defaultContentType,
-        "Content-Length": body.size
+        "Content-Length": body2.size
       });
-      outgoing.end(new Uint8Array(await body.arrayBuffer()));
+      outgoing.end(new Uint8Array(await body2.arrayBuffer()));
     } else {
       outgoing.writeHead(status, { "Content-Type": defaultContentType });
       flushHeaders(outgoing);
-      await writeFromReadableStream(body, outgoing)?.catch((e) => handleResponseError(e, outgoing));
+      await writeFromReadableStream(body2, outgoing)?.catch((e) => handleResponseError(e, outgoing));
     }
     outgoing[outgoingEnded]?.();
     return;
@@ -34135,27 +34211,27 @@ var responseViaCache = async (res, outgoing) => {
   let hasContentLength = false;
   if (header instanceof Headers) {
     hasContentLength = header.has("content-length");
-    header = buildOutgoingHttpHeaders(header, body === null ? void 0 : defaultContentType);
+    header = buildOutgoingHttpHeaders(header, body2 === null ? void 0 : defaultContentType);
   } else if (Array.isArray(header)) {
     const headerObj = new Headers(header);
     hasContentLength = headerObj.has("content-length");
-    header = buildOutgoingHttpHeaders(headerObj, body === null ? void 0 : defaultContentType);
+    header = buildOutgoingHttpHeaders(headerObj, body2 === null ? void 0 : defaultContentType);
   } else for (const key in header) if (key.length === 14 && key.toLowerCase() === "content-length") {
     hasContentLength = true;
     break;
   }
   if (!hasContentLength) {
-    if (typeof body === "string") header["Content-Length"] = Buffer.byteLength(body);
-    else if (body instanceof Uint8Array) header["Content-Length"] = body.byteLength;
-    else if (body instanceof Blob) header["Content-Length"] = body.size;
+    if (typeof body2 === "string") header["Content-Length"] = Buffer.byteLength(body2);
+    else if (body2 instanceof Uint8Array) header["Content-Length"] = body2.byteLength;
+    else if (body2 instanceof Blob) header["Content-Length"] = body2.size;
   }
   outgoing.writeHead(status, header);
-  if (body == null) outgoing.end();
-  else if (typeof body === "string" || body instanceof Uint8Array) outgoing.end(body);
-  else if (body instanceof Blob) outgoing.end(new Uint8Array(await body.arrayBuffer()));
+  if (body2 == null) outgoing.end();
+  else if (typeof body2 === "string" || body2 instanceof Uint8Array) outgoing.end(body2);
+  else if (body2 instanceof Blob) outgoing.end(new Uint8Array(await body2.arrayBuffer()));
   else {
     flushHeaders(outgoing);
-    await writeFromReadableStream(body, outgoing)?.catch((e) => handleResponseError(e, outgoing));
+    await writeFromReadableStream(body2, outgoing)?.catch((e) => handleResponseError(e, outgoing));
   }
   outgoing[outgoingEnded]?.();
 };
@@ -34453,12 +34529,12 @@ var WebStandardStreamableHTTPServerTransport = class {
    * cancel/cleanup callbacks must clear it. The interval clears itself if a
    * write fails (stream already closed/cancelled).
    */
-  startKeepAlive(controller, encoder) {
+  startKeepAlive(controller, encoder2) {
     if (this._closed)
       return void 0;
     const timer = armSseKeepAlive(this._keepAliveMs, () => {
       try {
-        controller.enqueue(encoder.encode(": keepalive\n\n"));
+        controller.enqueue(encoder2.encode(": keepalive\n\n"));
       } catch {
         if (timer !== void 0)
           clearInterval(timer);
@@ -34554,7 +34630,7 @@ var WebStandardStreamableHTTPServerTransport = class {
    * Only sends if eventStore is configured (opt-in for resumability) and
    * the client's protocol version supports empty SSE data (>= 2025-11-25).
    */
-  async writePrimingEvent(controller, encoder, streamId, protocolVersion) {
+  async writePrimingEvent(controller, encoder2, streamId, protocolVersion) {
     if (!this._eventStore) {
       return;
     }
@@ -34573,7 +34649,7 @@ data:
 
 `;
     }
-    controller.enqueue(encoder.encode(primingEvent));
+    controller.enqueue(encoder2.encode(primingEvent));
     this._resumableStreams.add(streamId);
   }
   /**
@@ -34603,7 +34679,7 @@ data:
       this.onerror?.(new Error("Conflict: Only one SSE stream is allowed per session"));
       return this.createJsonErrorResponse(409, -32e3, "Conflict: Only one SSE stream is allowed per session");
     }
-    const encoder = new TextEncoder();
+    const encoder2 = new TextEncoder();
     let streamController;
     let keepAliveTimer = void 0;
     const readable = new ReadableStream({
@@ -34630,7 +34706,7 @@ data:
     }
     this._streamMapping.set(this._standaloneSseStreamId, {
       controller: streamController,
-      encoder,
+      encoder: encoder2,
       cleanup: () => {
         if (keepAliveTimer !== void 0) {
           clearInterval(keepAliveTimer);
@@ -34642,7 +34718,7 @@ data:
         }
       }
     });
-    keepAliveTimer = this.startKeepAlive(streamController, encoder);
+    keepAliveTimer = this.startKeepAlive(streamController, encoder2);
     return new Response(readable, { headers });
   }
   /**
@@ -34676,7 +34752,7 @@ data:
       if (this.sessionId !== void 0) {
         headers["mcp-session-id"] = this.sessionId;
       }
-      const encoder = new TextEncoder();
+      const encoder2 = new TextEncoder();
       let streamController;
       let keepAliveTimer = void 0;
       let replayedStreamId = void 0;
@@ -34698,7 +34774,7 @@ data:
       const replayedEventIds = /* @__PURE__ */ new Set();
       replayedStreamId = await this._eventStore.replayEventsAfter(lastEventId, {
         send: async (eventId, message) => {
-          const success = this.writeSSEEvent(streamController, encoder, message, eventId);
+          const success = this.writeSSEEvent(streamController, encoder2, message, eventId);
           if (!success) {
             this.onerror?.(new Error("Failed replay events"));
             try {
@@ -34720,7 +34796,7 @@ data:
       this._streamMapping.get(replayedStreamId)?.cleanup();
       this._streamMapping.set(replayedStreamId, {
         controller: streamController,
-        encoder,
+        encoder: encoder2,
         replayedEventIds,
         cleanup: () => {
           if (keepAliveTimer !== void 0) {
@@ -34734,7 +34810,7 @@ data:
         }
       });
       this._resumableStreams.add(replayedStreamId);
-      keepAliveTimer = this.startKeepAlive(streamController, encoder);
+      keepAliveTimer = this.startKeepAlive(streamController, encoder2);
       return new Response(readable, { headers });
     } catch (error2) {
       this.onerror?.(error2);
@@ -34744,7 +34820,7 @@ data:
   /**
    * Writes an event to an SSE stream via controller with proper formatting
    */
-  writeSSEEvent(controller, encoder, message, eventId) {
+  writeSSEEvent(controller, encoder2, message, eventId) {
     try {
       let eventData = `event: message
 `;
@@ -34755,7 +34831,7 @@ data:
       eventData += `data: ${JSON.stringify(message)}
 
 `;
-      controller.enqueue(encoder.encode(eventData));
+      controller.enqueue(encoder2.encode(eventData));
       return true;
     } catch (error2) {
       this.onerror?.(error2);
@@ -34883,7 +34959,7 @@ data:
           }
         });
       }
-      const encoder = new TextEncoder();
+      const encoder2 = new TextEncoder();
       let streamController;
       let keepAliveTimer = void 0;
       const readable = new ReadableStream({
@@ -34912,7 +34988,7 @@ data:
         if (isJSONRPCRequest(message)) {
           this._streamMapping.set(streamId, {
             controller: streamController,
-            encoder,
+            encoder: encoder2,
             cleanup: () => {
               if (keepAliveTimer !== void 0) {
                 clearInterval(keepAliveTimer);
@@ -34928,7 +35004,7 @@ data:
         }
       }
       try {
-        await this.writePrimingEvent(streamController, encoder, streamId, clientProtocolVersion);
+        await this.writePrimingEvent(streamController, encoder2, streamId, clientProtocolVersion);
         for (const message of messages) {
           let closeSSEStream;
           let closeStandaloneSSEStream;
@@ -34953,7 +35029,7 @@ data:
         throw error2;
       }
       if (this._streamMapping.get(streamId)?.controller === streamController) {
-        keepAliveTimer = this.startKeepAlive(streamController, encoder);
+        keepAliveTimer = this.startKeepAlive(streamController, encoder2);
       }
       return new Response(readable, { status: 200, headers });
     } catch (error2) {
@@ -35257,18 +35333,110 @@ var StreamableHTTPServerTransport = class {
 };
 
 // src/http.ts
+function refuse(res, status, error2, headers = {}) {
+  res.writeHead(status, { "content-type": "application/json", connection: "close", ...headers });
+  res.end(JSON.stringify({ error: error2 }));
+}
+var TooLarge = class extends Error {
+};
+function body(req, most) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > most) {
+        req.removeAllListeners("data");
+        reject(new TooLarge());
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf-8")));
+    req.on("error", reject);
+  });
+}
+var RateLimit = class {
+  constructor(perMinute, now = Date.now) {
+    this.perMinute = perMinute;
+    this.now = now;
+  }
+  perMinute;
+  now;
+  counts = /* @__PURE__ */ new Map();
+  /** Seconds until the client may ask again, or 0 when it may now. */
+  wait(client) {
+    const at = this.now();
+    const minute = Math.floor(at / 6e4);
+    const seen = this.counts.get(client);
+    if (!seen || seen.minute !== minute) {
+      if (this.counts.size > 1e4) {
+        for (const [key, value] of this.counts) if (value.minute !== minute) this.counts.delete(key);
+      }
+      this.counts.set(client, { minute, count: 1 });
+      return 0;
+    }
+    seen.count += 1;
+    if (seen.count <= this.perMinute) return 0;
+    return Math.max(1, Math.ceil(((minute + 1) * 6e4 - at) / 1e3));
+  }
+};
+var LOOPBACK = /* @__PURE__ */ new Set(["127.0.0.1", "localhost", "::1"]);
+function hostsFor(named, host, port) {
+  if (named.length || !LOOPBACK.has(host)) return named;
+  return [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`];
+}
 function makeHttpServer(opts) {
   const mcpPath = opts.path ?? "/mcp";
   const allowedHosts = opts.allowedHosts ?? [];
-  return createNodeServer(async (req, res) => {
+  const maxBody = opts.maxBodyBytes ?? LIMITS.bodyBytes;
+  const limit = opts.rateLimit ? new RateLimit(opts.rateLimit) : null;
+  const addressHeader = opts.clientAddressHeader?.toLowerCase();
+  const server = createNodeServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (url.pathname !== mcpPath) {
-      const body = url.pathname === "/" || url.pathname === "" ? { name: "sysspec-mcp", endpoint: mcpPath, transport: "streamable-http" } : { error: `Not found. The MCP endpoint is ${mcpPath}.` };
+      const body2 = url.pathname === "/" || url.pathname === "" ? { name: "sysspec-mcp", endpoint: mcpPath, transport: "streamable-http" } : { error: `Not found. The MCP endpoint is ${mcpPath}.` };
       res.writeHead(url.pathname === "/" ? 200 : 404, { "content-type": "application/json" });
-      res.end(JSON.stringify(body));
+      res.end(JSON.stringify(body2));
       return;
     }
-    const server = createServer(opts.source);
+    if (limit) {
+      const named = addressHeader ? req.headers[addressHeader] : void 0;
+      const client = (Array.isArray(named) ? named[0] : named)?.split(",")[0].trim() || req.socket?.remoteAddress || "unknown";
+      const wait = limit.wait(client);
+      if (wait > 0) {
+        refuse(res, 429, REFUSALS.rate(opts.rateLimit, wait), { "retry-after": String(wait) });
+        return;
+      }
+    }
+    let parsed;
+    if (req.method === "POST") {
+      const declared = Number(req.headers["content-length"] ?? "0");
+      const tooLarge = REFUSALS.body(maxBody);
+      if (declared > maxBody) {
+        refuse(res, 413, tooLarge);
+        return;
+      }
+      let text;
+      try {
+        text = await body(req, maxBody);
+      } catch (err) {
+        if (err instanceof TooLarge) refuse(res, 413, tooLarge);
+        else refuse(res, 400, "The request body could not be read.");
+        return;
+      }
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        refuse(res, 400, REFUSALS.notJson);
+        return;
+      }
+      if (Array.isArray(parsed) && parsed.length > LIMITS.batch) {
+        refuse(res, 413, REFUSALS.batch(parsed.length));
+        return;
+      }
+    }
+    const mcp = createServer(opts.source);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: void 0,
       enableJsonResponse: true,
@@ -35279,12 +35447,12 @@ function makeHttpServer(opts) {
       if (cleaned) return;
       cleaned = true;
       void transport.close();
-      void server.close();
+      void mcp.close();
     };
     res.on("close", cleanup);
     try {
-      await server.connect(transport);
-      await transport.handleRequest(req, res);
+      await mcp.connect(transport);
+      await transport.handleRequest(req, res, parsed);
     } catch (err) {
       if (!res.headersSent) {
         res.writeHead(500, { "content-type": "application/json" });
@@ -35294,6 +35462,9 @@ function makeHttpServer(opts) {
       cleanup();
     }
   });
+  server.headersTimeout = 1e4;
+  server.requestTimeout = 3e4;
+  return server;
 }
 
 // src/source/fs.ts
@@ -35623,7 +35794,8 @@ var FsSpecSource = class {
 
 // src/stdio.ts
 var USAGE = `usage: sysspec-mcp [--transport stdio|http] [--host HOST] [--port PORT]
-                   [--path PATH] [--allowed-hosts HOSTS]
+                   [--path PATH] [--allowed-hosts HOSTS] [--rate-limit N]
+                   [--client-address-header NAME]
 
 Serve the sysspec read-only MCP tools over stdio or HTTP.
 
@@ -35636,7 +35808,20 @@ Serve the sysspec read-only MCP tools over stdio or HTTP.
                    (default /mcp; env: SYSSPEC_MCP_PATH)
   --allowed-hosts  http only: comma-separated Host header values to accept,
                    e.g. mcp.example.com \u2014 requests carrying any other Host
-                   are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS)
+                   are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS). Bound to
+                   this machine alone (127.0.0.1, localhost, ::1) and given
+                   none, only those names at the port are accepted
+  --rate-limit     http only: requests a minute one client may make; over
+                   it the answer is 429 with Retry-After (default 0, no
+                   limit; env: SYSSPEC_MCP_RATE_LIMIT)
+  --client-address-header
+                   http only: the request header your proxy puts the
+                   client's address in, e.g. x-forwarded-for \u2014 without it,
+                   behind a proxy, the rate limit is one limit for every
+                   client (env: SYSSPEC_MCP_CLIENT_ADDRESS_HEADER)
+
+Whatever is in front of it, the server reads no request body over 1 MiB,
+answers no call with more than 1 MiB, and bounds what each tool is asked.
 
 SPECS_DIR must point at the suite to serve. Pointed at the fetch of a
 pinned release (.contracts/specs, as \`sysspec pin\` wires it), the tools
@@ -35648,7 +35833,9 @@ function parseArgs(argv) {
     host: process.env.HOST ?? "127.0.0.1",
     port: Number(process.env.PORT ?? "8080"),
     path: process.env.SYSSPEC_MCP_PATH ?? "/mcp",
-    allowedHosts: process.env.SYSSPEC_MCP_ALLOWED_HOSTS ?? ""
+    allowedHosts: process.env.SYSSPEC_MCP_ALLOWED_HOSTS ?? "",
+    rateLimit: Number(process.env.SYSSPEC_MCP_RATE_LIMIT ?? "0"),
+    clientAddressHeader: process.env.SYSSPEC_MCP_CLIENT_ADDRESS_HEADER ?? ""
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -35662,6 +35849,8 @@ function parseArgs(argv) {
     else if (arg === "--port") opts.port = Number(next());
     else if (arg === "--path") opts.path = next();
     else if (arg === "--allowed-hosts") opts.allowedHosts = next();
+    else if (arg === "--rate-limit") opts.rateLimit = Number(next());
+    else if (arg === "--client-address-header") opts.clientAddressHeader = next();
     else if (arg === "--help" || arg === "-h") {
       console.log(USAGE);
       process.exit(0);
@@ -35669,6 +35858,9 @@ function parseArgs(argv) {
   }
   if (opts.transport !== "stdio" && opts.transport !== "http") {
     throw new Error(`--transport must be stdio or http, not ${opts.transport}`);
+  }
+  if (!Number.isInteger(opts.rateLimit) || opts.rateLimit < 0) {
+    throw new Error("--rate-limit must be a whole number of requests a minute, or 0 for no limit");
   }
   return opts;
 }
@@ -35680,9 +35872,23 @@ async function main(argv = process.argv.slice(2)) {
     return;
   }
   const allowedHosts = opts.allowedHosts.split(",").map((h) => h.trim()).filter(Boolean);
-  const server = makeHttpServer({ source, path: opts.path, allowedHosts });
+  const server = makeHttpServer({
+    source,
+    path: opts.path,
+    allowedHosts: hostsFor(allowedHosts, opts.host, opts.port),
+    rateLimit: opts.rateLimit,
+    clientAddressHeader: opts.clientAddressHeader || void 0
+  });
   server.listen(opts.port, opts.host, () => {
     console.error(`sysspec-mcp serving http://${opts.host}:${opts.port}${opts.path}`);
+    if (!LOOPBACK.has(opts.host)) {
+      if (!allowedHosts.length) {
+        console.error("  any Host header is accepted: name the hostname it is reached by with --allowed-hosts");
+      }
+      if (!opts.rateLimit) {
+        console.error("  no rate limit: set one with --rate-limit, or at the proxy or platform in front");
+      }
+    }
   });
 }
 main().catch((err) => {

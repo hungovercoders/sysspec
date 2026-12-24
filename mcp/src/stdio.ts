@@ -14,11 +14,12 @@
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createServer } from "./server.js";
-import { makeHttpServer } from "./http.js";
+import { hostsFor, LOOPBACK, makeHttpServer } from "./http.js";
 import { FsSpecSource } from "./source/fs.js";
 
 const USAGE = `usage: sysspec-mcp [--transport stdio|http] [--host HOST] [--port PORT]
-                   [--path PATH] [--allowed-hosts HOSTS]
+                   [--path PATH] [--allowed-hosts HOSTS] [--rate-limit N]
+                   [--client-address-header NAME]
 
 Serve the sysspec read-only MCP tools over stdio or HTTP.
 
@@ -31,7 +32,20 @@ Serve the sysspec read-only MCP tools over stdio or HTTP.
                    (default /mcp; env: SYSSPEC_MCP_PATH)
   --allowed-hosts  http only: comma-separated Host header values to accept,
                    e.g. mcp.example.com — requests carrying any other Host
-                   are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS)
+                   are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS). Bound to
+                   this machine alone (127.0.0.1, localhost, ::1) and given
+                   none, only those names at the port are accepted
+  --rate-limit     http only: requests a minute one client may make; over
+                   it the answer is 429 with Retry-After (default 0, no
+                   limit; env: SYSSPEC_MCP_RATE_LIMIT)
+  --client-address-header
+                   http only: the request header your proxy puts the
+                   client's address in, e.g. x-forwarded-for — without it,
+                   behind a proxy, the rate limit is one limit for every
+                   client (env: SYSSPEC_MCP_CLIENT_ADDRESS_HEADER)
+
+Whatever is in front of it, the server reads no request body over 1 MiB,
+answers no call with more than 1 MiB, and bounds what each tool is asked.
 
 SPECS_DIR must point at the suite to serve. Pointed at the fetch of a
 pinned release (.contracts/specs, as \`sysspec pin\` wires it), the tools
@@ -45,6 +59,8 @@ function parseArgs(argv: string[]) {
     port: Number(process.env.PORT ?? "8080"),
     path: process.env.SYSSPEC_MCP_PATH ?? "/mcp",
     allowedHosts: process.env.SYSSPEC_MCP_ALLOWED_HOSTS ?? "",
+    rateLimit: Number(process.env.SYSSPEC_MCP_RATE_LIMIT ?? "0"),
+    clientAddressHeader: process.env.SYSSPEC_MCP_CLIENT_ADDRESS_HEADER ?? "",
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -58,6 +74,8 @@ function parseArgs(argv: string[]) {
     else if (arg === "--port") opts.port = Number(next());
     else if (arg === "--path") opts.path = next();
     else if (arg === "--allowed-hosts") opts.allowedHosts = next();
+    else if (arg === "--rate-limit") opts.rateLimit = Number(next());
+    else if (arg === "--client-address-header") opts.clientAddressHeader = next();
     else if (arg === "--help" || arg === "-h") {
       console.log(USAGE);
       process.exit(0);
@@ -65,6 +83,9 @@ function parseArgs(argv: string[]) {
   }
   if (opts.transport !== "stdio" && opts.transport !== "http") {
     throw new Error(`--transport must be stdio or http, not ${opts.transport}`);
+  }
+  if (!Number.isInteger(opts.rateLimit) || opts.rateLimit < 0) {
+    throw new Error("--rate-limit must be a whole number of requests a minute, or 0 for no limit");
   }
   return opts;
 }
@@ -80,9 +101,24 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     .split(",")
     .map((h) => h.trim())
     .filter(Boolean);
-  const server = makeHttpServer({ source, path: opts.path, allowedHosts });
+  const server = makeHttpServer({
+    source,
+    path: opts.path,
+    allowedHosts: hostsFor(allowedHosts, opts.host, opts.port),
+    rateLimit: opts.rateLimit,
+    clientAddressHeader: opts.clientAddressHeader || undefined,
+  });
   server.listen(opts.port, opts.host, () => {
     console.error(`sysspec-mcp serving http://${opts.host}:${opts.port}${opts.path}`);
+    if (!LOOPBACK.has(opts.host)) {
+      // Reachable from other machines: said once, where it starts.
+      if (!allowedHosts.length) {
+        console.error("  any Host header is accepted: name the hostname it is reached by with --allowed-hosts");
+      }
+      if (!opts.rateLimit) {
+        console.error("  no rate limit: set one with --rate-limit, or at the proxy or platform in front");
+      }
+    }
   });
 }
 

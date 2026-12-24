@@ -63,11 +63,12 @@ pointing a host at the image; nothing here depends on which one:
 - **AWS.** App Runner or ECS pulling `ghcr.io/hungovercoders/sysspec-mcp`,
   port 8080.
 - **Cloudflare.** Containers can run the same image (paid plan), or use
-  the optional free-tier Worker adapter:
+  the optional free-tier Worker:
   `cd mcp && npx wrangler deploy --config adapters/cloudflare/wrangler.jsonc`
   ([adapters/cloudflare/](adapters/cloudflare/) is a thin fetch entry over
-  the same server, with specs bundled at deploy time; nothing else depends
-  on it).
+  the same server, with specs bundled at deploy time. It is the one Worker
+  entry point: the demo in `deploy/cloudflare/` deploys the same file
+  behind its catalog).
 
 Connect a client to whichever URL results:
 
@@ -85,6 +86,17 @@ not public:
   in front of the URL;
 - set `SYSSPEC_MCP_ALLOWED_HOSTS=mcp.example.com` to reject requests
   carrying any other Host header (DNS-rebinding protection).
+
+An open endpoint can also be made to work. The server bounds every
+request itself (`src/limits.ts`): a body of 1 MiB, 16 messages a
+request, 500 characters a string argument, 32 words a search, a 256 KiB
+payload, a 1 MiB answer, 5 seconds a search. How often a client may ask
+is the rate limit: `SYSSPEC_MCP_RATE_LIMIT=120` (requests a minute a
+client; with `SYSSPEC_MCP_CLIENT_ADDRESS_HEADER=x-forwarded-for` behind
+a proxy) for the Node server and the image, and `ratelimits` in
+`wrangler.jsonc` for the Worker. The
+[Hardening section of the docs](https://sysspec.dev/mcp/#hardening) has
+the table and what each refusal says.
 
 ## Development
 

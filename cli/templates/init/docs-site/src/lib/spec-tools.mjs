@@ -1,3 +1,41 @@
+// src/limits.ts
+var LIMITS = {
+  /** An HTTP request body, in bytes. */
+  bodyBytes: 1024 * 1024,
+  /** JSON-RPC messages in one HTTP request. */
+  batch: 16,
+  /** A string argument, in characters: a name, a path, an address, a
+   * query. An argument that is refused is often said back, so this is
+   * also the most of a caller's own words an answer repeats. */
+  argumentChars: 500,
+  /** The different words of search_specs' query. */
+  queryTerms: 32,
+  /** validate_payload's payload, as JSON, in bytes. */
+  payloadBytes: 256 * 1024,
+  /** One answer, in bytes. */
+  answerBytes: 1024 * 1024,
+  /** One call, in milliseconds, where a call can be stopped part way. */
+  callMs: 5e3
+};
+var Budget = class {
+  constructor(tool, ms = LIMITS.callMs) {
+    this.tool = tool;
+    this.ms = ms;
+  }
+  tool;
+  ms;
+  started = Date.now();
+  /** Throws when the call has taken longer than it may. */
+  check() {
+    if (Date.now() - this.started > this.ms) {
+      throw new Error(
+        `${this.tool} was stopped after ${this.ms / 1e3} seconds, the most one call may take. Ask for less: narrow it to a service or a kind, or use a shorter query.`
+      );
+    }
+  }
+};
+var encoder = new TextEncoder();
+
 // node_modules/yaml/browser/dist/nodes/identity.js
 var ALIAS = /* @__PURE__ */ Symbol.for("yaml.alias");
 var DOC = /* @__PURE__ */ Symbol.for("yaml.document");
@@ -7704,7 +7742,7 @@ function pointerIn(doc, offset) {
   if (tokens.length === 0) return null;
   return "/" + tokens.map((t) => t.replaceAll("~", "~0").replaceAll("/", "~1")).join("/");
 }
-async function searchSpecs(source, args) {
+async function searchSpecs(source, args, budget) {
   const { query, kind = null, service: serviceName = null } = args;
   const asked = args.limit ?? 20;
   const limit = Math.max(1, Math.min(asked, 100));
@@ -7721,6 +7759,11 @@ async function searchSpecs(source, args) {
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
   const words = [...new Set(phrase.split(" ").filter(Boolean))];
+  if (words.length > LIMITS.queryTerms) {
+    throw new Error(
+      `query has ${words.length} different words, and the most a search takes is ${LIMITS.queryTerms}. Search for a message, field, channel or phrase.`
+    );
+  }
   const meaning = words.filter((w) => !STOP_WORDS.has(w));
   const terms = meaning.length ? meaning : words;
   const ignored = meaning.length ? words.filter((w) => STOP_WORDS.has(w)) : [];
@@ -7789,6 +7832,7 @@ async function searchSpecs(source, args) {
   for (const svc of (await source.loadServices()).values()) {
     if (kind && ENTITY_KINDS.has(kind)) break;
     if (serviceName && svc.name !== serviceName) continue;
+    budget?.check();
     const files = artifacts(svc).map((a) => ({
       kind: a.kind,
       path: a.path
@@ -10393,7 +10437,7 @@ scenario looks wrong, say so and stop rather than adjusting it.`,
       { name: "limit", type: "integer", description: "How many hits to return: 1 to 100.", fallback: 20 },
       { name: "offset", type: "integer", description: "Where to start, for the page after a truncated one: its next_offset.", fallback: 0 }
     ],
-    call: (source, a) => searchSpecs(source, a)
+    call: (source, a, budget) => searchSpecs(source, a, budget)
   },
   {
     name: "get_operation",
@@ -10452,7 +10496,15 @@ function usage(spec) {
 }
 function typed(spec, arg, value) {
   const wrong = (wanted) => new Error(`${spec.name}: ${arg.name} must be ${wanted}, and ${JSON.stringify(value)} is not.`);
-  if (arg.type === "json") return value;
+  if (arg.type === "json") {
+    const size = typeof value === "string" ? value.length : JSON.stringify(value)?.length ?? 0;
+    if (size > LIMITS.payloadBytes) {
+      throw new Error(
+        `${spec.name}: ${arg.name} is ${size} bytes of JSON, and the most it may be is ${LIMITS.payloadBytes}.`
+      );
+    }
+    return value;
+  }
   if (arg.type === "boolean") {
     if (typeof value === "boolean") return value;
     if (value === "true" || value === "false") return value === "true";
@@ -10467,6 +10519,11 @@ function typed(spec, arg, value) {
   }
   if (typeof value === "number" && arg.number) return String(value);
   if (typeof value !== "string") throw wrong("a string");
+  if (value.length > LIMITS.argumentChars) {
+    throw new Error(
+      `${spec.name}: ${arg.name} is ${value.length} characters, and the most it may be is ${LIMITS.argumentChars}.`
+    );
+  }
   if (arg.choices && !arg.choices.includes(value)) throw wrong(`one of ${pyList([...arg.choices])}`);
   return value;
 }
@@ -10496,7 +10553,7 @@ function normalise(spec, raw) {
 async function callTool(source, name, raw) {
   const spec = byName.get(name);
   if (!spec) throw new Error(`No tool ${pyRepr(name)}. Tools: ${pyList(TOOL_NAMES)}`);
-  const answer = await spec.call(source, normalise(spec, raw));
+  const answer = await spec.call(source, normalise(spec, raw), new Budget(name));
   return name.startsWith("list_") ? counted(answer, name.slice("list_".length)) : answer;
 }
 function counted(answer, key) {

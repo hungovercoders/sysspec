@@ -4,9 +4,19 @@
 {
   "name": "sysspec-mcp",
   "main": "worker.ts",
-  "compatibility_date": "2025-09-01",
+  "compatibility_date": "2026-08-01",
   "build": {
     "command": "node scripts/bundle-specs.mjs",
     "cwd": ".."
-  }
+  },
+  // Requests a minute one address may make to /mcp, counted in each
+  // Cloudflare location and approximate. namespace_id is any integer
+  // that is yours alone in the account. Remove the block for no limit.
+  "ratelimits": [
+    {
+      "name": "MCP_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ]
 }

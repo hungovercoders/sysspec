@@ -10,6 +10,7 @@
  * had before, which are still accepted.
  */
 
+import { Budget, LIMITS } from "./limits.js";
 import { getConcept, listConcepts } from "./concepts.js";
 import { getDataContract, getOperation, impact, validatePayload } from "./contracts.js";
 import {
@@ -57,7 +58,8 @@ export interface ToolSpec {
   description: string;
   args: ArgSpec[];
   // The arguments as normalise leaves them: named as `args` names them.
-  call: (source: SpecSource, args: any) => Promise<unknown>;
+  // The budget is how long the call has left, for a tool that can stop.
+  call: (source: SpecSource, args: any, budget: Budget) => Promise<unknown>;
 }
 
 /** Where a client that knows nothing of the suite starts. */
@@ -420,7 +422,7 @@ export const TOOLS: ToolSpec[] = [
       { name: "limit", type: "integer", description: "How many hits to return: 1 to 100.", fallback: 20 },
       { name: "offset", type: "integer", description: "Where to start, for the page after a truncated one: its next_offset.", fallback: 0 },
     ],
-    call: (source, a) => searchSpecs(source, a),
+    call: (source, a, budget) => searchSpecs(source, a, budget),
   },
   {
     name: "get_operation",
@@ -556,7 +558,16 @@ function usage(spec: ToolSpec): string {
 function typed(spec: ToolSpec, arg: ArgSpec, value: unknown): unknown {
   const wrong = (wanted: string) =>
     new Error(`${spec.name}: ${arg.name} must be ${wanted}, and ${JSON.stringify(value)} is not.`);
-  if (arg.type === "json") return value;
+  if (arg.type === "json") {
+    // As JSON, however it was passed: a value, or a string of one.
+    const size = typeof value === "string" ? value.length : JSON.stringify(value)?.length ?? 0;
+    if (size > LIMITS.payloadBytes) {
+      throw new Error(
+        `${spec.name}: ${arg.name} is ${size} bytes of JSON, and the most it may be is ${LIMITS.payloadBytes}.`,
+      );
+    }
+    return value;
+  }
   if (arg.type === "boolean") {
     if (typeof value === "boolean") return value;
     if (value === "true" || value === "false") return value === "true";
@@ -571,6 +582,12 @@ function typed(spec: ToolSpec, arg: ArgSpec, value: unknown): unknown {
   }
   if (typeof value === "number" && arg.number) return String(value);
   if (typeof value !== "string") throw wrong("a string");
+  // Said without the value: what is too long is not sent back.
+  if (value.length > LIMITS.argumentChars) {
+    throw new Error(
+      `${spec.name}: ${arg.name} is ${value.length} characters, and the most it may be is ${LIMITS.argumentChars}.`,
+    );
+  }
   if (arg.choices && !arg.choices.includes(value)) throw wrong(`one of ${pyList([...arg.choices])}`);
   return value;
 }
@@ -610,7 +627,7 @@ export function normalise(spec: ToolSpec, raw: Record<string, unknown> | undefin
 export async function callTool(source: SpecSource, name: string, raw?: Record<string, unknown> | null): Promise<unknown> {
   const spec = byName.get(name);
   if (!spec) throw new Error(`No tool ${pyRepr(name)}. Tools: ${pyList(TOOL_NAMES)}`);
-  const answer = await spec.call(source, normalise(spec, raw));
+  const answer = await spec.call(source, normalise(spec, raw), new Budget(name));
   return name.startsWith("list_") ? counted(answer, name.slice("list_".length)) : answer;
 }
 

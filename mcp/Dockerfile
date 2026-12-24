@@ -30,8 +30,11 @@ COPY --from=build /build/dist/THIRD_PARTY_NOTICES.image.txt ./THIRD_PARTY_NOTICE
 COPY LICENSE ./LICENSE
 COPY specs ./specs
 
-# Host-allowlist hardening for a public hostname is opt-in:
-# set SYSSPEC_MCP_ALLOWED_HOSTS=mcp.example.com (comma-separated).
+# For a public hostname, both opt-in:
+#   SYSSPEC_MCP_ALLOWED_HOSTS=mcp.example.com   the Host it is reached by
+#   SYSSPEC_MCP_RATE_LIMIT=120                  requests a minute a client,
+#     with SYSSPEC_MCP_CLIENT_ADDRESS_HEADER=x-forwarded-for behind a proxy
+# What one request may ask is bounded whatever these are (src/limits.ts).
 ENV SPECS_DIR=/app/specs \
     SYSSPEC_MCP_TRANSPORT=http \
     HOST=0.0.0.0 \
