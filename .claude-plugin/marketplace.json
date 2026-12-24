@@ -7,7 +7,7 @@
     {
       "name": "sysspec",
       "source": "./plugin",
-      "description": "The four skills for working with a sysspec suite: working against the specs, writing them with their owner, and the implement-service and consume-service journeys. The MCP tools come from each repository's own .mcp.json."
+      "description": "The five skills for working with a sysspec suite: reading the specs, setting up a suite and changing its shape, writing specs with their owner, and the implement-service and consume-service journeys. The MCP tools come from each repository's own .mcp.json."
     }
   ]
 }

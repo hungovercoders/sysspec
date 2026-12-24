@@ -1,9 +1,9 @@
 ---
 name: implement-service
-description: Build a real implementation of a sysspec service, from interview to verified definition of done. Use when asked to implement one of the suite's services, build one of its APIs for real, or take its contracts to production.
+description: Build the real implementation of a service whose specs are released, in its own repository - pin a release in contracts.lock, bind the feature files, and prove it with sysspec verify. Use when asked to implement, build or code one of the suite's services or its API for real, to take its contracts to production, to start an implementation from a stack template, to make a failing verification pass, or to bring an implementation up to a new release of its contract.
 ---
 
-# Implement a sysspec service
+# Implement a service
 
 You are building a real service whose behaviour is already decided: the
 contracts in the spec repo say what it must do; you choose how. This skill
@@ -11,9 +11,8 @@ covers the whole journey, from what to ask through what to create to the
 exact commands that prove you are done. Examples use a service called
 `orders` and a spec repo called `<owner>/<specs-repo>`; substitute your own.
 
-## What you end up with
-
-A **new repository**, separate from the spec repo, that looks like this:
+What you end up with is a **new repository**, separate from the spec
+repo:
 
 ```
 orders-service/
@@ -31,17 +30,10 @@ orders-service/
 The definition of done is one command: `task contracts:verify` green against
 your running implementation. Nothing in the spec repo changes.
 
-## Five terms, once
+`pinning.md` beside the `sysspec` skill says what a contract surface, a
+release tag and the lock are, and how a repository pins, fetches and
+stays in step. Two more terms are this skill's:
 
-- The **contract surface** is the OpenAPI, AsyncAPI, feature files and data
-  contracts under `specs/<service>/` in the spec repo, at one released
-  version.
-- A **release tag** is cut for each changed service on every merge to the
-  spec repo's main, named `<service>/v<x.y.z>` (e.g. `orders/v5.0.0`).
-  These are the only versions you build against.
-- **The lock** is `contracts.lock`, which records the tag and its commit
-  sha. It is the single source of truth for which surface this
-  implementation satisfies.
 - **The Microcks stack** is a docker-compose stack the `sysspec` CLI
   starts. For you it is the engine that replays every contract operation
   against your running service. `sysspec verify` starts and loads it only
@@ -52,7 +44,17 @@ your running implementation. Nothing in the spec repo changes.
   step definitions you write. Strict means an unbound or pending step fails
   the build, so every sentence in the contract is enforced or the suite is
   red. What strict cannot see is a bound-but-*empty* step, and the
-  null-service check in Step 4 exists for exactly that.
+  null-service check in step 4 exists for exactly that.
+
+## When to use it
+
+- A service with a released contract is to be built, on any stack.
+- An implementation's verification is red, or a new release of its
+  contract has arrived.
+
+The service must be released: a `draft` cannot be pinned, and a
+`deprecated` one is built on only with the user's say-so. If the specs
+are not written or not approved yet, that is `author-service` first.
 
 ## Ground rules
 
@@ -68,13 +70,17 @@ your running implementation. Nothing in the spec repo changes.
   absent from the contracts.
 - Report results honestly: a failing suite is reported failing, with output.
 
-## Step 1. Interview
+## Steps
+
+### 1. Interview
 
 Ask before writing code, in one round of questions where possible.
 
 1. **Which service?** It decides every path below.
-2. **Which language and framework?** They decide the Cucumber runner and
-   the scaffolding.
+2. **Which language and framework, and is there a stack template for
+   them?** They decide the Cucumber runner and the scaffolding. With a
+   template, read [From a stack template](#from-a-stack-template) before
+   step 2.
 3. **Where does the implementation live?** A new repository is recommended,
    since the spec repo stays contracts-only, but the user may name a path.
 4. **Which event transport?** The mocks emit over WebSocket, but the
@@ -92,14 +98,13 @@ Ask before writing code, in one round of questions where possible.
 
 Do **not** interview about anything the contract already decides: endpoints,
 status codes, payload shapes, channel addresses, event semantics. If the
-user wants one of those changed, stop, because that is spec repo work
-first.
+user wants one of those changed, stop: that is a change to the specs,
+made in the spec repo with `author-service`, before anything is built.
 
-## Step 2. Scaffold and pin
+### 2. Scaffold and pin
 
-Create the repository, then let the CLI do the three mechanical things.
-It is the `sysspec` npm package; pin its version once, in the Taskfile,
-and run every command through that pin:
+Create the repository, then let the CLI do the mechanical things. Pin its
+version once, in the Taskfile, and run every command through that pin:
 
 ```yaml
 version: '3'
@@ -114,7 +119,7 @@ tasks:
       - '{{.SYSSPEC}} fetch'
 
   contracts:verify:
-    desc: The definition of done - run with the implementation up (see Step 4 for the URLs)
+    desc: The definition of done - run with the implementation up (see step 4 for the URLs)
     cmds:
       - >-
         {{.SYSSPEC}} verify
@@ -125,58 +130,27 @@ tasks:
         -- npx cucumber-js .contracts/specs/orders/features --require steps/ --format json:.null-results.json
 ```
 
-Then:
+Then pin and fetch, as `pinning.md` says:
 
 ```sh
 npx -y sysspec@<version> pin orders --repo <owner>/<specs-repo>
 task contracts:fetch
 ```
 
-`sysspec pin` finds the newest `orders/v<x.y.z>` tag (`orders@5.0.0` pins
-a named one), writes `contracts.lock` with the tag and the commit it
-names, and gitignores `.contracts/`. `sysspec fetch` checks out
-`specs/orders` and `mocks/` at that *commit* - a tag cut again cannot
-change what you build against - and write-protects the specs. Never write
-the lock or the checkout by hand.
+The contracts land under `.contracts/specs/orders/`. Every feature
+scenario there must pass, bound; each is tagged `@operation:<id>` with
+the operations it exercises, which is also how you name the handler for
+each. An implementation serves every major that is there.
 
-The contracts land under `.contracts/specs/orders/`:
+Read the pinned surface as the `sysspec` skill says, through the tools
+`sysspec pin` wired or the fetched files: `get_service("orders")`,
+`get_acceptance_criteria("orders", names_only=true)` for the scenario
+index (then one scenario at a time), `get_operation("orders",
+operation_id=...)` for a handler's request and responses and
+`get_message_schema("orders", "order_placed_v2")`. From a pin the tools
+see this one service: `pinning.md` says where to ask about the rest.
 
-- `contracts/openapi.v<N>.yaml` holds the synchronous interface of one
-  major, its paths (under `/v<N>`), status codes and schemas
-- `contracts/asyncapi.v<N>.yaml` holds the events produced and consumed,
-  their channels, envelopes and payloads
-- `contracts/datacontract*.v<N>.yaml` holds the data products the service
-  must expose
-- `features/*.feature` holds the acceptance criteria, and every scenario
-  must pass, bound. Each is tagged `@operation:<id>` with the operations
-  it exercises, which is also how you name the handler for each
-
-A service may keep more than one major of a contract live at once; an
-implementation serves every file that is there.
-
-In interactive sessions, where this repository's `.mcp.json` has a
-`sysspec` server, also use its tools to explore (the plugin brings
-skills, not a server). `sysspec pin` writes that file: the server reads
-the fetch under `.contracts/specs`, so it answers for the pinned release
-of this one service. `get_system` says so under `serving`, and every
-answer leads with `pinned_view`. That view cannot see the rest of the
-system: a `trace_channel` or `impact` that lists no consumers there
-means "not visible from a fetch", never "safe to change". For who else
-uses something, and who to talk to, ask the suite itself - its hosted
-endpoint where it has one - and check its `get_system` `serving` for
-the commit it answers from, which may be ahead of your pin.
-`list_services()`, `get_service("orders")`,
-`get_acceptance_criteria("orders", names_only=true)` for the scenario index
-(then one scenario at a time), `get_operation("orders", operation_id=...)`
-for a handler's request and responses and `get_message_schema("orders",
-"order_placed_v2")` will tell you what exists. `validate_payload` checks a
-fixture or a captured event against its schema. If the MCP server is not
-available, nothing is lost: the fetched files under `.contracts/` are the
-same pinned surface, so read those. Everything you build and everything
-CI runs still resolves against the fetched files, never a remembered
-copy.
-
-## Step 3. Build
+### 3. Build
 
 Read the specs and features before scaffolding; generate or hand-write from
 the contract files. Internals are free; the surface is not.
@@ -228,7 +202,7 @@ Other runners take the external path the same way: Cucumber-JVM
 runner, strict mode stays on, because an unbound scenario is a contract
 obligation silently dropped.
 
-## Step 4. Verify (the definition of done)
+### 4. Verify (the definition of done)
 
 Start your implementation, then:
 
@@ -310,34 +284,68 @@ which passed. Loop on red until every one is green. Green means the repo demonst
 satisfies the surface named in `contracts.lock`. That is the claim the
 lock makes, and this is the command that backs it.
 
-## Step 5. Wire the implementation's CI
+### 5. Wire the implementation's CI
 
 Recreate exactly that loop in the pipeline: mise-action →
 `task contracts:fetch` → start the implementation → `task contracts:verify`
-(with the endpoint URLs for the CI network) → teardown. Everything resolves against `.contracts/`, so CI verifies exactly
-the surface the lock names, leaving one definition of "correct" and no room
-for drift.
+(with the endpoint URLs for the CI network) → teardown. Everything
+resolves against `.contracts/`, so CI verifies exactly the surface the
+lock names.
 
-## Step 6. Stay in sync
+### 6. Stay in sync
 
-The spec repo never pushes work at implementations; they pull. When a merge
-publishes a new `<service>/v<version>` tag, Renovate opens a PR here bumping
-`contracts.lock`, and CI runs the Step 5 gates against the new pin:
+The spec repo never pushes work at implementations; they pull, as
+`pinning.md` sets out: Renovate bumps `contracts.lock` when a release is
+tagged, a green bump auto-merges, and a red one or a major wakes an agent
+with the failing checks as its scope. Copy in the `renovate.json` and
+`contract-converge.yml` templates bundled beside this skill
+(`templates/`), substitute `__SERVICE__`, `__SPECS_REPO__` and
+`__SYSSPEC__` (the pinned CLI command from your Taskfile), and see their
+headers for the one-time repository settings. In the converge workflow's
+gates step, start the implementation as your `ci.yml` does.
 
-- **Green**, which is typical for additive minors, auto-merges the bump.
-  The repo now records that it satisfies the new surface, with no human and
-  no agent involved.
-- **Red, or a major bump**, means the gates have proven code changes are
-  needed, and only then does an agent wake to converge the implementation
-  on the same branch, with the failing checks as its scope.
+## From a stack template
 
-Copy in the `renovate.json` and `contract-converge.yml` templates bundled
-beside this skill, substitute `__SERVICE__`, `__SPECS_REPO__` and
-`__SYSSPEC__` (the pinned CLI command from your Taskfile), and see
-their headers for the one-time repository settings. The converge workflow
-runs `sysspec pin --check` (the lock's sha is still the commit its tag
-names) and then the same `task contracts:fetch` and
-`task contracts:verify`, so nothing new exists only in CI.
+A stack template is a repository an API is made from: the router, the
+harness, the gates and the deployment of one platform, already built, so
+that only the business logic the specs describe is left to write. Every
+template offers the same commands under the same names (`ci`, `check`,
+`dev`, `mock`, `generate`, `scaffold`, `features`, `acceptance`,
+`deploy`), keeps its specs in the same places and the same dialect
+(`specs/contracts/`, `specs/features/`), and writes a record of a
+feature run. `sysspec template check --dir .` holds a repository to
+that.
+
+Made from one, the repository already has most of steps 2, 3 and 5: do
+not write a Taskfile, a runner or a pipeline by hand, and do not
+restructure what the template built.
+
+- **How to build is the template's.** Follow its `AGENTS.md` and its own
+  skills; they know its skeleton and its gates. `task ci` there is its
+  definition of done.
+- **What to build is still the pinned release.** The ground rules above
+  hold: the specs are never edited to make the implementation pass.
+- **The pin does not reach a template's `specs/` yet.** A template reads
+  its requirement from `specs/` in its own repository. Until it can read
+  a pin, pin and fetch as in step 2, then bring the fetched surface in
+  with a command, never by typing it, and hold it to the fetch in CI:
+
+  ```sh
+  cp -R .contracts/specs/orders/contracts/. specs/contracts/
+  cp -R .contracts/specs/orders/features/. specs/features/
+  diff -r .contracts/specs/orders/contracts specs/contracts
+  diff -r .contracts/specs/orders/features specs/features
+  ```
+
+  Tell the user the copy exists and that the two `diff`s are what keeps
+  it honest. When the lock moves, copy again. If one of the template's
+  spec gates refuses the copy, the suite and the template disagree on a
+  rule: that is a finding for the user, never an edit to the copy.
+- **Step 4 still applies** where the template can run its feature suite
+  against an address you give it: `sysspec verify` adds the evidence
+  check and the null service to the template's own run. Where it cannot,
+  say so to the user; the template's `task ci` is then the proof there
+  is.
 
 ## Done when
 
@@ -350,3 +358,12 @@ names) and then the same `task contracts:fetch` and
 - [ ] CI runs fetch + verify on every push
 - [ ] `renovate.json` + `contract-converge.yml` installed with the
       placeholders substituted and the one-time settings from their headers
+
+## Hand over
+
+| When | The skill |
+| --- | --- |
+| a contract or a scenario looks wrong, or the user wants the behaviour changed | `author-service`, in the spec repo; nothing is built until that change is released |
+| the service is not in the suite yet | `shape-suite`, then `author-service` |
+| something that uses the service is to be built: a UI, a client | `consume-service` |
+| a question about the rest of the system: who consumes this, who to talk to | `sysspec`, asked of the suite itself |

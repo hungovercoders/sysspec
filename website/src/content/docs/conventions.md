@@ -3,9 +3,9 @@ title: Conventions
 description: What the tool needs of every suite, and the house rules that ship as a default a suite can change.
 ---
 
-These conventions come from the `sysspec` skill
-([`skills/sysspec/SKILL.md`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/sysspec/SKILL.md)),
-which agents load when working against specs. They are enforced by the
+These conventions are the ones the skills read
+([`skills/sysspec/conventions.md`](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/sysspec/conventions.md)),
+which agents load before reading a contract closely or writing one. They are enforced by the
 linters (`lint:specs`, `lint:datacontracts`, `lint:manifest`), not advisory.
 
 ## What the tool needs, and what the house prefers

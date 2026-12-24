@@ -93,7 +93,7 @@ you do change one deliberately:
    new allowed value is a new case a consumer has to handle, so it gets a
    sentence like everything else.
 3. Conventions (channel naming, payload rules, money, idempotency) live in
-   `plugin/skills/sysspec/SKILL.md`. Attribute names and enumerated values are
+   `plugin/skills/sysspec/conventions.md`, the one copy every skill reads. Attribute names and enumerated values are
    `lower_snake_case` everywhere. These are house rules, and they ship
    as the default rulesets (`cli/templates/spectral/house.yaml` for the
    specs, `datacontracts.yaml` for ODCS; neither the JSON Schema nor
@@ -145,7 +145,7 @@ still to create the Linear ticket first and push to its generated
 ## The Claude Code plugin
 
 The plugin is the `plugin/` directory: its manifest
-(`plugin/.claude-plugin/plugin.json`) and the four skills. It carries no
+(`plugin/.claude-plugin/plugin.json`) and the five skills. It carries no
 MCP server, so an installed plugin never answers about this repository's
 example suite; `.claude-plugin/marketplace.json` at the root names
 `./plugin` as its source. If a change alters a skill or its bundled
