@@ -4,6 +4,7 @@ import pkg from "../package.json" with { type: "json" };
 import { ArgSpec, callTool, INSTRUCTIONS, TOOLS } from "./tools.js";
 import { Pin, pinnedNote, SpecSource } from "./source/types.js";
 import { Unreadable } from "./unreadable.js";
+import { bytes, LIMITS } from "./limits.js";
 
 type ToolResult = {
   content: { type: "text"; text: string }[];
@@ -18,11 +19,25 @@ type ToolResult = {
 // Every answer is one object in one block: a list is under a key of it,
 // with how many there are, so nothing about an answer is beside it.
 function ok(result: object, unreadable: Unreadable[]): ToolResult {
-  if (unreadable.length === 0) return { content: [{ type: "text", text: JSON.stringify(result) }] };
+  if (unreadable.length === 0) return sized(JSON.stringify(result));
   const note =
     "These files could not be read or used, so this answer is without them. " +
     "Fix them, or run `sysspec lint manifest`, which reports each.";
-  return { content: [{ type: "text", text: JSON.stringify({ ...result, unreadable, unreadable_note: note }) }] };
+  return sized(JSON.stringify({ ...result, unreadable, unreadable_note: note }));
+}
+
+/** An answer, or that it is more than one answer may be. The tools page
+ * and cut what they return, so this is the last guard and not the usual
+ * one: nothing is sent that a caller did not bound. */
+export function sized(text: string): ToolResult {
+  const size = bytes(text);
+  if (size <= LIMITS.answerBytes) return { content: [{ type: "text", text }] };
+  return fail(
+    new Error(
+      `The answer is ${size} bytes, and the most one answer may be is ${LIMITS.answerBytes}. ` +
+        "Ask for less: a smaller limit, names_only, one service, or one part of a contract by its pointer.",
+    ),
+  );
 }
 
 function fail(err: unknown): ToolResult {

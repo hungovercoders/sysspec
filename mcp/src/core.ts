@@ -22,6 +22,7 @@
 
 import { isMap, isScalar, isSeq, parse, parseDocument, stringify } from "yaml";
 import { bounded } from "./bounded.js";
+import { Budget, LIMITS } from "./limits.js";
 import { conceptLabels } from "./concepts.js";
 import { eventsNamed, eventsOf, identifiers, oneOf } from "./events.js";
 import { splitGherkin } from "./gherkin.js";
@@ -1648,7 +1649,7 @@ interface FoundHit extends SearchHit {
   at?: { text: string; offset: number };
 }
 
-export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Promise<object> {
+export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs, budget?: Budget): Promise<object> {
   const { query, kind = null, service: serviceName = null } = args;
   const asked = args.limit ?? 20;
   const limit = Math.max(1, Math.min(asked, 100));
@@ -1665,6 +1666,13 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
   const needle = query.trim().toLowerCase();
   const phrase = normalizeForSearch(query);
   const words = [...new Set(phrase.split(" ").filter(Boolean))];
+  // Every word is looked for on every line: a query is a phrase, not a page.
+  if (words.length > LIMITS.queryTerms) {
+    throw new Error(
+      `query has ${words.length} different words, and the most a search takes is ${LIMITS.queryTerms}. ` +
+        "Search for a message, field, channel or phrase.",
+    );
+  }
   // "what is it" has only such words, and is searched for as it is.
   const meaning = words.filter((w) => !STOP_WORDS.has(w));
   const terms = meaning.length ? meaning : words;
@@ -1756,6 +1764,8 @@ export async function searchSpecs(source: SpecSource, args: SearchSpecsArgs): Pr
   for (const svc of (await source.loadServices()).values()) {
     if (kind && ENTITY_KINDS.has(kind)) break;
     if (serviceName && svc.name !== serviceName) continue;
+    // Between services: a search over a large suite stops, not runs on.
+    budget?.check();
     const files: { kind: string; path: string }[] = artifacts(svc).map((a) => ({
       kind: a.kind,
       path: a.path,

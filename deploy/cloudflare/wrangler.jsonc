@@ -4,14 +4,14 @@
 //
 // Build inputs (see ../../.github/workflows/cloudflare-deploy.yml):
 //   ../../site                        <- task catalog:build with DOCS_SITE_BASE=/
-//   ../../mcp/src                     <- src/worker.ts imports the mcp source
-//                                        directly (the dist bundle cannot run
-//                                        on workerd)
+//   ../../mcp/adapters/cloudflare/worker.ts <- the Worker: the one entry point
+//                                        there is, which imports the mcp
+//                                        source (the dist bundle is for Node)
 //   ../../mcp/src/generated/specs-bundle.json <- node mcp/scripts/bundle-specs.mjs
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sysspec-demo",
-  "main": "src/worker.ts",
+  "main": "../../mcp/adapters/cloudflare/worker.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
@@ -21,7 +21,19 @@
   },
   "workers_dev": true,
   "preview_urls": true,
+  // Workers Logs: one line a request to /mcp - its URL, method, headers
+  // and status, kept seven days. Not the body: not which tool was called,
+  // or with what. The MCP page's privacy note says this to a reader.
   "observability": {
     "enabled": true
-  }
+  },
+  // Requests a minute one address may make to /mcp, counted in each
+  // Cloudflare location and approximate.
+  "ratelimits": [
+    {
+      "name": "MCP_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ]
 }

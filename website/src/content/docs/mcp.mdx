@@ -689,8 +689,9 @@ SPECS_DIR=./specs npx -y sysspec-mcp --transport http --host 0.0.0.0 --port 8080
 ```
 
 Every flag has a container-friendly env equivalent: `SYSSPEC_MCP_TRANSPORT`,
-`HOST`, `PORT`, `SYSSPEC_MCP_PATH` (the endpoint path, default `/mcp`) and
-`SYSSPEC_MCP_ALLOWED_HOSTS` (see [Hardening](#hardening)).
+`HOST`, `PORT`, `SYSSPEC_MCP_PATH` (the endpoint path, default `/mcp`),
+and `SYSSPEC_MCP_ALLOWED_HOSTS`, `SYSSPEC_MCP_RATE_LIMIT` and
+`SYSSPEC_MCP_CLIENT_ADDRESS_HEADER` (see [Hardening](#hardening)).
 
 Register it with a client:
 
@@ -711,8 +712,10 @@ any load balancer or scale-to-zero platform. The MCP endpoint is `/mcp`;
   example specs, or build from `mcp/Dockerfile` with your own.
 - **AWS.** App Runner or ECS pulling the image, port 8080.
 - **Cloudflare.** Containers can run the same image, or a free-tier Worker
-  adapter bundles the specs at deploy time with
+  bundles the specs at deploy time with
   `cd mcp && npx wrangler deploy --config adapters/cloudflare/wrangler.jsonc`.
+  There is one Worker entry point, `mcp/adapters/cloudflare/worker.ts`;
+  the demo deploys the same file behind its catalog.
 
 Connect from anywhere that can't spawn a local process (remote sessions, CI):
 
@@ -736,9 +739,72 @@ specs** page, so readers can connect without being told how by anyone.
 
 ## Hardening
 
-The tools are read-only and confined to declared artifacts, so the blast
-radius of an open endpoint is "someone reads the specs". If the specs are
-not public: put an authenticating proxy (Cloudflare Access, an ALB with
-OIDC, …) in front of the URL, and set
-`SYSSPEC_MCP_ALLOWED_HOSTS=mcp.example.com` to reject requests carrying any
-other Host header (DNS-rebinding protection).
+The tools only read, and only the artifacts the manifests declare. An
+open endpoint can be made to do two things: tell someone what the specs
+say, and work.
+
+### Who can read
+
+If the specs are not public, put an authenticating proxy (Cloudflare
+Access, an ALB with OIDC, …) in front of the URL. The server has no
+login of its own.
+
+Set `SYSSPEC_MCP_ALLOWED_HOSTS=mcp.example.com` to refuse a request
+carrying any other `Host` header (DNS-rebinding protection). Bound to
+this machine alone (`127.0.0.1`, the default) and told nothing, the
+server takes only this machine's names at its port, so a page in a
+browser on the same machine cannot be pointed at it. Bound wider and
+told nothing, it takes any `Host`, and says so when it starts.
+
+### What a request can cost
+
+Every tool call reads the suite and answers from it, so what a call can
+cost is what the suite is large enough to make it cost. On the 300
+services [the scale page](/scale/) measures, the slowest call takes 0.4
+seconds and the largest answer is 41 KB. The server holds every request
+to bounds of its own, whatever is in front of it:
+
+| | The most it may be | Over it |
+| --- | --- | --- |
+| A request body | 1 MiB | `413`, and the rest is not read |
+| JSON-RPC messages in one request | 16 | `413` |
+| A string argument: a name, a path, a query | 500 characters | the tool refuses, without saying the value back |
+| The different words of a `search_specs` query | 32 | the tool refuses |
+| `validate_payload`'s payload, as JSON | 256 KiB | the tool refuses |
+| One answer | 1 MiB | the tool refuses, and says how to ask for less |
+| One `search_specs` call | 5 seconds | stopped between services |
+| A request's headers, and the whole of it, to arrive | 10 and 30 seconds | the connection is dropped (Node server) |
+
+The large lists [page](#what-an-answer-looks-like) and the answers that
+carry file text are cut, so the answer limit is the last guard and not
+the usual one. The time budget is checked between services: it stops a
+search that is taking long, and cannot stop a single step part way.
+
+None of these says how *often* a client may ask. That is the rate limit:
+
+- **The Node server and the image**: `--rate-limit 120`
+  (`SYSSPEC_MCP_RATE_LIMIT`) is requests a minute for each client, and
+  over it the answer is `429` with `Retry-After`. It counts by the
+  address the connection comes from, so behind a proxy name the header
+  the proxy puts the client's address in:
+  `--client-address-header x-forwarded-for`. Without that, the limit is
+  one limit for everyone. It is counted in memory by one process: where
+  the host has a rate limiter of its own (a proxy, an API gateway, a
+  WAF), use that, and leave this off. It is off by default, and the
+  server says so when it starts on an address other machines can reach.
+- **The Worker**: `ratelimits` in `wrangler.jsonc` is Cloudflare's
+  [rate limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/),
+  120 requests a minute for each address as both configurations ship.
+  Cloudflare counts in each of its locations and approximately: it
+  bounds what one client can spend, and is not a quota.
+
+### What the hosted demo records
+
+The demo at <a href={DEMO_MCP_URL}>{DEMO_MCP_URL}</a> is a Cloudflare
+Worker (`deploy/cloudflare/`). Its own code writes no log and stores
+nothing. Cloudflare's Workers Logs are on for it, which keep, for each
+request to `/mcp` and for seven days: the URL, the method, the request
+headers (among them the address the request came from and the client's
+user agent) and the response status. A tool call is in the request's
+body, which is not kept: not which tool was called, or with what. The
+rate limit counts requests by address and keeps no record of them.
