@@ -59,10 +59,17 @@ The catalog's tasks were `docs:*` (`docs:generate`, `docs:build`,
 A suite scaffolded today answers to those names too; one scaffolded
 before the rename has only them, and they keep working there.
 
-The null service check (`sysspec null run`) belongs to the
-[implement/consume journeys](/implement-and-consume/) rather than a spec
-repo's `task ci`: an implementation's bound suite must fail entirely
-against a service that proves nothing before its green means anything.
+Five gates run in the repositories that pin a release, not in a spec
+repo's `task ci`. They say what they found in the same way, take
+`--format json`, and each has a page:
+
+| Gate | It refuses when |
+| --- | --- |
+| [`sysspec verify`](/gates/verify/) | any check a repository owes the release it pins is red |
+| [`sysspec evidence check`](/gates/evidence-check/) | the run record does not show every exchange valid and every documented response, event and message reached |
+| [`sysspec null run`](/gates/null-run/) | a scenario passes against a service that answers `200 {}` |
+| [`sysspec pin --check`](/gates/pin-check/) | the lock's sha is not the commit its release tag names |
+| [`sysspec template check`](/gates/template-check/) | a stack template does not offer what [the template protocol](/template-protocol/) says every template offers |
 
 ## Every task in a scaffolded suite
 

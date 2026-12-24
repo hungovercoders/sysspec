@@ -13,6 +13,9 @@
 import { spawn } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { createServer, Server } from "node:http";
+import { isJson, pass, refuse } from "./findings.js";
+
+const GATE = "null run";
 
 function serve(port: number): Promise<Server> {
   return new Promise((resolve, reject) => {
@@ -26,7 +29,7 @@ function serve(port: number): Promise<Server> {
       res.end(body);
     });
     server.on("error", (exc) => {
-      console.log(`null run: cannot bind 127.0.0.1:${port} (${exc.message}) - pass --port`);
+      refuse(GATE, [{ message: `cannot bind 127.0.0.1:${port} (${exc.message}) - pass --port`, rule: "cannot-bind" }]);
       reject(new Error("bind failed"));
     });
     server.listen(port, "127.0.0.1", () => resolve(server));
@@ -58,45 +61,48 @@ export function check(results: string): number {
   try {
     text = readFileSync(results, "utf-8");
   } catch {
-    console.log(
-      `null run: ${results} was not written - the suite command must` +
-        " emit cucumber-format JSON there (e.g. --format json:<file>);" +
-        " a missing result is never a pass",
-    );
-    return 1;
+    return refuse(GATE, [
+      {
+        message:
+          `${results} was not written - the suite command must` +
+          " emit cucumber-format JSON there (e.g. --format json:<file>);" +
+          " a missing result is never a pass",
+        rule: "no-results",
+      },
+    ]);
   }
   let doc: unknown;
   try {
     doc = JSON.parse(text);
   } catch (exc) {
-    console.log(
-      `null run: ${results} is not cucumber-format JSON (${exc instanceof Error ? exc.message : exc})`,
-    );
-    return 1;
+    return refuse(GATE, [
+      {
+        message: `${results} is not cucumber-format JSON (${exc instanceof Error ? exc.message : exc})`,
+        file: results,
+        rule: "not-cucumber-json",
+      },
+    ]);
   }
   if (!Array.isArray(doc)) {
-    console.log(`null run: ${results} is not a cucumber-format feature array`);
-    return 1;
+    return refuse(GATE, [{ message: `${results} is not a cucumber-format feature array`, file: results, rule: "not-cucumber-json" }]);
   }
   const [passed, total] = passedScenarios(doc);
   if (!total) {
-    console.log(`null run: no scenarios in ${results} - wrong results file?`);
-    return 1;
+    return refuse(GATE, [{ message: `no scenarios in ${results} - wrong results file?`, file: results, rule: "no-scenarios" }]);
   }
   if (passed.length) {
-    console.log(
-      `null run: ${passed.length} of ${total} scenarios passed against a` +
-        " service that answers 200 {} to everything - these bindings" +
-        " prove nothing:",
+    return refuse(
+      GATE,
+      // "<feature file>:<line> <name>": the scenario, where it is written.
+      passed.map((line) => ({ message: `${line} - passed against the null service`, rule: "scenario-passed" })),
+      {
+        advice:
+          `${passed.length} of ${total} scenarios passed against a service that answers 200 {} to everything: ` +
+          "their bindings prove nothing. Make each step assert on what the response or the event carries.",
+      },
     );
-    for (const line of passed) console.log(`  ${line}`);
-    return 1;
   }
-  console.log(
-    `null run: ${total} scenarios, 0 passed against the null service` +
-      " - the suite is falsifiable",
-  );
-  return 0;
+  return pass(GATE, `${total} scenarios, 0 passed against the null service - the suite is falsifiable`);
 }
 
 /** Serve the null service and run the suite against it: the suite's exit
@@ -120,7 +126,8 @@ export async function againstNull(
   try {
     const returncode = await new Promise<number | null>((resolve) => {
       const child = spawn(cmd[0], cmd.slice(1), {
-        stdio: "inherit",
+        // In json, stdout holds the document and nothing else.
+        stdio: ["inherit", isJson() ? 2 : "inherit", "inherit"],
         env: { ...process.env, ...env },
       });
       const timer = setTimeout(() => {
@@ -137,10 +144,12 @@ export async function againstNull(
       });
     });
     if (returncode === null) {
-      console.log(
-        `null run: suite exceeded ${timeout}s against the null` +
-          " service - likely an event await with no client timeout",
-      );
+      refuse(GATE, [
+        {
+          message: `the suite exceeded ${timeout}s against the null service - likely an event await with no client timeout`,
+          rule: "timed-out",
+        },
+      ]);
       return null;
     }
     console.log(`null run: suite exited ${returncode} (non-zero expected here)`);
@@ -158,10 +167,7 @@ export async function runNull(
   cmd: string[],
   env: NodeJS.ProcessEnv = {},
 ): Promise<number> {
-  if (cmd.length === 0) {
-    console.log("null run: no suite command after --");
-    return 1;
-  }
+  if (cmd.length === 0) return refuse(GATE, [{ message: "no suite command after --", rule: "no-suite" }]);
   rmSync(results, { force: true });
   if ((await againstNull(port, timeout, cmd, env)) === null) return 1;
   return check(results);

@@ -127,6 +127,11 @@ export default defineConfig({
             { label: 'catalog:check', link: '/gates/site-check/' },
             { label: 'mocks:test', link: '/gates/mocks-test/' },
             { label: 'check:surface', link: '/gates/check-surface/' },
+            { label: 'verify', link: '/gates/verify/' },
+            { label: 'evidence check', link: '/gates/evidence-check/' },
+            { label: 'null run', link: '/gates/null-run/' },
+            { label: 'pin --check', link: '/gates/pin-check/' },
+            { label: 'template check', link: '/gates/template-check/' },
           ],
         },
         {

@@ -2,12 +2,12 @@
  * document a script reads, and the marks GitHub puts on a pull request. */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { finding } from "../src/findings.js";
+import { PAGES, finding, pageOf } from "../src/findings.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(here, "..", "dist", "cli.mjs");
@@ -44,6 +44,16 @@ function unbumped(): string {
   writeFileSync(path.join(tmp, file), lines.join("\n"));
   return `${file}:${at + 2}`;
 }
+
+test("every page a gate's closing link names is a page of the site", () => {
+  const pages = path.join(here, "..", "..", "website", "src", "content", "docs", "gates");
+  for (const gate of PAGES) {
+    const slug = pageOf(gate)!.replace(/\/$/, "").split("/").at(-1)!;
+    expect(existsSync(path.join(pages, `${slug}.md`)), `${gate} links to /gates/${slug}/`).toBe(true);
+  }
+  expect(pageOf("pin --check")).toBe("https://sysspec.dev/gates/pin-check/");
+  expect(pageOf("no such gate")).toBeNull();
+});
 
 describe("what a person reads", () => {
   test("a refusal is each finding as file:line: message [rule], the advice, the page, then one verdict line", () => {

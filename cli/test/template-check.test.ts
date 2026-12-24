@@ -1,8 +1,10 @@
 /** A stack template held to the template protocol. */
 
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { readProtocol, templateProblems } from "../src/template-check.js";
 
@@ -82,4 +84,35 @@ test("with a peer, a stack-neutral file that differs or is on one side only is d
     delete files["scripts/sample.ts"];
   });
   expect(templateProblems({ dir: template(), peer: without }).join("\n")).toMatch(/only .* has it/);
+});
+
+test("the command says it as every gate does, and --format json is the same document", () => {
+  const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "cli.mjs");
+  const run = (dir: string, ...flags: string[]) =>
+    spawnSync(process.execPath, [cli, "template", "check", "--dir", dir, ...flags], {
+      encoding: "utf-8",
+      env: { ...process.env, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" },
+    });
+  const good = run(template());
+  expect(good.status).toBe(0);
+  expect(good.stdout.trimEnd()).toMatch(/^sysspec template check: ok - .* meets template protocol \S+ - \d+ tasks$/);
+
+  const dir = template((files) => {
+    files["Taskfile.yml"] = files["Taskfile.yml"].replace("  acceptance:", "  accept:");
+    delete files["skeleton.lock"];
+  });
+  const bad = run(dir);
+  expect(bad.status).toBe(1);
+  expect(bad.stderr).toContain("task acceptance is missing or renamed");
+  expect(bad.stderr).toContain("https://sysspec.dev/gates/template-check/");
+  expect(bad.stderr.trimEnd().split("\n").at(-1)).toBe("sysspec template check: REFUSED - 2 findings");
+
+  const json = run(dir, "--format", "json");
+  expect(json.status).toBe(1);
+  const gate = JSON.parse(json.stdout).gates[0];
+  expect(gate).toMatchObject({ gate: "template check", verdict: "refused", link: "https://sysspec.dev/gates/template-check/" });
+  // A task is in the Taskfile; a file that is missing is no file to point at.
+  const fileOf = (start: string) => gate.findings.find((f: { message: string }) => f.message.startsWith(start)).file;
+  expect(fileOf("task acceptance")).toBe(path.join(dir, "Taskfile.yml"));
+  expect(fileOf("skeleton.lock is missing")).toBeNull();
 });

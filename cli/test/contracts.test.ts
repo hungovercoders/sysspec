@@ -3,7 +3,7 @@
  * else, read-only, and verify refuses anything that is not the pin.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
@@ -28,6 +28,8 @@ let repo: string;
 let work: string;
 let lock: string;
 let logs: string[];
+/** What went to stderr: a refusal's findings and its verdict. */
+let errs: string[];
 const shas: Record<string, string> = {};
 
 function git(dir: string, ...args: string[]): string {
@@ -69,7 +71,9 @@ beforeEach(() => {
   release("orders/v2.0.0-rc.1", "candidate");
   release("payments/v9.0.0", "another service");
   logs = [];
+  errs = [];
   vi.spyOn(console, "log").mockImplementation((m) => logs.push(String(m)));
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
 });
 
 afterEach(() => {
@@ -171,7 +175,8 @@ test("pin --check is red when the sha is not the commit the tag names", () => {
     lockText({ repo, service: "orders", version: "1.2.0", sha: shas["orders/v1.0.0"] }),
   );
   expect(checkPin(null, lock)).toBe(1);
-  expect(logs.at(-1)).toMatch(/but orders\/v1\.2\.0 names/);
+  expect(errs.join("\n")).toMatch(/but orders\/v1\.2\.0 names .*\[sha-is-not-the-tag\]/);
+  expect(errs.at(-1)).toBe("\nsysspec pin --check: REFUSED - 1 finding");
 });
 
 test("readLock names what is wrong with a lock", () => {
@@ -286,13 +291,17 @@ test("verify --against-mocks serves the pinned mocks itself, with no stack to st
   };
   expect(await verify({ ...base, suite: consumerSuite('order.status === "placed"') })).toBe(0);
   expect(logs.some((l) => /mocks: served from the pin at http:\/\/127\.0\.0\.1:\d+ \(no Docker/.test(l))).toBe(true);
-  expect(logs.at(-1)).toBe("verify ok: this repository satisfies orders/v3.3.0");
+  expect(logs.at(-1)).toBe("sysspec verify: ok - this repository satisfies orders/v3.3.0");
 
   // A suite that checks nothing passes against the mocks and against the
   // null service alike, and that is what the null service is for.
   logs.length = 0;
   expect(await verify({ ...base, suite: [process.execPath, "-e", "0"] })).toBe(1);
-  expect(logs.some((l) => /it checks nothing/.test(l))).toBe(true);
+  expect(errs.some((l) => /it checks nothing {2}\[suite-passed\]/.test(l))).toBe(true);
+  // verify's table is its list of findings: it is not printed a second time.
+  expect(logs.some((l) => /^ {2}FAIL {4}null service/.test(l))).toBe(true);
+  expect(errs.some((l) => /check-failed/.test(l))).toBe(false);
+  expect(errs.at(-1)).toBe("\nsysspec verify: REFUSED - 1 of 2 checks failed against orders/v3.3.0");
 });
 
 test("verify --against-mocks says so when the served mocks cannot be built, and names --microcks", { timeout: 60_000 }, async () => {
@@ -379,4 +388,53 @@ test("a lock that names a client fetches its journeys with the pin, and a later 
   // The release before the client existed has nothing of it to fetch.
   pin("orders@1.2.0", null, lock);
   expect(() => fetch(null, lock, dir)).toThrow(/has no specs\/storefront\/client.yaml/);
+});
+
+test("verify and pin --check as a document: one gate each, the suite's own output on stderr", { timeout: 60_000 }, () => {
+  const { lockFile, dir, consumer } = pinnedFixture();
+  vi.restoreAllMocks();
+  const cli = path.join(__dirname, "..", "dist", "cli.mjs");
+  const sysspec = (...args: string[]) =>
+    spawnSync(process.execPath, [cli, ...args], {
+      cwd: consumer,
+      encoding: "utf-8",
+      env: { ...process.env, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" },
+    });
+  // A suite that says something on stdout, and checks what it read.
+  const suite = [
+    process.execPath,
+    "-e",
+    `console.log("the suite ran");
+     fetch(process.env.BASE_URL + "/v3/orders/11111111-1111-1111-1111-111111111111")
+       .then((r) => r.json())
+       .then((order) => process.exit(order.status === "placed" ? 0 : 1), () => process.exit(1))`,
+  ];
+  const flags = ["--against-mocks", "--lock", lockFile, "--dir", dir, "--null-port", "9197", "--results", path.join(consumer, ".null-results.json")];
+
+  const ok = sysspec("verify", ...flags, "--format", "json", "--", ...suite);
+  expect(ok.status).toBe(0);
+  const doc = JSON.parse(ok.stdout);
+  expect(doc.verdict).toBe("ok");
+  expect(doc.gates.map((g: { gate: string }) => g.gate)).toEqual(["null run", "verify"]);
+  expect(doc.gates.at(-1)).toMatchObject({ verdict: "ok", summary: "this repository satisfies orders/v3.3.0", link: "https://sysspec.dev/gates/verify/" });
+  expect(ok.stderr).toContain("the suite ran");
+
+  // A suite that checks nothing: the null run refuses, and so does verify.
+  const hollow = sysspec("verify", ...flags, "--format", "json", "--", process.execPath, "-e", "0");
+  expect(hollow.status).toBe(1);
+  const refused = JSON.parse(hollow.stdout);
+  expect(refused.verdict).toBe("refused");
+  expect(refused.gates[0]).toMatchObject({ gate: "null run", verdict: "refused", findings: [{ rule: "suite-passed" }] });
+  expect(refused.gates[1]).toMatchObject({
+    gate: "verify",
+    verdict: "refused",
+    summary: "1 of 2 checks failed against orders/v3.3.0",
+    findings: [{ rule: "check-failed", service: "orders", message: "failed: null service - the suite against a service that answers 200 {}" }],
+  });
+
+  const pinned = sysspec("pin", "--check", "--lock", lockFile, "--format", "json");
+  expect(pinned.status).toBe(0);
+  expect(JSON.parse(pinned.stdout).gates[0]).toMatchObject({ gate: "pin --check", verdict: "ok", link: "https://sysspec.dev/gates/pin-check/" });
+  // --format is the verdict's: a pin that writes has none.
+  expect(sysspec("pin", "orders", "--lock", lockFile, "--format", "json").status).toBe(2);
 });

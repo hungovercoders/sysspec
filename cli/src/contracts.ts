@@ -27,6 +27,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
+import { isJson, pass, refuse } from "./findings.js";
 import * as mocks from "./mocks.js";
 import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
@@ -275,16 +276,20 @@ export function checkPin(repoFlag: string | null, lockFile: string): number {
   const repo = requireRepo(repoFlag, lockFile, "sysspec pin --check");
   const sha = releaseTags(repo, lock.service).get(lock.version);
   const tag = `${lock.service}/v${lock.version}`;
+  const gate = "pin --check";
   if (!sha) {
-    console.log(`pin: ${tag} is not a release tag in ${repoUrl(repo)}`);
-    return 1;
+    return refuse(gate, [
+      { message: `${tag} is not a release tag in ${repoUrl(repo)}`, file: lockFile, service: lock.service, rule: "no-such-release" },
+    ]);
   }
   if (sha !== lock.sha) {
-    console.log(`pin: ${lockFile} has sha ${lock.sha}, but ${tag} names ${sha}`);
-    return 1;
+    return refuse(
+      gate,
+      [{ message: `${lockFile} has sha ${lock.sha}, but ${tag} names ${sha}`, file: lockFile, service: lock.service, rule: "sha-is-not-the-tag" }],
+      { advice: `Run 'sysspec pin ${lock.service}@${lock.version}' to write the commit the tag names, and never edit the sha by hand. If the tag was cut again, ask the spec repo why: a release is not moved.` },
+    );
   }
-  console.log(`pin ok: ${tag} at ${sha}`);
-  return 0;
+  return pass(gate, `${tag} at ${sha}`);
 }
 
 function chmodTree(dir: string, writable: boolean): void {
@@ -359,7 +364,11 @@ function fetched(lock: Lock, dir: string): void {
 
 function runSuite(cmd: string[], env: NodeJS.ProcessEnv, timeout: number): Promise<number> {
   return new Promise((resolve) => {
-    const child = spawn(cmd[0], cmd.slice(1), { stdio: "inherit", env: { ...process.env, ...env } });
+    // In json, stdout holds the document and nothing else.
+    const child = spawn(cmd[0], cmd.slice(1), {
+      stdio: ["inherit", isJson() ? 2 : "inherit", "inherit"],
+      env: { ...process.env, ...env },
+    });
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       console.log(`verify: the suite exceeded ${timeout}s`);
@@ -552,12 +561,11 @@ export async function verify(opts: VerifyOptions): Promise<number> {
       if (existsSync(opts.results)) return checkNull(opts.results);
       // No cucumber JSON to count scenarios in: the suite must at least
       // go red as a whole against a service that does nothing.
-      console.log(
-        rc !== 0
-          ? `null run: no cucumber JSON at ${opts.results}, but the suite failed against the null service`
-          : "null run: the suite passed against a service that answers 200 {} - it checks nothing",
-      );
-      return rc !== 0 ? 0 : 1;
+      return rc !== 0
+        ? pass("null run", `no cucumber JSON at ${opts.results}, but the suite failed against the null service`)
+        : refuse("null run", [
+            { message: "the suite passed against a service that answers 200 {} - it checks nothing", rule: "suite-passed" },
+          ]);
     });
   } else {
     const contract = readContract(path.join(specsDir, lock.service));
@@ -612,7 +620,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
         for (const file of sfc.openapi) {
           const res = run(
             ["uvx", "--from", SCHEMATHESIS, "schemathesis", "run", file, "--url", opts.baseUrl!],
-            { inherit: true },
+            { inherit: isJson() ? "stderr" : true },
           );
           rc ||= res.status;
         }
@@ -627,13 +635,16 @@ export async function verify(opts: VerifyOptions): Promise<number> {
   for (const [name, verdict, why] of verdicts) {
     console.log(`  ${verdict.padEnd(7)} ${name}${why ? ` - ${why}` : ""}`);
   }
-  const red = verdicts.filter(([, v]) => v === "FAIL").length;
-  console.log(
-    red
-      ? `verify: ${red} of ${verdicts.length} checks failed`
-      : `verify ok: this repository satisfies ${lock.service}/v${lock.version}`,
-  );
-  return red ? 1 : 0;
+  const failed = verdicts.filter(([, v]) => v === "FAIL");
+  if (failed.length) {
+    return refuse(
+      "verify",
+      failed.map(([name]) => ({ message: `failed: ${name}`, service: lock.service, rule: "check-failed" })),
+      // The table above is the list; what each check found is under its own heading.
+      { listed: true, summary: `${failed.length} of ${verdicts.length} checks failed against ${lock.service}/v${lock.version}` },
+    );
+  }
+  return pass("verify", `this repository satisfies ${lock.service}/v${lock.version}`);
 }
 
 /** The directory of the service a command works against: the one named,

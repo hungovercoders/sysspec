@@ -24,6 +24,7 @@ import { createServer, IncomingMessage, request as httpRequest, Server, ServerRe
 import { request as httpsRequest } from "node:https";
 import path from "node:path";
 import { parse } from "yaml";
+import { pass, refuse } from "./findings.js";
 import { artifactFiles, Exit, loadYaml, Usage } from "./util.js";
 
 type Dict = Record<string, any>;
@@ -511,11 +512,26 @@ export function evidenceProblems(contract: Contract, record: RunRecord): string[
 }
 
 /** `sysspec evidence check`: the gate over a run record. */
+/** What kind of finding a line of evidenceProblems is. */
+function ruleOf(problem: string): string {
+  if (problem.startsWith("responses the contract documents")) return "response-not-returned";
+  if (problem.startsWith("events the contract says")) return "event-not-seen";
+  if (problem.startsWith("messages the contract says")) return "message-not-delivered";
+  return "invalid-exchange";
+}
+
 export function checkEvidence(contract: Contract, recordFile: string): number {
+  const gate = "evidence check";
   const record = readRecord(recordFile);
   if (record.service && record.service !== contract.service) {
-    console.log(`evidence: ${recordFile} is a record of ${record.service}, not ${contract.service}`);
-    return 1;
+    return refuse(gate, [
+      {
+        message: `${recordFile} is a record of ${record.service}, not ${contract.service}`,
+        file: recordFile,
+        service: contract.service,
+        rule: "another-service",
+      },
+    ]);
   }
   const strays = Object.keys(record.unmatched);
   if (strays.length) {
@@ -523,15 +539,19 @@ export function checkEvidence(contract: Contract, recordFile: string): number {
   }
   const problems = evidenceProblems(contract, record);
   if (problems.length) {
-    console.log("evidence: the run does not show what the contract says");
-    for (const p of problems) console.log(`  ${p}`);
-    return 1;
+    return refuse(
+      gate,
+      // A finding is about the run, not about a line of a file: the
+      // record is where it was read from, and the service is whose it is.
+      problems.map((message) => ({ message, service: contract.service, rule: ruleOf(message) })),
+      { advice: `The run recorded in ${recordFile} does not show what the contract says.` },
+    );
   }
   const responses = contract.http.reduce((n, op) => n + Object.keys(record.responses[op.id] ?? {}).length, 0);
-  console.log(
-    `evidence ok: ${contract.http.length} operation(s) returned ${responses} documented response(s), ` +
+  return pass(
+    gate,
+    `${contract.service}: ${contract.http.length} operation(s) returned ${responses} documented response(s), ` +
       `${Object.keys(record.published).length} event(s) seen, ${Object.keys(record.delivered).length} message(s) delivered, ` +
       "every exchange valid",
   );
-  return 0;
 }

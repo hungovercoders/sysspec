@@ -73,7 +73,10 @@ verify: greeter/v1.2.0
   FAIL    evidence - every exchange valid, every documented response, event and message reached
   pass    null service - the suite against a service that answers 200 {}
   pass    schema fuzz
-verify: 2 of 5 checks failed
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/verify/
+
+sysspec verify: REFUSED - 2 of 5 checks failed against greeter/v1.2.0
 ```
 
 The reference implementation is the service as scaffolded. You have
@@ -88,9 +91,14 @@ Failed scenarios:
   1) The second version of a greeting carries a display_name # .contracts/specs/greeter/features/greet.feature:55
        AssertionError [ERR_ASSERTION]: no greeter_greeted_v2 event arrived for greeting c58380d7-05e3-4a1d-8bae-b9ab071c076d
 
-evidence: the run does not show what the contract says
-  events the contract says are published that the run never saw: publish_greeter_greeted_v2 - pass --events-url where they can be listened for, or report them to /__sysspec/published
+  events the contract says are published that the run never saw: publish_greeter_greeted_v2 - pass --events-url where they can be listened for, or report them to /__sysspec/published  [event-not-seen]
+sysspec evidence check: REFUSED - 1 finding
 ```
+
+Each check that is a gate of its own ends with its own verdict, and a
+link to a page that says what it checks and how to fix it:
+[evidence check](/gates/evidence-check/), [null run](/gates/null-run/)
+and [verify](/gates/verify/) itself.
 
 The two checks that passed are worth a look as well:
 
@@ -126,9 +134,9 @@ needed: the sentences of the v2 scenario were already bound.
 ```text
 8 scenarios (7 passed, 1 undefined)
 …
-evidence ok: 2 operation(s) returned 5 documented response(s), 2 event(s) seen, 0 message(s) delivered, every exchange valid
+sysspec evidence check: ok - greeter: 2 operation(s) returned 5 documented response(s), 2 event(s) seen, 0 message(s) delivered, every exchange valid
 …
-verify: 1 of 5 checks failed
+sysspec verify: REFUSED - 1 of 5 checks failed against greeter/v1.2.0
 ```
 
 ## 5. Try the last one the wrong way
@@ -181,12 +189,13 @@ Restart and verify. Every scenario passes, and `verify` still refuses:
 ```text
 8 scenarios (8 passed)
 …
-evidence: the run does not show what the contract says
-  greet_v1: 201 body does not match its schema: data must NOT have additional properties (POST /v1/greetings -> 201)
+  greet_v1: 201 body does not match its schema: data must NOT have additional properties (POST /v1/greetings -> 201)  [invalid-exchange]
+sysspec evidence check: REFUSED - 1 finding
 …
   pass    the bound feature suite, through the recording proxy
   FAIL    evidence - every exchange valid, every documented response, event and message reached
-verify: 1 of 5 checks failed
+…
+sysspec verify: REFUSED - 1 of 5 checks failed against greeter/v1.2.0
 ```
 
 The suite went through a recording proxy that held every exchange to the
@@ -259,7 +268,7 @@ verify: greeter/v1.3.0
   pass    evidence - every exchange valid, every documented response, event and message reached
   pass    null service - the suite against a service that answers 200 {}
   pass    schema fuzz
-verify ok: this repository satisfies greeter/v1.3.0
+sysspec verify: ok - this repository satisfies greeter/v1.3.0
 ```
 
 The code did not change between the last red and this green. The

@@ -6,15 +6,21 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { given, reset } from "../src/findings.js";
 import { check, passedScenarios, runNull } from "../src/nullsvc.js";
 
 let tmp: string;
 let logs: string[];
+/** What went to stderr: a refusal's findings and its verdict. */
+let errs: string[];
 
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), "sysspec-null-"));
   logs = [];
+  errs = [];
+  reset();
   vi.spyOn(console, "log").mockImplementation((m) => logs.push(String(m)));
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
 });
 
 afterEach(() => {
@@ -56,6 +62,24 @@ test("check: hollow results are red, honest results green, junk is red", () => {
   writeFileSync(f, "{}");
   expect(check(f)).toBe(1);
   expect(check(path.join(tmp, "missing.json"))).toBe(1);
+});
+
+test("check says what it found as every gate does: a finding for each scenario that passed, then one verdict", () => {
+  const f = path.join(tmp, "r.json");
+  writeFileSync(f, JSON.stringify(hollow));
+  expect(check(f)).toBe(1);
+  expect(errs[0]).toBe("  features/hollow.feature:3 empty stub passes - passed against the null service  [scenario-passed]");
+  expect(errs.join("\n")).toContain("1 of 1 scenarios passed against a service that answers 200 {} to everything");
+  expect(errs.join("\n")).toContain("https://sysspec.dev/gates/null-run/");
+  expect(errs.at(-1)).toBe("\nsysspec null run: REFUSED - 1 finding");
+  expect(given().at(-1)).toMatchObject({ gate: "null run", verdict: "refused", findings: [{ rule: "scenario-passed" }] });
+
+  writeFileSync(f, JSON.stringify(honest));
+  expect(check(f)).toBe(0);
+  expect(logs.at(-1)).toBe("sysspec null run: ok - 1 scenarios, 0 passed against the null service - the suite is falsifiable");
+
+  expect(check(path.join(tmp, "missing.json"))).toBe(1);
+  expect(given().at(-1)?.findings[0]).toMatchObject({ rule: "no-results" });
 });
 
 test("runNull serves 200 {} and judges the suite's results", async () => {
