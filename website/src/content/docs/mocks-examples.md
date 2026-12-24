@@ -5,8 +5,12 @@ description: The Microcks APIExamples fixtures that make the mocks answer, with 
 
 The gated specs carry no example payloads. Fixtures live beside them in
 `mocks/*.examples.yaml` (Microcks `APIExamples` documents), uploaded as
-secondary artifacts by `task mocks:load`. One file per service and surface:
-`<service>.rest.examples.yaml`, `<service>.events.examples.yaml`.
+secondary artifacts by `task mocks:load`. One file per contract:
+`<service>.rest.examples.yaml` and `<service>.events.examples.yaml`, and
+a second of either for a second major that is live
+(`<service>.events.v2.examples.yaml`), since a file belongs to the one
+contract whose title and version it names. [The model](/model/#mock-examples)
+says when one is needed and how they are held.
 
 ## The matching rule that bites
 

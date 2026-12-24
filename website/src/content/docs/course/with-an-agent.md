@@ -146,9 +146,9 @@ what the words mean and tied each rule to a scenario, declared a client
 so that the services can see it, and learned what to expect of an agent
 doing all of it.
 
-- The whole model, for reference: [Services and artifacts](/model/).
+- The whole model: [The model](/model/), and every key of every manifest in the [manifest reference](/manifests/).
 - The rules about names: [Conventions](/conventions/).
 - Service levels and data contracts, which the course left out:
-  [Services and artifacts](/model/) and the
+  [The model](/model/) and the
   [`author-service` skill](/plugin-and-skills/).
 - To put the gates in CI: [Gates and CI](/gates-and-ci/).

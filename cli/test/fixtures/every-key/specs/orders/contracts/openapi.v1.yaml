@@ -1,0 +1,98 @@
+openapi: 3.1.0
+info:
+  title: Orders API
+  version: 1.0.0
+  description: The starter contract - records a name and looks the record up. Replace it with what orders does.
+  contact:
+    name: team-orders
+
+tags:
+  - name: orders
+    description: The starter operations.
+
+paths:
+  /v1/orders:
+    post:
+      operationId: create_order_v1
+      summary: Record a name
+      description: >
+        Records a name as a new order. On success a order_created_v1 event is published.
+      tags: [orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: The name is missing or empty.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/orders/{order_id}:
+    get:
+      operationId: get_order_v1
+      summary: Fetch one by its id
+      description: Returns the order by its id.
+      tags: [orders]
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: The order_id is not a UUID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such order.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+components:
+  schemas:
+    CreateOrderRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+    Order:
+      type: object
+      required: [order_id, name, created_at]
+      additionalProperties: false
+      properties:
+        order_id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [error_code, message]
+      additionalProperties: false
+      properties:
+        error_code:
+          type: string
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_name, invalid_order_id, order_not_found).
+        message:
+          type: string
+          description: Human-readable explanation of the failure.

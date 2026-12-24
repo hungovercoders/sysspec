@@ -1,0 +1,10 @@
+apiVersion: sysspec/v1
+kind: System
+name: acme-commerce
+title: Acme Commerce
+org: com.acme
+mcp: https://specs.acme.example/mcp
+owner: team-orders
+summary: >
+  Takes an order from a customer and the payment for it, and tells the
+  rest of the business when either has happened.

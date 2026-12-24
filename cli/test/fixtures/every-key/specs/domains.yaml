@@ -1,0 +1,9 @@
+apiVersion: sysspec/v1
+kind: Domains
+strict_ownership: true
+domains:
+  - name: commerce
+    title: Commerce
+    summary: Selling to a customer - the order, and the payment for it.
+    owner: team-orders
+    exceptions: [payments]

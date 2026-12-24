@@ -87,6 +87,69 @@ const argumentList = (tool) =>
     .map((a) => `- \`${a.name}\`${a.required ? ' (required)' : ''}: ${cell(a.description)}`)
     .join('\n');
 
+// ---------------------------------------------------------------------
+// The manifests, key by key.
+//
+// The keys and what each means are the manifest schemas' (the ones the
+// lint refuses an unknown key against); the examples are the manifests
+// of a small suite kept as a test fixture, which the lint accepts and
+// which uses every key (cli/test/manifest-reference.test.ts holds both).
+// ---------------------------------------------------------------------
+
+const EVERY_KEY = path.join(repo, 'cli', 'test', 'fixtures', 'every-key', 'specs');
+const MANIFESTS = [
+  ['service', 'specs/<service>/service.yaml', ['orders/service.yaml', 'legacy-orders/service.yaml']],
+  ['client', 'specs/<client>/client.yaml', ['storefront/client.yaml']],
+  ['external', 'specs/<name>/external.yaml', ['card-provider/external.yaml']],
+  ['system', 'specs/system.yaml', ['system.yaml']],
+  ['teams', 'specs/teams.yaml', ['teams.yaml']],
+  ['domains', 'specs/domains.yaml', ['domains.yaml']],
+  ['concepts', 'specs/concepts/<domain>.yaml', ['concepts/commerce.yaml']],
+];
+
+const manifestExample = (rel) =>
+  '```yaml title="specs/' + rel + '"\n' + readFileSync(path.join(EVERY_KEY, rel), 'utf8').trimEnd() + '\n```';
+
+/** What a key holds, as a reader would say it. */
+function holds(schema) {
+  if (schema.const !== undefined) return `\`${schema.const}\``;
+  if (schema.enum) return schema.enum.map((v) => `\`${v}\``).join(', ');
+  if (schema.oneOf) return 'one, or a list';
+  const types = [schema.type ?? 'any'].flat().filter((t) => t !== 'null');
+  const said = { string: 'text', boolean: 'true or false', array: 'list', object: 'map', number: 'number', integer: 'number' };
+  return types.map((t) => said[t] ?? t).join(' or ');
+}
+
+/** A row for each key of a schema, nested keys under their parent's path. */
+function keyRows(schema, prefix = '') {
+  const rows = [];
+  const required = new Set(schema.required ?? []);
+  for (const [name, inner] of Object.entries(schema.properties ?? {})) {
+    const key = `${prefix}${name}`;
+    rows.push(`| \`${key}\` | ${holds(inner)} | ${required.has(name) ? 'yes' : ''} | ${cell(inner.description ?? '')} |`);
+    // One shape or a list of it has the same keys either way.
+    const shape = inner.oneOf ? inner.oneOf.find((s) => s.properties) : inner;
+    if (shape?.properties) rows.push(...keyRows(shape, `${key}.`));
+    if (shape?.items?.properties) rows.push(...keyRows(shape.items, `${key}[].`));
+  }
+  return rows;
+}
+
+function manifestRegions() {
+  const regions = {};
+  for (const [kind, where, examples] of MANIFESTS) {
+    const schema = JSON.parse(readFileSync(path.join(repo, 'cli', 'templates', 'schemas', `${kind}.schema.json`), 'utf8'));
+    // The schema's own first words are the file's path.
+    const what = (schema.description ?? '').replace(/^[^:]+:\s*/, '');
+    regions[`manifest-${kind}`] = [
+      `\`${where}\`: ${cell(what)}`,
+      ...examples.map(manifestExample),
+      ['| Key | Holds | Required | What it is |', '| --- | --- | --- | --- |', ...keyRows(schema)].join('\n'),
+    ].join('\n\n');
+  }
+  return regions;
+}
+
 async function generated() {
   const usage = help();
   const commands = [...usage.matchAll(/^  ([a-z]+) /gm)].map((m) => m[1]);
@@ -132,6 +195,8 @@ async function generated() {
   ];
 
   return {
+    'manifests.md': manifestRegions(),
+    'model.md': { 'model-service-example': manifestExample('orders/service.yaml') },
     'scale.md': { 'scale-budgets': budgets.join('\n') },
     'cli.md': { 'cli-usage': fence(usage), 'cli-flags': flags.join('\n\n') },
     'mcp.mdx': { 'mcp-tools': table.join('\n'), 'mcp-descriptions': descriptions.join('\n\n') },

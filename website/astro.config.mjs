@@ -83,7 +83,8 @@ export default defineConfig({
         {
           label: 'Write specs',
           items: [
-            { label: 'Services and artifacts', link: '/model/' },
+            { label: 'The model', link: '/model/' },
+            { label: 'Manifest reference', link: '/manifests/' },
             { label: 'Conventions', link: '/conventions/' },
             { label: 'Mock example files', link: '/mocks-examples/' },
           ],
