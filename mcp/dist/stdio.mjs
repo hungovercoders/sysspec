@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "2.0.4",
+  version: "2.0.5",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -35793,7 +35793,8 @@ var FsSpecSource = class {
 };
 
 // src/stdio.ts
-var USAGE = `usage: sysspec-mcp [--transport stdio|http] [--host HOST] [--port PORT]
+var NAME = process.env.SYSSPEC_MCP_AS || "sysspec-mcp";
+var USAGE = `usage: ${NAME} [--transport stdio|http] [--host HOST] [--port PORT]
                    [--path PATH] [--allowed-hosts HOSTS] [--rate-limit N]
                    [--client-address-header NAME]
 

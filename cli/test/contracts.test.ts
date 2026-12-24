@@ -21,7 +21,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { main } from "../src/cli.js";
 import { checkPin, fetch, lockText, pin, readLock, releaseTags, verify } from "../src/contracts.js";
 import { againstNull } from "../src/nullsvc.js";
-import { SYSSPEC_MCP } from "../src/pins.js";
+import { ownVersion } from "../src/scaffold.js";
 
 let tmp: string;
 let repo: string;
@@ -107,7 +107,7 @@ test("pin writes the .mcp.json that asks the pinned release, beside the lock", (
   const file = path.join(work, ".mcp.json");
   expect(JSON.parse(readFileSync(file, "utf-8"))).toEqual({
     mcpServers: {
-      sysspec: { command: "npx", args: ["-y", SYSSPEC_MCP], env: { SPECS_DIR: ".contracts/specs" } },
+      sysspec: { command: "npx", args: ["-y", `sysspec@${ownVersion()}`, "mcp"], env: { SPECS_DIR: ".contracts/specs" } },
     },
   });
   expect(logs.join("\n")).toContain(".mcp.json: the sysspec MCP tools answer from the pinned release");

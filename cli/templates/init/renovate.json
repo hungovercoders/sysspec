@@ -8,31 +8,20 @@
       "customType": "regex",
       "managerFilePatterns": [
         "/^Taskfile\\.yml$/",
-        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/",
+        "/^\\.mcp\\.json$/"
       ],
       "matchStrings": [
         "sysspec@(?<currentValue>[0-9.]+)"
       ],
       "depNameTemplate": "sysspec",
       "datasourceTemplate": "npm"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^\\.mcp\\.json$/"
-      ],
-      "matchStrings": [
-        "sysspec-mcp@(?<currentValue>[0-9.]+)"
-      ],
-      "depNameTemplate": "sysspec-mcp",
-      "datasourceTemplate": "npm"
     }
   ],
   "packageRules": [
     {
       "matchPackageNames": [
-        "sysspec",
-        "sysspec-mcp"
+        "sysspec"
       ],
       "matchUpdateTypes": [
         "minor",

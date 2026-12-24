@@ -1,9 +1,6 @@
-/** Single source for the external tool versions the CLI shells out to,
- * and the sysspec-mcp npm version the init scaffold pins in .mcp.json.
+/** Single source for the external tool versions the CLI shells out to.
  * datacontract-cli is the one Python tool, run via uvx - the reason uv
  * stays in the scaffolded mise.toml. */
-
-export const SYSSPEC_MCP = "sysspec-mcp@1.0.3";
 
 export const ASYNCAPI_CLI = "@asyncapi/cli@5.0.7";
 export const DATACONTRACT_CLI = "datacontract-cli==1.2.0";

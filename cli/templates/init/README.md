@@ -132,8 +132,9 @@ answer "what is a __CONCEPT_TITLE__?" from the file.
 ## What arrives by reference
 
 sysspec is not copied into this repository, and stays current via
-Renovate: the `sysspec@` pin in `Taskfile.yml`, the `sysspec-mcp@` pin
-in `.mcp.json` (both npm), and the reusable workflows the files under
+Renovate: the `sysspec@` pin in `Taskfile.yml` and in `.mcp.json` (the
+MCP server ships with the CLI, as `sysspec mcp`, so it is one package
+and one version), and the reusable workflows the files under
 `.github/workflows/` call. [Upgrading](https://sysspec.dev/upgrading/)
 says what a new version brings and what this repository keeps.
 

@@ -185,7 +185,7 @@ uses: hungovercoders/sysspec/.github/workflows/sysspec-ci.yml@v0
 | `sysspec-pages.yml` | build the catalog and deploy it to GitHub Pages |
 | `sysspec-release-tags.yml` | tag each changed service `<service>/v<version>` at the commit given as `ref`. One job asks `sysspec release --dry-run`, at the version your Taskfile pins, what is owed, and holds no write token; a second makes the tags, and runs nothing of the suite's |
 | `sysspec-change.yml` | on a pull request, `task change` into the job summary and one comment on the pull request, kept up to date; it reports and never fails a change |
-| `sysspec-mcp-image.yml` | build and push a Docker image of the MCP server with your specs: the published `sysspec-mcp` at your `.mcp.json` pin by default, or your own `dockerfile` |
+| `sysspec-mcp-image.yml` | build and push a Docker image of the MCP server with your specs: the server your `.mcp.json` pins by default (`sysspec mcp`, or the `sysspec-mcp` package where a suite still pins that), or your own `dockerfile` |
 
 The scaffold's `ci.yml` calls `sysspec-ci.yml` once for each group of
 `task ci` (`ci:gates`, `ci:catalog` and `ci:mocks`) as parallel jobs, so a

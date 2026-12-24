@@ -2,7 +2,7 @@
   "mcpServers": {
     "sysspec": {
       "command": "npx",
-      "args": ["-y", "sysspec-mcp@__MCP_VERSION__"],
+      "args": ["-y", "sysspec@__KIT_VERSION__", "mcp"],
       "env": {
         "SPECS_DIR": "specs"
       }

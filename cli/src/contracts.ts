@@ -30,7 +30,8 @@ import { parse } from "yaml";
 import * as mocks from "./mocks.js";
 import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
-import { SCHEMATHESIS, SYSSPEC_MCP } from "./pins.js";
+import { SCHEMATHESIS } from "./pins.js";
+import { ownVersion } from "./scaffold.js";
 import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
 import { artifactFiles, compareVersions, Exit, isDir, isFile, loadYaml, parseSemver, run, serviceStatus, Usage } from "./util.js";
 
@@ -138,7 +139,8 @@ export function pinnedMcpServer(lockFile: string): Record<string, unknown> {
   const beside = path.basename(lockFile) === "contracts.lock";
   return {
     command: "npx",
-    args: ["-y", SYSSPEC_MCP],
+    // The server ships with the CLI: the one that wrote the pin serves it.
+    args: ["-y", `sysspec@${ownVersion()}`, "mcp"],
     env: {
       SPECS_DIR: `${CONTRACTS_DIR}/specs`,
       // The server finds a lock beside .contracts/ by itself.

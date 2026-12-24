@@ -12,7 +12,7 @@ and CI is green.
 | What | Where the suite pins it | What a new version brings |
 | --- | --- | --- |
 | The CLI | `SYSSPEC: sysspec@<version>` in `Taskfile.yml` | Every gate and lint, the mock checks, `change`, `bump`, `add`, and the catalog: its source is in the package, so a new version is a new catalog. |
-| The MCP server | `sysspec-mcp@<version>` in `.mcp.json` | The tools an agent is served. |
+| The MCP server | the same `sysspec@<version>`, in `.mcp.json` | The tools an agent is served. The server ships with the CLI as `sysspec mcp`, so they are the tools that version's `sysspec tool` runs. |
 | The reusable workflows | `uses: hungovercoders/sysspec/.github/workflows/sysspec-*.yml@v<major>` | CI, Pages, release tagging and the change comment. The major tag floats, so there is no pull request: the next run uses the new one. |
 | The skills | the Claude Code plugin | `/plugin marketplace update`. |
 
@@ -148,6 +148,29 @@ A suite scaffolded before the CI groups has one job running `task ci`;
 it keeps working, and `.github/workflows/ci.yml` from a fresh scaffold
 is what runs the three groups in parallel.
 
+## The MCP server
+
+A suite scaffolded before sysspec 0.65.41 runs the MCP server as a
+package of its own, with its own pin:
+
+```json title=".mcp.json"
+"args": ["-y", "sysspec-mcp@1.0.3"],
+```
+
+That pin moved apart from the CLI's, so the tools an agent was served
+could be older than the ones the gates and `sysspec tool` ran. The
+server now ships with the CLI. Run the one the suite already pins:
+
+```json title=".mcp.json"
+"args": ["-y", "sysspec@<the version in Taskfile.yml>", "mcp"],
+```
+
+and add `.mcp.json` to the sysspec manager's file patterns in
+`renovate.json` so the two move together
+([below](#a-pin-renovate-does-not-move)). `sysspec doctor` says when a
+suite still has the old line. Nothing breaks if it stays: `sysspec-mcp`
+is still published.
+
 ## A pin Renovate does not move
 
 `.github/workflows/teams.yml` runs `npx -y sysspec@<version> check teams`.
@@ -158,9 +181,12 @@ to the same manager:
 ```json
 "managerFilePatterns": [
   "/^Taskfile\\.yml$/",
-  "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+  "/^\\.github/workflows/[^/]+\\.ya?ml$/",
+  "/^\\.mcp\\.json$/"
 ],
 ```
+
+The last line is for a `.mcp.json` that runs [`sysspec mcp`](#the-mcp-server).
 
 ## "reads specs.json at schema"
 

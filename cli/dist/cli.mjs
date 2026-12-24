@@ -116,17 +116,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path40) {
-      const ctrl = callVisitor(key, node, visitor, path40);
+    function visit_(key, node, visitor, path41) {
+      const ctrl = callVisitor(key, node, visitor, path41);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path40, ctrl);
-        return visit_(key, ctrl, visitor, path40);
+        replaceNode(key, path41, ctrl);
+        return visit_(key, ctrl, visitor, path41);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path40 = Object.freeze(path40.concat(node));
+          path41 = Object.freeze(path41.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path40);
+            const ci = visit_(i, node.items[i], visitor, path41);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -137,13 +137,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path40 = Object.freeze(path40.concat(node));
-          const ck = visit_("key", node.key, visitor, path40);
+          path41 = Object.freeze(path41.concat(node));
+          const ck = visit_("key", node.key, visitor, path41);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path40);
+          const cv = visit_("value", node.value, visitor, path41);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -164,17 +164,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path40) {
-      const ctrl = await callVisitor(key, node, visitor, path40);
+    async function visitAsync_(key, node, visitor, path41) {
+      const ctrl = await callVisitor(key, node, visitor, path41);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path40, ctrl);
-        return visitAsync_(key, ctrl, visitor, path40);
+        replaceNode(key, path41, ctrl);
+        return visitAsync_(key, ctrl, visitor, path41);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path40 = Object.freeze(path40.concat(node));
+          path41 = Object.freeze(path41.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path40);
+            const ci = await visitAsync_(i, node.items[i], visitor, path41);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -185,13 +185,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path40 = Object.freeze(path40.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path40);
+          path41 = Object.freeze(path41.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path41);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path40);
+          const cv = await visitAsync_("value", node.value, visitor, path41);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -218,23 +218,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path40) {
+    function callVisitor(key, node, visitor, path41) {
       if (typeof visitor === "function")
-        return visitor(key, node, path40);
+        return visitor(key, node, path41);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path40);
+        return visitor.Map?.(key, node, path41);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path40);
+        return visitor.Seq?.(key, node, path41);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path40);
+        return visitor.Pair?.(key, node, path41);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path40);
+        return visitor.Scalar?.(key, node, path41);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path40);
+        return visitor.Alias?.(key, node, path41);
       return void 0;
     }
-    function replaceNode(key, path40, node) {
-      const parent = path40[path40.length - 1];
+    function replaceNode(key, path41, node) {
+      const parent = path41[path41.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -844,10 +844,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path40, value) {
+    function collectionFromPath(schema, path41, value) {
       let v = value;
-      for (let i = path40.length - 1; i >= 0; --i) {
-        const k = path40[i];
+      for (let i = path41.length - 1; i >= 0; --i) {
+        const k = path41[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -866,7 +866,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path40) => path40 == null || typeof path40 === "object" && !!path40[Symbol.iterator]().next().done;
+    var isEmptyPath = (path41) => path41 == null || typeof path41 === "object" && !!path41[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -896,11 +896,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path40, value) {
-        if (isEmptyPath(path40))
+      addIn(path41, value) {
+        if (isEmptyPath(path41))
           this.add(value);
         else {
-          const [key, ...rest] = path40;
+          const [key, ...rest] = path41;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -914,8 +914,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path40) {
-        const [key, ...rest] = path40;
+      deleteIn(path41) {
+        const [key, ...rest] = path41;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -929,8 +929,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path40, keepScalar) {
-        const [key, ...rest] = path40;
+      getIn(path41, keepScalar) {
+        const [key, ...rest] = path41;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -948,8 +948,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path40) {
-        const [key, ...rest] = path40;
+      hasIn(path41) {
+        const [key, ...rest] = path41;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -959,8 +959,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path40, value) {
-        const [key, ...rest] = path40;
+      setIn(path41, value) {
+        const [key, ...rest] = path41;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3475,9 +3475,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path40, value) {
+      addIn(path41, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path40, value);
+          this.contents.addIn(path41, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3552,14 +3552,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path40) {
-        if (Collection.isEmptyPath(path40)) {
+      deleteIn(path41) {
+        if (Collection.isEmptyPath(path41)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path40) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path41) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3574,10 +3574,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path40, keepScalar) {
-        if (Collection.isEmptyPath(path40))
+      getIn(path41, keepScalar) {
+        if (Collection.isEmptyPath(path41))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path40, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path41, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path40) {
-        if (Collection.isEmptyPath(path40))
+      hasIn(path41) {
+        if (Collection.isEmptyPath(path41))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path40) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path41) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3608,13 +3608,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path40, value) {
-        if (Collection.isEmptyPath(path40)) {
+      setIn(path41, value) {
+        if (Collection.isEmptyPath(path41)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path40), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path41), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path40, value);
+          this.contents.setIn(path41, value);
         }
       }
       /**
@@ -5574,9 +5574,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path40) => {
+    visit.itemAtPath = (cst, path41) => {
       let item = cst;
-      for (const [field, index] of path40) {
+      for (const [field, index] of path41) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5585,23 +5585,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path40) => {
-      const parent = visit.itemAtPath(cst, path40.slice(0, -1));
-      const field = path40[path40.length - 1][0];
+    visit.parentCollection = (cst, path41) => {
+      const parent = visit.itemAtPath(cst, path41.slice(0, -1));
+      const field = path41[path41.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path40, item, visitor) {
-      let ctrl = visitor(item, path40);
+    function _visit(path41, item, visitor) {
+      let ctrl = visitor(item, path41);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path40.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path41.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5612,10 +5612,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path40);
+            ctrl = ctrl(item, path41);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path40) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path41) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7796,8 +7796,8 @@ function git(...args) {
   }
   return res.stdout;
 }
-function blob(ref, path40) {
-  const res = run(["git", "show", `${ref}:${fromHere(path40)}`]);
+function blob(ref, path41) {
+  const res = run(["git", "show", `${ref}:${fromHere(path41)}`]);
   return res.status === 0 ? res.stdout : null;
 }
 function jobs() {
@@ -9133,11 +9133,10 @@ var init_scope = __esm({
 });
 
 // src/pins.ts
-var SYSSPEC_MCP, ASYNCAPI_CLI, DATACONTRACT_CLI, SPECTRAL_CLI, GHERKIN_LINT, MERMAID_CLI, PLAYWRIGHT, AXE_CORE, SCHEMATHESIS;
+var ASYNCAPI_CLI, DATACONTRACT_CLI, SPECTRAL_CLI, GHERKIN_LINT, MERMAID_CLI, PLAYWRIGHT, AXE_CORE, SCHEMATHESIS;
 var init_pins = __esm({
   "src/pins.ts"() {
     "use strict";
-    SYSSPEC_MCP = "sysspec-mcp@1.0.3";
     ASYNCAPI_CLI = "@asyncapi/cli@5.0.7";
     DATACONTRACT_CLI = "datacontract-cli==1.2.0";
     SPECTRAL_CLI = "@stoplight/spectral-cli@6.16.3";
@@ -9865,10 +9864,10 @@ function odcsBreakingDetail(output) {
     if (!inDetails || !/│\s*ERROR\s*│/.test(line2)) continue;
     const cells = line2.split("\u2502").map((c) => c.trim());
     const severity = cells.indexOf("ERROR");
-    const path40 = cells[severity + 2];
+    const path41 = cells[severity + 2];
     const oldValue = cells[severity + 3];
-    if (!path40) continue;
-    const detail = oldValue ? `${path40} (was ${oldValue})` : path40;
+    if (!path41) continue;
+    const detail = oldValue ? `${path41} (was ${oldValue})` : path41;
     if (!seen.has(detail)) seen.add(detail);
   }
   return [...seen];
@@ -16171,8 +16170,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path40) {
-      let input = path40;
+    function removeDotSegments(path41) {
+      let input = path41;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -16581,8 +16580,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path40 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path40 && path40 !== "/" ? path40 : void 0;
+        const path41 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path41 && path41 !== "/" ? path41 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -24771,7 +24770,7 @@ var require__2 = __commonJS({
 
 // src/cli.ts
 import { realpathSync as realpathSync2 } from "fs";
-import { fileURLToPath as fileURLToPath11 } from "url";
+import { fileURLToPath as fileURLToPath12 } from "url";
 
 // src/args.ts
 init_util();
@@ -25095,21 +25094,21 @@ init_change();
 init_compat();
 
 // src/contracts.ts
-var import_yaml11 = __toESM(require_dist(), 1);
+var import_yaml12 = __toESM(require_dist(), 1);
 import { spawn as spawn3 } from "child_process";
 import {
   appendFileSync as appendFileSync2,
-  chmodSync,
-  existsSync as existsSync4,
+  chmodSync as chmodSync2,
+  existsSync as existsSync6,
   lstatSync,
-  mkdtempSync as mkdtempSync3,
-  readdirSync as readdirSync10,
-  readFileSync as readFileSync19,
-  rmSync as rmSync6,
-  writeFileSync as writeFileSync9
+  mkdtempSync as mkdtempSync4,
+  readdirSync as readdirSync11,
+  readFileSync as readFileSync21,
+  rmSync as rmSync7,
+  writeFileSync as writeFileSync11
 } from "fs";
-import { tmpdir as tmpdir3 } from "os";
-import path22 from "path";
+import { tmpdir as tmpdir4 } from "os";
+import path24 from "path";
 
 // src/mocks.ts
 init_baseline();
@@ -26328,14 +26327,664 @@ async function runNull(port, results2, timeout, cmd, env = {}) {
 // src/contracts.ts
 init_pins();
 
+// src/scaffold.ts
+import { chmodSync, copyFileSync as copyFileSync2, existsSync as existsSync5, mkdirSync as mkdirSync6, mkdtempSync as mkdtempSync3, readdirSync as readdirSync10, readFileSync as readFileSync19, rmSync as rmSync6, statSync as statSync4, writeFileSync as writeFileSync9 } from "fs";
+import { tmpdir as tmpdir3 } from "os";
+import path22 from "path";
+import { fileURLToPath as fileURLToPath3 } from "url";
+
+// src/add.ts
+var import_yaml11 = __toESM(require_dist(), 1);
+init_concepts();
+init_domains();
+init_teams();
+init_util();
+import { existsSync as existsSync4, mkdirSync as mkdirSync5, readFileSync as readFileSync18, writeFileSync as writeFileSync8 } from "fs";
+import path21 from "path";
+import { fileURLToPath as fileURLToPath2 } from "url";
+var ADD_KINDS = ["service", "client", "team", "domain", "concepts"];
+var NAME_RE7 = /^[a-z0-9][a-z0-9-]*$/;
+var THING_RE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
+var CLIENT_TYPES2 = ["ui", "partner", "report", "job"];
+var templates = () => path21.join(path21.dirname(fileURLToPath2(import.meta.url)), "..", "templates", "add");
+var titleOf = (name) => name.split(/[-_]/).filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+function scalar(value) {
+  const plain = /^[A-Za-z0-9]/.test(value) && !/: | #|[\n\t]/.test(value) && !/[: ]$/.test(value) && !/^(true|false|null|yes|no|on|off|~)$/i.test(value) && !/^[\d._-]+$/.test(value);
+  return plain ? value : `'${value.replaceAll("'", "''")}'`;
+}
+function readDoc(file) {
+  return (0, import_yaml11.parse)(readFileSync18(file, "utf-8")) ?? {};
+}
+function need(name, what, usage) {
+  if (!name) throw new Usage(`${usage}: ${what} is required`);
+  if (!NAME_RE7.test(name)) throw new Usage(`${usage}: ${what} is lower-kebab-case (orders, gift-cards), got '${name}'`);
+  return name;
+}
+function ownerOf(opts, usage, what) {
+  const teams = isFile(path21.join(opts.specsDir, TEAMS_FILE)) ? loadTeams(opts.specsDir).map((team) => team.name) : null;
+  let owner = opts.owner;
+  if (owner === null && teams?.length === 1) owner = teams[0];
+  if (owner === null) {
+    throw new Usage(
+      `${usage}: --owner <team> is required - ` + (teams === null ? `the team that owns the ${what}` : `one of ${teams.join(", ")}, or a new one: sysspec add team <name> --contact <kind>:<address>`)
+    );
+  }
+  if (teams !== null && !teams.includes(owner)) {
+    const near = nearest(owner, teams);
+    throw new Usage(
+      `${usage}: '${owner}' is not a team in ${path21.join(opts.specsDir, TEAMS_FILE)}` + (near.length ? ` - did you mean ${near.join(" or ")}?` : ".") + ` To declare it: sysspec add team ${owner} --contact <kind>:<address>`
+    );
+  }
+  return owner;
+}
+function domainOf(opts, usage) {
+  const declared = isFile(path21.join(opts.specsDir, DOMAINS_FILE)) ? loadDomains(opts.specsDir) : null;
+  let domain = opts.domain;
+  if (declared === null) return domain === null ? null : { name: domain, title: titleOf(domain) };
+  if (domain === null && declared.length === 1) domain = declared[0].name;
+  if (domain === null) {
+    throw new Usage(
+      `${usage}: --domain <name> is required - one of ${declared.map((d) => d.name).join(", ")}, or a new one: sysspec add domain <name> --owner <team> --summary "<the problem>"`
+    );
+  }
+  const found = declared.find((d) => d.name === domain);
+  if (!found) {
+    const near = nearest(domain, declared.map((d) => d.name));
+    throw new Usage(
+      `${usage}: '${domain}' is not a domain in ${path21.join(opts.specsDir, DOMAINS_FILE)}` + (near.length ? ` - did you mean ${near.join(" or ")}?` : ".") + ` To declare it: sysspec add domain ${domain} --owner <team> --summary "<the problem>"`
+    );
+  }
+  return { name: found.name, title: found.title || titleOf(found.name) };
+}
+function appendEntry(file, key, entry) {
+  const text6 = readFileSync18(file, "utf-8");
+  const doc = (0, import_yaml11.parse)(text6);
+  const keys = Object.keys(doc ?? {});
+  if (keys[keys.length - 1] !== key || !Array.isArray(doc[key])) {
+    throw new Usage(`${file}: '${key}:' is not the last key of the file, so the entry cannot be added to its end - add it by hand:
+
+${entry}`);
+  }
+  const indent = /^( *)- /m.exec(text6.slice(text6.search(new RegExp(`^${key}:`, "m"))))?.[1] ?? "  ";
+  const block2 = entry.split("\n").map((line2) => line2 ? indent + line2 : line2).join("\n");
+  writeFileSync8(file, `${text6.replace(/\s*$/, "")}
+
+${block2}
+`);
+}
+var wrote = (files) => files.forEach((file) => console.log(`  ${file}`));
+var list2 = (value) => (value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+function addTeam(name, opts, usage) {
+  const file = path21.join(opts.specsDir, TEAMS_FILE);
+  const contact = /^([a-z0-9][a-z0-9-]*):(.+)$/.exec(opts.contact ?? "");
+  if (!contact) {
+    throw new Usage(`${usage}: --contact <kind>:<address> is required - how the team is reached (slack:#orders, email:orders@acme.com)`);
+  }
+  if (opts.github !== null && !GITHUB_TEAM_RE.test(opts.github)) {
+    throw new Usage(`${usage}: --github is <org>/<team-slug>, got '${opts.github}'`);
+  }
+  const entry = [
+    `- name: ${name}`,
+    `  title: ${scalar(opts.title ?? titleOf(name.replace(/^team-/, "")))}`,
+    ...opts.summary ? [`  summary: ${scalar(opts.summary)}`] : [],
+    "  contacts:",
+    `    - kind: ${contact[1]}`,
+    `      address: ${scalar(contact[2].trim())}`,
+    ...opts.github ? [`  github: ${opts.github}`] : []
+  ].join("\n");
+  if (!isFile(file)) {
+    mkdirSync5(opts.specsDir, { recursive: true });
+    writeFileSync8(
+      file,
+      `# The teams that own this system's services, and how each is reached.
+# A service's \`owner\` names one of them.
+apiVersion: sysspec/v1
+kind: Teams
+teams:
+${entry.replace(/^/gm, "  ")}
+`
+    );
+    return [file];
+  }
+  if (loadTeams(opts.specsDir).some((team) => team.name === name)) throw new Usage(`${usage}: ${file} already has a team '${name}'`);
+  appendEntry(file, "teams", entry);
+  return [file];
+}
+function addDomain(name, opts, usage) {
+  const file = path21.join(opts.specsDir, DOMAINS_FILE);
+  const owner = ownerOf(opts, usage, "domain");
+  if (!opts.summary) throw new Usage(`${usage}: --summary "<the business problem the domain is>" is required`);
+  const entry = [
+    `- name: ${name}`,
+    `  title: ${scalar(opts.title ?? titleOf(name))}`,
+    `  summary: ${scalar(opts.summary)}`,
+    `  owner: ${owner}`
+  ].join("\n");
+  if (!isFile(file)) {
+    mkdirSync5(opts.specsDir, { recursive: true });
+    writeFileSync8(
+      file,
+      `# The business problem areas this system is divided into, and the team
+# that owns each. A service's \`domain\` names one of them.
+apiVersion: sysspec/v1
+kind: Domains
+domains:
+${entry.replace(/^/gm, "  ")}
+`
+    );
+    return [file];
+  }
+  if (loadDomains(opts.specsDir).some((domain) => domain.name === name)) {
+    throw new Usage(`${usage}: ${file} already has a domain '${name}'`);
+  }
+  appendEntry(file, "domains", entry);
+  return [file];
+}
+function addConcepts(domain, opts, usage) {
+  const file = path21.join(opts.specsDir, CONCEPTS_DIR, `${domain}.yaml`);
+  if (isFile(file)) throw new Usage(`${usage}: ${file} is already there - add the concept to it`);
+  const domains = isFile(path21.join(opts.specsDir, DOMAINS_FILE)) ? loadDomains(opts.specsDir).map((d) => d.name) : null;
+  if (domains !== null && !domains.includes(domain)) {
+    throw new Usage(`${usage}: '${domain}' is not a domain in ${path21.join(opts.specsDir, DOMAINS_FILE)} (${domains.join(", ")})`);
+  }
+  const concept = opts.concept;
+  if (!concept || !NAME_RE7.test(concept) || !opts.definition) {
+    throw new Usage(
+      `${usage}: a concepts file starts with one concept, in its owner's words - --concept <name> --definition "<what it is>", and --owner <service> or --external`
+    );
+  }
+  if (opts.owner === null === !opts.external) {
+    throw new Usage(`${usage}: a concept has an owner or is external - pass --owner <service>, the service that is its source of truth, or --external`);
+  }
+  if (opts.owner !== null && !isFile(path21.join(opts.specsDir, opts.owner, "service.yaml"))) {
+    throw new Usage(`${usage}: --owner '${opts.owner}' is not a service under ${opts.specsDir}`);
+  }
+  mkdirSync5(path21.dirname(file), { recursive: true });
+  writeFileSync8(
+    file,
+    [
+      `# What the words of the ${domain} domain mean. A concept points into the`,
+      "# contracts that represent it (represented_by) and never copies them; a",
+      `# rule is held by the scenarios tagged @rule:${domain}.<concept>.<rule>.`,
+      "apiVersion: sysspec/v1",
+      "kind: Concepts",
+      "concepts:",
+      `  - name: ${concept}`,
+      `    title: ${scalar(opts.title ?? titleOf(concept))}`,
+      opts.external ? "    external: true" : `    owner: ${opts.owner}`,
+      `    definition: ${scalar(opts.definition)}`,
+      ""
+    ].join("\n")
+  );
+  return [file];
+}
+function addClient(name, opts, usage) {
+  const dir = path21.join(opts.specsDir, name);
+  if (existsSync4(dir)) throw new Usage(`${usage}: ${dir} is already there`);
+  if (opts.type === null || !CLIENT_TYPES2.includes(opts.type)) {
+    throw new Usage(`${usage}: --type is required - what kind of client it is: ${CLIENT_TYPES2.join(", ")}`);
+  }
+  if (!opts.summary) throw new Usage(`${usage}: --summary "<what it is and who uses it>" is required`);
+  const owner = ownerOf(opts, usage, "client");
+  const domain = domainOf(opts, usage);
+  const pairs = (flag, second) => list2(opts[flag]).map((item) => {
+    const at2 = item.indexOf(":");
+    if (at2 < 1 || at2 === item.length - 1) throw new Usage(`${usage}: --${flag} is <service>:<${second}>, got '${item}'`);
+    const service = item.slice(0, at2);
+    if (!isFile(path21.join(opts.specsDir, service, "service.yaml"))) {
+      throw new Usage(`${usage}: --${flag} names '${service}', which is not a service under ${opts.specsDir}`);
+    }
+    return { service, rest: item.slice(at2 + 1) };
+  });
+  const calls = pairs("calls", "operation");
+  const reads = pairs("reads", "data contract");
+  const consumes = list2(opts.consumes);
+  if (!calls.length && !reads.length && !consumes.length) {
+    throw new Usage(
+      `${usage}: say what it uses - --calls <service>:<operation>, --consumes <channel address> or --reads <service>:<data contract>, each a comma-separated list`
+    );
+  }
+  mkdirSync5(dir, { recursive: true });
+  const file = path21.join(dir, "client.yaml");
+  writeFileSync8(
+    file,
+    [
+      "apiVersion: sysspec/v1",
+      "kind: Client",
+      `name: ${name}`,
+      `title: ${scalar(opts.title ?? titleOf(name))}`,
+      `type: ${opts.type}`,
+      ...opts.external ? ["external: true"] : [],
+      ...domain ? [`domain: ${domain.name}`] : [],
+      `owner: ${owner}`,
+      `summary: ${scalar(opts.summary)}`,
+      // What it uses, held to the contracts by lint:manifest.
+      ...calls.length ? ["", "calls:", ...calls.flatMap((c) => [`  - service: ${c.service}`, `    operation: ${c.rest}`])] : [],
+      ...consumes.length ? ["", "consumes:", ...consumes.map((address) => `  - ${address}`)] : [],
+      ...reads.length ? ["", "reads:", ...reads.flatMap((r) => [`  - service: ${r.service}`, `    path: ${r.rest}`])] : [],
+      "",
+      "# What its users do, across the services it calls, is a journey: a feature",
+      "# file under features/, each scenario tagged @operation:<id> with an",
+      "# operation listed under calls.",
+      "#",
+      "# journeys:",
+      "#   - path: features/<name>.feature",
+      "#     version: 1.0.0",
+      "#     summary: <what the journey is>",
+      ""
+    ].join("\n")
+  );
+  return [file];
+}
+var FEATURE_HEAD = `Feature: __SERVICE_TITLE__ starter
+  The starter contract. Replace it with real behaviour. Every schema
+  element must be named in a scenario, every operation has a scenario
+  tagged @operation:<its name>, and the linter rejects references to
+  events this service neither owns nor consumes.
+`;
+var FEATURE_HTTP = `
+  __CREATE_TAGS__
+  Scenario: Recording a name is accepted__AND_PUBLISHED__
+    When the name "Ada" is recorded via create___THING___v1
+    Then the response status is 201
+    And the __THING_WORDS__ carries the __THING___id, name and created_at__EVENT_STEP__
+
+  @operation:create___THING___v1
+  Scenario: An empty name is refused
+    When an empty name is recorded via create___THING___v1
+    Then the response status is 400
+    And the problem body carries an error_code and message
+
+  @operation:get___THING___v1
+  Scenario: A record can be fetched by its id
+    Given the name "Ada" was recorded via create___THING___v1
+    When it is fetched by __THING___id via get___THING___v1
+    Then the response status is 200
+    And the __THING_WORDS__ carries the __THING___id, name and created_at
+
+  @operation:get___THING___v1
+  Scenario: Fetching an unknown id returns 404
+    When an unknown __THING___id is fetched via get___THING___v1
+    Then the response status is 404
+    And the problem body carries an error_code and message
+
+  @operation:get___THING___v1
+  Scenario: Fetching with an id that is not a UUID is refused
+    When the __THING___id "not-a-uuid" is fetched via get___THING___v1
+    Then the response status is 400
+    And the problem body carries an error_code and message
+`;
+var FEATURE_EVENTS = `
+  @operation:publish___THING___created_v1
+  Scenario: The event is published as a CloudEvents envelope
+    When the name "Ada" is recorded
+    Then a "__THING___created_v1" event is published on "__SERVICE__.created.v1"
+    And the envelope carries specversion "1.0", a unique id, a subject and a time
+    And the envelope source is /__SERVICE__ with datacontenttype "application/json"
+    And its type is __ORG__.__SERVICE__.created.v1
+    And the data carries the __THING___id, name and created_at
+    And handlers dedupe on the envelope id
+`;
+var FEATURE_DATA = `
+  Scenario: Each record is kept as a row
+    When the name "Ada" is recorded
+    Then the __TABLE__ table holds a row with its __THING___id, name and created_at
+`;
+function addService(name, opts, usage) {
+  const dir = path21.join(opts.specsDir, name);
+  if (existsSync4(dir)) throw new Usage(`${usage}: ${dir} is already there`);
+  const thing = opts.thing ?? "record";
+  if (!THING_RE.test(thing)) throw new Usage(`${usage}: --thing is what the service is about, in lower_snake_case (order, gift_card), got '${thing}'`);
+  const owner = ownerOf(opts, usage, "service");
+  const domain = domainOf(opts, usage);
+  let org = opts.org;
+  const system = path21.join(opts.specsDir, "system.yaml");
+  if (org === null && isFile(system)) org = typeof readDoc(system).org === "string" ? readDoc(system).org : null;
+  if (opts.events) {
+    if (org === null) throw new Usage(`${usage}: --org <reverse-dns> is required for --events - ${system} does not say what the event types begin with`);
+    if (!ORG_RE.test(org)) throw new Usage(`${usage}: the event namespace must be reverse-DNS (com.acme), got '${org}'`);
+  }
+  const title = opts.title ?? titleOf(name);
+  const subs = {
+    __SERVICE_TITLE__: title,
+    __SERVICE__: name,
+    __THING_TITLE__: titleOf(thing).replaceAll(" ", ""),
+    __THING_WORDS__: thing.replaceAll("_", " "),
+    __THING__: thing,
+    __ORG__: org ?? "",
+    __OWNER_TITLE__: titleOf(owner.replace(/^team-/, "")),
+    __OWNER__: owner,
+    __DOMAIN_TITLE__: domain?.title ?? title,
+    __TABLE__: name.replaceAll("-", "_"),
+    __EVENT_NOTE__: opts.events ? ` On success a ${thing}_created_v1 event is published.` : "",
+    __CREATE_TAGS__: `@operation:create_${thing}_v1${opts.events ? ` @operation:publish_${thing}_created_v1` : ""}`,
+    __AND_PUBLISHED__: opts.events ? " and its event is published" : "",
+    __EVENT_STEP__: opts.events ? `
+    And a "${thing}_created_v1" event is published on "${name}.created.v1"` : ""
+  };
+  const keys = Object.keys(subs).sort((a, b) => b.length - a.length);
+  const fill = (text6) => keys.reduce((out, key) => out.replaceAll(key, subs[key]), text6);
+  const from = (file) => fill(readFileSync18(path21.join(templates(), "service", file), "utf-8"));
+  const files = [];
+  const artifacts = [];
+  const artifact = (kind, rel, summary) => artifacts.push(`  - kind: ${kind}
+    path: ${rel}
+    version: 1.0.0
+    gated: true
+    summary: ${summary}
+`);
+  if (opts.events) {
+    files.push([path21.join(dir, "contracts", "asyncapi.v1.yaml"), from("asyncapi.v1.yaml")]);
+    files.push([path21.join(opts.mocksDir, `${name}.events.examples.yaml`), from("events.examples.yaml")]);
+    artifact("asyncapi", "contracts/asyncapi.v1.yaml", "The starter event.");
+  }
+  if (opts.http) {
+    files.push([path21.join(dir, "contracts", "openapi.v1.yaml"), from("openapi.v1.yaml")]);
+    files.push([path21.join(opts.mocksDir, `${name}.rest.examples.yaml`), from("rest.examples.yaml")]);
+    artifact("openapi", "contracts/openapi.v1.yaml", "The starter operations over HTTP.");
+  }
+  if (opts.http || opts.events || opts.data) {
+    const feature = FEATURE_HEAD + (opts.http ? FEATURE_HTTP : "") + (opts.events ? FEATURE_EVENTS : "") + (opts.data ? FEATURE_DATA : "");
+    files.push([path21.join(dir, "features", "starter.feature"), fill(feature)]);
+    artifact("feature", "features/starter.feature", "Acceptance criteria for the starter contract.");
+  }
+  if (opts.data) {
+    files.push([path21.join(dir, "contracts", "datacontract.v1.yaml"), from("datacontract.v1.yaml")]);
+    artifact("data-contract", "contracts/datacontract.v1.yaml", "The starter table.");
+  }
+  const manifest = [
+    "apiVersion: sysspec/v1",
+    "kind: Service",
+    `name: ${name}`,
+    `title: ${scalar(title)}`,
+    "version: 1.0.0",
+    // Not yet anyone's dependency: no release tags, and the version gates
+    // leave it alone. Removing the line is the first release.
+    ...opts.published ? [] : ["status: draft"],
+    ...domain ? [`domain: ${domain.name}`] : [],
+    `owner: ${owner}`,
+    opts.summary ? `summary: ${scalar(opts.summary)}` : "summary: >\n  What the service does, in a sentence or two. Replace this.",
+    ...artifacts.length ? ["", "artifacts:", artifacts.join("\n").replace(/\n$/, "")] : [],
+    ...opts.events ? ["", "produces:", `  - ${name}.created.v1`] : [],
+    ""
+  ].join("\n");
+  files.unshift([path21.join(dir, "service.yaml"), manifest]);
+  for (const [file] of files) {
+    if (existsSync4(file)) throw new Usage(`${usage}: ${file} is already there`);
+  }
+  for (const [file, text6] of files) {
+    mkdirSync5(path21.dirname(file), { recursive: true });
+    writeFileSync8(file, text6);
+  }
+  return files.map(([file]) => file);
+}
+function runAdd(kind, name, opts) {
+  const usage = `sysspec add ${kind ?? ""}`.trim();
+  if (!kind || !ADD_KINDS.includes(kind)) {
+    throw new Usage(`sysspec add: say what to add - ${ADD_KINDS.join(", ")}${kind ? `; got '${kind}'` : ""}`);
+  }
+  if (kind !== "team" && kind !== "domain" && !isDir(opts.specsDir)) {
+    throw new Usage(`${usage}: no ${opts.specsDir}/ here - run it at the root of the spec repo, or pass --specs-dir`);
+  }
+  const what = kind === "concepts" ? "the domain's name" : `the ${kind}'s name`;
+  const named = need(name, what, usage);
+  let files;
+  if (kind === "team") files = addTeam(named, opts, usage);
+  else if (kind === "domain") files = addDomain(named, opts, usage);
+  else if (kind === "concepts") files = addConcepts(named, opts, usage);
+  else if (kind === "client") files = addClient(named, opts, usage);
+  else files = addService(named, opts, usage);
+  wrote(files);
+  const next = {
+    team: `added the team ${named}.`,
+    domain: `added the domain ${named}.`,
+    concepts: `added ${named}'s concepts. 'sysspec lint manifest' holds each pointer and rule it gains.`,
+    client: `added the client ${named}. 'sysspec lint manifest' holds what it uses to the contracts.`,
+    service: `added the service ${named}` + (opts.published ? "." : ", as a draft: it has no releases until 'status: draft' is removed.") + (opts.http || opts.events || opts.data ? " Its contracts are a starter - replace them with what it does." : "")
+  };
+  console.log(`
+${next[kind]}`);
+  return 0;
+}
+
+// src/scaffold.ts
+init_starter_text();
+init_util();
+var RENAMES = {
+  gitignore: ".gitignore",
+  "gherkin-lintrc": ".gherkin-lintrc",
+  "spectral.yaml": ".spectral.yaml",
+  "mcp.json": ".mcp.json",
+  github: ".github",
+  githooks: ".githooks",
+  gitkeep: ".gitkeep"
+};
+function systemTitleFrom(org) {
+  const label = org.split(".").pop() ?? org;
+  return label.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+}
+function systemName(title) {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "system";
+}
+var SKIP = /* @__PURE__ */ new Set([
+  "docs-site/node_modules",
+  "docs-site/.astro",
+  "docs-site/src/data/specs.json",
+  "docs-site/src/data/specs-bundle.json",
+  "docs-site/src/data/specs-bundle",
+  "docs-site/public/specs"
+]);
+function templatesRoot() {
+  return path22.join(path22.dirname(fileURLToPath3(import.meta.url)), "..", "templates", "init");
+}
+function ownVersion() {
+  const pkg = path22.join(path22.dirname(fileURLToPath3(import.meta.url)), "..", "package.json");
+  return JSON.parse(readFileSync19(pkg, "utf-8")).version;
+}
+function copy(node, target, subs, leave, rel = "") {
+  const written = [];
+  for (const child of readdirSync10(node, { withFileTypes: true })) {
+    const childRel = rel ? `${rel}/${child.name}` : child.name;
+    if (SKIP.has(childRel) || leave(childRel)) continue;
+    const out = path22.join(target, RENAMES[child.name] ?? child.name);
+    const source = path22.join(node, child.name);
+    if (child.isDirectory()) {
+      mkdirSync6(out, { recursive: true });
+      written.push(...copy(source, out, subs, leave, childRel));
+    } else {
+      let text6 = readFileSync19(source, "utf-8");
+      for (const [key, value] of Object.entries(subs)) {
+        text6 = text6.replaceAll(key, value);
+      }
+      mkdirSync6(path22.dirname(out), { recursive: true });
+      writeFileSync9(out, text6);
+      chmodSync(out, statSync4(source).mode & 511);
+      written.push(out);
+    }
+  }
+  return written;
+}
+var KEPT_NOTE = {
+  "Taskfile.yml": "every sysspec task is in the scaffold's; add them to this one, or include it",
+  "README.md": "the scaffold's has the layout and where each kind of file goes",
+  "AGENTS.md": "the scaffold's tells an agent the specs are gated and which skill to follow",
+  "CLAUDE.md": "the scaffold's imports AGENTS.md",
+  ".github/workflows/ci.yml": "the scaffold's runs task ci as parallel jobs; call sysspec-ci.yml from this one",
+  "renovate.json": "the scaffold's moves the sysspec pins",
+  ".mcp.json": "the scaffold's serves these specs to an agent; add its sysspec server to this one",
+  "mise.toml": "the scaffold's pins task, oasdiff and uv; add them to this one"
+};
+var STARTER_FILES = /^(specs\/greeter|mocks\/greeter\.[^/]+$)/;
+var NAME_RE8 = /^[a-z0-9][a-z0-9-]*$/;
+var titled = (name) => name.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+function runInit(targetDir, org, sysspecRepo, system = null, domain = null, starter = { service: null, thing: null }, keepExisting = false) {
+  if (!ORG_RE.test(org)) {
+    throw new Usage(`--org must be reverse-DNS (e.g. com.acme), got '${org}'`);
+  }
+  if (starter.service !== null && !NAME_RE8.test(starter.service)) {
+    throw new Usage(`sysspec init: --service is lower-kebab-case (orders, gift-cards), got '${starter.service}'`);
+  }
+  if (starter.thing !== null && starter.service === null) {
+    throw new Usage("sysspec init: --thing says what --service is about - pass --service <name> with it");
+  }
+  let existing = [];
+  try {
+    existing = readdirSync10(targetDir);
+  } catch {
+    existing = [];
+  }
+  const occupied = existing.some((name) => name !== ".git");
+  const stage = occupied ? mkdtempSync3(path22.join(tmpdir3(), "sysspec-init-")) : null;
+  const target = stage ?? targetDir;
+  mkdirSync6(target, { recursive: true });
+  const version = ownVersion();
+  const systemTitle = (system ?? systemTitleFrom(org)).trim();
+  const systemDomain = (domain ?? "Examples").trim();
+  if (!systemTitle) throw new Usage("--system must not be empty");
+  if (!systemDomain) throw new Usage("--domain must not be empty");
+  const service = starter.service ?? "greeter";
+  const thing = starter.service === null ? "greeting" : starter.thing ?? "record";
+  const subs = {
+    __STARTER_TEAM_TITLE__: titled(service),
+    __STARTER_TEAM__: `team-${service}`,
+    __STARTER_EVENT__: starter.service === null ? "greeter.greeted.v1" : `${service}.created.v1`,
+    __STARTER__: service,
+    __DOMAIN_SUMMARY__: starter.service === null ? DOMAIN_SUMMARY.starter : DOMAIN_SUMMARY.named,
+    __TEAM_SUMMARY__: starter.service === null ? TEAM_SUMMARY.starter : TEAM_SUMMARY.named(service),
+    __CONCEPT_TITLE__: titled(thing).replaceAll(" ", ""),
+    __CONCEPT_DEFINITION__: starter.service === null ? "What the greeter says to someone it has been given the name of." : "What it is, in the domain's own words.",
+    __CONCEPT__: thing,
+    __README_STARTER__: starter.service === null ? "The `greeter` service is scaffold output - an HTTP contract, an event\ncontract, a data contract and a feature file - replace it with your first\nreal service." : `The contracts of \`${service}\` are a starter - an HTTP contract, an event
+contract, a data contract and a feature file that record a name and look
+it up - replace them with what the service does.`,
+    __ORG__: org,
+    __SYSTEM_TITLE__: systemTitle,
+    __SYSTEM_NAME__: systemName(systemTitle),
+    // The first domain domains.yaml declares, by its title: the one the
+    // starter service is in until a real service replaces it.
+    __SYSTEM_DOMAIN__: systemDomain,
+    // What the starter service and domains.yaml call it: the title, as a name.
+    __DOMAIN_NAME__: systemName(systemDomain),
+    __KIT_VERSION__: version,
+    __KIT_MAJOR__: `v${version.split(".")[0]}`,
+    __SYSSPEC_REPO_SLUG__: sysspecRepo
+  };
+  const ordered = Object.fromEntries(Object.entries(subs).sort(([a], [b]) => b.length - a.length));
+  const leave = (rel) => rel === "docs-site" || rel.startsWith("docs-site/") || starter.service !== null && STARTER_FILES.test(rel);
+  const written = copy(templatesRoot(), target, ordered, leave);
+  if (starter.service !== null) {
+    written.push(...starterService(target, starter.service, thing, org, titled(starter.service)));
+  }
+  let kept2 = [];
+  let count = written.length;
+  if (stage === null) {
+    for (const p of written.sort()) console.log(`  ${path22.relative(target, p)}`);
+  } else {
+    try {
+      const staged = written.map((p) => path22.relative(stage, p)).sort();
+      kept2 = staged.filter((rel) => existsSync5(path22.join(targetDir, rel)));
+      if (kept2.length && !keepExisting) {
+        throw new Usage(
+          `${targetDir} already has ${kept2.length === 1 ? "a file" : `${kept2.length} files`} a suite is scaffolded with (${kept2.join(", ")}) - nothing was written. Pass --keep-existing to leave ${kept2.length === 1 ? "it" : "them"} as ${kept2.length === 1 ? "it is" : "they are"} and write the rest`
+        );
+      }
+      for (const rel of staged.filter((r) => !kept2.includes(r))) {
+        const out = path22.join(targetDir, rel);
+        mkdirSync6(path22.dirname(out), { recursive: true });
+        copyFileSync2(path22.join(stage, rel), out);
+        chmodSync(out, statSync4(path22.join(stage, rel)).mode & 511);
+        console.log(`  ${rel}`);
+      }
+      count = staged.length - kept2.length;
+      if (kept2.includes(".gitignore")) {
+        const file = path22.join(targetDir, ".gitignore");
+        const have = readFileSync19(file, "utf-8");
+        const lines = new Set(have.split("\n").map((l) => l.trim()));
+        const missing2 = readFileSync19(path22.join(stage, ".gitignore"), "utf-8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !lines.has(l) && !lines.has(l.replace(/\/$/, "")));
+        if (missing2.length) {
+          writeFileSync9(file, `${have}${have.endsWith("\n") || have === "" ? "" : "\n"}${missing2.join("\n")}
+`);
+          console.log(`  .gitignore (kept, with ${missing2.join(", ")} added: what a build writes)`);
+        }
+      }
+      for (const rel of kept2) {
+        console.log(`  kept as it is: ${rel}${KEPT_NOTE[rel] ? ` - ${KEPT_NOTE[rel]}` : ""}`);
+      }
+    } finally {
+      rmSync6(stage, { recursive: true, force: true });
+    }
+  }
+  const into = targetDir;
+  console.log(
+    `
+scaffolded ${count} file(s) into ${into} (sysspec ${version}, org ${org}, system ${systemTitle})
+
+` + (kept2.length ? `${kept2.length} file(s) were here already and are as they were. What the scaffold would have
+written in their place: sysspec init <an empty directory> with the same flags.
+
+` : "") + "Next steps:\n" + (existing.includes(".git") ? "" : "  git init -b main\n") + "  mise install && task setup  # pinned toolchain + the git hooks\n  git add -A && git commit -m 'chore: scaffold specs'   # through the hook\n  task ci                     # every gate, the catalog and the mocks: green from the start, no Docker\n" + (starter.service !== null ? `  Replace the starter contracts of ${starter.service} with what it does,
+  and the placeholder contact in specs/teams.yaml with a real one.
+` : "  Replace the greeter starter service with your first real one.\n") + "  Say what the system, its team and its domain are, in specs/system.yaml,\n  teams.yaml and domains.yaml: sysspec doctor lists what is still starter text.\n  On GitHub: enable Renovate and Pages, and require the 'ci green' check on main.\n  The README has where each kind of file goes."
+  );
+  return 0;
+}
+function starterService(target, service, thing, org, title) {
+  const specsDir = path22.join(target, "specs");
+  const mocksDir = path22.join(target, "mocks");
+  const before = new Set(walk(specsDir).concat(walk(mocksDir)));
+  const opts = {
+    specsDir,
+    mocksDir,
+    title,
+    summary: null,
+    owner: `team-${service}`,
+    domain: null,
+    contact: null,
+    github: null,
+    http: true,
+    events: true,
+    data: true,
+    thing,
+    published: true,
+    org,
+    type: null,
+    external: false,
+    calls: null,
+    consumes: null,
+    reads: null,
+    concept: null,
+    definition: null
+  };
+  const log = console.log;
+  console.log = () => {
+  };
+  try {
+    runAdd("service", service, opts);
+  } finally {
+    console.log = log;
+  }
+  return walk(specsDir).concat(walk(mocksDir)).filter((file) => !before.has(file));
+}
+function walk(dir) {
+  let entries;
+  try {
+    entries = readdirSync10(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries.flatMap(
+    (entry) => entry.isDirectory() ? walk(path22.join(dir, entry.name)) : [path22.join(dir, entry.name)]
+  );
+}
+
 // src/proxy.ts
 init_util();
-import { mkdirSync as mkdirSync5, readFileSync as readFileSync18, writeFileSync as writeFileSync8 } from "fs";
+import { mkdirSync as mkdirSync7, readFileSync as readFileSync20, writeFileSync as writeFileSync10 } from "fs";
 import { createServer as createServer3, request as httpRequest } from "http";
 import { request as httpsRequest } from "https";
-import path21 from "path";
+import path23 from "path";
 var RECORD_VERSION = 1;
-var DEFAULT_RECORD = path21.join(".sysspec", "run-record.json");
+var DEFAULT_RECORD = path23.join(".sysspec", "run-record.json");
 var HTTP_METHODS4 = ["get", "put", "post", "delete", "patch", "head", "options"];
 var CONTROL = "/__sysspec/";
 var emptyRecord = (service) => ({
@@ -26368,7 +27017,7 @@ var jsonSchemaOf = (content) => {
   return key ? content[key]?.schema ?? null : void 0;
 };
 function readContract(serviceDir) {
-  const service = path21.basename(serviceDir);
+  const service = path23.basename(serviceDir);
   const http3 = [];
   const events = [];
   for (const file of artifactFiles(serviceDir, "openapi")) {
@@ -26388,7 +27037,7 @@ function readContract(serviceDir) {
         const params = [...item.parameters ?? [], ...op.parameters ?? []];
         http3.push({
           id: op.operationId,
-          file: path21.basename(file),
+          file: path23.basename(file),
           method: method.toUpperCase(),
           route,
           match: new RegExp(
@@ -26413,7 +27062,7 @@ function readContract(serviceDir) {
       }
       events.push({
         id,
-        file: path21.basename(file),
+        file: path23.basename(file),
         action: op.action,
         address: doc.channels?.[channelKey]?.address ?? null,
         payloads
@@ -26514,8 +27163,8 @@ async function startProxy(opts) {
   const validate = await validator();
   const record = emptyRecord(opts.contract.service);
   const save = () => {
-    mkdirSync5(path21.dirname(opts.recordFile) || ".", { recursive: true });
-    writeFileSync8(opts.recordFile, JSON.stringify(record, null, 2) + "\n");
+    mkdirSync7(path23.dirname(opts.recordFile) || ".", { recursive: true });
+    writeFileSync10(opts.recordFile, JSON.stringify(record, null, 2) + "\n");
   };
   save();
   const control = async (req, res, pathname) => {
@@ -26639,7 +27288,7 @@ async function startProxy(opts) {
 function readRecord(file) {
   let doc;
   try {
-    doc = JSON.parse(readFileSync18(file, "utf-8"));
+    doc = JSON.parse(readFileSync20(file, "utf-8"));
   } catch {
     throw new Exit(`${file} is not a run record - it is written by a suite run through the proxy (sysspec verify)`);
   }
@@ -26713,7 +27362,7 @@ var IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
 var SERVICE_RE = /^[a-z0-9][a-z0-9-]*$/;
 var SHA_RE = /^[a-f0-9]{40}$/;
 function repoUrl(repo) {
-  if (isDir(repo)) return path22.resolve(repo);
+  if (isDir(repo)) return path24.resolve(repo);
   return /^[\w.-]+\/[\w.-]+$/.test(repo) ? `https://github.com/${repo}` : repo;
 }
 function readLock(file) {
@@ -26770,8 +27419,8 @@ function requireRepo(flag, lockFile, usage) {
   throw new Usage(`${usage}: --repo <owner/repo> is required - ${lockFile} does not name the spec repo`);
 }
 function ignore(dir) {
-  const file = path22.join(dir, ".gitignore");
-  const have = existsSync4(file) ? readFileSync19(file, "utf-8") : "";
+  const file = path24.join(dir, ".gitignore");
+  const have = existsSync6(file) ? readFileSync21(file, "utf-8") : "";
   const lines = new Set(have.split("\n").map((l) => l.trim()));
   const missing2 = IGNORED.filter((l) => !lines.has(l) && !lines.has(l.replace(/\/$/, "")));
   if (missing2.length === 0) return;
@@ -26779,28 +27428,29 @@ function ignore(dir) {
 }
 var MCP_FILE = ".mcp.json";
 function pinnedMcpServer(lockFile) {
-  const beside = path22.basename(lockFile) === "contracts.lock";
+  const beside = path24.basename(lockFile) === "contracts.lock";
   return {
     command: "npx",
-    args: ["-y", SYSSPEC_MCP],
+    // The server ships with the CLI: the one that wrote the pin serves it.
+    args: ["-y", `sysspec@${ownVersion()}`, "mcp"],
     env: {
       SPECS_DIR: `${CONTRACTS_DIR}/specs`,
       // The server finds a lock beside .contracts/ by itself.
-      ...beside ? {} : { SYSSPEC_LOCK: path22.basename(lockFile) }
+      ...beside ? {} : { SYSSPEC_LOCK: path24.basename(lockFile) }
     }
   };
 }
 function writeMcpJson(lockFile) {
-  const file = path22.join(path22.dirname(lockFile), MCP_FILE);
+  const file = path24.join(path24.dirname(lockFile), MCP_FILE);
   const server = pinnedMcpServer(lockFile);
-  if (!existsSync4(file)) {
-    writeFileSync9(file, JSON.stringify({ mcpServers: { sysspec: server } }, null, 2) + "\n");
+  if (!existsSync6(file)) {
+    writeFileSync11(file, JSON.stringify({ mcpServers: { sysspec: server } }, null, 2) + "\n");
     console.log(`wrote ${file}: the sysspec MCP tools answer from the pinned release, once it is fetched (${CONTRACTS_DIR}/specs)`);
     return;
   }
   let doc;
   try {
-    doc = JSON.parse(readFileSync19(file, "utf-8"));
+    doc = JSON.parse(readFileSync21(file, "utf-8"));
   } catch {
     doc = null;
   }
@@ -26814,7 +27464,7 @@ function writeMcpJson(lockFile) {
   const servers = doc.mcpServers;
   const known = servers !== null && typeof servers === "object" && !Array.isArray(servers) ? servers : {};
   if (known.sysspec !== void 0) return;
-  writeFileSync9(file, JSON.stringify({ ...doc, mcpServers: { ...known, sysspec: server } }, null, 2) + "\n");
+  writeFileSync11(file, JSON.stringify({ ...doc, mcpServers: { ...known, sysspec: server } }, null, 2) + "\n");
   console.log(`added the sysspec server to ${file}: the MCP tools answer from the pinned release, once it is fetched`);
 }
 function pin(target, repoFlag, lockFile, clientFlag = null, mcp = false) {
@@ -26853,8 +27503,8 @@ function pin(target, repoFlag, lockFile, clientFlag = null, mcp = false) {
     version = pool.sort((a, b) => compareVersions(b, a) ?? 0)[0];
   }
   const lock = { repo, service, version, sha: tags.get(version), ...client ? { client } : {} };
-  writeFileSync9(lockFile, lockText(lock));
-  ignore(path22.dirname(lockFile));
+  writeFileSync11(lockFile, lockText(lock));
+  ignore(path24.dirname(lockFile));
   console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
   if (mcp) writeMcpJson(lockFile);
   const note = deprecationAt(repo, service, lock.sha);
@@ -26864,20 +27514,20 @@ function pin(target, repoFlag, lockFile, clientFlag = null, mcp = false) {
 var warnDeprecated = (service, note) => console.log(`warning: ${service} is deprecated${note ? ` - ${note}` : ""}`);
 function deprecationOf(manifestText) {
   if (serviceStatus(manifestText) !== "deprecated") return null;
-  const note = (0, import_yaml11.parse)(manifestText)?.deprecation;
+  const note = (0, import_yaml12.parse)(manifestText)?.deprecation;
   return typeof note === "string" ? note.trim().replace(/\s+/g, " ") : "";
 }
 function deprecationAt(repo, service, sha) {
-  const tmp = mkdtempSync3(path22.join(tmpdir3(), "sysspec-pin-"));
+  const tmp = mkdtempSync4(path24.join(tmpdir4(), "sysspec-pin-"));
   try {
     const git3 = (...args) => run(["git", "-C", tmp, ...args]).status === 0;
     const ok = run(["git", "init", "-q", tmp]).status === 0 && git3("remote", "add", "origin", repoUrl(repo)) && git3("sparse-checkout", "set", "--no-cone", `/specs/${service}/service.yaml`) && git3("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha) && git3("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
-    const manifest = path22.join(tmp, "specs", service, "service.yaml");
-    return ok && isFile(manifest) ? deprecationOf(readFileSync19(manifest, "utf-8")) : null;
+    const manifest = path24.join(tmp, "specs", service, "service.yaml");
+    return ok && isFile(manifest) ? deprecationOf(readFileSync21(manifest, "utf-8")) : null;
   } catch {
     return null;
   } finally {
-    rmSync6(tmp, { recursive: true, force: true });
+    rmSync7(tmp, { recursive: true, force: true });
   }
 }
 function checkPin(repoFlag, lockFile) {
@@ -26897,16 +27547,16 @@ function checkPin(repoFlag, lockFile) {
   return 0;
 }
 function chmodTree(dir, writable) {
-  if (!existsSync4(dir)) return;
+  if (!existsSync6(dir)) return;
   const walk4 = (p) => {
     const st = lstatSync(p);
     if (st.isSymbolicLink()) return;
     if (st.isDirectory()) {
-      if (writable) chmodSync(p, 493);
-      for (const entry of readdirSync10(p)) walk4(path22.join(p, entry));
-      if (!writable) chmodSync(p, 365);
+      if (writable) chmodSync2(p, 493);
+      for (const entry of readdirSync11(p)) walk4(path24.join(p, entry));
+      if (!writable) chmodSync2(p, 365);
     } else {
-      chmodSync(p, writable ? 420 : 292);
+      chmodSync2(p, writable ? 420 : 292);
     }
   };
   walk4(dir);
@@ -26920,7 +27570,7 @@ function fetch2(repoFlag, lockFile, dir = CONTRACTS_DIR) {
   const lock = readLock(lockFile);
   const repo = requireRepo(repoFlag, lockFile, "sysspec fetch");
   chmodTree(dir, true);
-  rmSync6(dir, { recursive: true, force: true });
+  rmSync7(dir, { recursive: true, force: true });
   const init = run(["git", "init", "-q", dir]);
   if (init.status !== 0) throw new Exit(`git init ${dir} failed: ${init.stderr.trim()}`);
   gitIn(dir, "remote", "add", "origin", repoUrl(repo));
@@ -26935,21 +27585,21 @@ function fetch2(repoFlag, lockFile, dir = CONTRACTS_DIR) {
   );
   gitIn(dir, "fetch", "-q", "--depth", "1", "origin", lock.sha);
   gitIn(dir, "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
-  const specs2 = path22.join(dir, "specs", lock.service);
-  if (!isFile(path22.join(specs2, "service.yaml"))) {
+  const specs2 = path24.join(dir, "specs", lock.service);
+  if (!isFile(path24.join(specs2, "service.yaml"))) {
     throw new Exit(`${lock.service}/v${lock.version} has no specs/${lock.service}/service.yaml`);
   }
-  if (lock.client && !isFile(path22.join(dir, "specs", lock.client, "client.yaml"))) {
+  if (lock.client && !isFile(path24.join(dir, "specs", lock.client, "client.yaml"))) {
     throw new Exit(`${lock.service}/v${lock.version} has no specs/${lock.client}/client.yaml - the lock names it as its client`);
   }
-  chmodTree(path22.join(dir, "specs"), false);
-  const note = deprecationOf(readFileSync19(path22.join(specs2, "service.yaml"), "utf-8"));
+  chmodTree(path24.join(dir, "specs"), false);
+  const note = deprecationOf(readFileSync21(path24.join(specs2, "service.yaml"), "utf-8"));
   if (note !== null) warnDeprecated(lock.service, note);
   console.log(`fetched ${lock.service}/v${lock.version} (${lock.sha.slice(0, 12)}) into ${dir}/, read-only`);
   return 0;
 }
 function fetched(lock, dir) {
-  const head = isDir(path22.join(dir, ".git")) ? run(["git", "-C", dir, "rev-parse", "HEAD"]) : null;
+  const head = isDir(path24.join(dir, ".git")) ? run(["git", "-C", dir, "rev-parse", "HEAD"]) : null;
   if (!head || head.status !== 0 || head.stdout.trim() !== lock.sha) {
     throw new Usage(
       `${dir}/ is not the pinned ${lock.service}/v${lock.version} - run 'sysspec fetch' first`
@@ -27007,21 +27657,21 @@ async function verify(opts) {
   let mocksDir;
   if (opts.serviceDir) {
     const serviceDir = contractDir(opts.serviceDir, opts.lockFile, dir);
-    const manifest = loadYaml(path22.join(serviceDir, "service.yaml"));
-    specsDir = path22.dirname(path22.resolve(serviceDir));
-    mocksDir = opts.mocksDir ?? path22.join(path22.dirname(specsDir), "mocks");
+    const manifest = loadYaml(path24.join(serviceDir, "service.yaml"));
+    specsDir = path24.dirname(path24.resolve(serviceDir));
+    mocksDir = opts.mocksDir ?? path24.join(path24.dirname(specsDir), "mocks");
     lock = {
-      service: typeof manifest?.name === "string" ? manifest.name : path22.basename(path22.resolve(serviceDir)),
+      service: typeof manifest?.name === "string" ? manifest.name : path24.basename(path24.resolve(serviceDir)),
       version: String(manifest?.version ?? "0.0.0")
     };
   } else {
     const pinned = readLock(opts.lockFile);
     fetched(pinned, dir);
     lock = pinned;
-    specsDir = path22.join(dir, "specs");
-    mocksDir = path22.join(dir, "mocks");
+    specsDir = path24.join(dir, "specs");
+    mocksDir = path24.join(dir, "mocks");
   }
-  const sfc = surface(path22.join(specsDir, lock.service), opts);
+  const sfc = surface(path24.join(specsDir, lock.service), opts);
   const nullUrl = `http://127.0.0.1:${opts.nullPort}`;
   const usage = "sysspec verify";
   if (opts.suite.length === 0) {
@@ -27072,7 +27722,7 @@ verify: ${name}`);
       const { bundle, gaps } = pinnedBundle(lock.service, specsDir, mocksDir);
       const served = await serve(bundle, 0, "127.0.0.1");
       const origin = `http://127.0.0.1:${served.address().port}`;
-      const at2 = surface(path22.join(specsDir, lock.service), { microcksUrl: origin, minionUrl: origin });
+      const at2 = surface(path24.join(specsDir, lock.service), { microcksUrl: origin, minionUrl: origin });
       env.BASE_URL = env.SYSSPEC_REST_URL = at2.rest ?? "";
       env.SYSSPEC_EVENTS_URL = at2.events ?? "";
       const source = opts.serviceDir ? mocksDir : "the pin";
@@ -27092,17 +27742,17 @@ verify: ${name}`);
         SYSSPEC_REST_URL: nullUrl,
         SYSSPEC_EVENTS_URL: nullUrl.replace("http", "ws")
       };
-      rmSync6(opts.results, { force: true });
+      rmSync7(opts.results, { force: true });
       const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, nullEnv);
       if (rc === null) return 1;
-      if (existsSync4(opts.results)) return check(opts.results);
+      if (existsSync6(opts.results)) return check(opts.results);
       console.log(
         rc !== 0 ? `null run: no cucumber JSON at ${opts.results}, but the suite failed against the null service` : "null run: the suite passed against a service that answers 200 {} - it checks nothing"
       );
       return rc !== 0 ? 0 : 1;
     });
   } else {
-    const contract2 = readContract(path22.join(specsDir, lock.service));
+    const contract2 = readContract(path24.join(specsDir, lock.service));
     const recordFile = opts.record ?? DEFAULT_RECORD;
     const replay2 = "contract tests - the mock examples replayed against the implementation";
     if (opts.restEndpoint || opts.asyncEndpoint) {
@@ -27120,7 +27770,7 @@ verify: ${name}`);
       verdicts.push([replay2, "not run", "no --rest-endpoint or --async-endpoint; the proxy holds the suite's exchanges to the contract"]);
     }
     await step("the bound feature suite, through the recording proxy", async () => {
-      rmSync6(recordFile, { force: true });
+      rmSync7(recordFile, { force: true });
       const proxy = await startProxy({
         target: opts.baseUrl,
         port: opts.proxyPort ?? 9098,
@@ -27180,14 +27830,14 @@ verify: ${lock.service}/v${lock.version}`);
 }
 function contractDir(serviceDir, lockFile, dir = CONTRACTS_DIR) {
   if (serviceDir) {
-    if (!isFile(path22.join(serviceDir, "service.yaml"))) {
+    if (!isFile(path24.join(serviceDir, "service.yaml"))) {
       throw new Usage(`${serviceDir} holds no service.yaml - --service-dir is a service's directory, e.g. specs/orders`);
     }
     return serviceDir;
   }
   const lock = readLock(lockFile);
   fetched(lock, dir);
-  return path22.join(dir, "specs", lock.service);
+  return path24.join(dir, "specs", lock.service);
 }
 
 // src/cli.ts
@@ -27196,37 +27846,37 @@ init_docs_gen();
 // src/doctor.ts
 init_docs_gen();
 import { spawnSync as spawnSync5 } from "child_process";
-import path25 from "path";
+import path27 from "path";
 
 // src/scaffold-drift.ts
-var import_yaml12 = __toESM(require_dist(), 1);
-import { existsSync as existsSync6, readdirSync as readdirSync12, readFileSync as readFileSync21 } from "fs";
-import path24 from "path";
-import { fileURLToPath as fileURLToPath3 } from "url";
+var import_yaml13 = __toESM(require_dist(), 1);
+import { existsSync as existsSync8, readdirSync as readdirSync13, readFileSync as readFileSync23 } from "fs";
+import path26 from "path";
+import { fileURLToPath as fileURLToPath5 } from "url";
 
 // src/catalog.ts
 init_docs_data();
 init_util();
 import { spawnSync as spawnSync4 } from "child_process";
 import { createHash as createHash3 } from "crypto";
-import { cpSync as cpSync2, existsSync as existsSync5, mkdirSync as mkdirSync6, readdirSync as readdirSync11, readFileSync as readFileSync20, renameSync, rmSync as rmSync7, statSync as statSync4, writeFileSync as writeFileSync10 } from "fs";
-import path23 from "path";
-import { fileURLToPath as fileURLToPath2 } from "url";
+import { cpSync as cpSync2, existsSync as existsSync7, mkdirSync as mkdirSync8, readdirSync as readdirSync12, readFileSync as readFileSync22, renameSync, rmSync as rmSync8, statSync as statSync5, writeFileSync as writeFileSync12 } from "fs";
+import path25 from "path";
+import { fileURLToPath as fileURLToPath4 } from "url";
 var OWN_DIR = "docs-site";
-var MANAGED_DIR = path23.join(".sysspec", "catalog");
-var NOT_SOURCE = /* @__PURE__ */ new Set(["node_modules", ".astro", path23.join("src", "data"), path23.join("public", "specs")]);
+var MANAGED_DIR = path25.join(".sysspec", "catalog");
+var NOT_SOURCE = /* @__PURE__ */ new Set(["node_modules", ".astro", path25.join("src", "data"), path25.join("public", "specs")]);
 function shippedSource() {
-  return path23.join(path23.dirname(fileURLToPath2(import.meta.url)), "..", "templates", "init", "docs-site");
+  return path25.join(path25.dirname(fileURLToPath4(import.meta.url)), "..", "templates", "init", "docs-site");
 }
 function catalogDir(named) {
-  if (named !== null) return { dir: named, managed: path23.normalize(named) === MANAGED_DIR };
-  if (isFile(path23.join(OWN_DIR, "package.json"))) return { dir: OWN_DIR, managed: false };
+  if (named !== null) return { dir: named, managed: path25.normalize(named) === MANAGED_DIR };
+  if (isFile(path25.join(OWN_DIR, "package.json"))) return { dir: OWN_DIR, managed: false };
   return { dir: MANAGED_DIR, managed: true };
 }
 function sourceFiles(root, rel = "") {
   const files = [];
-  for (const entry of readdirSync11(path23.join(root, rel), { withFileTypes: true })) {
-    const at2 = path23.join(rel, entry.name);
+  for (const entry of readdirSync12(path25.join(root, rel), { withFileTypes: true })) {
+    const at2 = path25.join(rel, entry.name);
     if (NOT_SOURCE.has(at2)) continue;
     if (entry.isDirectory()) files.push(...sourceFiles(root, at2));
     else files.push(at2);
@@ -27238,34 +27888,34 @@ function sourceStamp(root) {
   for (const file of sourceFiles(root)) {
     hash.update(file);
     hash.update("\0");
-    hash.update(readFileSync20(path23.join(root, file)));
+    hash.update(readFileSync22(path25.join(root, file)));
     hash.update("\0");
   }
   return hash.digest("hex");
 }
 function copySource(from, to) {
   for (const file of sourceFiles(from)) {
-    const out = path23.join(to, path23.dirname(file), path23.basename(file) === "gitignore" ? ".gitignore" : path23.basename(file));
-    mkdirSync6(path23.dirname(out), { recursive: true });
-    cpSync2(path23.join(from, file), out);
+    const out = path25.join(to, path25.dirname(file), path25.basename(file) === "gitignore" ? ".gitignore" : path25.basename(file));
+    mkdirSync8(path25.dirname(out), { recursive: true });
+    cpSync2(path25.join(from, file), out);
   }
 }
 function sync(dir) {
   const from = shippedSource();
-  if (!isFile(path23.join(from, "package.json"))) {
+  if (!isFile(path25.join(from, "package.json"))) {
     throw new Exit(`sysspec catalog: the catalog's source is not in this installation (${from})`, 2);
   }
   const stamp = sourceStamp(from);
-  const stampFile = path23.join(dir, ".sysspec-source");
-  if (isFile(stampFile) && readFileSync20(stampFile, "utf-8").trim() === stamp) return;
-  if (existsSync5(dir)) {
-    for (const entry of readdirSync11(dir)) {
-      if (entry !== "node_modules") rmSync7(path23.join(dir, entry), { recursive: true, force: true });
+  const stampFile = path25.join(dir, ".sysspec-source");
+  if (isFile(stampFile) && readFileSync22(stampFile, "utf-8").trim() === stamp) return;
+  if (existsSync7(dir)) {
+    for (const entry of readdirSync12(dir)) {
+      if (entry !== "node_modules") rmSync8(path25.join(dir, entry), { recursive: true, force: true });
     }
   }
-  mkdirSync6(dir, { recursive: true });
+  mkdirSync8(dir, { recursive: true });
   copySource(from, dir);
-  writeFileSync10(stampFile, stamp + "\n");
+  writeFileSync12(stampFile, stamp + "\n");
 }
 function npm(dir, args, usage, env = process.env) {
   run(["npm", "--version"]);
@@ -27279,17 +27929,17 @@ function install(dir, managed, usage) {
     npm(dir, [process.env.CI ? "ci" : "install", "--no-audit", "--no-fund"], usage);
     return;
   }
-  const lock = createHash3("sha256").update(readFileSync20(path23.join(dir, "package-lock.json"))).digest("hex");
-  const stampFile = path23.join(dir, "node_modules", ".sysspec-lock");
-  if (isFile(stampFile) && readFileSync20(stampFile, "utf-8").trim() === lock) return;
+  const lock = createHash3("sha256").update(readFileSync22(path25.join(dir, "package-lock.json"))).digest("hex");
+  const stampFile = path25.join(dir, "node_modules", ".sysspec-lock");
+  if (isFile(stampFile) && readFileSync22(stampFile, "utf-8").trim() === lock) return;
   console.error(`${usage}: installing the catalog's packages into ${dir} (once for each sysspec version)`);
   npm(dir, ["ci", "--no-audit", "--no-fund"], usage);
-  writeFileSync10(stampFile, lock + "\n");
+  writeFileSync12(stampFile, lock + "\n");
 }
 function prepare(specsDir, opts, usage) {
   const { dir, managed } = catalogDir(opts.catalogDir);
   if (managed) sync(dir);
-  else if (!isFile(path23.join(dir, "package.json"))) {
+  else if (!isFile(path25.join(dir, "package.json"))) {
     throw new Usage(`${usage}: ${dir} is not a catalog's source - there is no package.json in it`);
   }
   install(dir, managed, usage);
@@ -27301,15 +27951,15 @@ var siteEnv = (opts) => ({
   // A build of someone's specs tells nobody else that it ran.
   ASTRO_TELEMETRY_DISABLED: "1",
   ...process.env,
-  DOCS_SITE_OUT: path23.resolve(opts.out),
+  DOCS_SITE_OUT: path25.resolve(opts.out),
   ...opts.basePath !== null ? { DOCS_SITE_BASE: opts.basePath } : {}
 });
 function runCatalogBuild(specsDir, opts) {
   const usage = "sysspec catalog build";
   const dir = prepare(specsDir, opts, usage);
   npm(dir, ["run", "build"], usage, siteEnv(opts));
-  const out = path23.relative(process.cwd(), path23.resolve(opts.out)) || ".";
-  if (!isFile(path23.join(out, "index.html"))) throw new Exit(`${usage}: the build wrote no ${path23.join(out, "index.html")}`, 2);
+  const out = path25.relative(process.cwd(), path25.resolve(opts.out)) || ".";
+  if (!isFile(path25.join(out, "index.html"))) throw new Exit(`${usage}: the build wrote no ${path25.join(out, "index.html")}`, 2);
   console.log(`built the catalog into ${out}/ from ${dir === OWN_DIR ? "this suite's own docs-site/" : dir === MANAGED_DIR ? "the source that ships with this sysspec" : dir}`);
   return 0;
 }
@@ -27323,11 +27973,11 @@ function runCatalogServe(specsDir, opts) {
 function runCatalogEject(named) {
   const usage = "sysspec catalog eject";
   const to = named ?? OWN_DIR;
-  if (existsSync5(to) && (!statSync4(to).isDirectory() || readdirSync11(to).length)) {
+  if (existsSync7(to) && (!statSync5(to).isDirectory() || readdirSync12(to).length)) {
     throw new Usage(`${usage}: ${to} is already there - it is this suite's own copy; remove it to take a new one`);
   }
   copySource(shippedSource(), to);
-  if (existsSync5(path23.join(to, "gitignore"))) renameSync(path23.join(to, "gitignore"), path23.join(to, ".gitignore"));
+  if (existsSync7(path25.join(to, "gitignore"))) renameSync(path25.join(to, "gitignore"), path25.join(to, ".gitignore"));
   console.log(`copied the catalog's source into ${to}/ (${sourceFiles(to).length} files).`);
   console.log(
     to === OWN_DIR ? "From now on 'sysspec catalog build' builds from it, and it no longer changes with the sysspec version:\nit is yours to keep in step. Remove it to go back to the source that ships with sysspec." : `Build from it with 'sysspec catalog build --catalog-dir ${to}'.`
@@ -27345,14 +27995,14 @@ var TIERS = {
   check: "ci --before push",
   "check:fast": "ci --before commit"
 };
-function templates() {
-  return path24.join(path24.dirname(fileURLToPath3(import.meta.url)), "..", "templates", "init");
+function templates2() {
+  return path26.join(path26.dirname(fileURLToPath5(import.meta.url)), "..", "templates", "init");
 }
 function tasksOf(file) {
-  if (!existsSync6(file)) return null;
+  if (!existsSync8(file)) return null;
   let doc;
   try {
-    doc = (0, import_yaml12.parse)(readFileSync21(file, "utf-8"));
+    doc = (0, import_yaml13.parse)(readFileSync23(file, "utf-8"));
   } catch {
     return null;
   }
@@ -27368,9 +28018,9 @@ function names(tasks) {
   return out;
 }
 function behind(dir = ".") {
-  const own = tasksOf(path24.join(dir, "Taskfile.yml"));
+  const own = tasksOf(path26.join(dir, "Taskfile.yml"));
   if (!own || !own.sysspec) return null;
-  const fresh = tasksOf(path24.join(templates(), "Taskfile.yml"));
+  const fresh = tasksOf(path26.join(templates2(), "Taskfile.yml"));
   if (!fresh) return null;
   const out = [];
   const has = names(own.tasks);
@@ -27393,16 +28043,24 @@ function behind(dir = ".") {
       fix: `the commands behind them are in the pinned sysspec already (npx -y sysspec@<pin> --help); to have the tasks, copy them from a fresh scaffold: ${UPGRADING}#what-the-suite-keeps`
     });
   }
-  if (existsSync6(path24.join(dir, OWN_DIR, "package.json"))) {
+  if (existsSync8(path26.join(dir, OWN_DIR, "package.json"))) {
     out.push({
       where: `${OWN_DIR}/`,
       what: "the catalog is built from this suite's own copy of its source, which does not change with the sysspec version",
       fix: `keep it if you changed it; else remove it and build from the source in the package: ${UPGRADING}#a-suite-with-a-docs-site`
     });
   }
-  const workflows = path24.join(dir, ".github", "workflows");
-  const mine = existsSync6(workflows) ? readdirSync12(workflows) : [];
-  const theirs = readdirSync12(path24.join(templates(), "github", "workflows"));
+  const mcp = path26.join(dir, ".mcp.json");
+  if (existsSync8(mcp) && /sysspec-mcp@\d/.test(readFileSync23(mcp, "utf-8"))) {
+    out.push({
+      where: ".mcp.json",
+      what: "runs the MCP server as a package of its own, pinned apart from the CLI, so the tools an agent is served can be older than the ones sysspec tool runs",
+      fix: `run the one the pinned sysspec ships - "args": ["-y", "sysspec@<pin>", "mcp"]: ${UPGRADING}#the-mcp-server`
+    });
+  }
+  const workflows = path26.join(dir, ".github", "workflows");
+  const mine = existsSync8(workflows) ? readdirSync13(workflows) : [];
+  const theirs = readdirSync13(path26.join(templates2(), "github", "workflows"));
   const absent = theirs.filter((file) => !mine.includes(file));
   if (absent.length) {
     out.push({
@@ -27411,12 +28069,12 @@ function behind(dir = ".") {
       fix: `each is a short caller of a workflow sysspec publishes; copy it from a fresh scaffold: ${UPGRADING}#what-the-suite-keeps`
     });
   }
-  const pinned = mine.filter((file) => /(^|[^a-z-])sysspec@\d/.test(readFileSync21(path24.join(workflows, file), "utf-8")));
-  const renovate = path24.join(dir, "renovate.json");
-  if (pinned.length && existsSync6(renovate)) {
+  const pinned = mine.filter((file) => /(^|[^a-z-])sysspec@\d/.test(readFileSync23(path26.join(workflows, file), "utf-8")));
+  const renovate = path26.join(dir, "renovate.json");
+  if (pinned.length && existsSync8(renovate)) {
     let managers = [];
     try {
-      managers = JSON.parse(readFileSync21(renovate, "utf-8")).customManagers ?? [];
+      managers = JSON.parse(readFileSync23(renovate, "utf-8")).customManagers ?? [];
     } catch {
       managers = [];
     }
@@ -27506,7 +28164,7 @@ function examine(dir = ".") {
     mise_file: misePins(dir)?.file ?? null,
     tools,
     behind: behind(dir),
-    starter_text: unfilled(path25.join(dir, process.env.SPECS_DIR || "specs"))
+    starter_text: unfilled(path27.join(dir, process.env.SPECS_DIR || "specs"))
   };
 }
 function runDoctor(format) {
@@ -27562,22 +28220,22 @@ init_baseline();
 var import__ = __toESM(require__2(), 1);
 init_clients();
 init_findings();
-import { mkdtempSync as mkdtempSync4, readdirSync as readdirSync13, readFileSync as readFileSync22, rmSync as rmSync8, statSync as statSync5, writeFileSync as writeFileSync11 } from "fs";
-import { tmpdir as tmpdir4 } from "os";
-import path26 from "path";
-import { fileURLToPath as fileURLToPath4 } from "url";
+import { mkdtempSync as mkdtempSync5, readdirSync as readdirSync14, readFileSync as readFileSync24, rmSync as rmSync9, statSync as statSync6, writeFileSync as writeFileSync13 } from "fs";
+import { tmpdir as tmpdir5 } from "os";
+import path28 from "path";
+import { fileURLToPath as fileURLToPath6 } from "url";
 init_pins();
 init_scope();
 init_util();
 var DC_RULESET_NAME = ".spectral-datacontracts.yaml";
-var TEMPLATES = path26.join(path26.dirname(fileURLToPath4(import.meta.url)), "..", "templates");
-var DC_RULESET_DEFAULT = path26.join(TEMPLATES, "spectral", "datacontracts.yaml");
-var ODCS_SCHEMA = path26.join(TEMPLATES, "odcs", "odcs-json-schema-v3.2.0.json");
+var TEMPLATES = path28.join(path28.dirname(fileURLToPath6(import.meta.url)), "..", "templates");
+var DC_RULESET_DEFAULT = path28.join(TEMPLATES, "spectral", "datacontracts.yaml");
+var ODCS_SCHEMA = path28.join(TEMPLATES, "odcs", "odcs-json-schema-v3.2.0.json");
 var RULESET_NAME = ".spectral.yaml";
 var HOUSE_RULESETS = {
-  "sysspec:house": path26.join(TEMPLATES, "spectral", "house.yaml"),
+  "sysspec:house": path28.join(TEMPLATES, "spectral", "house.yaml"),
   // The house rules and what a contract-validating router adds: opt-in.
-  "sysspec:house-strict": path26.join(TEMPLATES, "spectral", "strict.yaml"),
+  "sysspec:house-strict": path28.join(TEMPLATES, "spectral", "strict.yaml"),
   "sysspec:house-datacontracts": DC_RULESET_DEFAULT
 };
 var RESOLVED_NAME = ".spectral.sysspec-resolved.yaml";
@@ -27601,11 +28259,11 @@ async function spectral(files, suiteRuleset, fallback) {
     ruleset = suiteRuleset;
     const resolved2 = resolveRuleset(
       // A comment may name the ruleset without extending it.
-      readFileSync22(suiteRuleset, "utf-8").replace(/^\s*#.*$/gm, "")
+      readFileSync24(suiteRuleset, "utf-8").replace(/^\s*#.*$/gm, "")
     );
     if (resolved2 !== null) {
-      written = path26.join(path26.dirname(suiteRuleset), RESOLVED_NAME);
-      writeFileSync11(written, resolved2);
+      written = path28.join(path28.dirname(suiteRuleset), RESOLVED_NAME);
+      writeFileSync13(written, resolved2);
       ruleset = written;
     }
   }
@@ -27613,10 +28271,10 @@ async function spectral(files, suiteRuleset, fallback) {
     const shares = Math.max(1, Math.min(jobs(), Math.ceil(files.length / 25)));
     const size = Math.ceil(files.length / shares);
     const chunks = Array.from({ length: shares }, (_, i) => files.slice(i * size, (i + 1) * size)).filter((c) => c.length);
-    const out = mkdtempSync4(path26.join(tmpdir4(), "sysspec-spectral-"));
+    const out = mkdtempSync5(path28.join(tmpdir5(), "sysspec-spectral-"));
     try {
       const results2 = await inParallel(chunks, shares, async (chunk, i) => {
-        const file = path26.join(out, `${i}.json`);
+        const file = path28.join(out, `${i}.json`);
         const res = await runKept([
           "npx",
           "-y",
@@ -27634,7 +28292,7 @@ async function spectral(files, suiteRuleset, fallback) {
         ]);
         let read3 = null;
         try {
-          read3 = JSON.parse(readFileSync22(file, "utf-8"));
+          read3 = JSON.parse(readFileSync24(file, "utf-8"));
         } catch {
         }
         return { ...res, read: read3 };
@@ -27643,7 +28301,7 @@ async function spectral(files, suiteRuleset, fallback) {
       if (broken) return { found: [], broken: broken.output.trim() || `spectral exited ${broken.status}`, against };
       const found = results2.flatMap((r) => r.read).filter((r) => (r.severity ?? 0) <= 1).map(
         (r) => ({
-          file: path26.relative(process.cwd(), r.source ?? "") || null,
+          file: path28.relative(process.cwd(), r.source ?? "") || null,
           line: (r.range?.start?.line ?? 0) + 1,
           rule: String(r.code),
           message: r.message + (r.path?.length ? ` (${r.path.join(".")})` : "")
@@ -27651,10 +28309,10 @@ async function spectral(files, suiteRuleset, fallback) {
       );
       return { found, broken: null, against };
     } finally {
-      rmSync8(out, { recursive: true, force: true });
+      rmSync9(out, { recursive: true, force: true });
     }
   } finally {
-    if (written !== null) rmSync8(written, { force: true });
+    if (written !== null) rmSync9(written, { force: true });
   }
 }
 var SPECS = "lint specs";
@@ -27700,9 +28358,9 @@ function apiContracts(specsDir) {
 }
 function features(only, specsDir) {
   const scope = asScope(only);
-  const dirs = [...serviceDirs2(specsDir, only), ...clientDirs(specsDir).filter((d) => scope === null || scope.includes(path26.basename(d)))].map((d) => path26.join(d, "features")).filter((d) => {
+  const dirs = [...serviceDirs2(specsDir, only), ...clientDirs(specsDir).filter((d) => scope === null || scope.includes(path28.basename(d)))].map((d) => path28.join(d, "features")).filter((d) => {
     try {
-      return statSync5(d).isDirectory();
+      return statSync6(d).isDirectory();
     } catch {
       return false;
     }
@@ -27720,7 +28378,7 @@ function features(only, specsDir) {
     }
     const found = read3.flatMap(
       (file) => file.errors.map((e) => ({
-        file: path26.relative(process.cwd(), file.filePath),
+        file: path28.relative(process.cwd(), file.filePath),
         line: e.line || null,
         rule: e.rule,
         message: e.message
@@ -27729,10 +28387,10 @@ function features(only, specsDir) {
     if (rc.held) found.push(...dupeFeatureNames(dirs).map((message) => ({ message, rule: NAMES_RULE })));
     if (found.length) return refuse(FEATURES, found, { specsDir });
     if (res.status !== 0) return couldNotRun(FEATURES, `gherkin-lint exited ${res.status} and named nothing`);
-    const files = dirs.flatMap((d) => readdirSync13(d, { recursive: true }).filter((f) => String(f).endsWith(".feature")));
+    const files = dirs.flatMap((d) => readdirSync14(d, { recursive: true }).filter((f) => String(f).endsWith(".feature")));
     return pass(FEATURES, `${files.length} feature file(s): nothing against ${isFile(GHERKIN_RC) ? GHERKIN_RC : "gherkin-lint's defaults"}`);
   } finally {
-    if (rc.config) rmSync8(path26.dirname(rc.config), { recursive: true, force: true });
+    if (rc.config) rmSync9(path28.dirname(rc.config), { recursive: true, force: true });
   }
 }
 var NAMES_RULE = "no-dupe-feature-names";
@@ -27741,7 +28399,7 @@ function perServiceNames() {
   if (!isFile(GHERKIN_RC)) return { config: null, held: false };
   let rules;
   try {
-    rules = JSON.parse(readFileSync22(GHERKIN_RC, "utf-8"));
+    rules = JSON.parse(readFileSync24(GHERKIN_RC, "utf-8"));
   } catch {
     return { config: null, held: false };
   }
@@ -27749,9 +28407,9 @@ function perServiceNames() {
   const on = rule === "on" || Array.isArray(rule) && rule[0] === "on";
   if (!on) return { config: null, held: false };
   const { [NAMES_RULE]: _dropped, ...rest } = rules;
-  const dir = mkdtempSync4(path26.join(tmpdir4(), "sysspec-gherkin-"));
-  const config = path26.join(dir, GHERKIN_RC);
-  writeFileSync11(config, JSON.stringify(rest, null, 2));
+  const dir = mkdtempSync5(path28.join(tmpdir5(), "sysspec-gherkin-"));
+  const config = path28.join(dir, GHERKIN_RC);
+  writeFileSync13(config, JSON.stringify(rest, null, 2));
   return { config, held: true };
 }
 function dupeFeatureNames(featureDirs) {
@@ -27759,7 +28417,7 @@ function dupeFeatureNames(featureDirs) {
   for (const dir of featureDirs) {
     const seen = /* @__PURE__ */ new Map();
     for (const file of featureFiles(dir)) {
-      const name = /^\s*Feature:\s*(.+?)\s*$/m.exec(readFileSync22(file, "utf-8"))?.[1];
+      const name = /^\s*Feature:\s*(.+?)\s*$/m.exec(readFileSync24(file, "utf-8"))?.[1];
       if (!name) continue;
       const first = seen.get(name);
       if (first) {
@@ -27774,7 +28432,7 @@ function dupeFeatureNames(featureDirs) {
   return problems;
 }
 function featureFiles(dir) {
-  return readdirSync13(dir, { recursive: true, encoding: "utf-8" }).filter((f) => f.endsWith(".feature")).sort().map((f) => path26.join(dir, f));
+  return readdirSync14(dir, { recursive: true, encoding: "utf-8" }).filter((f) => f.endsWith(".feature")).sort().map((f) => path28.join(dir, f));
 }
 function odcsSchemaProblems(doc, validate) {
   if (validate(doc)) return [];
@@ -27791,7 +28449,7 @@ function odcsSchemaProblems(doc, validate) {
   return problems;
 }
 function validateOdcs(files) {
-  const schema = JSON.parse(readFileSync22(ODCS_SCHEMA, "utf-8"));
+  const schema = JSON.parse(readFileSync24(ODCS_SCHEMA, "utf-8"));
   const ajv = new import__.default.default({
     strict: false,
     allErrors: true,
@@ -27809,7 +28467,7 @@ function validateOdcs(files) {
       continue;
     }
     for (const problem of odcsSchemaProblems(doc, validate)) {
-      found.push({ message: `does not satisfy ${path26.basename(ODCS_SCHEMA)} at ${problem}`, file: dc2, rule: "odcs-schema" });
+      found.push({ message: `does not satisfy ${path28.basename(ODCS_SCHEMA)} at ${problem}`, file: dc2, rule: "odcs-schema" });
     }
   }
   return found;
@@ -27865,7 +28523,7 @@ async function datacontracts(only, specsDir) {
   }
   if (files.length === 0) return pass(DATACONTRACTS, `no data contracts for '${scopeLabel(asScope(only))}'`);
   const found = validateOdcs(files);
-  if (!found.length) console.log(`${files.length} data contract(s) satisfy ${path26.basename(ODCS_SCHEMA)}`);
+  if (!found.length) console.log(`${files.length} data contract(s) satisfy ${path28.basename(ODCS_SCHEMA)}`);
   const linted = await datacontractLint(files);
   const before = found.length;
   linted.forEach((r, i) => {
@@ -27884,18 +28542,18 @@ async function datacontracts(only, specsDir) {
   if (found.length) return refuse(DATACONTRACTS, found, { specsDir });
   return pass(
     DATACONTRACTS,
-    `${files.length} data contract(s) satisfy ${path26.basename(ODCS_SCHEMA)}, pass datacontract lint and have nothing at 'warn' or above against ${naming.against}`
+    `${files.length} data contract(s) satisfy ${path28.basename(ODCS_SCHEMA)}, pass datacontract lint and have nothing at 'warn' or above against ${naming.against}`
   );
 }
 
 // src/manifest-lint.ts
 init_baseline();
 init_scope();
-import { readdirSync as readdirSync14, readFileSync as readFileSync24 } from "fs";
-import path29 from "path";
+import { readdirSync as readdirSync15, readFileSync as readFileSync26 } from "fs";
+import path31 from "path";
 
 // src/consumer-drift.ts
-import path27 from "path";
+import path29 from "path";
 init_util();
 var isObject3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var show = (v) => JSON.stringify(v);
@@ -27979,8 +28637,8 @@ function carried(dirs) {
           const payload = inline(doc, ref)?.payload;
           if (message) {
             out.push({
-              service: path27.basename(dir),
-              file: path27.basename(file),
+              service: path29.basename(dir),
+              file: path29.basename(file),
               operation,
               action: op.action,
               address,
@@ -28026,13 +28684,13 @@ init_domains();
 
 // src/manifest-schema.ts
 init_util();
-import { readFileSync as readFileSync23 } from "fs";
-import path28 from "path";
-import { fileURLToPath as fileURLToPath5 } from "url";
+import { readFileSync as readFileSync25 } from "fs";
+import path30 from "path";
+import { fileURLToPath as fileURLToPath7 } from "url";
 var cache = /* @__PURE__ */ new Map();
 function schemaFile(kind) {
-  return path28.join(
-    path28.dirname(fileURLToPath5(import.meta.url)),
+  return path30.join(
+    path30.dirname(fileURLToPath7(import.meta.url)),
     "..",
     "templates",
     "schemas",
@@ -28042,20 +28700,20 @@ function schemaFile(kind) {
 function schemaOf(kind) {
   let schema = cache.get(kind);
   if (!schema) {
-    schema = JSON.parse(readFileSync23(schemaFile(kind), "utf-8"));
+    schema = JSON.parse(readFileSync25(schemaFile(kind), "utf-8"));
     cache.set(kind, schema);
   }
   return schema;
 }
 var isMapping = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-function walk(value, schema, where, out) {
+function walk2(value, schema, where, out) {
   if (!schema) return;
   if (schema.oneOf) {
     const branch = schema.oneOf.find((s) => Array.isArray(value) ? s.items : s.properties);
-    return walk(value, branch, where, out);
+    return walk2(value, branch, where, out);
   }
   if (Array.isArray(value)) {
-    value.forEach((item, i) => walk(item, schema.items, `${where}[${i}]`, out));
+    value.forEach((item, i) => walk2(item, schema.items, `${where}[${i}]`, out));
     return;
   }
   if (!isMapping(value) || !schema.properties) return;
@@ -28066,12 +28724,12 @@ function walk(value, schema, where, out) {
       out.push([where, key, known]);
       continue;
     }
-    walk(inner, schema.properties[key], where ? `${where}.${key}` : key, out);
+    walk2(inner, schema.properties[key], where ? `${where}.${key}` : key, out);
   }
 }
 function unknownKeys(doc, kind, file) {
   const found = [];
-  walk(doc, schemaOf(kind), "", found);
+  walk2(doc, schemaOf(kind), "", found);
   return found.map(([where, key, known]) => {
     const near = nearest(key, known);
     return `${file}: unknown key '${key}'${where ? ` in ${where}` : ""}` + (near.length ? ` - did you mean ${near.map((n) => `'${n}'`).join(" or ")}?` : ` - the keys there are ${known.join(", ")}`) + " (a key of your own starts with x-)";
@@ -28128,7 +28786,7 @@ function messageIndex(dirs) {
         }
       }
     }
-    own.set(path29.basename(d), names3);
+    own.set(path31.basename(d), names3);
   }
   return [byAddress, own];
 }
@@ -28184,7 +28842,7 @@ function relationshipProblems(doc, file) {
         const [maybeFile, pointer] = text6.includes("#") ? text6.split("#") : [null, text6];
         let doc2 = doc;
         if (maybeFile) {
-          const resolved2 = path29.resolve(path29.dirname(file), maybeFile);
+          const resolved2 = path31.resolve(path31.dirname(file), maybeFile);
           const loaded = load2(resolved2);
           if (!loaded) {
             problems.push(`relationship ${side} '${text6}': no contract at ${maybeFile}`);
@@ -28228,11 +28886,11 @@ function relationshipProblems(doc, file) {
   return problems;
 }
 function lintSystem(specsDir) {
-  const file = path29.join(specsDir, "system.yaml");
+  const file = path31.join(specsDir, "system.yaml");
   if (!isFile(file)) return [];
   const manifest = readYaml5(file);
   const problems = [];
-  const where = path29.join(specsDir, "system.yaml");
+  const where = path31.join(specsDir, "system.yaml");
   if (manifest.kind !== "System") {
     problems.push(`${where}: kind must be 'System', got ${pyRepr(manifest.kind ?? null)}`);
   }
@@ -28263,7 +28921,7 @@ function lintSystem(specsDir) {
   return problems;
 }
 function systemNotes(specsDir) {
-  const file = path29.join(specsDir, "system.yaml");
+  const file = path31.join(specsDir, "system.yaml");
   if (!isFile(file)) return [];
   let manifest;
   try {
@@ -28273,7 +28931,7 @@ function systemNotes(specsDir) {
   }
   if (manifest.domain === void 0) return [];
   return [
-    `note: ${file}: 'domain' is no longer read - the system's domains are the ones ${path29.join(specsDir, DOMAINS_FILE)} declares, and the catalog lists those. Remove the line; nothing else changes.`
+    `note: ${file}: 'domain' is no longer read - the system's domains are the ones ${path31.join(specsDir, DOMAINS_FILE)} declares, and the catalog lists those. Remove the line; nothing else changes.`
   ];
 }
 function eventType(doc, schema, depth = 0) {
@@ -28370,23 +29028,23 @@ function dialectProblems(kind, rel, version, doc) {
 }
 function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, teams = null, domains = null, externals = []) {
   const problems = [];
-  const manifest = readYaml5(path29.join(serviceDir, "service.yaml"));
+  const manifest = readYaml5(path31.join(serviceDir, "service.yaml"));
   const sentFromOutside = externalChannels(externals);
   const name = manifest.name;
-  const label = String(name ?? path29.basename(serviceDir));
+  const label = String(name ?? path31.basename(serviceDir));
   problems.push(...ownerProblems(label, manifest.owner, teams));
   problems.push(...domainProblems(label, manifest.domain, domains?.names ?? null));
   if (domains) problems.push(...ownershipProblems(label, manifest.domain, manifest.owner, domains));
   const artifacts = manifest.artifacts ?? [];
-  const dirName = path29.basename(serviceDir);
+  const dirName = path31.basename(serviceDir);
   const calls = callList(manifest.calls);
   const callsOut = externalCallList(manifest.calls);
   if (calls === null || callsOut === null) {
     problems.push(`${dirName}: calls must be a list of service and operation, or of external and operation`);
   } else {
     if (calls.length) {
-      const specsDir = path29.dirname(serviceDir);
-      const siblings = new Set(serviceDirs(specsDir).map((d) => path29.basename(d)));
+      const specsDir = path31.dirname(serviceDir);
+      const siblings = new Set(serviceDirs(specsDir).map((d) => path31.basename(d)));
       problems.push(...callProblems(dirName, calls, specsDir, siblings));
     }
     problems.push(...externalCallProblems(dirName, callsOut, externals));
@@ -28420,7 +29078,7 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
   const operationIds3 = /* @__PURE__ */ new Map();
   const slos = [];
   for (const a of artifacts) {
-    const file = path29.join(serviceDir, a.path);
+    const file = path31.join(serviceDir, a.path);
     if (!isFile(file)) {
       problems.push(`${name}: declared artifact missing on disk: ${a.path}`);
       continue;
@@ -28476,18 +29134,18 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
     }
   }
   for (const subdir of [CONTRACTS_SUBDIR, FEATURES_SUBDIR, SLOS_SUBDIR]) {
-    const dir = path29.join(serviceDir, subdir);
+    const dir = path31.join(serviceDir, subdir);
     if (!isDir(dir)) continue;
-    for (const f of readdirSync14(dir).sort()) {
-      const rel = path29.join(subdir, f);
-      if (SPEC_SUFFIXES.has(path29.extname(f)) && !declared.has(rel)) {
+    for (const f of readdirSync15(dir).sort()) {
+      const rel = path31.join(subdir, f);
+      if (SPEC_SUFFIXES.has(path31.extname(f)) && !declared.has(rel)) {
         problems.push(`${name}: file on disk but not in manifest: ${rel}`);
       }
     }
   }
   for (const old of ["asyncapi", "openapi", "data-contracts"]) {
-    const dir = path29.join(serviceDir, old);
-    if (isDir(dir) && readdirSync14(dir).some((f) => SPEC_SUFFIXES.has(path29.extname(f)))) {
+    const dir = path31.join(serviceDir, old);
+    if (isDir(dir) && readdirSync15(dir).some((f) => SPEC_SUFFIXES.has(path31.extname(f)))) {
       problems.push(
         `${name}: ${old}/ is not read: contracts are kept in ${CONTRACTS_SUBDIR}/, a file per major (openapi.v<N>.yaml, asyncapi.v<N>.yaml, datacontract.v<N>.yaml)`
       );
@@ -28528,17 +29186,17 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
       );
     }
   }
-  const allowedMessages = new Set(ownMessages.get(path29.basename(serviceDir)) ?? []);
+  const allowedMessages = new Set(ownMessages.get(path31.basename(serviceDir)) ?? []);
   for (const address of consumes) {
     for (const msg of messagesByAddress.get(address) ?? []) allowedMessages.add(msg);
   }
   const allowedChannels = /* @__PURE__ */ new Set([...produces, ...consumes]);
-  const featuresDir = path29.join(serviceDir, FEATURES_SUBDIR);
-  const featureFiles2 = isDir(featuresDir) ? readdirSync14(featuresDir).filter((f) => f.endsWith(".feature")).sort() : [];
+  const featuresDir = path31.join(serviceDir, FEATURES_SUBDIR);
+  const featureFiles2 = isDir(featuresDir) ? readdirSync15(featuresDir).filter((f) => f.endsWith(".feature")).sort() : [];
   const tagged = /* @__PURE__ */ new Set();
   for (const f of featureFiles2) {
-    const rel = path29.join(FEATURES_SUBDIR, f);
-    for (const id of new Set(operationTags(readFileSync24(path29.join(featuresDir, f), "utf-8")))) {
+    const rel = path31.join(FEATURES_SUBDIR, f);
+    for (const id of new Set(operationTags(readFileSync26(path31.join(featuresDir, f), "utf-8")))) {
       tagged.add(id);
       if (!operationIds3.has(id)) {
         problems.push(`${name}: ${rel} is tagged @operation:${id}, which no contract of ${name} declares`);
@@ -28549,8 +29207,8 @@ function lintService(serviceDir, producedBy, messagesByAddress, ownMessages, tea
     if (!tagged.has(id)) problems.push(`${name}: operation ${id} has no scenario tagged @operation:${id}`);
   }
   for (const f of featureFiles2) {
-    const rel = path29.join(FEATURES_SUBDIR, f);
-    const text6 = readFileSync24(path29.join(featuresDir, f), "utf-8");
+    const rel = path31.join(FEATURES_SUBDIR, f);
+    const text6 = readFileSync26(path31.join(featuresDir, f), "utf-8");
     for (const token of pySorted([...findAll(MESSAGE_RE, text6)].filter((t) => !allowedMessages.has(t)))) {
       problems.push(
         `${name}: ${rel} references message "${token}" which no owned or consumed AsyncAPI channel defines`
@@ -28591,7 +29249,7 @@ function runLint(only, specsDir) {
 function gather(only, specsDir) {
   const scope = asScope(only);
   const full = scope === null;
-  const within = (dir) => inScope(scope, path29.basename(dir));
+  const within = (dir) => inScope(scope, path31.basename(dir));
   const found = serviceDirs(specsDir);
   if (found.length === 0) {
     return { cannot: `no service manifests found under ${specsDir}/*/service.yaml` };
@@ -28599,7 +29257,7 @@ function gather(only, specsDir) {
   const unreadable = [];
   const dirs = found.filter((d) => {
     try {
-      loadYaml(path29.join(d, "service.yaml"));
+      loadYaml(path31.join(d, "service.yaml"));
       return true;
     } catch (err) {
       if (within(d)) unreadable.push(err.message);
@@ -28609,9 +29267,9 @@ function gather(only, specsDir) {
   const producedBy = /* @__PURE__ */ new Map();
   const party = /* @__PURE__ */ new Set();
   for (const d of dirs) {
-    const manifest = readYaml5(path29.join(d, "service.yaml"));
+    const manifest = readYaml5(path31.join(d, "service.yaml"));
     for (const address of channelList(manifest.produces)) {
-      producedBy.set(address, (producedBy.get(address) ?? /* @__PURE__ */ new Set()).add(path29.basename(d)));
+      producedBy.set(address, (producedBy.get(address) ?? /* @__PURE__ */ new Set()).add(path31.basename(d)));
     }
     if (!full && within(d)) {
       for (const address of [...channelList(manifest.produces), ...channelList(manifest.consumes)]) {
@@ -28623,20 +29281,20 @@ function gather(only, specsDir) {
   const externals = loadExternals(specsDir);
   const problems = [...unreadable, ...full ? lintSystem(specsDir) : []];
   for (const d of dirs) {
-    if (within(d)) problems.push(...unknownKeysIn(path29.join(d, "service.yaml"), "service"));
+    if (within(d)) problems.push(...unknownKeysIn(path31.join(d, "service.yaml"), "service"));
   }
   if (full) {
     problems.push(
-      ...unknownKeysIn(path29.join(specsDir, "system.yaml"), "system"),
-      ...unknownKeysIn(path29.join(specsDir, TEAMS_FILE), "teams"),
-      ...unknownKeysIn(path29.join(specsDir, DOMAINS_FILE), "domains"),
+      ...unknownKeysIn(path31.join(specsDir, "system.yaml"), "system"),
+      ...unknownKeysIn(path31.join(specsDir, TEAMS_FILE), "teams"),
+      ...unknownKeysIn(path31.join(specsDir, DOMAINS_FILE), "domains"),
       ...[...conceptFiles(specsDir).values()].flatMap((file) => unknownKeysIn(file, "concepts"))
     );
   }
   const teams = readTeams(specsDir);
   if (full) problems.push(...teams.problems);
   if (full) {
-    const system = path29.join(specsDir, "system.yaml");
+    const system = path31.join(specsDir, "system.yaml");
     const owner = isFile(system) ? readYaml5(system).owner : void 0;
     if (owner !== void 0) problems.push(...ownerProblems(system, owner, teams.names ?? /* @__PURE__ */ new Set()));
   }
@@ -28646,8 +29304,8 @@ function gather(only, specsDir) {
     problems.push(
       ...exceptionProblems(
         dirs.map((d) => {
-          const m = readYaml5(path29.join(d, "service.yaml"));
-          return { name: String(m.name ?? path29.basename(d)), domain: m.domain, owner: m.owner };
+          const m = readYaml5(path31.join(d, "service.yaml"));
+          return { name: String(m.name ?? path31.basename(d)), domain: m.domain, owner: m.owner };
         }),
         domains
       )
@@ -28659,17 +29317,17 @@ function gather(only, specsDir) {
         specsDir,
         domains.names,
         dirs.map((d) => {
-          const m = readYaml5(path29.join(d, "service.yaml"));
+          const m = readYaml5(path31.join(d, "service.yaml"));
           return {
-            name: path29.basename(d),
+            name: path31.basename(d),
             dir: d,
             domain: m.domain,
             artifacts: (Array.isArray(m.artifacts) ? m.artifacts : []).map((a) => a?.path).filter((p) => typeof p === "string")
           };
         }),
         [...dirs, ...clientDirs(specsDir)].flatMap((d) => {
-          const features2 = path29.join(d, FEATURES_SUBDIR);
-          return isDir(features2) ? readdirSync14(features2).filter((f) => f.endsWith(".feature")).sort().map((f) => path29.join(features2, f)) : [];
+          const features2 = path31.join(d, FEATURES_SUBDIR);
+          return isDir(features2) ? readdirSync15(features2).filter((f) => f.endsWith(".feature")).sort().map((f) => path31.join(features2, f)) : [];
         })
       )
     );
@@ -28693,20 +29351,20 @@ function gather(only, specsDir) {
       problems.push(err.message);
     }
   }
-  const serviceNames = new Set(dirs.map((d) => path29.basename(d)));
+  const serviceNames = new Set(dirs.map((d) => path31.basename(d)));
   let clients = 0;
   for (const d of clientDirs(specsDir)) {
     if (!full && !within(d)) {
       let uses;
       try {
-        uses = clientServices(readYaml5(path29.join(d, CLIENT_FILE)), producedBy);
+        uses = clientServices(readYaml5(path31.join(d, CLIENT_FILE)), producedBy);
       } catch {
         continue;
       }
       if (!scope.some((name) => uses.has(name))) continue;
     }
     clients += 1;
-    problems.push(...unknownKeysIn(path29.join(d, CLIENT_FILE), "client"));
+    problems.push(...unknownKeysIn(path31.join(d, CLIENT_FILE), "client"));
     problems.push(...lintClient(d, specsDir, serviceNames, producedBy, teams.names, domains.names));
   }
   const sentBy = /* @__PURE__ */ new Map();
@@ -28714,28 +29372,28 @@ function gather(only, specsDir) {
   for (const d of externalDirs(specsDir)) {
     if (!full && !within(d)) continue;
     outside += 1;
-    problems.push(...unknownKeysIn(path29.join(d, EXTERNAL_FILE), "external"));
+    problems.push(...unknownKeysIn(path31.join(d, EXTERNAL_FILE), "external"));
     problems.push(...lintExternal(d, producedBy, teams.names, sentBy));
   }
   problems.push(...driftProblems(dirs, scope));
   if (!checked && !clients && !outside && unreadable.length === 0) {
     return { cannot: `no such service: ${scopeLabel(scope)}` };
   }
-  return { problems, checked, clients, outside, full, scoped: new Set(dirs.filter(within).map((d) => path29.basename(d))) };
+  return { problems, checked, clients, outside, full, scoped: new Set(dirs.filter(within).map((d) => path31.basename(d))) };
 }
 
 // src/outline.ts
 init_features();
-import { existsSync as existsSync7, mkdirSync as mkdirSync7, readFileSync as readFileSync25, writeFileSync as writeFileSync12 } from "fs";
-import path30 from "path";
+import { existsSync as existsSync9, mkdirSync as mkdirSync9, readFileSync as readFileSync27, writeFileSync as writeFileSync14 } from "fs";
+import path32 from "path";
 init_util();
 var METHODS3 = ["get", "put", "post", "delete", "patch", "head", "options"];
 var STEP2 = /^(Given|When|Then|And|But|\*)\s+/;
-var relative = (serviceDir, file) => path30.relative(serviceDir, file).split(path30.sep).join("/");
+var relative = (serviceDir, file) => path32.relative(serviceDir, file).split(path32.sep).join("/");
 function allScenarios(serviceDir) {
   const out = [];
   for (const file of artifactFiles(serviceDir, "feature")) {
-    for (const [name, s] of scenarios(readFileSync25(file, "utf-8"))) {
+    for (const [name, s] of scenarios(readFileSync27(file, "utf-8"))) {
       if (name === "Background") continue;
       out.push({
         scenario: {
@@ -28754,7 +29412,7 @@ var securedBy = (doc, op) => {
   return security.length > 0 && security.every((requirement) => Object.keys(requirement).length > 0);
 };
 function outline(serviceDir) {
-  const manifest = loadYaml(path30.join(serviceDir, "service.yaml")) ?? {};
+  const manifest = loadYaml(path32.join(serviceDir, "service.yaml")) ?? {};
   const tagged = allScenarios(serviceDir);
   const answering = (id) => tagged.filter((t) => t.operations.includes(id)).map((t) => t.scenario);
   const operations = [];
@@ -28796,7 +29454,7 @@ function outline(serviceDir) {
   }
   const known = new Set(operations.map((o) => o.id));
   return {
-    service: String(manifest.name ?? path30.basename(serviceDir)),
+    service: String(manifest.name ?? path32.basename(serviceDir)),
     version: manifest.version === void 0 ? null : String(manifest.version),
     operations,
     untagged: tagged.filter((t) => !t.operations.some((id) => known.has(id))).map((t) => t.scenario)
@@ -28909,7 +29567,7 @@ function runOutline(what, serviceDir, opts) {
   }
   if (opts.check) {
     if (!opts.out) throw new Usage("sysspec outline: --check compares with a file - name it with --out");
-    if (!existsSync7(opts.out) || readFileSync25(opts.out, "utf-8") !== text6) {
+    if (!existsSync9(opts.out) || readFileSync27(opts.out, "utf-8") !== text6) {
       console.error(
         `outline ${what}: ${opts.out} is not what the specs produce - run 'sysspec outline ${what} --out ${opts.out}' and commit it`
       );
@@ -28922,662 +29580,10 @@ function runOutline(what, serviceDir, opts) {
     process.stdout.write(text6);
     return 0;
   }
-  mkdirSync7(path30.dirname(path30.resolve(opts.out)), { recursive: true });
-  writeFileSync12(opts.out, text6);
+  mkdirSync9(path32.dirname(path32.resolve(opts.out)), { recursive: true });
+  writeFileSync14(opts.out, text6);
   console.log(`outline ${what}: wrote ${opts.out}, ${summary}`);
   return 0;
-}
-
-// src/scaffold.ts
-import { chmodSync as chmodSync2, copyFileSync as copyFileSync2, existsSync as existsSync9, mkdirSync as mkdirSync9, mkdtempSync as mkdtempSync5, readdirSync as readdirSync15, readFileSync as readFileSync27, rmSync as rmSync9, statSync as statSync6, writeFileSync as writeFileSync14 } from "fs";
-import { tmpdir as tmpdir5 } from "os";
-import path32 from "path";
-import { fileURLToPath as fileURLToPath7 } from "url";
-
-// src/add.ts
-var import_yaml13 = __toESM(require_dist(), 1);
-init_concepts();
-init_domains();
-init_teams();
-init_util();
-import { existsSync as existsSync8, mkdirSync as mkdirSync8, readFileSync as readFileSync26, writeFileSync as writeFileSync13 } from "fs";
-import path31 from "path";
-import { fileURLToPath as fileURLToPath6 } from "url";
-var ADD_KINDS = ["service", "client", "team", "domain", "concepts"];
-var NAME_RE7 = /^[a-z0-9][a-z0-9-]*$/;
-var THING_RE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
-var CLIENT_TYPES2 = ["ui", "partner", "report", "job"];
-var templates2 = () => path31.join(path31.dirname(fileURLToPath6(import.meta.url)), "..", "templates", "add");
-var titleOf = (name) => name.split(/[-_]/).filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
-function scalar(value) {
-  const plain = /^[A-Za-z0-9]/.test(value) && !/: | #|[\n\t]/.test(value) && !/[: ]$/.test(value) && !/^(true|false|null|yes|no|on|off|~)$/i.test(value) && !/^[\d._-]+$/.test(value);
-  return plain ? value : `'${value.replaceAll("'", "''")}'`;
-}
-function readDoc(file) {
-  return (0, import_yaml13.parse)(readFileSync26(file, "utf-8")) ?? {};
-}
-function need(name, what, usage) {
-  if (!name) throw new Usage(`${usage}: ${what} is required`);
-  if (!NAME_RE7.test(name)) throw new Usage(`${usage}: ${what} is lower-kebab-case (orders, gift-cards), got '${name}'`);
-  return name;
-}
-function ownerOf(opts, usage, what) {
-  const teams = isFile(path31.join(opts.specsDir, TEAMS_FILE)) ? loadTeams(opts.specsDir).map((team) => team.name) : null;
-  let owner = opts.owner;
-  if (owner === null && teams?.length === 1) owner = teams[0];
-  if (owner === null) {
-    throw new Usage(
-      `${usage}: --owner <team> is required - ` + (teams === null ? `the team that owns the ${what}` : `one of ${teams.join(", ")}, or a new one: sysspec add team <name> --contact <kind>:<address>`)
-    );
-  }
-  if (teams !== null && !teams.includes(owner)) {
-    const near = nearest(owner, teams);
-    throw new Usage(
-      `${usage}: '${owner}' is not a team in ${path31.join(opts.specsDir, TEAMS_FILE)}` + (near.length ? ` - did you mean ${near.join(" or ")}?` : ".") + ` To declare it: sysspec add team ${owner} --contact <kind>:<address>`
-    );
-  }
-  return owner;
-}
-function domainOf(opts, usage) {
-  const declared = isFile(path31.join(opts.specsDir, DOMAINS_FILE)) ? loadDomains(opts.specsDir) : null;
-  let domain = opts.domain;
-  if (declared === null) return domain === null ? null : { name: domain, title: titleOf(domain) };
-  if (domain === null && declared.length === 1) domain = declared[0].name;
-  if (domain === null) {
-    throw new Usage(
-      `${usage}: --domain <name> is required - one of ${declared.map((d) => d.name).join(", ")}, or a new one: sysspec add domain <name> --owner <team> --summary "<the problem>"`
-    );
-  }
-  const found = declared.find((d) => d.name === domain);
-  if (!found) {
-    const near = nearest(domain, declared.map((d) => d.name));
-    throw new Usage(
-      `${usage}: '${domain}' is not a domain in ${path31.join(opts.specsDir, DOMAINS_FILE)}` + (near.length ? ` - did you mean ${near.join(" or ")}?` : ".") + ` To declare it: sysspec add domain ${domain} --owner <team> --summary "<the problem>"`
-    );
-  }
-  return { name: found.name, title: found.title || titleOf(found.name) };
-}
-function appendEntry(file, key, entry) {
-  const text6 = readFileSync26(file, "utf-8");
-  const doc = (0, import_yaml13.parse)(text6);
-  const keys = Object.keys(doc ?? {});
-  if (keys[keys.length - 1] !== key || !Array.isArray(doc[key])) {
-    throw new Usage(`${file}: '${key}:' is not the last key of the file, so the entry cannot be added to its end - add it by hand:
-
-${entry}`);
-  }
-  const indent = /^( *)- /m.exec(text6.slice(text6.search(new RegExp(`^${key}:`, "m"))))?.[1] ?? "  ";
-  const block2 = entry.split("\n").map((line2) => line2 ? indent + line2 : line2).join("\n");
-  writeFileSync13(file, `${text6.replace(/\s*$/, "")}
-
-${block2}
-`);
-}
-var wrote = (files) => files.forEach((file) => console.log(`  ${file}`));
-var list2 = (value) => (value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
-function addTeam(name, opts, usage) {
-  const file = path31.join(opts.specsDir, TEAMS_FILE);
-  const contact = /^([a-z0-9][a-z0-9-]*):(.+)$/.exec(opts.contact ?? "");
-  if (!contact) {
-    throw new Usage(`${usage}: --contact <kind>:<address> is required - how the team is reached (slack:#orders, email:orders@acme.com)`);
-  }
-  if (opts.github !== null && !GITHUB_TEAM_RE.test(opts.github)) {
-    throw new Usage(`${usage}: --github is <org>/<team-slug>, got '${opts.github}'`);
-  }
-  const entry = [
-    `- name: ${name}`,
-    `  title: ${scalar(opts.title ?? titleOf(name.replace(/^team-/, "")))}`,
-    ...opts.summary ? [`  summary: ${scalar(opts.summary)}`] : [],
-    "  contacts:",
-    `    - kind: ${contact[1]}`,
-    `      address: ${scalar(contact[2].trim())}`,
-    ...opts.github ? [`  github: ${opts.github}`] : []
-  ].join("\n");
-  if (!isFile(file)) {
-    mkdirSync8(opts.specsDir, { recursive: true });
-    writeFileSync13(
-      file,
-      `# The teams that own this system's services, and how each is reached.
-# A service's \`owner\` names one of them.
-apiVersion: sysspec/v1
-kind: Teams
-teams:
-${entry.replace(/^/gm, "  ")}
-`
-    );
-    return [file];
-  }
-  if (loadTeams(opts.specsDir).some((team) => team.name === name)) throw new Usage(`${usage}: ${file} already has a team '${name}'`);
-  appendEntry(file, "teams", entry);
-  return [file];
-}
-function addDomain(name, opts, usage) {
-  const file = path31.join(opts.specsDir, DOMAINS_FILE);
-  const owner = ownerOf(opts, usage, "domain");
-  if (!opts.summary) throw new Usage(`${usage}: --summary "<the business problem the domain is>" is required`);
-  const entry = [
-    `- name: ${name}`,
-    `  title: ${scalar(opts.title ?? titleOf(name))}`,
-    `  summary: ${scalar(opts.summary)}`,
-    `  owner: ${owner}`
-  ].join("\n");
-  if (!isFile(file)) {
-    mkdirSync8(opts.specsDir, { recursive: true });
-    writeFileSync13(
-      file,
-      `# The business problem areas this system is divided into, and the team
-# that owns each. A service's \`domain\` names one of them.
-apiVersion: sysspec/v1
-kind: Domains
-domains:
-${entry.replace(/^/gm, "  ")}
-`
-    );
-    return [file];
-  }
-  if (loadDomains(opts.specsDir).some((domain) => domain.name === name)) {
-    throw new Usage(`${usage}: ${file} already has a domain '${name}'`);
-  }
-  appendEntry(file, "domains", entry);
-  return [file];
-}
-function addConcepts(domain, opts, usage) {
-  const file = path31.join(opts.specsDir, CONCEPTS_DIR, `${domain}.yaml`);
-  if (isFile(file)) throw new Usage(`${usage}: ${file} is already there - add the concept to it`);
-  const domains = isFile(path31.join(opts.specsDir, DOMAINS_FILE)) ? loadDomains(opts.specsDir).map((d) => d.name) : null;
-  if (domains !== null && !domains.includes(domain)) {
-    throw new Usage(`${usage}: '${domain}' is not a domain in ${path31.join(opts.specsDir, DOMAINS_FILE)} (${domains.join(", ")})`);
-  }
-  const concept = opts.concept;
-  if (!concept || !NAME_RE7.test(concept) || !opts.definition) {
-    throw new Usage(
-      `${usage}: a concepts file starts with one concept, in its owner's words - --concept <name> --definition "<what it is>", and --owner <service> or --external`
-    );
-  }
-  if (opts.owner === null === !opts.external) {
-    throw new Usage(`${usage}: a concept has an owner or is external - pass --owner <service>, the service that is its source of truth, or --external`);
-  }
-  if (opts.owner !== null && !isFile(path31.join(opts.specsDir, opts.owner, "service.yaml"))) {
-    throw new Usage(`${usage}: --owner '${opts.owner}' is not a service under ${opts.specsDir}`);
-  }
-  mkdirSync8(path31.dirname(file), { recursive: true });
-  writeFileSync13(
-    file,
-    [
-      `# What the words of the ${domain} domain mean. A concept points into the`,
-      "# contracts that represent it (represented_by) and never copies them; a",
-      `# rule is held by the scenarios tagged @rule:${domain}.<concept>.<rule>.`,
-      "apiVersion: sysspec/v1",
-      "kind: Concepts",
-      "concepts:",
-      `  - name: ${concept}`,
-      `    title: ${scalar(opts.title ?? titleOf(concept))}`,
-      opts.external ? "    external: true" : `    owner: ${opts.owner}`,
-      `    definition: ${scalar(opts.definition)}`,
-      ""
-    ].join("\n")
-  );
-  return [file];
-}
-function addClient(name, opts, usage) {
-  const dir = path31.join(opts.specsDir, name);
-  if (existsSync8(dir)) throw new Usage(`${usage}: ${dir} is already there`);
-  if (opts.type === null || !CLIENT_TYPES2.includes(opts.type)) {
-    throw new Usage(`${usage}: --type is required - what kind of client it is: ${CLIENT_TYPES2.join(", ")}`);
-  }
-  if (!opts.summary) throw new Usage(`${usage}: --summary "<what it is and who uses it>" is required`);
-  const owner = ownerOf(opts, usage, "client");
-  const domain = domainOf(opts, usage);
-  const pairs = (flag, second) => list2(opts[flag]).map((item) => {
-    const at2 = item.indexOf(":");
-    if (at2 < 1 || at2 === item.length - 1) throw new Usage(`${usage}: --${flag} is <service>:<${second}>, got '${item}'`);
-    const service = item.slice(0, at2);
-    if (!isFile(path31.join(opts.specsDir, service, "service.yaml"))) {
-      throw new Usage(`${usage}: --${flag} names '${service}', which is not a service under ${opts.specsDir}`);
-    }
-    return { service, rest: item.slice(at2 + 1) };
-  });
-  const calls = pairs("calls", "operation");
-  const reads = pairs("reads", "data contract");
-  const consumes = list2(opts.consumes);
-  if (!calls.length && !reads.length && !consumes.length) {
-    throw new Usage(
-      `${usage}: say what it uses - --calls <service>:<operation>, --consumes <channel address> or --reads <service>:<data contract>, each a comma-separated list`
-    );
-  }
-  mkdirSync8(dir, { recursive: true });
-  const file = path31.join(dir, "client.yaml");
-  writeFileSync13(
-    file,
-    [
-      "apiVersion: sysspec/v1",
-      "kind: Client",
-      `name: ${name}`,
-      `title: ${scalar(opts.title ?? titleOf(name))}`,
-      `type: ${opts.type}`,
-      ...opts.external ? ["external: true"] : [],
-      ...domain ? [`domain: ${domain.name}`] : [],
-      `owner: ${owner}`,
-      `summary: ${scalar(opts.summary)}`,
-      // What it uses, held to the contracts by lint:manifest.
-      ...calls.length ? ["", "calls:", ...calls.flatMap((c) => [`  - service: ${c.service}`, `    operation: ${c.rest}`])] : [],
-      ...consumes.length ? ["", "consumes:", ...consumes.map((address) => `  - ${address}`)] : [],
-      ...reads.length ? ["", "reads:", ...reads.flatMap((r) => [`  - service: ${r.service}`, `    path: ${r.rest}`])] : [],
-      "",
-      "# What its users do, across the services it calls, is a journey: a feature",
-      "# file under features/, each scenario tagged @operation:<id> with an",
-      "# operation listed under calls.",
-      "#",
-      "# journeys:",
-      "#   - path: features/<name>.feature",
-      "#     version: 1.0.0",
-      "#     summary: <what the journey is>",
-      ""
-    ].join("\n")
-  );
-  return [file];
-}
-var FEATURE_HEAD = `Feature: __SERVICE_TITLE__ starter
-  The starter contract. Replace it with real behaviour. Every schema
-  element must be named in a scenario, every operation has a scenario
-  tagged @operation:<its name>, and the linter rejects references to
-  events this service neither owns nor consumes.
-`;
-var FEATURE_HTTP = `
-  __CREATE_TAGS__
-  Scenario: Recording a name is accepted__AND_PUBLISHED__
-    When the name "Ada" is recorded via create___THING___v1
-    Then the response status is 201
-    And the __THING_WORDS__ carries the __THING___id, name and created_at__EVENT_STEP__
-
-  @operation:create___THING___v1
-  Scenario: An empty name is refused
-    When an empty name is recorded via create___THING___v1
-    Then the response status is 400
-    And the problem body carries an error_code and message
-
-  @operation:get___THING___v1
-  Scenario: A record can be fetched by its id
-    Given the name "Ada" was recorded via create___THING___v1
-    When it is fetched by __THING___id via get___THING___v1
-    Then the response status is 200
-    And the __THING_WORDS__ carries the __THING___id, name and created_at
-
-  @operation:get___THING___v1
-  Scenario: Fetching an unknown id returns 404
-    When an unknown __THING___id is fetched via get___THING___v1
-    Then the response status is 404
-    And the problem body carries an error_code and message
-
-  @operation:get___THING___v1
-  Scenario: Fetching with an id that is not a UUID is refused
-    When the __THING___id "not-a-uuid" is fetched via get___THING___v1
-    Then the response status is 400
-    And the problem body carries an error_code and message
-`;
-var FEATURE_EVENTS = `
-  @operation:publish___THING___created_v1
-  Scenario: The event is published as a CloudEvents envelope
-    When the name "Ada" is recorded
-    Then a "__THING___created_v1" event is published on "__SERVICE__.created.v1"
-    And the envelope carries specversion "1.0", a unique id, a subject and a time
-    And the envelope source is /__SERVICE__ with datacontenttype "application/json"
-    And its type is __ORG__.__SERVICE__.created.v1
-    And the data carries the __THING___id, name and created_at
-    And handlers dedupe on the envelope id
-`;
-var FEATURE_DATA = `
-  Scenario: Each record is kept as a row
-    When the name "Ada" is recorded
-    Then the __TABLE__ table holds a row with its __THING___id, name and created_at
-`;
-function addService(name, opts, usage) {
-  const dir = path31.join(opts.specsDir, name);
-  if (existsSync8(dir)) throw new Usage(`${usage}: ${dir} is already there`);
-  const thing = opts.thing ?? "record";
-  if (!THING_RE.test(thing)) throw new Usage(`${usage}: --thing is what the service is about, in lower_snake_case (order, gift_card), got '${thing}'`);
-  const owner = ownerOf(opts, usage, "service");
-  const domain = domainOf(opts, usage);
-  let org = opts.org;
-  const system = path31.join(opts.specsDir, "system.yaml");
-  if (org === null && isFile(system)) org = typeof readDoc(system).org === "string" ? readDoc(system).org : null;
-  if (opts.events) {
-    if (org === null) throw new Usage(`${usage}: --org <reverse-dns> is required for --events - ${system} does not say what the event types begin with`);
-    if (!ORG_RE.test(org)) throw new Usage(`${usage}: the event namespace must be reverse-DNS (com.acme), got '${org}'`);
-  }
-  const title = opts.title ?? titleOf(name);
-  const subs = {
-    __SERVICE_TITLE__: title,
-    __SERVICE__: name,
-    __THING_TITLE__: titleOf(thing).replaceAll(" ", ""),
-    __THING_WORDS__: thing.replaceAll("_", " "),
-    __THING__: thing,
-    __ORG__: org ?? "",
-    __OWNER_TITLE__: titleOf(owner.replace(/^team-/, "")),
-    __OWNER__: owner,
-    __DOMAIN_TITLE__: domain?.title ?? title,
-    __TABLE__: name.replaceAll("-", "_"),
-    __EVENT_NOTE__: opts.events ? ` On success a ${thing}_created_v1 event is published.` : "",
-    __CREATE_TAGS__: `@operation:create_${thing}_v1${opts.events ? ` @operation:publish_${thing}_created_v1` : ""}`,
-    __AND_PUBLISHED__: opts.events ? " and its event is published" : "",
-    __EVENT_STEP__: opts.events ? `
-    And a "${thing}_created_v1" event is published on "${name}.created.v1"` : ""
-  };
-  const keys = Object.keys(subs).sort((a, b) => b.length - a.length);
-  const fill = (text6) => keys.reduce((out, key) => out.replaceAll(key, subs[key]), text6);
-  const from = (file) => fill(readFileSync26(path31.join(templates2(), "service", file), "utf-8"));
-  const files = [];
-  const artifacts = [];
-  const artifact = (kind, rel, summary) => artifacts.push(`  - kind: ${kind}
-    path: ${rel}
-    version: 1.0.0
-    gated: true
-    summary: ${summary}
-`);
-  if (opts.events) {
-    files.push([path31.join(dir, "contracts", "asyncapi.v1.yaml"), from("asyncapi.v1.yaml")]);
-    files.push([path31.join(opts.mocksDir, `${name}.events.examples.yaml`), from("events.examples.yaml")]);
-    artifact("asyncapi", "contracts/asyncapi.v1.yaml", "The starter event.");
-  }
-  if (opts.http) {
-    files.push([path31.join(dir, "contracts", "openapi.v1.yaml"), from("openapi.v1.yaml")]);
-    files.push([path31.join(opts.mocksDir, `${name}.rest.examples.yaml`), from("rest.examples.yaml")]);
-    artifact("openapi", "contracts/openapi.v1.yaml", "The starter operations over HTTP.");
-  }
-  if (opts.http || opts.events || opts.data) {
-    const feature = FEATURE_HEAD + (opts.http ? FEATURE_HTTP : "") + (opts.events ? FEATURE_EVENTS : "") + (opts.data ? FEATURE_DATA : "");
-    files.push([path31.join(dir, "features", "starter.feature"), fill(feature)]);
-    artifact("feature", "features/starter.feature", "Acceptance criteria for the starter contract.");
-  }
-  if (opts.data) {
-    files.push([path31.join(dir, "contracts", "datacontract.v1.yaml"), from("datacontract.v1.yaml")]);
-    artifact("data-contract", "contracts/datacontract.v1.yaml", "The starter table.");
-  }
-  const manifest = [
-    "apiVersion: sysspec/v1",
-    "kind: Service",
-    `name: ${name}`,
-    `title: ${scalar(title)}`,
-    "version: 1.0.0",
-    // Not yet anyone's dependency: no release tags, and the version gates
-    // leave it alone. Removing the line is the first release.
-    ...opts.published ? [] : ["status: draft"],
-    ...domain ? [`domain: ${domain.name}`] : [],
-    `owner: ${owner}`,
-    opts.summary ? `summary: ${scalar(opts.summary)}` : "summary: >\n  What the service does, in a sentence or two. Replace this.",
-    ...artifacts.length ? ["", "artifacts:", artifacts.join("\n").replace(/\n$/, "")] : [],
-    ...opts.events ? ["", "produces:", `  - ${name}.created.v1`] : [],
-    ""
-  ].join("\n");
-  files.unshift([path31.join(dir, "service.yaml"), manifest]);
-  for (const [file] of files) {
-    if (existsSync8(file)) throw new Usage(`${usage}: ${file} is already there`);
-  }
-  for (const [file, text6] of files) {
-    mkdirSync8(path31.dirname(file), { recursive: true });
-    writeFileSync13(file, text6);
-  }
-  return files.map(([file]) => file);
-}
-function runAdd(kind, name, opts) {
-  const usage = `sysspec add ${kind ?? ""}`.trim();
-  if (!kind || !ADD_KINDS.includes(kind)) {
-    throw new Usage(`sysspec add: say what to add - ${ADD_KINDS.join(", ")}${kind ? `; got '${kind}'` : ""}`);
-  }
-  if (kind !== "team" && kind !== "domain" && !isDir(opts.specsDir)) {
-    throw new Usage(`${usage}: no ${opts.specsDir}/ here - run it at the root of the spec repo, or pass --specs-dir`);
-  }
-  const what = kind === "concepts" ? "the domain's name" : `the ${kind}'s name`;
-  const named = need(name, what, usage);
-  let files;
-  if (kind === "team") files = addTeam(named, opts, usage);
-  else if (kind === "domain") files = addDomain(named, opts, usage);
-  else if (kind === "concepts") files = addConcepts(named, opts, usage);
-  else if (kind === "client") files = addClient(named, opts, usage);
-  else files = addService(named, opts, usage);
-  wrote(files);
-  const next = {
-    team: `added the team ${named}.`,
-    domain: `added the domain ${named}.`,
-    concepts: `added ${named}'s concepts. 'sysspec lint manifest' holds each pointer and rule it gains.`,
-    client: `added the client ${named}. 'sysspec lint manifest' holds what it uses to the contracts.`,
-    service: `added the service ${named}` + (opts.published ? "." : ", as a draft: it has no releases until 'status: draft' is removed.") + (opts.http || opts.events || opts.data ? " Its contracts are a starter - replace them with what it does." : "")
-  };
-  console.log(`
-${next[kind]}`);
-  return 0;
-}
-
-// src/scaffold.ts
-init_pins();
-init_starter_text();
-init_util();
-var RENAMES = {
-  gitignore: ".gitignore",
-  "gherkin-lintrc": ".gherkin-lintrc",
-  "spectral.yaml": ".spectral.yaml",
-  "mcp.json": ".mcp.json",
-  github: ".github",
-  githooks: ".githooks",
-  gitkeep: ".gitkeep"
-};
-function systemTitleFrom(org) {
-  const label = org.split(".").pop() ?? org;
-  return label.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
-}
-function systemName(title) {
-  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "system";
-}
-var SKIP = /* @__PURE__ */ new Set([
-  "docs-site/node_modules",
-  "docs-site/.astro",
-  "docs-site/src/data/specs.json",
-  "docs-site/src/data/specs-bundle.json",
-  "docs-site/src/data/specs-bundle",
-  "docs-site/public/specs"
-]);
-function templatesRoot() {
-  return path32.join(path32.dirname(fileURLToPath7(import.meta.url)), "..", "templates", "init");
-}
-function ownVersion() {
-  const pkg = path32.join(path32.dirname(fileURLToPath7(import.meta.url)), "..", "package.json");
-  return JSON.parse(readFileSync27(pkg, "utf-8")).version;
-}
-function copy(node, target, subs, leave, rel = "") {
-  const written = [];
-  for (const child of readdirSync15(node, { withFileTypes: true })) {
-    const childRel = rel ? `${rel}/${child.name}` : child.name;
-    if (SKIP.has(childRel) || leave(childRel)) continue;
-    const out = path32.join(target, RENAMES[child.name] ?? child.name);
-    const source = path32.join(node, child.name);
-    if (child.isDirectory()) {
-      mkdirSync9(out, { recursive: true });
-      written.push(...copy(source, out, subs, leave, childRel));
-    } else {
-      let text6 = readFileSync27(source, "utf-8");
-      for (const [key, value] of Object.entries(subs)) {
-        text6 = text6.replaceAll(key, value);
-      }
-      mkdirSync9(path32.dirname(out), { recursive: true });
-      writeFileSync14(out, text6);
-      chmodSync2(out, statSync6(source).mode & 511);
-      written.push(out);
-    }
-  }
-  return written;
-}
-var KEPT_NOTE = {
-  "Taskfile.yml": "every sysspec task is in the scaffold's; add them to this one, or include it",
-  "README.md": "the scaffold's has the layout and where each kind of file goes",
-  "AGENTS.md": "the scaffold's tells an agent the specs are gated and which skill to follow",
-  "CLAUDE.md": "the scaffold's imports AGENTS.md",
-  ".github/workflows/ci.yml": "the scaffold's runs task ci as parallel jobs; call sysspec-ci.yml from this one",
-  "renovate.json": "the scaffold's moves the sysspec pins",
-  ".mcp.json": "the scaffold's serves these specs to an agent; add its sysspec server to this one",
-  "mise.toml": "the scaffold's pins task, oasdiff and uv; add them to this one"
-};
-var STARTER_FILES = /^(specs\/greeter|mocks\/greeter\.[^/]+$)/;
-var NAME_RE8 = /^[a-z0-9][a-z0-9-]*$/;
-var titled = (name) => name.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
-function runInit(targetDir, org, sysspecRepo, system = null, domain = null, starter = { service: null, thing: null }, keepExisting = false) {
-  if (!ORG_RE.test(org)) {
-    throw new Usage(`--org must be reverse-DNS (e.g. com.acme), got '${org}'`);
-  }
-  if (starter.service !== null && !NAME_RE8.test(starter.service)) {
-    throw new Usage(`sysspec init: --service is lower-kebab-case (orders, gift-cards), got '${starter.service}'`);
-  }
-  if (starter.thing !== null && starter.service === null) {
-    throw new Usage("sysspec init: --thing says what --service is about - pass --service <name> with it");
-  }
-  let existing = [];
-  try {
-    existing = readdirSync15(targetDir);
-  } catch {
-    existing = [];
-  }
-  const occupied = existing.some((name) => name !== ".git");
-  const stage = occupied ? mkdtempSync5(path32.join(tmpdir5(), "sysspec-init-")) : null;
-  const target = stage ?? targetDir;
-  mkdirSync9(target, { recursive: true });
-  const version = ownVersion();
-  const systemTitle = (system ?? systemTitleFrom(org)).trim();
-  const systemDomain = (domain ?? "Examples").trim();
-  if (!systemTitle) throw new Usage("--system must not be empty");
-  if (!systemDomain) throw new Usage("--domain must not be empty");
-  const service = starter.service ?? "greeter";
-  const thing = starter.service === null ? "greeting" : starter.thing ?? "record";
-  const subs = {
-    __STARTER_TEAM_TITLE__: titled(service),
-    __STARTER_TEAM__: `team-${service}`,
-    __STARTER_EVENT__: starter.service === null ? "greeter.greeted.v1" : `${service}.created.v1`,
-    __STARTER__: service,
-    __DOMAIN_SUMMARY__: starter.service === null ? DOMAIN_SUMMARY.starter : DOMAIN_SUMMARY.named,
-    __TEAM_SUMMARY__: starter.service === null ? TEAM_SUMMARY.starter : TEAM_SUMMARY.named(service),
-    __CONCEPT_TITLE__: titled(thing).replaceAll(" ", ""),
-    __CONCEPT_DEFINITION__: starter.service === null ? "What the greeter says to someone it has been given the name of." : "What it is, in the domain's own words.",
-    __CONCEPT__: thing,
-    __README_STARTER__: starter.service === null ? "The `greeter` service is scaffold output - an HTTP contract, an event\ncontract, a data contract and a feature file - replace it with your first\nreal service." : `The contracts of \`${service}\` are a starter - an HTTP contract, an event
-contract, a data contract and a feature file that record a name and look
-it up - replace them with what the service does.`,
-    __ORG__: org,
-    __SYSTEM_TITLE__: systemTitle,
-    __SYSTEM_NAME__: systemName(systemTitle),
-    // The first domain domains.yaml declares, by its title: the one the
-    // starter service is in until a real service replaces it.
-    __SYSTEM_DOMAIN__: systemDomain,
-    // What the starter service and domains.yaml call it: the title, as a name.
-    __DOMAIN_NAME__: systemName(systemDomain),
-    __KIT_VERSION__: version,
-    __KIT_MAJOR__: `v${version.split(".")[0]}`,
-    __MCP_VERSION__: SYSSPEC_MCP.split("@")[1],
-    __SYSSPEC_REPO_SLUG__: sysspecRepo
-  };
-  const ordered = Object.fromEntries(Object.entries(subs).sort(([a], [b]) => b.length - a.length));
-  const leave = (rel) => rel === "docs-site" || rel.startsWith("docs-site/") || starter.service !== null && STARTER_FILES.test(rel);
-  const written = copy(templatesRoot(), target, ordered, leave);
-  if (starter.service !== null) {
-    written.push(...starterService(target, starter.service, thing, org, titled(starter.service)));
-  }
-  let kept2 = [];
-  let count = written.length;
-  if (stage === null) {
-    for (const p of written.sort()) console.log(`  ${path32.relative(target, p)}`);
-  } else {
-    try {
-      const staged = written.map((p) => path32.relative(stage, p)).sort();
-      kept2 = staged.filter((rel) => existsSync9(path32.join(targetDir, rel)));
-      if (kept2.length && !keepExisting) {
-        throw new Usage(
-          `${targetDir} already has ${kept2.length === 1 ? "a file" : `${kept2.length} files`} a suite is scaffolded with (${kept2.join(", ")}) - nothing was written. Pass --keep-existing to leave ${kept2.length === 1 ? "it" : "them"} as ${kept2.length === 1 ? "it is" : "they are"} and write the rest`
-        );
-      }
-      for (const rel of staged.filter((r) => !kept2.includes(r))) {
-        const out = path32.join(targetDir, rel);
-        mkdirSync9(path32.dirname(out), { recursive: true });
-        copyFileSync2(path32.join(stage, rel), out);
-        chmodSync2(out, statSync6(path32.join(stage, rel)).mode & 511);
-        console.log(`  ${rel}`);
-      }
-      count = staged.length - kept2.length;
-      if (kept2.includes(".gitignore")) {
-        const file = path32.join(targetDir, ".gitignore");
-        const have = readFileSync27(file, "utf-8");
-        const lines = new Set(have.split("\n").map((l) => l.trim()));
-        const missing2 = readFileSync27(path32.join(stage, ".gitignore"), "utf-8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !lines.has(l) && !lines.has(l.replace(/\/$/, "")));
-        if (missing2.length) {
-          writeFileSync14(file, `${have}${have.endsWith("\n") || have === "" ? "" : "\n"}${missing2.join("\n")}
-`);
-          console.log(`  .gitignore (kept, with ${missing2.join(", ")} added: what a build writes)`);
-        }
-      }
-      for (const rel of kept2) {
-        console.log(`  kept as it is: ${rel}${KEPT_NOTE[rel] ? ` - ${KEPT_NOTE[rel]}` : ""}`);
-      }
-    } finally {
-      rmSync9(stage, { recursive: true, force: true });
-    }
-  }
-  const into = targetDir;
-  console.log(
-    `
-scaffolded ${count} file(s) into ${into} (sysspec ${version}, org ${org}, system ${systemTitle})
-
-` + (kept2.length ? `${kept2.length} file(s) were here already and are as they were. What the scaffold would have
-written in their place: sysspec init <an empty directory> with the same flags.
-
-` : "") + "Next steps:\n" + (existing.includes(".git") ? "" : "  git init -b main\n") + "  mise install && task setup  # pinned toolchain + the git hooks\n  git add -A && git commit -m 'chore: scaffold specs'   # through the hook\n  task ci                     # every gate, the catalog and the mocks: green from the start, no Docker\n" + (starter.service !== null ? `  Replace the starter contracts of ${starter.service} with what it does,
-  and the placeholder contact in specs/teams.yaml with a real one.
-` : "  Replace the greeter starter service with your first real one.\n") + "  Say what the system, its team and its domain are, in specs/system.yaml,\n  teams.yaml and domains.yaml: sysspec doctor lists what is still starter text.\n  On GitHub: enable Renovate and Pages, and require the 'ci green' check on main.\n  The README has where each kind of file goes."
-  );
-  return 0;
-}
-function starterService(target, service, thing, org, title) {
-  const specsDir = path32.join(target, "specs");
-  const mocksDir = path32.join(target, "mocks");
-  const before = new Set(walk2(specsDir).concat(walk2(mocksDir)));
-  const opts = {
-    specsDir,
-    mocksDir,
-    title,
-    summary: null,
-    owner: `team-${service}`,
-    domain: null,
-    contact: null,
-    github: null,
-    http: true,
-    events: true,
-    data: true,
-    thing,
-    published: true,
-    org,
-    type: null,
-    external: false,
-    calls: null,
-    consumes: null,
-    reads: null,
-    concept: null,
-    definition: null
-  };
-  const log = console.log;
-  console.log = () => {
-  };
-  try {
-    runAdd("service", service, opts);
-  } finally {
-    console.log = log;
-  }
-  return walk2(specsDir).concat(walk2(mocksDir)).filter((file) => !before.has(file));
-}
-function walk2(dir) {
-  let entries;
-  try {
-    entries = readdirSync15(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  return entries.flatMap(
-    (entry) => entry.isDirectory() ? walk2(path32.join(dir, entry.name)) : [path32.join(dir, entry.name)]
-  );
 }
 
 // src/ask.ts
@@ -29930,6 +29936,42 @@ ${starter}`);
   return worst;
 }
 
+// src/mcp-cmd.ts
+init_util();
+import { spawn as spawn4 } from "child_process";
+import path35 from "path";
+import { fileURLToPath as fileURLToPath10 } from "url";
+function runMcp(args, specsDefault2) {
+  const server = path35.join(path35.dirname(fileURLToPath10(import.meta.url)), "..", "dist", "mcp.mjs");
+  const rest = [...args];
+  let specsDir = specsDefault2;
+  const at2 = rest.findIndex((a) => a === "--specs-dir" || a.startsWith("--specs-dir="));
+  if (at2 !== -1) {
+    const inline2 = rest[at2].includes("=");
+    const value = inline2 ? rest[at2].slice("--specs-dir=".length) : rest[at2 + 1];
+    if (!value) throw new Usage("sysspec mcp: --specs-dir needs a value");
+    specsDir = value;
+    rest.splice(at2, inline2 ? 1 : 2);
+  }
+  const help = rest.includes("--help") || rest.includes("-h");
+  const child = spawn4(process.execPath, [server, ...rest], {
+    stdio: "inherit",
+    env: { ...process.env, SPECS_DIR: specsDir, SYSSPEC_MCP_AS: "sysspec mcp" }
+  });
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
+  return new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("exit", (code) => {
+      if (help) {
+        console.log(
+          "\n  --specs-dir      the suite to serve (default specs; env: SPECS_DIR)\n\nThe server is the one the sysspec-mcp package publishes, at the version\nthis sysspec was built with."
+        );
+      }
+      resolve(code ?? 1);
+    });
+  });
+}
+
 // src/baseline-cmd.ts
 init_baseline();
 init_util();
@@ -30026,7 +30068,7 @@ Paid, and still in the file (${stale.size}): sysspec baseline prune takes these 
 // src/import.ts
 var import_yaml15 = __toESM(require_dist(), 1);
 import { copyFileSync as copyFileSync3, existsSync as existsSync10, mkdirSync as mkdirSync10, readFileSync as readFileSync29, readdirSync as readdirSync16, writeFileSync as writeFileSync15 } from "fs";
-import path35 from "path";
+import path36 from "path";
 init_baseline();
 init_util();
 var IMPORT_KINDS = ["openapi", "asyncapi"];
@@ -30047,7 +30089,7 @@ function eventExamplesOf(mocksDir, service, doc) {
   }
   for (const f of files) {
     try {
-      const examples2 = loadYaml(path35.join(mocksDir, f)) ?? {};
+      const examples2 = loadYaml(path36.join(mocksDir, f)) ?? {};
       if (String(examples2.metadata?.name) === String(doc.info?.title) && String(examples2.metadata?.version) === String(doc.info?.version)) {
         return examples2.operations ?? {};
       }
@@ -30114,7 +30156,7 @@ async function runImport(kind, file, opts) {
   const service = opts.service;
   if (!service) throw new Usage(`${USAGE} ${kind}: --service <name> is required - the service this is a contract of`);
   if (!/^[a-z0-9][a-z0-9-]*$/.test(service)) throw new Usage(`${USAGE} ${kind}: --service is lower-kebab-case (orders, gift-cards), got '${service}'`);
-  if (!isFile(path35.join(opts.specsDir, "system.yaml"))) {
+  if (!isFile(path36.join(opts.specsDir, "system.yaml"))) {
     throw new Usage(`${USAGE} ${kind}: ${opts.specsDir} is not a suite - sysspec init <dir> --org <reverse-dns> makes one (in a repository that has files already, with --keep-existing)`);
   }
   let doc;
@@ -30148,12 +30190,12 @@ async function runImport(kind, file, opts) {
   }
   const major = parseSemver(version).core[0];
   const rel = `${CONTRACTS_SUBDIR}/${CONTRACT_PREFIX[kind]}.v${major}.yaml`;
-  const serviceDir = path35.join(opts.specsDir, service);
-  const target = path35.join(serviceDir, rel);
+  const serviceDir = path36.join(opts.specsDir, service);
+  const target = path36.join(serviceDir, rel);
   if (existsSync10(target)) {
     throw new Usage(`${USAGE} ${kind}: ${target} is already there - ${service} has a v${major} ${kind} contract. Nothing was written`);
   }
-  const manifestPath = path35.join(serviceDir, "service.yaml");
+  const manifestPath = path36.join(serviceDir, "service.yaml");
   const isNew = !existsSync10(manifestPath);
   const summary = opts.summary ?? firstSentence(doc.info?.description);
   if (isNew && !summary) {
@@ -30203,15 +30245,15 @@ async function runImport(kind, file, opts) {
       console.log = log;
     }
   }
-  mkdirSync10(path35.dirname(target), { recursive: true });
+  mkdirSync10(path36.dirname(target), { recursive: true });
   if (/\.json$/i.test(file)) writeFileSync15(target, (0, import_yaml15.stringify)(doc, { lineWidth: 0 }));
   else copyFileSync3(file, target);
   written.push(target);
-  const featuresDir = path35.join(serviceDir, FEATURES_SUBDIR);
+  const featuresDir = path36.join(serviceDir, FEATURES_SUBDIR);
   const tagged = /* @__PURE__ */ new Set();
   if (existsSync10(featuresDir)) {
     for (const f of readdirSync16(featuresDir).filter((f2) => f2.endsWith(".feature"))) {
-      for (const id of operationTags(readFileSync29(path35.join(featuresDir, f), "utf-8"))) tagged.add(id);
+      for (const id of operationTags(readFileSync29(path36.join(featuresDir, f), "utf-8"))) tagged.add(id);
     }
   }
   const ops = operationsOf(kind, doc);
@@ -30219,10 +30261,10 @@ async function runImport(kind, file, opts) {
   let featureRel = null;
   if (untold.length) {
     featureRel = `${FEATURES_SUBDIR}/${service}.feature`;
-    if (existsSync10(path35.join(serviceDir, featureRel))) featureRel = `${FEATURES_SUBDIR}/${service}.${CONTRACT_PREFIX[kind]}.v${major}.feature`;
+    if (existsSync10(path36.join(serviceDir, featureRel))) featureRel = `${FEATURES_SUBDIR}/${service}.${CONTRACT_PREFIX[kind]}.v${major}.feature`;
     mkdirSync10(featuresDir, { recursive: true });
-    writeFileSync15(path35.join(serviceDir, featureRel), featureText(`${title} (${CONTRACT_PREFIX[kind]} v${major})`, rel, untold));
-    written.push(path35.join(serviceDir, featureRel));
+    writeFileSync15(path36.join(serviceDir, featureRel), featureText(`${title} (${CONTRACT_PREFIX[kind]} v${major})`, rel, untold));
+    written.push(path36.join(serviceDir, featureRel));
   }
   const manifest = (0, import_yaml15.parseDocument)(readFileSync29(manifestPath, "utf-8"));
   if (isNew) manifest.set("version", version);
@@ -30303,8 +30345,8 @@ Lint rules it does not meet, recorded with it and not held on it until they are 
   for (const problem of unrecorded) console.log(`  ${problem}`);
   console.log("  every change to it: sysspec check holds its version, its compatibility and that what is added is said in a scenario");
   console.log("  every lint rule it meets today");
-  if (kind === "openapi") console.log(`  an example of each response, in ${path35.join(opts.mocksDir, `${service}.rest.examples.yaml`)}, is what a consumer builds against; none is written, and none is made up`);
-  else console.log(`  the examples of its events, in ${path35.join(opts.mocksDir, `${service}.events.examples.yaml`)}, once they are written: none is made up`);
+  if (kind === "openapi") console.log(`  an example of each response, in ${path36.join(opts.mocksDir, `${service}.rest.examples.yaml`)}, is what a consumer builds against; none is written, and none is made up`);
+  else console.log(`  the examples of its events, in ${path36.join(opts.mocksDir, `${service}.events.examples.yaml`)}, once they are written: none is made up`);
   console.log(`
 Next: sysspec lint manifest --service ${service}, then sysspec baseline for what is owed.`);
   return 0;
@@ -30414,7 +30456,7 @@ import { createHash as createHash4 } from "crypto";
 import { existsSync as existsSync11, readFileSync as readFileSync30, readdirSync as readdirSync17, realpathSync, statSync as statSync7 } from "fs";
 import http2 from "http";
 import { createRequire } from "module";
-import path36 from "path";
+import path37 from "path";
 var WIDTHS = [390, 768, 1440];
 var THEMES = ["light", "dark"];
 var CHILD = "SYSSPEC_SITE_CHECK_CHILD";
@@ -30443,15 +30485,15 @@ function normalBase(base) {
 }
 function walk3(dir, out = []) {
   for (const name of readdirSync17(dir).sort()) {
-    const full = path36.join(dir, name);
+    const full = path37.join(dir, name);
     if (statSync7(full).isDirectory()) walk3(full, out);
     else out.push(full);
   }
   return out;
 }
 function sitePages(dir, base = "/") {
-  return walk3(dir).filter((f) => f.endsWith(".html") && path36.basename(f) !== "404.html").map((f) => {
-    const rel = path36.relative(dir, f).split(path36.sep).join("/");
+  return walk3(dir).filter((f) => f.endsWith(".html") && path37.basename(f) !== "404.html").map((f) => {
+    const rel = path37.relative(dir, f).split(path37.sep).join("/");
     return base + (rel.endsWith("index.html") ? rel.slice(0, -"index.html".length) : rel);
   });
 }
@@ -30493,9 +30535,9 @@ function resolveFile(dir, base, urlPath) {
     p = base;
   }
   const rel = p.slice(base.length);
-  const full = path36.join(dir, rel);
+  const full = path37.join(dir, rel);
   if (!full.startsWith(dir)) return null;
-  const candidates = rel === "" || rel.endsWith("/") ? [path36.join(full, "index.html")] : [full, path36.join(full, "index.html")];
+  const candidates = rel === "" || rel.endsWith("/") ? [path37.join(full, "index.html")] : [full, path37.join(full, "index.html")];
   for (const c of candidates) {
     if (existsSync11(c) && statSync7(c).isFile()) return c;
   }
@@ -30541,7 +30583,7 @@ function serve3(dir, base) {
     }
     const body = readFileSync30(file);
     res.writeHead(200, {
-      "content-type": MIME[path36.extname(file)] ?? "application/octet-stream",
+      "content-type": MIME[path37.extname(file)] ?? "application/octet-stream",
       // Stated, so a page's weight can be added up from what it fetched.
       "content-length": body.length
     });
@@ -30550,9 +30592,9 @@ function serve3(dir, base) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 function moduleRoots() {
-  const roots = [path36.join(process.cwd(), "noop.js")];
-  for (const dir of (process.env.PATH ?? "").split(path36.delimiter)) {
-    const bin = path36.join(dir, "playwright");
+  const roots = [path37.join(process.cwd(), "noop.js")];
+  for (const dir of (process.env.PATH ?? "").split(path37.delimiter)) {
+    const bin = path37.join(dir, "playwright");
     if (existsSync11(bin)) roots.push(realpathSync(bin));
   }
   return roots;
@@ -30692,7 +30734,7 @@ ${String(e).split("\n")[0]}`
 }
 async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGET_KB, sample2 = false) {
   const weights = /* @__PURE__ */ new Map();
-  const dir = path36.resolve(dirArg);
+  const dir = path37.resolve(dirArg);
   if (!existsSync11(dir) || !statSync7(dir).isDirectory()) {
     throw new Usage(`site check: ${dirArg} is not a built site - build it first`);
   }
@@ -30749,16 +30791,16 @@ function ruleOf(message) {
 // src/template-check.ts
 init_util();
 import { existsSync as existsSync12, readFileSync as readFileSync31 } from "fs";
-import path37 from "path";
-import { fileURLToPath as fileURLToPath10 } from "url";
+import path38 from "path";
+import { fileURLToPath as fileURLToPath11 } from "url";
 function protocolFile() {
-  return path37.join(path37.dirname(fileURLToPath10(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
+  return path38.join(path38.dirname(fileURLToPath11(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
 }
 var readProtocol = (file = protocolFile()) => JSON.parse(readFileSync31(file, "utf-8"));
 function templateProblems(opts) {
   const protocol = opts.protocol ?? readProtocol();
   const problems = [];
-  const at2 = (rel) => path37.join(opts.dir, rel);
+  const at2 = (rel) => path38.join(opts.dir, rel);
   for (const [rel, why] of Object.entries(protocol.layout)) {
     if (!existsSync12(at2(rel))) problems.push(`${rel} is missing - ${why}`);
   }
@@ -30820,12 +30862,12 @@ function templateProblems(opts) {
     if (!existsSync12(opts.peer)) throw new Usage(`sysspec template check: no such peer directory ${opts.peer}`);
     for (const rel of protocol.shared.files) {
       const mine = at2(rel);
-      const theirs = path37.join(opts.peer, rel);
+      const theirs = path38.join(opts.peer, rel);
       if (!existsSync12(mine) && !existsSync12(theirs)) continue;
       if (!existsSync12(mine) || !existsSync12(theirs)) {
         problems.push(`${rel} is stack-neutral, and only ${existsSync12(mine) ? opts.dir : opts.peer} has it`);
       } else if (!readFileSync31(mine).equals(readFileSync31(theirs))) {
-        problems.push(`${rel} is stack-neutral, and differs from ${path37.join(opts.peer, rel)}`);
+        problems.push(`${rel} is stack-neutral, and differs from ${path38.join(opts.peer, rel)}`);
       }
     }
   }
@@ -31560,7 +31602,7 @@ init_teams();
 init_findings();
 init_util();
 import { readFileSync as readFileSync33 } from "fs";
-import path38 from "path";
+import path39 from "path";
 var GATE7 = "check teams";
 var ApiError = class extends Error {
 };
@@ -31598,7 +31640,7 @@ async function githubMembers(apiUrl, token, team) {
   }
 }
 async function runTeamsCheck(specsDir, opts) {
-  const where = path38.join(specsDir, TEAMS_FILE);
+  const where = path39.join(specsDir, TEAMS_FILE);
   const read3 = readTeams(specsDir);
   if (read3.names === null) {
     return pass(GATE7, `no ${where} - no teams to check`);
@@ -31694,7 +31736,7 @@ init_teams();
 init_findings();
 init_util();
 import { existsSync as existsSync13, mkdirSync as mkdirSync11, readFileSync as readFileSync34, writeFileSync as writeFileSync16 } from "fs";
-import path39 from "path";
+import path40 from "path";
 var GATE8 = "codeowners";
 var START = "# sysspec:codeowners:start";
 var END = "# sysspec:codeowners:end";
@@ -31716,14 +31758,14 @@ function read2(file) {
   }
 }
 function pattern(top, target, directory) {
-  const rel = path39.relative(top, path39.resolve(target)).split(path39.sep).join("/");
+  const rel = path40.relative(top, path40.resolve(target)).split(path40.sep).join("/");
   return "/" + rel.replace(/ /g, "\\ ") + (directory ? "/" : "");
 }
 function codeowners(specsDir, mocksDir, top) {
-  const teams = read2(path39.join(specsDir, TEAMS_FILE));
+  const teams = read2(path40.join(specsDir, TEAMS_FILE));
   if (!Array.isArray(teams.teams)) {
     throw new Exit(
-      `sysspec codeowners: ${path39.join(specsDir, TEAMS_FILE)} declares no teams - an owner is a team there, with its GitHub team as github: <org>/<team-slug>`
+      `sysspec codeowners: ${path40.join(specsDir, TEAMS_FILE)} declares no teams - an owner is a team there, with its GitHub team as github: <org>/<team-slug>`
     );
   }
   const handle = /* @__PURE__ */ new Map();
@@ -31749,33 +31791,33 @@ function codeowners(specsDir, mocksDir, top) {
     }
     for (const p of patterns) rules.push({ pattern: p, owner: at2, what });
   };
-  const system = read2(path39.join(specsDir, "system.yaml"));
+  const system = read2(path40.join(specsDir, "system.yaml"));
   if (system.owner !== void 0) {
-    add("suite", `the suite (${path39.join(specsDir, "system.yaml")})`, system.owner, [pattern(top, specsDir, true)]);
+    add("suite", `the suite (${path40.join(specsDir, "system.yaml")})`, system.owner, [pattern(top, specsDir, true)]);
   }
-  const domains = read2(path39.join(specsDir, DOMAINS_FILE));
+  const domains = read2(path40.join(specsDir, DOMAINS_FILE));
   const domainOwner = new Map(
     (Array.isArray(domains.domains) ? domains.domains : []).filter((d) => typeof d?.name === "string").map((d) => [d.name, d.owner])
   );
   for (const [domain, file] of [...conceptFiles(specsDir)].sort(([a], [b]) => a < b ? -1 : 1)) {
     if (!domainOwner.has(domain)) {
-      warnings.push(`${path39.join(CONCEPTS_DIR, path39.basename(file))} is for '${domain}', which is not a domain in ${DOMAINS_FILE} - left out`);
+      warnings.push(`${path40.join(CONCEPTS_DIR, path40.basename(file))} is for '${domain}', which is not a domain in ${DOMAINS_FILE} - left out`);
       continue;
     }
     add("concepts", `the concepts of domain '${domain}'`, domainOwner.get(domain), [pattern(top, file, false)]);
   }
   const hasMocks = existsSync13(mocksDir);
   for (const dir of serviceDirs(specsDir)) {
-    const name = path39.basename(dir);
+    const name = path40.basename(dir);
     const patterns = [pattern(top, dir, true)];
-    if (hasMocks) patterns.push(pattern(top, path39.join(mocksDir, name), false) + ".*");
-    add("service", `service '${name}'`, read2(path39.join(dir, "service.yaml")).owner, patterns);
+    if (hasMocks) patterns.push(pattern(top, path40.join(mocksDir, name), false) + ".*");
+    add("service", `service '${name}'`, read2(path40.join(dir, "service.yaml")).owner, patterns);
   }
   for (const dir of clientDirs(specsDir)) {
-    add("client", `client '${path39.basename(dir)}'`, read2(path39.join(dir, CLIENT_FILE)).owner, [pattern(top, dir, true)]);
+    add("client", `client '${path40.basename(dir)}'`, read2(path40.join(dir, CLIENT_FILE)).owner, [pattern(top, dir, true)]);
   }
   for (const dir of externalDirs(specsDir)) {
-    add("external", `external system '${path39.basename(dir)}'`, read2(path39.join(dir, EXTERNAL_FILE)).owner, [pattern(top, dir, true)]);
+    add("external", `external system '${path40.basename(dir)}'`, read2(path40.join(dir, EXTERNAL_FILE)).owner, [pattern(top, dir, true)]);
   }
   return { rules, warnings, strict: domains.strict_ownership === true };
 }
@@ -31804,7 +31846,7 @@ function blockIn(text6) {
   return from === -1 || to < from ? null : text6.slice(from, to + END.length);
 }
 function defaultFile(top) {
-  const places = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"].map((p) => path39.join(top, p));
+  const places = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"].map((p) => path40.join(top, p));
   return places.find((p) => isFile(p)) ?? places[0];
 }
 function repositoryTop() {
@@ -31816,8 +31858,8 @@ function repositoryTop() {
 }
 function runCodeowners(specsDir, opts) {
   const top = repositoryTop();
-  const file = opts.out ? path39.resolve(opts.out) : defaultFile(top);
-  const shown = path39.relative(process.cwd(), file) || file;
+  const file = opts.out ? path40.resolve(opts.out) : defaultFile(top);
+  const shown = path40.relative(process.cwd(), file) || file;
   const held = isFile(file) ? blockIn(readFileSync34(file, "utf-8")) : null;
   if (opts.check && held === null) {
     return pass(GATE8, `${shown} has no block written by sysspec - nothing to hold. \`sysspec codeowners\` writes one`);
@@ -31829,14 +31871,14 @@ function runCodeowners(specsDir, opts) {
       warnings.map((w) => ({ message: w.replace(/ - left out$/, ""), rule: "owner-without-github-team" })),
       {
         specsDir,
-        advice: `${path39.join(specsDir, DOMAINS_FILE)} sets strict_ownership: every owner names a GitHub team, so that every contract has someone who must approve a change to it.`
+        advice: `${path40.join(specsDir, DOMAINS_FILE)} sets strict_ownership: every owner names a GitHub team, so that every contract has someone who must approve a change to it.`
       }
     );
   }
   for (const w of warnings) console.error(`warning: ${w}`);
   if (!rules.length) {
     throw new Exit(
-      `sysspec codeowners: no owner names a GitHub team - add github: <org>/<team-slug> to a team in ${path39.join(specsDir, TEAMS_FILE)}`
+      `sysspec codeowners: no owner names a GitHub team - add github: <org>/<team-slug> to a team in ${path40.join(specsDir, TEAMS_FILE)}`
     );
   }
   const wanted = block(rules);
@@ -31862,7 +31904,7 @@ function runCodeowners(specsDir, opts) {
     const was = readFileSync34(file, "utf-8");
     text6 = was + (was.endsWith("\n") || was === "" ? "" : "\n") + (was.trim() ? "\n" : "") + wanted + "\n";
   } else {
-    mkdirSync11(path39.dirname(file), { recursive: true });
+    mkdirSync11(path40.dirname(file), { recursive: true });
     text6 = wanted + "\n";
   }
   if (isFile(file) && readFileSync34(file, "utf-8") === text6) {
@@ -31900,6 +31942,7 @@ commands:
   impact --service <name> --message|--operation-id|--column <it>   who and what a change would reach
   trace <channel address>                who produces a channel, who listens, who to talk to
   tool [<name>]                          any of the MCP server's tools, at a terminal
+  mcp [--transport stdio|http]           the MCP server, over the suite in the working directory
   release [--dry-run] [--push]           the release tags a commit owes
   mocks up|down|load|test|watch|serve|bundle
   contract test
@@ -32580,6 +32623,7 @@ async function main(argv = process.argv.slice(2)) {
   }
 }
 async function dispatch2(argv) {
+  if (argv[0] === "mcp") return runMcp(argv.slice(1), specsDefault());
   let tail = [];
   const split = argv.indexOf("--");
   if (split !== -1) {
@@ -33112,7 +33156,7 @@ function isEntry() {
   const entry = process.argv[1];
   if (!entry) return false;
   try {
-    return realpathSync2(entry) === realpathSync2(fileURLToPath11(import.meta.url));
+    return realpathSync2(entry) === realpathSync2(fileURLToPath12(import.meta.url));
   } catch {
     return false;
   }

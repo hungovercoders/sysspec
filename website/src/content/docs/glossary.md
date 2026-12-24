@@ -67,7 +67,7 @@ and a check keeps them out.
 | Term | Means |
 | --- | --- |
 | **CLI** | The `sysspec` npm package: the gates, the catalog, the mocks, `verify` and `init` ([CLI](/cli/)). |
-| **MCP server** | The `sysspec-mcp` npm package: read-only tools over a suite, for agents and people ([MCP server](/mcp/)). |
+| **MCP server** | Read-only tools over a suite, for agents and people: `sysspec mcp` from the CLI, or the `sysspec-mcp` npm package by itself ([MCP server](/mcp/)). |
 | **catalog** | The site generated from a suite: its services, contracts, feature files, graph and history. This website is not it; this website documents sysspec. |
 | **plugin** | The Claude Code plugin that carries the skills ([plugin and skills](/plugin-and-skills/)). |
 | **skill** | Instructions an agent follows for one job: writing a service's specs, implementing one, consuming one. |
