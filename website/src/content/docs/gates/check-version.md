@@ -26,10 +26,13 @@ version, a pin would mean nothing.
 A field was added to a contract and nothing else was touched:
 
 ```text
-Gated artifact drift:
-  specs/greeter/contracts/asyncapi.v1.yaml (asyncapi) changed but version stayed at 1.0.0
+  specs/greeter/contracts/asyncapi.v1.yaml:60: (asyncapi) changed but version stayed at 1.0.0  [changed-without-bump]
 
-Bump the version in service.yaml, or revert. Contracts and feature files are not edited to match implementations.
+Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and feature files are not edited to match implementations.
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-version/
+
+sysspec check version: REFUSED - 1 finding
 ```
 
 ## How to fix it

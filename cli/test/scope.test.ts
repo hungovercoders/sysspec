@@ -107,7 +107,7 @@ test("a changed external system is itself and the services that use it", async (
   expect(changedScope("specs", "main").scope).toEqual(["card-provider"]);
   expect(await run("lint", "manifest", "--changed", "--base", "main")).toEqual([
     0,
-    "changed against main: card-provider\n0 manifest(s) and 1 external system(s) consistent with contracts and specs graph.",
+    "changed against main: card-provider\nsysspec lint manifest: ok - 0 manifest(s) and 1 external system(s) consistent with contracts and specs graph",
   ]);
   expect((await run("lint", "specs", "--changed", "--base", "main"))[0]).toBe(0);
   appendFileSync("specs/payments/service.yaml", "\ncalls:\n  - external: card-provider\n    operation: create_charge\n");
@@ -147,8 +147,8 @@ test("a change that is not one service's is everything: the suite's files, a rul
 });
 
 test("lint manifest holds the scope it is given, and nothing is a pass that says so", async () => {
-  expect(await run("lint", "manifest", "--service", "orders,basket")).toEqual([0, "2 manifest(s) and 1 client(s) consistent with contracts and specs graph."]);
-  expect((await run("lint", "manifest", "--domain", "platform"))[1]).toBe("2 manifest(s) and 1 client(s) consistent with contracts and specs graph.");
+  expect(await run("lint", "manifest", "--service", "orders,basket")).toEqual([0, "sysspec lint manifest: ok - 2 manifest(s) and 1 client(s) consistent with contracts and specs graph"]);
+  expect((await run("lint", "manifest", "--domain", "platform"))[1]).toBe("sysspec lint manifest: ok - 2 manifest(s) and 1 client(s) consistent with contracts and specs graph");
   expect(await run("lint", "manifest", "--changed", "--base", "main")).toEqual([
     0,
     "nothing under specs/ differs from main\nnothing in scope: no service or client to lint",
@@ -163,7 +163,7 @@ test("lint manifest holds the scope it is given, and nothing is a pass that says
   // A client alone in scope is held, with no service beside it.
   g("checkout", "-q", ".");
   appendFileSync("specs/customer-app/client.yaml", "sumary: A typo.\n");
-  expect(await run("lint", "manifest", "--changed", "--base", "main")).toEqual([1, expect.stringContaining("customer-app/client.yaml: unknown key 'sumary'")]);
+  expect(await run("lint", "manifest", "--changed", "--base", "main")).toEqual([1, expect.stringContaining("customer-app/client.yaml:20: unknown key 'sumary'")]);
 
   expect(await run("lint", "manifest", "--base", "main")).toEqual([1, "sysspec lint manifest: --base goes with --changed"]);
 });
@@ -194,5 +194,5 @@ test("a service with no API contract is not a lint specs failure", async () => {
   mkdirSync("bare/notes", { recursive: true });
   writeFileSync("bare/notes/service.yaml", "name: notes\ntitle: Notes\nversion: 1.0.0\nartifacts: []\n");
   expect(await linters.specs(null, "bare")).toBe(0);
-  expect(out).toEqual(["no API contracts for '*'"]);
+  expect(out).toEqual(["sysspec lint specs: ok - no API contracts for '*'"]);
 });

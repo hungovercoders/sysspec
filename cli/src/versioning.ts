@@ -11,14 +11,18 @@ import { asScope, inScope } from "./scope.js";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { CLIENT_FILE, journeyVersions } from "./clients.js";
+import { Found, pass, refuse } from "./findings.js";
+
+const GATE = "check version";
 import {
   baseReader,
   blob,
   changedSince,
   Exit,
-  explain,
+  firstChangedLine,
   git,
   isRankable,
+  lineHolding,
   loadYaml,
   majorOf,
   mergeBase,
@@ -132,13 +136,16 @@ export function runGate(
   // Diff the working tree against the merge-base so the gate also bites in
   // the pre-commit hook, not only on committed CI state.
   const mb = mergeBase(base);
-  if (mb === null) return missingBase(base, allowMissingBase);
+  if (mb === null) return missingBase(base, allowMissingBase, GATE);
   const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
   const atBase = baseReader(mb, specsDir);
 
-  const failures: string[] = [];
+  const failures: Found[] = [];
   let checked = 0;
+  // A finding about a changed file points at its first changed line; one
+  // about a version, at the line of the manifest that declares it.
+  const changedAt = (file: string) => firstChangedLine(mb, file);
 
   for (const manifestPath of listManifests(specsDir)) {
     const serviceDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
@@ -153,9 +160,13 @@ export function runGate(
     const statusBefore = serviceStatus(baseText);
     if (statusNow === "draft") {
       if (statusBefore !== null && statusBefore !== "draft") {
-        failures.push(
-          `${service}: a ${statusBefore} service cannot return to draft - its releases are pinned`,
-        );
+        failures.push({
+          message: `${service}: a ${statusBefore} service cannot return to draft - its releases are pinned`,
+          file: manifestPath,
+          line: lineHolding(manifestText, "status:"),
+          service,
+          rule: "returned-to-draft",
+        });
       } else {
         console.log(`draft, not versioned yet: ${service}`);
       }
@@ -191,7 +202,13 @@ export function runGate(
       if (wrong?.kind === "unordered") {
         if (fileChanged) console.log(`note: ${full} ${wrong.message}`);
       } else if (wrong && (wrong.kind !== "same" || fileChanged)) {
-        failures.push(`${full} (${kind}) ${wrong.message}`);
+        failures.push({
+          message: `${full} (${kind}) ${wrong.message}`,
+          file: manifestPath,
+          line: lineHolding(manifestText, rel),
+          service,
+          rule: `version-${wrong.kind}`,
+        });
         continue;
       }
       if (!fileChanged) continue;
@@ -201,7 +218,13 @@ export function runGate(
         console.log(`new gated artifact: ${full} @ ${versionNow}`);
         artifactBumped = true;
       } else if (versionBefore === versionNow) {
-        failures.push(`${full} (${kind}) changed but version stayed at ${versionBefore}`);
+        failures.push({
+          message: `${full} (${kind}) changed but version stayed at ${versionBefore}`,
+          file: full,
+          line: changedAt(full),
+          service,
+          rule: "changed-without-bump",
+        });
       } else {
         console.log(`ok: ${full} ${versionBefore} -> ${versionNow}`);
         artifactBumped = true;
@@ -222,10 +245,15 @@ export function runGate(
         console.log(`retired: ${serviceDir}/${rel} (service major bump)`);
         artifactBumped = true;
       } else {
-        failures.push(
-          `${serviceDir}/${rel} was removed from ${service}'s manifest - ` +
+        failures.push({
+          message:
+            `${serviceDir}/${rel} was removed from ${service}'s manifest - ` +
             "retiring a published artifact is a major of the service",
-        );
+          file: manifestPath,
+          line: lineHolding(manifestText, "version:"),
+          service,
+          rule: "artifact-removed",
+        });
       }
     }
 
@@ -234,27 +262,39 @@ export function runGate(
     // and it never moves backwards - with or without an artifact change.
     const svcNow = serviceVersion(manifestText);
     const svcBefore = serviceVersion(baseText);
+    // The service's own version is the first `version:` of its manifest.
+    const inManifest = (message: string, rule: string): Found => ({
+      message,
+      file: manifestPath,
+      line: lineHolding(manifestText, "version:"),
+      service,
+      rule,
+    });
     const svcWrong = notABump(svcNow, svcBefore, "top-level version");
     if (svcWrong?.kind === "unordered") console.log(`note: ${service}: ${svcWrong.message}`);
     if (svcBefore === null && svcNow !== null) {
       if (baseText !== null) console.log(`new service version: ${service} @ ${svcNow}`);
     } else if (svcWrong && svcWrong.kind !== "unordered" && (svcWrong.kind !== "same" || artifactBumped)) {
-      failures.push(`${service}: service ${svcWrong.message} - consumers pin it`);
+      failures.push(inManifest(`${service}: service ${svcWrong.message} - consumers pin it`, `version-${svcWrong.kind}`));
     } else if (artifactBumped) {
       if (svcNow === null) {
-        failures.push(
-          `${service}: gated artifact changed but the manifest has no top-level version`,
-        );
+        failures.push(inManifest(`${service}: gated artifact changed but the manifest has no top-level version`, "service-version"));
       } else if (svcNow === svcBefore) {
         failures.push(
-          `${service}: gated artifact bumped but the service version ` +
-            `stayed at ${svcBefore} - bump the top-level version`,
+          inManifest(
+            `${service}: gated artifact bumped but the service version ` +
+              `stayed at ${svcBefore} - bump the top-level version`,
+            "service-version",
+          ),
         );
       } else if (artifactMajorBumped && majorOf(svcNow) <= majorOf(svcBefore)) {
         failures.push(
-          `${service}: an artifact took a major bump but the service ` +
-            `version only moved ${svcBefore} -> ${svcNow} - a major ` +
-            "artifact change is a major surface change",
+          inManifest(
+            `${service}: an artifact took a major bump but the service ` +
+              `version only moved ${svcBefore} -> ${svcNow} - a major ` +
+              "artifact change is a major surface change",
+            "service-major",
+          ),
         );
       } else {
         console.log(`ok: ${service} service version ${svcBefore} -> ${svcNow}`);
@@ -267,7 +307,9 @@ export function runGate(
   for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
     const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     if (!inScope(scope, clientDir.split("/").pop()!)) continue;
-    const now = journeyVersions(readFileSync(manifestPath, "utf-8"));
+    const clientText = readFileSync(manifestPath, "utf-8");
+    const client = clientDir.split("/").pop()!;
+    const now = journeyVersions(clientText);
     const before = journeyVersions(atBase(manifestPath));
     for (const [rel, versionNow] of now) {
       const full = `${clientDir}/${rel}`;
@@ -278,28 +320,40 @@ export function runGate(
       if (wrong?.kind === "unordered") {
         if (fileChanged) console.log(`note: ${full} ${wrong.message}`);
       } else if (wrong && (wrong.kind !== "same" || fileChanged)) {
-        failures.push(`${full} (journey) ${wrong.message}`);
+        failures.push({
+          message: `${full} (journey) ${wrong.message}`,
+          file: manifestPath,
+          line: lineHolding(clientText, rel),
+          service: client,
+          rule: `version-${wrong.kind}`,
+        });
         continue;
       }
       if (!fileChanged) continue;
       checked += 1;
       if (versionBefore === null) console.log(`new journey: ${full} @ ${versionNow}`);
       else if (versionBefore === versionNow) {
-        failures.push(`${full} (journey) changed but version stayed at ${versionBefore}`);
+        failures.push({
+          message: `${full} (journey) changed but version stayed at ${versionBefore}`,
+          file: full,
+          line: changedAt(full),
+          service: client,
+          rule: "changed-without-bump",
+        });
       } else console.log(`ok: ${full} ${versionBefore} -> ${versionNow}`);
     }
   }
 
   if (failures.length) {
-    console.error("\nGated artifact drift:\n  " + failures.join("\n  "));
-    console.error(
-      "\nBump the version in service.yaml (client.yaml for a journey), or revert. Contracts and " +
+    console.error("");
+    return refuse(GATE, failures, {
+      specsDir,
+      advice:
+        "Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and " +
         "feature files are not edited to match implementations.",
-    );
-    explain("check-version");
-    return 1;
+    });
   }
 
-  console.log(`\n${checked} gated artifact(s) changed, all versioned correctly.`);
-  return 0;
+  console.log("");
+  return pass(GATE, `${checked} gated artifact(s) changed, all versioned correctly`);
 }

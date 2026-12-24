@@ -12,7 +12,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { readTeams, TEAMS_FILE } from "./teams.js";
-import { explain, loadYaml } from "./util.js";
+import { couldNotRun, Found, pass, refuse } from "./findings.js";
+import { lineHolding, loadYaml } from "./util.js";
+
+const GATE = "check teams";
 
 type Dict = Record<string, any>;
 
@@ -65,21 +68,20 @@ export async function runTeamsCheck(specsDir: string, opts: TeamsCheckOptions): 
   const where = path.join(specsDir, TEAMS_FILE);
   const read = readTeams(specsDir);
   if (read.names === null) {
-    console.log(`no ${where} - no teams to check.`);
-    return 0;
+    return pass(GATE, `no ${where} - no teams to check`);
   }
   if (read.problems.length) {
-    for (const p of read.problems) console.error(p);
-    console.error(`\n${where} is not valid - fix it (sysspec lint manifest) before checking it against GitHub.`);
-    return 1;
+    return refuse(GATE, read.problems.map((message) => ({ message, rule: "teams-file-invalid" })), {
+      specsDir,
+      advice: `${where} is not valid - fix it (sysspec lint manifest) before checking it against GitHub.`,
+    });
   }
   const doc = loadYaml(where) as Dict;
   let teams: Dict[] = doc.teams;
   if (opts.team !== null) {
     teams = teams.filter((t) => t.name === opts.team);
     if (!teams.length) {
-      console.error(`${where}: no team '${opts.team}' (${[...read.names].sort().join(", ")})`);
-      return 1;
+      return couldNotRun(GATE, `${where}: no team '${opts.team}' (${[...read.names].sort().join(", ")})`);
     }
   }
 
@@ -92,19 +94,27 @@ export async function runTeamsCheck(specsDir: string, opts: TeamsCheckOptions): 
     }
   }
   if (!held.length) {
-    console.log("no team declares both members and a github team - nothing to check.");
-    return 0;
+    return pass(GATE, "no team declares both members and a github team - nothing to check");
   }
   if (!opts.token) {
     // Never a silent pass: a check that could not ask has not checked.
-    console.error(
+    return couldNotRun(
+      GATE,
       `${held.length} team(s) to check against GitHub, and no token: set GH_TOKEN or GITHUB_TOKEN ` +
-        `to one that can read the organisation's teams.`,
+        `to one that can read the organisation's teams. https://sysspec.dev/gates/check-teams/`,
     );
-    explain("check-teams");
-    return 1;
   }
 
+  const text = readFileSync(where, "utf-8");
+  // A finding about a member points at the member's line under its team.
+  const lineIn = (team: string, needle: string): number | null => {
+    const lines = text.split("\n");
+    const from = lines.findIndex((l) => new RegExp(`name:\\s*['"]?${team}['"]?\\s*$`).test(l));
+    if (from < 0) return lineHolding(text, needle);
+    const at = lines.findIndex((l, i) => i >= from && l.includes(needle));
+    return at < 0 ? from + 1 : at + 1;
+  };
+  const found: Found[] = [];
   let failed = 0;
   for (const t of held) {
     const declared = new Map<string, string>((t.members as string[]).map((m) => [m.toLowerCase(), m]));
@@ -113,7 +123,7 @@ export async function runTeamsCheck(specsDir: string, opts: TeamsCheckOptions): 
       actual = await githubMembers(opts.apiUrl, opts.token, t.github);
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
-      console.error(`${t.name}: ${err.message}`);
+      found.push({ message: `${t.name}: ${err.message}`, file: where, line: lineIn(t.name, String(t.github)), rule: "github-team-unreadable" });
       failed++;
       continue;
     }
@@ -124,15 +134,27 @@ export async function runTeamsCheck(specsDir: string, opts: TeamsCheckOptions): 
       continue;
     }
     failed++;
-    console.error(`${t.name}: members have drifted from GitHub team ${t.github}`);
-    for (const m of absent) console.error(`  ${m}: declared in ${TEAMS_FILE}, not on the GitHub team`);
-    for (const m of undeclared) console.error(`  ${m}: on the GitHub team, not declared in ${TEAMS_FILE}`);
+    for (const m of absent) {
+      found.push({
+        message: `${t.name}: members have drifted from GitHub team ${t.github} - ${m}: declared in ${TEAMS_FILE}, not on the GitHub team`,
+        file: where,
+        line: lineIn(t.name, m),
+        rule: "member-not-on-github",
+      });
+    }
+    for (const m of undeclared) {
+      found.push({
+        message: `${t.name}: members have drifted from GitHub team ${t.github} - ${m}: on the GitHub team, not declared in ${TEAMS_FILE}`,
+        file: where,
+        line: lineIn(t.name, "members"),
+        rule: "member-not-declared",
+      });
+    }
   }
-  if (!failed) return 0;
-  console.error(
-    `\n${failed} of ${held.length} team(s) failed. ${TEAMS_FILE} says who should be on a team: ` +
+  if (!failed) return pass(GATE, `${held.length} team(s) have the members GitHub has`);
+  return refuse(GATE, found, {
+    advice:
+      `${failed} of ${held.length} team(s) failed. ${TEAMS_FILE} says who should be on a team: ` +
       `change it there (reviewed, versioned) or put GitHub back - whichever is wrong.`,
-  );
-  explain("check-teams");
-  return 1;
+  });
 }

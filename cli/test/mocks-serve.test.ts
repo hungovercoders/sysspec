@@ -123,16 +123,21 @@ suite("runBundle", () => {
   test("the smoke suite is red, not a crash, on an event nothing is an example of", async () => {
     const t = tree();
     rmSync(path.join(t.mocks, "payments.events.examples.yaml"));
-    const was = console.log;
+    const was = [console.log, console.error];
+    const said: string[] = [];
     console.log = () => {};
+    console.error = (...parts: unknown[]) => void said.push(parts.join(" "));
     try {
-      await expect(runParity(null, t.specs, t.mocks, 0)).rejects.toThrow(Exit);
-      await expect(runParity(null, t.specs, t.mocks, 0)).rejects.toThrow(
-        /no event mock on ws:\/\/127\.0\.0\.1:\d+\/api\/ws\/Payments\/2\.0\.0\/\w+ .*SEND <operation>/,
-      );
+      expect(await runParity(null, t.specs, t.mocks, 0)).toBe(1);
     } finally {
-      console.log = was;
+      [console.log, console.error] = was;
     }
+    const out = said.join("\n");
+    // The finding names the service, and the contract no example is of.
+    expect(out).toMatch(
+      /asyncapi\.v\d+\.yaml: payments: no event mock on ws:\/\/127\.0\.0\.1:\d+\/api\/ws\/Payments\/2\.0\.0\/\w+ .*SEND <operation>.*\[event-without-example\]/,
+    );
+    expect(out).toMatch(/sysspec mocks parity: REFUSED - \d+ findings?$/);
   });
 
   test("writes the bundle, creating the output directory", () => {

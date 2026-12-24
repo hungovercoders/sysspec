@@ -27,18 +27,18 @@ In a spec repo it composes, in order:
 
 | Task | What it enforces |
 | --- | --- |
-| `lint:specs` | Spectral over the OpenAPI/AsyncAPI contracts, house naming rules included |
-| `lint:features` | gherkin-lint over the acceptance criteria |
-| `lint:datacontracts` | the ODCS 3.2 JSON Schema (vendored, strict), then datacontract-cli, then Spectral for naming |
+| [`lint:specs`](/gates/lint-specs/) | Spectral over the OpenAPI/AsyncAPI contracts, house naming rules included |
+| [`lint:features`](/gates/lint-features/) | gherkin-lint over the acceptance criteria |
+| [`lint:datacontracts`](/gates/lint-datacontracts/) | the ODCS 3.2 JSON Schema (vendored, strict), then datacontract-cli, then Spectral for naming |
 | [`lint:manifest`](/gates/lint-manifest/) | manifests ⇄ contracts ⇄ spec graph consistency, and the dialect - a contract is `contracts/<kind>.v<N>.yaml` of major N, its paths start `/v<N>`, its `operationId`s end `_v<N>`, a message and its operations end `_v<M>` of the event's type, an ODCS `id` ends `-v<N>`, every operation has a scenario tagged `@operation:<id>` and every tag names an operation; also semver versions, feature references resolve to real messages and channels, `specs/system.yaml` is complete when present, and with a `specs/teams.yaml` every service's `owner` is a declared team that says how it is reached, every client's (`client.yaml`) operations, channels and data contracts are ones a service declares and its journeys are listed and tagged, every channel a service consumes is one a service produces or a declared external system (`external.yaml`) sends, with a `specs/domains.yaml` every service's `domain` is a declared domain owned by a team, and where a domain has a `specs/concepts/<domain>.yaml` its pointers resolve and every rule has a scenario tagged `@rule:<id>` |
 | [`check:version`](/gates/check-version/) | any gated artifact change bumps its manifest version *and* the service's top-level version; artifact major ⇒ service major; a `status: draft` service is left alone until it is published |
 | [`check:compat`](/gates/check-compat/) | breaking contract changes carry major bumps (artifact and service); a changed or removed scenario is existing behaviour changed and takes at least a minor |
 | [`check:intent`](/gates/check-intent/) | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |
 | `catalog:build` | the catalog builds `--strict` |
-| `catalog:diagrams` | every mermaid diagram the catalog draws parses |
-| `catalog:check` | the built catalog holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes. Every link is checked; in the browser a kind of page with more than eight pages is held by its largest (`task docs:check ALL=1` loads every page) |
-| `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
-| `mocks:parity` | the mocks the CLI serves itself answer that example suite exactly as the Microcks stack does |
+| [`catalog:diagrams`](/gates/catalog-diagrams/) | every mermaid diagram the catalog draws parses |
+| [`catalog:check`](/gates/site-check/) | the built catalog holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes. Every link is checked; in the browser a kind of page with more than eight pages is held by its largest (`task docs:check ALL=1` loads every page) |
+| [`contract:test` / `mocks:test`](/gates/mocks-test/) | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
+| [`mocks:parity`](/gates/mocks-test/) | the mocks the CLI serves itself answer that example suite exactly as the Microcks stack does |
 
 Scope most tasks with `SERVICE=<name>` (or several, `SERVICE=a,b`), and
 the lints to what differs from the base with `CHANGED=true`; the flags
@@ -111,6 +111,14 @@ Gated artifacts are the spec of record. Never edit one to make an
 implementation, a check, or a test pass; that direction is a finding, not
 a fix. Changing one deliberately is a versioned act with its
 own gates ([the model](/model/) walks through it).
+
+Every check and lint says what it found the same way: each finding as
+`<file>:<line>: <message>  [<rule>]`, a link to the gate's page, and a
+last line that is the verdict. In GitHub Actions each finding is also
+marked on its line of the pull request and the verdict is in the job
+summary, with nothing to turn on; `--format json` gives a script the
+same findings as data. [What a check says](/cli/#what-a-check-says) has
+the format and the document.
 
 ## What a change reaches, before it merges
 

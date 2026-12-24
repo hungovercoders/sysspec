@@ -25,10 +25,13 @@ behaviour.
 `language` was added to an event's data and no scenario mentions it:
 
 ```text
-Schema additions with no stated behaviour:
-  greeter: new schema element 'language' (contracts/asyncapi.v1.yaml) is not mentioned in specs/greeter/features/*.feature - state the behaviour in a scenario (and bump the feature artifact version)
+  specs/greeter/contracts/asyncapi.v1.yaml:60: greeter: new schema element 'language' (contracts/asyncapi.v1.yaml) is not mentioned in specs/greeter/features/*.feature - state the behaviour in a scenario (and bump the feature artifact version)  [addition-without-scenario]
 
 Every added element must be named in the service's features. There is no escape hatch: if it is not worth a scenario, it is not worth adding to the contract.
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-intent/
+
+sysspec check intent: REFUSED - 1 finding
 ```
 
 ## How to fix it

@@ -408,7 +408,7 @@ describe("gates in a scratch git repo", () => {
     vi.stubEnv("CI", "");
     vi.stubEnv("GITHUB_BASE_REF", "");
     expect(versionGate("origin/main", "specs")).toBe(0);
-    expect(logs.join("\n")).toContain("nothing to diff against, skipping");
+    expect(logs.join("\n")).toMatch(/SKIPPED - .*nothing to diff against/);
   });
 
   // `--base origin/mian` used to print "skipping" and pass: a base somebody
@@ -420,12 +420,12 @@ describe("gates in a scratch git repo", () => {
     expect(logs.join("\n")).toContain("base ref 'origin/nope' not found - it was named");
     logs.length = 0;
     expect(versionGate("origin/nope", "specs", true)).toBe(0);
-    expect(logs.join("\n")).toContain("--allow-missing-base: skipping");
+    expect(logs.join("\n")).toContain("SKIPPED - --allow-missing-base: nothing to diff against");
     // The pull request's base is the default there, not a name somebody typed.
     logs.length = 0;
     vi.stubEnv("GITHUB_BASE_REF", "release");
     expect(versionGate("origin/release", "specs")).toBe(0);
-    expect(logs.join("\n")).toContain("nothing to diff against, skipping");
+    expect(logs.join("\n")).toMatch(/SKIPPED - .*nothing to diff against/);
   });
 
   test("diff gates: missing base ref fails in CI unless explicitly allowed", () => {
@@ -573,7 +573,7 @@ describe("gates in a scratch git repo", () => {
     logs.length = 0;
     writeFileSync(path.join(repo, "v.json"), JSON.stringify({ version: "1.0.1" }));
     expect(surfaceGate("main", "v.json", "version", ["surface.txt"])).toBe(0);
-    expect(logs.join("\n")).toContain("1.0.0 -> 1.0.1 - ok");
+    expect(logs.join("\n")).toContain("sysspec check surface: ok - surface changed (1 file(s)), version 1.0.0 -> 1.0.1");
   });
 
   test("compat: an oasdiff failure is a tool error, not a breaking verdict", () => {
@@ -655,7 +655,7 @@ describe("gates in a scratch git repo", () => {
     vi.stubEnv("CI", "false");
     vi.stubEnv("GITHUB_BASE_REF", "");
     expect(versionGate("origin/main", "specs")).toBe(0);
-    expect(logs.join("\n")).toContain("nothing to diff against, skipping");
+    expect(logs.join("\n")).toMatch(/SKIPPED - .*nothing to diff against/);
   });
 
   test("diff gates: a base that shares no history fails everywhere", () => {
@@ -667,7 +667,7 @@ describe("gates in a scratch git repo", () => {
     expect(logs.join("\n")).toContain("base ref 'unrelated' shares no history with HEAD");
     logs.length = 0;
     expect(versionGate("unrelated", "specs", true)).toBe(0);
-    expect(logs.join("\n")).toContain("--allow-missing-base: skipping");
+    expect(logs.join("\n")).toContain("SKIPPED - --allow-missing-base: nothing to diff against");
   });
 
   test("surface gate: versions semver cannot rank still order by their numbers", () => {
@@ -779,7 +779,7 @@ describe("gates in a scratch git repo", () => {
       logs.length = 0;
       expect(versionGate("origin/main", "specs", true)).toBe(0);
       expect(logs.join("\n")).toContain("not inside a git work tree");
-      expect(logs.join("\n")).toContain("--allow-missing-base: skipping.");
+      expect(logs.join("\n")).toContain("SKIPPED - --allow-missing-base: nothing to diff against");
     } finally {
       process.chdir(repo);
       rmSync(bare, { recursive: true, force: true });

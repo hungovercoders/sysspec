@@ -93,7 +93,8 @@ test("a team larger than one page is read whole", async () => {
 
 test("no token is a failure, never a skip - but only when there is something to ask", async () => {
   write(team("team-a", "    github: acme/a-team\n    members: [octocat]\n"));
-  expect(await check(null)).toBe(1);
+  // It could not ask, so it has not checked: could not run, never a pass.
+  expect(await check(null)).toBe(2);
   expect(errs.join("\n")).toContain("no token: set GH_TOKEN or GITHUB_TOKEN");
   expect(asked).toEqual([]);
 
@@ -130,7 +131,7 @@ test("half-declared teams are said, not checked; --team narrows; an unknown team
   expect(out.join("\n")).toContain("team-b: declares members but no github team to hold them to - not checked.");
   expect(asked).toEqual([]);
   expect(await check("t", "team-c")).toBe(1);
-  expect(await check("t", "team-z")).toBe(1);
+  expect(await check("t", "team-z")).toBe(2);
   expect(errs.join("\n")).toContain("no team 'team-z'");
 });
 

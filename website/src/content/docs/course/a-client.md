@@ -88,10 +88,13 @@ task lint:manifest
 ```
 
 ```text
-Manifest drift:
-  kiosk: calls badges operation 'get_badges_v1', which its OpenAPI contracts do not define (get_badge_v1)
-  kiosk: features/arrive.feature is tagged @operation:get_badge_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)
-  kiosk: features/arrive.feature is tagged @operation:get_greeting_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)
+  specs/kiosk/client.yaml:16: kiosk: calls badges operation 'get_badges_v1', which its OpenAPI contracts do not define (get_badge_v1)  [lint-manifest]
+  specs/kiosk/features/arrive.feature: kiosk: features/arrive.feature is tagged @operation:get_badge_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)  [lint-manifest]
+  specs/kiosk/features/arrive.feature: kiosk: features/arrive.feature is tagged @operation:get_greeting_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)  [lint-manifest]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 3 findings
 ```
 
 Three lines, two mistakes:
@@ -104,7 +107,7 @@ Three lines, two mistakes:
   journey can only use what the client declares, so the list stays true.
 
 ```text
-2 manifest(s) and 1 client(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s) and 1 client(s) consistent with contracts and specs graph
 ```
 
 ## 3. Version it
@@ -117,7 +120,7 @@ task check:version
 ```text
 new journey: specs/kiosk/features/arrive.feature @ 1.0.0
 
-1 gated artifact(s) changed, all versioned correctly.
+sysspec check version: ok - 1 gated artifact(s) changed, all versioned correctly
 ```
 
 A journey is gated like any feature file. The client itself has no
@@ -201,9 +204,12 @@ task lint:manifest
 ```
 
 ```text
-Manifest drift:
-  badges: calls external system 'print-shop', which no external.yaml declares (the suite declares none)
-  badges: consumes 'print-shop.badge_printed.v1' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml
+  specs/badges/service.yaml: badges: calls external system 'print-shop', which no external.yaml declares (the suite declares none)  [lint-manifest]
+  specs/badges/service.yaml:41: badges: consumes 'print-shop.badge_printed.v1' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml  [lint-manifest]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 2 findings
 ```
 
 Nobody here produces that event, and the suite will not take a
@@ -230,7 +236,7 @@ operations:
 ```
 
 ```text
-2 manifest(s), 1 client(s) and 1 external system(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s), 1 client(s) and 1 external system(s) consistent with contracts and specs graph
 ```
 
 It is declared, not specified. There is no version, because nothing of

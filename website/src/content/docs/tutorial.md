@@ -65,12 +65,13 @@ task check:intent
 ```text
 intent ok: specs/greeter/contracts/asyncapi.v1.yaml adds 'data', named in features
 
-Schema additions with no stated behaviour:
-  greeter: new schema element 'language' (contracts/asyncapi.v1.yaml) is not mentioned in specs/greeter/features/*.feature - state the behaviour in a scenario (and bump the feature artifact version)
+  specs/greeter/contracts/asyncapi.v1.yaml:60: greeter: new schema element 'language' (contracts/asyncapi.v1.yaml) is not mentioned in specs/greeter/features/*.feature - state the behaviour in a scenario (and bump the feature artifact version)  [addition-without-scenario]
 
 Every added element must be named in the service's features. There is no escape hatch: if it is not worth a scenario, it is not worth adding to the contract.
 
 What this gate checks and how to fix it: https://sysspec.dev/gates/check-intent/
+
+sysspec check intent: REFUSED - 1 finding
 ```
 
 The contract now has a field that no acceptance scenario mentions, so
@@ -84,12 +85,13 @@ task check:version
 ```
 
 ```text
-Gated artifact drift:
-  specs/greeter/contracts/asyncapi.v1.yaml (asyncapi) changed but version stayed at 1.0.0
+  specs/greeter/contracts/asyncapi.v1.yaml:60: (asyncapi) changed but version stayed at 1.0.0  [changed-without-bump]
 
 Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and feature files are not edited to match implementations.
 
 What this gate checks and how to fix it: https://sysspec.dev/gates/check-version/
+
+sysspec check version: REFUSED - 1 finding
 ```
 
 ## 4. State the behaviour
@@ -115,7 +117,7 @@ task check:intent
 intent ok: specs/greeter/contracts/asyncapi.v1.yaml adds 'data', named in features
 intent ok: specs/greeter/contracts/asyncapi.v1.yaml adds 'language', named in features
 
-1 changed spec(s) checked for stated intent.
+sysspec check intent: ok - 1 changed spec(s) checked for stated intent
 ```
 
 ## 5. Take the version bumps
@@ -154,14 +156,14 @@ ok: specs/greeter/contracts/asyncapi.v1.yaml 1.0.0 -> 1.1.0
 ok: specs/greeter/features/greet.feature 1.0.0 -> 1.1.0
 ok: greeter service version 1.0.0 -> 1.1.0
 
-2 gated artifact(s) changed, all versioned correctly.
+sysspec check version: ok - 2 gated artifact(s) changed, all versioned correctly
 ```
 
 ```text
 additive ok: specs/greeter/contracts/asyncapi.v1.yaml
 no existing scenario changed: specs/greeter/features/greet.feature
 
-1 classifiable artifact(s) checked for compatibility.
+sysspec check compat: ok - 1 classifiable artifact(s) checked for compatibility
 ```
 
 Commit it. When this merges to `main`, the release workflow tags

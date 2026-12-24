@@ -83,7 +83,8 @@ test("consuming an unproduced channel is drift", () => {
 
 test("unknown service name fails", () => {
   captureErr();
-  expect(runLint("nope", specs)).toBe(1);
+  // Nothing was linted: could not run, not a refusal.
+  expect(runLint("nope", specs)).toBe(2);
 });
 
 test("a relationship pointing at a column that does not exist is drift", () => {

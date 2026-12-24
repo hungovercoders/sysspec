@@ -150,13 +150,14 @@ task lint:manifest
 ```
 
 ```text
-Manifest drift:
-  badges: consumes 'greeter.greeted.v2' but no service produces it
-  badges: operation publish_badge_awarded_v1 has no scenario tagged @operation:publish_badge_awarded_v1
-  badges: features/award-badge.feature references message "greeter_greeted_v1" which no owned or consumed AsyncAPI channel defines
-  badges: features/award-badge.feature references channel "greeter.greeted.v1" which the service neither produces nor consumes
+  specs/badges/service.yaml:28: badges: consumes 'greeter.greeted.v2' but no service produces it - if it comes from outside the suite, declare the system that sends it in specs/<name>/external.yaml  [lint-manifest]
+  specs/badges/service.yaml: badges: operation publish_badge_awarded_v1 has no scenario tagged @operation:publish_badge_awarded_v1  [lint-manifest]
+  specs/badges/features/award-badge.feature: badges: features/award-badge.feature references message "greeter_greeted_v1" which no owned or consumed AsyncAPI channel defines  [lint-manifest]
+  specs/badges/features/award-badge.feature: badges: features/award-badge.feature references channel "greeter.greeted.v1" which the service neither produces nor consumes  [lint-manifest]
 
 What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 4 findings
 ```
 
 Four lines, two mistakes:
@@ -174,7 +175,7 @@ task lint:manifest
 ```
 
 ```text
-2 manifest(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s) consistent with contracts and specs graph
 ```
 
 Notice what was checked: not only that each file is valid, but that the
@@ -192,7 +193,7 @@ task check:version
 ```text
 draft, not versioned yet: badges
 
-0 gated artifact(s) changed, all versioned correctly.
+sysspec check version: ok - 0 gated artifact(s) changed, all versioned correctly
 ```
 
 When it is ready for others to build against, delete the `status: draft`
@@ -202,7 +203,7 @@ line. From then on every change to it is versioned:
 new gated artifact: specs/badges/contracts/asyncapi.v1.yaml @ 1.0.0
 new gated artifact: specs/badges/features/award-badge.feature @ 1.0.0
 
-2 gated artifact(s) changed, all versioned correctly.
+sysspec check version: ok - 2 gated artifact(s) changed, all versioned correctly
 ```
 
 Commit, and release it as CI would:

@@ -19,12 +19,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse, stringify } from "yaml";
 import { asyncapiChanges, removeTmp, writeTmp } from "./compat.js";
+import { Found, pass, refuse } from "./findings.js";
+
+const GATE = "check intent";
 import {
   blob,
   changedSince,
   Exit,
-  explain,
+  firstChangedLine,
   isDigits,
+  lineHolding,
   loadYaml,
   mergeBase,
   missingBase,
@@ -269,11 +273,11 @@ export function runGate(
   allowMissingBase = false,
 ): number {
   const mb = mergeBase(base);
-  if (mb === null) return missingBase(base, allowMissingBase);
+  if (mb === null) return missingBase(base, allowMissingBase, GATE);
   const changed = new Set(changedSince(mb));
   const moved = renamedSince(mb);
 
-  const failures: string[] = [];
+  const failures: Found[] = [];
   let checked = 0;
 
   for (const manifestPath of listManifests(specsDir)) {
@@ -311,29 +315,32 @@ export function runGate(
         if (mentioned(token, corpus)) {
           console.log(`intent ok: ${full} adds '${token}', named in features`);
         } else {
-          failures.push(
-            `${service}: new schema element '${token}' (${rel}) is not ` +
+          failures.push({
+            message:
+              `${service}: new schema element '${token}' (${rel}) is not ` +
               `mentioned in ${serviceDir}/features/*.feature - state ` +
               "the behaviour in a scenario (and bump the feature " +
               "artifact version)",
-          );
+            file: full,
+            line: lineHolding(readFileSync(full, "utf-8"), token.split(/[./ ]/).pop() ?? token) ?? firstChangedLine(mb, full),
+            service,
+            rule: "addition-without-scenario",
+          });
         }
       }
     }
   }
 
   if (failures.length) {
-    console.error(
-      "\nSchema additions with no stated behaviour:\n  " + failures.join("\n  "),
-    );
-    console.error(
-      "\nEvery added element must be named in the service's features. " +
+    console.error("");
+    return refuse(GATE, failures, {
+      specsDir,
+      advice:
+        "Every added element must be named in the service's features. " +
         "There is no escape hatch: if it is not worth a scenario, it is " +
         "not worth adding to the contract.",
-    );
-    explain("check-intent");
-    return 1;
+    });
   }
-  console.log(`\n${checked} changed spec(s) checked for stated intent.`);
-  return 0;
+  console.log("");
+  return pass(GATE, `${checked} changed spec(s) checked for stated intent`);
 }

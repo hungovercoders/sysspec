@@ -45,6 +45,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { driftProblems } from "./consumer-drift.js";
+import { couldNotRun, pass, refuse } from "./findings.js";
+
+const GATE = "lint manifest";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 import { CLIENT_FILE, callList, callProblems, clientDirs, clientServices, lintClient } from "./clients.js";
 import { conceptFiles, readConcepts } from "./concepts.js";
@@ -68,7 +71,6 @@ import {
   contractName,
   CONTRACTS_SUBDIR,
   Exit,
-  explain,
   FEATURES_SUBDIR,
   isDir,
   isFile,
@@ -694,8 +696,7 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
   const within = (dir: string): boolean => inScope(scope, path.basename(dir));
   const found = serviceDirs(specsDir);
   if (found.length === 0) {
-    console.error(`no service manifests found under ${specsDir}/*/service.yaml`);
-    return 1;
+    return couldNotRun(GATE, `no service manifests found under ${specsDir}/*/service.yaml`);
   }
   // A manifest that is not YAML is reported and left out: one run names
   // every such file, and still holds the services that can be read.
@@ -857,18 +858,13 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
   // run reports its service's copies and the copies others hold of it.
   problems.push(...driftProblems(dirs, scope));
   if (!checked && !clients && !outside && unreadable.length === 0) {
-    console.error(`no such service: ${scopeLabel(scope)}`);
-    return 1;
+    return couldNotRun(GATE, `no such service: ${scopeLabel(scope)}`);
   }
   if (full) for (const note of systemNotes(specsDir)) console.log(note);
-  if (problems.length) {
-    console.error("Manifest drift:\n  " + problems.join("\n  "));
-    explain("lint-manifest");
-    return 1;
-  }
+  if (problems.length) return refuse(GATE, problems, { specsDir });
   const counted = [`${checked} manifest(s)`, ...(clients ? [`${clients} client(s)`] : []), ...(outside ? [`${outside} external system(s)`] : [])];
-  console.log(
-    `${counted.length > 2 ? `${counted.slice(0, -1).join(", ")} and ${counted.at(-1)}` : counted.join(" and ")} consistent with contracts and specs graph.`,
+  return pass(
+    GATE,
+    `${counted.length > 2 ? `${counted.slice(0, -1).join(", ")} and ${counted.at(-1)}` : counted.join(" and ")} consistent with contracts and specs graph`,
   );
-  return 0;
 }

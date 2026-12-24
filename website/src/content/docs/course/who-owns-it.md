@@ -56,10 +56,11 @@ task lint:manifest
 ```
 
 ```text
-Manifest drift:
-  badges: owner 'team-badges' is not the owner of its domain 'examples' ('team-greeter') - domains.yaml sets strict_ownership; change the owner, or list 'badges' under the domain's exceptions
+  specs/badges/service.yaml:7: badges: owner 'team-badges' is not the owner of its domain 'examples' ('team-greeter') - domains.yaml sets strict_ownership; change the owner, or list 'badges' under the domain's exceptions  [lint-manifest]
 
 What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 1 finding
 ```
 
 The message offers two ways out. There is a third, and here it is the
@@ -86,16 +87,19 @@ task lint:manifest
 ```
 
 ```text
-Manifest drift:
-  specs/domains.yaml: domain 'recognition' owner 'team-badge' is not a team declared in teams.yaml (team-badges, team-greeter)
-  badges: owner 'team-badges' is not the owner of its domain 'recognition' ('team-badge') - domains.yaml sets strict_ownership; change the owner, or list 'badges' under the domain's exceptions
+  specs/domains.yaml:16: domain 'recognition' owner 'team-badge' is not a team declared in teams.yaml (team-badges, team-greeter)  [lint-manifest]
+  specs/badges/service.yaml:7: badges: owner 'team-badges' is not the owner of its domain 'recognition' ('team-badge') - domains.yaml sets strict_ownership; change the owner, or list 'badges' under the domain's exceptions  [lint-manifest]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 2 findings
 ```
 
 A name that points at nothing is a mistake the linter finds, and it
 lists the names that exist. Make it `team-badges`.
 
 ```text
-2 manifest(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s) consistent with contracts and specs graph
 ```
 
 ## 5. Replace the starter's words
@@ -137,9 +141,9 @@ task check:version
 ```
 
 ```text
-2 manifest(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s) consistent with contracts and specs graph
 
-0 gated artifact(s) changed, all versioned correctly.
+sysspec check version: ok - 0 gated artifact(s) changed, all versioned correctly
 ```
 
 Nothing to version. Who owns a service is not part of its contract: no

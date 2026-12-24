@@ -33,12 +33,15 @@ on it.
 A field was removed from an event and the versions moved by a minor:
 
 ```text
-Contract changes without the bump they need:
-  specs/greeter/contracts/asyncapi.v1.yaml: breaking change requires a major bump (version 1.0.0 -> 1.1.0) - and a file holds one major, so make the change in specs/greeter/contracts/asyncapi.v2.yaml and leave this one as published
-    remove /components/messages/greeter_greeted_v1/payload/properties/data/properties/name
-    remove /components/messages/greeter_greeted_v1/payload/properties/data/required/2
-    edit /components/messages/greeter_greeted_v1/payload/properties/data/required/1
-  specs/greeter: breaking change requires a service major bump (version 1.0.0 -> 1.1.0)
+  specs/greeter/contracts/asyncapi.v1.yaml:4: breaking change requires a major bump (version 1.0.0 -> 1.1.0) - and a file holds one major, so make the change in specs/greeter/contracts/asyncapi.v2.yaml and leave this one as published  [breaking-needs-major]
+      remove /components/messages/greeter_greeted_v1/payload/properties/data/properties/name
+      remove /components/messages/greeter_greeted_v1/payload/properties/data/required/2
+      edit /components/messages/greeter_greeted_v1/payload/properties/data/required/1
+  specs/greeter/service.yaml:5: specs/greeter: breaking change requires a service major bump (version 1.0.0 -> 1.1.0)  [breaking-needs-service-major]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-compat/
+
+sysspec check compat: REFUSED - 2 findings
 ```
 
 (The real output lists each place the change shows; it is shortened here.)
@@ -46,7 +49,7 @@ Contract changes without the bump they need:
 A received message started to refuse fields it used to accept:
 
 ```text
-    tighten /components/messages/payment_settled_v2/payload/additionalProperties: now refuses fields it accepted
+      tighten /components/messages/payment_settled_v2/payload/additionalProperties: now refuses fields it accepted
 ```
 
 ## How to fix it

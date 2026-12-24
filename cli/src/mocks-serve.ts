@@ -373,7 +373,7 @@ export async function runParity(
   console.log(`mocks parity: the example suite, against the served bundle at ${origin}`);
   for (const gap of gaps) console.log(`  note: ${gap}`);
   try {
-    return await smokeTest(only, specsDir, mocksDir, origin, origin);
+    return await smokeTest(only, specsDir, mocksDir, origin, origin, "mocks parity");
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));

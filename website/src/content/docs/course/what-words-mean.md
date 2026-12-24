@@ -48,9 +48,12 @@ task lint:manifest
 ```
 
 ```text
-Manifest drift:
-  concepts/welcome.yaml: concept 'greeting' represented_by 'greeter/contracts/openapi.v1.yaml' pointer '/components/schemas/Greetings' does not resolve
-  concepts/welcome.yaml: rule 'welcome.greeting.has-a-name' has no scenario tagged @rule:welcome.greeting.has-a-name - a rule is held by a scenario, and what cannot be one belongs in the definition
+  specs/concepts/welcome.yaml: concept 'greeting' represented_by 'greeter/contracts/openapi.v1.yaml' pointer '/components/schemas/Greetings' does not resolve  [lint-manifest]
+  specs/concepts/welcome.yaml: rule 'welcome.greeting.has-a-name' has no scenario tagged @rule:welcome.greeting.has-a-name - a rule is held by a scenario, and what cannot be one belongs in the definition  [lint-manifest]
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/lint-manifest/
+
+sysspec lint manifest: REFUSED - 2 findings
 ```
 
 Two things, and they are what keeps this file from becoming a wiki
@@ -68,7 +71,7 @@ page:
 ```
 
 ```text
-2 manifest(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s) consistent with contracts and specs graph
 ```
 
 ## 2. A concept in another domain
@@ -110,7 +113,7 @@ task lint:manifest
 ```
 
 ```text
-2 manifest(s) consistent with contracts and specs graph.
+sysspec lint manifest: ok - 2 manifest(s) consistent with contracts and specs graph
 ```
 
 ## 3. Version it
@@ -123,9 +126,14 @@ task check:version
 ```
 
 ```text
-Gated artifact drift:
-  specs/badges/features/award-badge.feature (feature) changed but version stayed at 1.0.0
-  specs/greeter/features/greet.feature (feature) changed but version stayed at 1.2.0
+  specs/badges/features/award-badge.feature:14: (feature) changed but version stayed at 1.0.0  [changed-without-bump]
+  specs/greeter/features/greet.feature:14: (feature) changed but version stayed at 1.2.0  [changed-without-bump]
+
+Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and feature files are not edited to match implementations.
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/check-version/
+
+sysspec check version: REFUSED - 2 findings
 ```
 
 ```bash title="in the spec repo"
