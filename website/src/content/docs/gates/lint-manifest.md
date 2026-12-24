@@ -11,6 +11,11 @@ description: Each service.yaml agrees with its contracts, with the other service
 indexes:
 
 - every artifact it declares exists, and every contract file is declared
+- every key in every manifest (`service.yaml`, `client.yaml`,
+  `system.yaml`, `teams.yaml`, `domains.yaml`, a concepts file) is one
+  the manifest has: a misspelt key is otherwise a key nothing reads. A
+  key of your own starts with `x-`
+  ([the manifests' keys](/model/#the-manifests-keys))
 - what it says it produces and consumes is what the contracts and the
   other services say
 - [the dialect](/conventions/): a contract is `contracts/<kind>.v<N>.yaml`
@@ -118,6 +123,13 @@ A consumer's copy of a message no longer describes what arrives:
 ```text
 Manifest drift:
   orders: asyncapi.v4.yaml receive_payment_settled_v2 reads payment_settled_v2 on 'payments.settled.v2', and its copy has drifted from payments's (asyncapi.v3.yaml): data.amount_pence is sent as integer, and the copy expects string
+```
+
+A key the manifest does not have:
+
+```text
+Manifest drift:
+  specs/teams.yaml: unknown key 'contcats' in teams[0] - did you mean 'contacts'? (a key of your own starts with x-)
 ```
 
 ## How to fix it

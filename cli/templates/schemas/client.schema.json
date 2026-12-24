@@ -1,0 +1,171 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/client.schema.json",
+  "title": "sysspec Client manifest",
+  "type": "object",
+  "description": "specs/<client>/client.yaml: something that uses the system's contracts and publishes none of its own - a user interface, a partner, a report or a job.",
+  "properties": {
+    "apiVersion": {
+      "const": "sysspec/v1",
+      "description": "The manifest format. Always sysspec/v1."
+    },
+    "kind": {
+      "const": "Client",
+      "description": "What this file is. Always Client."
+    },
+    "name": {
+      "type": "string",
+      "description": "The client's name, lower-kebab-case. It is the name of its directory.",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "title": {
+      "type": "string",
+      "description": "The name people read.",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "description": "What the client is and who uses it.",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "ui",
+        "partner",
+        "report",
+        "job"
+      ],
+      "description": "What kind of client it is."
+    },
+    "external": {
+      "type": "boolean",
+      "description": "Whether the client is run by someone outside the organisation."
+    },
+    "owner": {
+      "type": "string",
+      "description": "The team that owns the client. With a teams.yaml it must be a team declared there."
+    },
+    "domain": {
+      "type": "string",
+      "description": "The business domain the client belongs to. With a domains.yaml it is required and must be a domain declared there."
+    },
+    "calls": {
+      "type": "array",
+      "description": "The operations the client calls.",
+      "items": {
+        "type": "object",
+        "description": "One operation of another service that this one calls.",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "The service called: the name in its service.yaml.",
+            "minLength": 1
+          },
+          "operation": {
+            "type": "string",
+            "description": "The operation called: an operationId in that service's OpenAPI contract.",
+            "minLength": 1
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service",
+          "operation"
+        ]
+      }
+    },
+    "consumes": {
+      "type": "array",
+      "description": "The channel addresses the client listens on. Each is produced by a service in the suite.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "reads": {
+      "type": "array",
+      "description": "The data contracts the client reads.",
+      "items": {
+        "type": "object",
+        "description": "One data contract of a service.",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "The service whose data it is.",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "description": "The data contract, as that service's manifest lists it.",
+            "minLength": 1
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service",
+          "path"
+        ]
+      }
+    },
+    "journeys": {
+      "type": "array",
+      "description": "The client's feature files: what its users do, across the services it calls. Gated like a service's features.",
+      "items": {
+        "type": "object",
+        "description": "One journey.",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The feature file, features/<name>.feature.",
+            "pattern": "^features/[^/]+\\.feature$"
+          },
+          "version": {
+            "type": "string",
+            "description": "The journey's version, x.y.z. A changed journey moves it."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the journey is, in a line.",
+            "minLength": 1
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "version",
+          "summary"
+        ]
+      }
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "A key of your own. sysspec reads nothing under it."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "title",
+    "summary",
+    "type",
+    "owner"
+  ]
+}
