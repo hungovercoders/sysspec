@@ -38,6 +38,38 @@ describe("intent token extraction", () => {
     expect(pathNames("properties/0/allOf/name")).toEqual(new Set(["name"]));
   });
 
+  test("openapiTokens names what was added to a response, a request, a parameter and a header", () => {
+    // oasdiff 1.29.1's own words, captured from a real changelog.
+    const tokens = openapiTokens([
+      { id: "response-optional-property-added", text: "added the optional property `mood` to the response with the `201` status" },
+      { id: "response-required-property-added", text: "added the required property `placed_at` to the response with the `201` status" },
+      { id: "response-optional-property-added", text: "added the optional property `lines/items/quantity` to the response with the `201` status" },
+      { id: "response-optional-write-only-property-added", text: "added the optional write-only property `secret` to the response with the `201` status" },
+      { id: "response-header-added", text: "the response header `x-rate-left` was added for the status `201`" },
+      { id: "new-optional-request-property", text: "added the new optional request property `address/postcode`" },
+      { id: "new-optional-request-parameter", text: "added the new optional `header` request parameter `x-tenant`" },
+      { id: "new-required-request-parameter", text: "added the new required `query` request parameter `query`" },
+      { id: "new-required-request-header-property", text: "added the new required `filter` request header's property `b`" },
+      { id: "response-non-success-status-added", text: "added the non-success response with the status `409`" },
+    ]);
+    expect(tokens).toEqual(
+      new Set(["mood", "placed_at", "lines", "quantity", "secret", "x-rate-left", "address", "postcode", "x-tenant", "query", "b"]),
+    );
+  });
+
+  test("openapiTokens never takes a status code for the name of what was added", () => {
+    const tokens = openapiTokens([
+      { id: "response-optional-property-added", text: "added the optional property `201` to the response with the `201` status" },
+    ]);
+    expect(tokens).toEqual(new Set(["201"]));
+  });
+
+  test("openapiTokens refuses an addition it cannot name", () => {
+    expect(() => openapiTokens([{ id: "response-optional-property-added", text: "a property was added" }])).toThrow(
+      /cannot tell what was added/,
+    );
+  });
+
   test("openapiTokens takes the last backtick token and operation ids", () => {
     const tokens = openapiTokens([
       { id: "endpoint-added", operationId: "placeOrder" },

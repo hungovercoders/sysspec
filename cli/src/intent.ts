@@ -21,6 +21,7 @@ import { asyncapiChanges, removeTmp, writeTmp } from "./compat.js";
 import {
   blob,
   changedSince,
+  Exit,
   explain,
   isDigits,
   mergeBase,
@@ -49,17 +50,26 @@ export function pathNames(token: string): Set<string> {
 }
 
 // oasdiff changelog check ids that introduce a named element, and where the
-// name lives. "backtick" means the last backtick-quoted token in the text
-// (the first can be the parameter location).
-const OASDIFF_GATED: Record<string, string> = {
+// name lives. oasdiff gives the name only inside its sentence, quoted in
+// backticks, and where it stands differs by check:
+//   added the new optional `query` request parameter `coupon`      (last)
+//   added the new required `filter` request header's property `b`  (last)
+//   added the new optional request property `address/postcode`     (last)
+//   added the optional property `mood` to the response with the `201` status  (first)
+//   the response header `x-rate-left` was added for the status `201`           (first)
+const OASDIFF_GATED: Record<string, "operationId" | "first" | "last"> = {
   "endpoint-added": "operationId",
-  "new-optional-request-property": "backtick",
-  "new-required-request-property": "backtick",
-  "new-required-request-property-with-default": "backtick",
-  "response-optional-property-added": "backtick",
-  "response-required-property-added": "backtick",
-  "new-optional-request-parameter": "backtick",
-  "new-required-request-parameter": "backtick",
+  "new-optional-request-property": "last",
+  "new-required-request-property": "last",
+  "new-required-request-property-with-default": "last",
+  "new-optional-request-parameter": "last",
+  "new-required-request-parameter": "last",
+  "new-required-request-header-property": "last",
+  "response-optional-property-added": "first",
+  "response-required-property-added": "first",
+  "response-optional-write-only-property-added": "first",
+  "response-required-write-only-property-added": "first",
+  "response-header-added": "first",
 };
 
 /** A synthetic empty spec so a brand-new file gates everything it adds. */
@@ -96,10 +106,21 @@ export function openapiTokens(entries: Record<string, any>[]): Set<string> {
     if (source === "operationId") {
       tokens.add(entry.operationId || entry.path || "");
     } else {
-      const ticks = [...String(entry.text ?? "").matchAll(BACKTICK)].map((m) => m[1]);
-      if (ticks.length) {
-        for (const t of pathNames(ticks[ticks.length - 1])) tokens.add(t);
+      const text = String(entry.text ?? "");
+      const ticks = [...text.matchAll(BACKTICK)].map((m) => m[1]);
+      const named = source === "first" ? ticks[0] : ticks[ticks.length - 1];
+      // An addition this gate cannot name is an addition it cannot hold
+      // to a scenario: say so, never pass it.
+      if (!named) {
+        throw new Exit(
+          `check intent cannot tell what was added from oasdiff's '${entry.id}' ("${text}") - ` +
+            "the oasdiff in use words it differently from the one mise.toml pins",
+        );
       }
+      const names = pathNames(named);
+      // A property whose own name is a number is still a name.
+      if (names.size === 0) names.add(named.split("/").pop()!);
+      for (const t of names) tokens.add(t);
     }
   }
   tokens.delete("");
