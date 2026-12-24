@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { availableParallelism, constants } from "node:os";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { missing } from "./tools.js";
 
 /** An error whose message is printed plainly, without a stack trace.
  * Its code is the process's: 1 says a check ran and refused what it
@@ -58,10 +59,7 @@ export function run(cmd: string[], opts: { inherit?: boolean; env?: NodeJS.Proce
   if (res.error) {
     // A missing tool is a setup problem with a known fix, not a crash.
     if ((res.error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Usage(
-        `'${file}' is not installed or not on PATH - run 'mise install' ` +
-          "(the repo pins its toolchain in mise.toml) and retry",
-      );
+      throw new Usage(missing(file));
     }
     throw res.error;
   }
@@ -147,12 +145,7 @@ export function runKept(cmd: string[], opts: { env?: NodeJS.ProcessEnv } = {}): 
     child.stderr.on("data", (c: Buffer) => chunks.push(c));
     child.on("error", (err) => {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-        reject(
-          new Usage(
-            `'${file}' is not installed or not on PATH - run 'mise install' ` +
-              "(the repo pins its toolchain in mise.toml) and retry",
-          ),
-        );
+        reject(new Usage(missing(file)));
       } else reject(err);
     });
     child.on("close", (code, signal) => {

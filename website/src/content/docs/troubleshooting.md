@@ -6,6 +6,38 @@ description: The failures people meet first, what each message means and what to
 A red gate is usually the product working: read what it printed first.
 The cases here are the ones that are about the machine, not the specs.
 
+## "'oasdiff' is not installed or not on PATH"
+
+```text
+'oasdiff' is not installed or not on PATH - mise.toml pins github:oasdiff/oasdiff 1.29.1: run 'mise install'.
+```
+
+A command found a program it shells out to missing, and could not run
+(exit 2). The message says how this repository installs it: from its
+`mise.toml` where that pins the tool, the tool's own instructions where
+it does not. Docker is never mise's to install.
+
+A tool is looked for when a command first needs it, which can be late:
+without oasdiff, `check compat` passes until the first change to an
+OpenAPI contract. `sysspec doctor` looks for all of them at once:
+
+```text
+$ npx -y sysspec doctor
+  ok       node 24.1.0     sysspec itself (Node 20 or later)
+  ok       git 2.43.0      every diff gate, bump, change, the catalog's history, pin and fetch
+  ok       npx 11.3.0      lint specs (Spectral), lint features (gherkin-lint), ...
+  MISSING  oasdiff         check compat and check intent, when an OpenAPI contract changes
+           -> mise.toml pins github:oasdiff/oasdiff 1.29.1: run 'mise install'
+  ok       uvx 0.11.4      lint datacontracts and check compat on a data contract, ...
+  missing  docker          the Microcks stack: mocks up, mocks load, mocks test, ...
+           -> install Docker Desktop, or Docker Engine with the compose plugin
+  ok       task 3.52.0     the Taskfile: task ci and its tiers
+```
+
+It exits 1 when a tool the gates need is missing. Docker and Task are
+reported and do not fail it. `--format json` gives a script the same
+answer.
+
 ## "base ref 'origin/main' not found"
 
 The diff gates (`check:version`, `check:compat`, `check:intent`) compare

@@ -18,7 +18,8 @@ task ci                      # gates + mock checks, green from the first commit
 
 `mise install` covers the toolchain; the mock checks (`contract:test`,
 `mocks:test`) additionally needs a running Docker daemon. Without Docker,
-`task check` runs every other gate.
+`task check` runs every other gate. `npx -y sysspec doctor` says which
+of the tools this machine has, and how to get the rest.
 
 The scaffold owns only its specs. Everything substantive arrives by
 reference and stays current without you copying anything:
