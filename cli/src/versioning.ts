@@ -10,6 +10,7 @@
 import { asScope, inScope } from "./scope.js";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
+import { BASELINE_FILE, describe as describeOwed, grown, readBaseline } from "./baseline.js";
 import { CLIENT_FILE, journeyVersions } from "./clients.js";
 import { Found, pass, refuse } from "./findings.js";
 
@@ -341,6 +342,40 @@ export function runGate(
           rule: "changed-without-bump",
         });
       } else console.log(`ok: ${full} ${versionBefore} -> ${versionNow}`);
+    }
+  }
+
+  // The baseline is written when a contract comes in, and only shrinks:
+  // an entry for a contract that was already here is a gate switched off.
+  const baselineFile = `${specsDir}/${BASELINE_FILE}`;
+  let baselineText: string | null = null;
+  try {
+    baselineText = readFileSync(baselineFile, "utf-8");
+  } catch {
+    baselineText = null;
+  }
+  if (baselineText !== null && scope === null) {
+    const owedNow = readBaseline(baselineText, baselineFile).owed;
+    const owedBefore = readBaseline(atBase(baselineFile), baselineFile).owed;
+    const wasAt = (service: string, file: string) => {
+      const full = `${specsDir}/${service}/${file}`;
+      return moved.has(full) || atBase(full) !== null;
+    };
+    const majorsBefore = (service: string, file: string) => {
+      const kind = /^contracts\/([a-z]+)\./.exec(file)?.[1];
+      return [...manifestVersions(atBase(`${specsDir}/${service}/service.yaml`)).keys()]
+        .map((rel) => new RegExp(`^contracts/${kind}\\.(?:.*\\.)?v(\\d+)\\.yaml$`).exec(rel)?.[1])
+        .filter((m): m is string => m !== undefined)
+        .map(Number);
+    };
+    for (const { owed, why } of grown(owedNow, owedBefore, wasAt, majorsBefore)) {
+      failures.push({
+        message: `${baselineFile}: ${describeOwed(owed)} was added, and may not be: ${why}`,
+        file: baselineFile,
+        line: lineHolding(baselineText, owed.subject),
+        service: owed.service,
+        rule: "baseline-grew",
+      });
     }
   }
 

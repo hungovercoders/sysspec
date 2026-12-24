@@ -34,6 +34,8 @@ specs/
   teams.yaml             the teams, and how each is reached
   domains.yaml           the business domains, and the team that owns each
   concepts/<domain>.yaml what a domain's words mean (optional)
+  baseline.yaml          what contracts brought in with task import still
+                         owe; only there when one was, and it only shrinks
   <service>/
     service.yaml         the manifest: owner, domain, version, artifacts,
                          what it produces, consumes and calls

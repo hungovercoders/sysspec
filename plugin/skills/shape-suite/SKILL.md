@@ -212,6 +212,45 @@ A domain, in `specs/domains.yaml`:
    Leaving draft is its last step and the user's decision: removing
    `status: draft` makes that merge the first release.
 
+### A service that already exists
+
+A contract that has callers is not written again: it is brought in as it
+stands.
+
+1. **Ask** for the contract's file (OpenAPI 3 or AsyncAPI 3), the
+   service's name, its team and its domain. Do not rename a path, an
+   operation id or a property to fit the dialect: its callers depend on
+   them.
+2. **Bring it in**:
+
+   ```sh
+   task import -- openapi ../orders-api/openapi.yaml --service orders --owner team-orders --domain commerce
+   ```
+
+   It copies the file under the major it states, writes the manifest at
+   the contract's own version (published, not a draft), writes a feature
+   file with a commented-out stub for each operation, and records what
+   the contract does not meet in `specs/baseline.yaml`. `task ci` is
+   green afterwards, and every later change to the contract is gated.
+3. **Show the user `task baseline`**: what can be paid (operations with
+   no scenario or no `operationId`, events with no example, lint rules
+   that are not about names) and what stays for the life of that major
+   (its paths, ids and names, as published).
+4. **Pay a debt only with the user's words.** A scenario says what an
+   operation does: ask, propose, confirm (`author-service`), uncomment
+   the stub, then `task baseline -- prune` and `task bump`. Never write
+   scenarios to empty the list, never add an entry to
+   `specs/baseline.yaml` by hand, and never use it for a contract that
+   is already in the suite: `check:version` refuses it.
+5. **The next major meets the dialect.** `openapi.v<N+1>.yaml` is under
+   `/v<N+1>`, with `_v<N+1>` operation ids and a scenario for every
+   operation; nothing of it can be recorded in the baseline.
+
+To put a suite into a repository that already has files:
+`npx -y sysspec@<version> init . --org <reverse-dns> --keep-existing`
+leaves the files that are there and says what each of the scaffold's
+would have been for.
+
 Something that only uses the system (a UI, a report, a job) or that the
 system depends on and does not own (a provider, a partner's API) is not a
 service: it is a client or an external system, and `author-service`

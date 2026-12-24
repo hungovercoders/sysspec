@@ -58,6 +58,12 @@ indexes:
   the copy accepts, and every field the copy reads is one the producer
   declares
 
+A contract that was [brought in as it stood](/adopting/) is not failed
+for what `specs/baseline.yaml` records of it: that its major's paths and
+operation ids are as published, and which of its operations had no
+scenario or no `operationId`. An entry that is no longer owed is a
+finding, and `task baseline -- prune` takes it out.
+
 ## What red looks like
 
 A scenario lost its tag:

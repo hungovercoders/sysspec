@@ -83,6 +83,8 @@ own Taskfile.
 | `task check` | Pre-push tier - the checks ci runs |
 | `task base` | Fetch the base the diff gates compare against - once, however many gates run |
 | `task add` | One more service, client, team, domain or concepts file - task add -- service orders --http --events (task add -- --help lists the flags) |
+| `task import` | Bring in a contract that already has callers, as it stands - task import -- openapi ../api/openapi.yaml --service orders |
+| `task baseline` | What the contracts that were brought in still owe - task baseline, and task baseline -- prune to take out what has been paid |
 | `task list` | What the suite has, as a table - task list, or task list -- channels (also clients, domains, teams, operations, concepts) |
 | `task impact` | Who and what a change to one thing would reach - task impact -- --service orders --message order_placed_v2 (task change asks it of the change in front of you) |
 | `task trace` | Who produces a channel, who listens and who to talk to - task trace -- orders.placed.v2 |
