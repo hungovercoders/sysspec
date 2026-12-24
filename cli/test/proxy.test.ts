@@ -140,7 +140,9 @@ beforeEach(async () => {
   const target = `http://127.0.0.1:${(impl.address() as AddressInfo).port}`;
   proxy = await startProxy({ target, port: 0, contract, recordFile });
   logs = [];
+  // A refusal goes to stderr, as every gate's does: one list for what was said.
   vi.spyOn(console, "log").mockImplementation((m) => logs.push(String(m)));
+  vi.spyOn(console, "error").mockImplementation((m) => logs.push(String(m)));
 });
 
 afterEach(async () => {
@@ -232,7 +234,7 @@ test("the evidence gate is red until every documented response, event and messag
   await report("delivered", "receive_payment_settled_v1", { payment_id: "p-1" });
   expect(evidenceProblems(contract, readRecord(recordFile))).toEqual([]);
   expect(checkEvidence(contract, recordFile)).toBe(0);
-  expect(logs.at(-1)).toMatch(/evidence ok: 3 operation\(s\) returned 5 documented response\(s\), 1 event\(s\) seen, 1 message\(s\) delivered/);
+  expect(logs.at(-1)).toMatch(/^sysspec evidence check: ok - orders: 3 operation\(s\) returned 5 documented response\(s\), 1 event\(s\) seen, 1 message\(s\) delivered/);
 });
 
 test("a record of another service, another version or no record at all is not evidence", () => {
@@ -275,5 +277,19 @@ test("sysspec proxy serves until interrupted and sysspec evidence check reads wh
     { encoding: "utf-8" },
   );
   expect(check.status).toBe(1);
-  expect(check.stdout).toContain("no scenario was answered with");
+  // A refusal is said as every gate says one: the findings, then the verdict.
+  expect(check.stderr).toContain("no scenario was answered with");
+  expect(check.stderr).toContain("[response-not-returned]");
+  expect(check.stderr.trimEnd().split("\n").at(-1)).toMatch(/^sysspec evidence check: REFUSED - \d+ findings?$/);
+
+  const json = spawnSync(
+    node[0],
+    [...node.slice(1), cli, "evidence", "check", "--service-dir", serviceDir, "--record", record, "--format", "json"],
+    { encoding: "utf-8" },
+  );
+  expect(json.status).toBe(1);
+  const gate = JSON.parse(json.stdout).gates[0];
+  expect(gate).toMatchObject({ gate: "evidence check", verdict: "refused", link: "https://sysspec.dev/gates/evidence-check/" });
+  expect(gate.findings.map((f: { rule: string }) => f.rule)).toContain("response-not-returned");
+  expect(gate.findings.every((f: { service: string }) => f.service === "orders")).toBe(true);
 }, 30_000);

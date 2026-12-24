@@ -33,7 +33,7 @@ sha: 0f6c49430651f7bb5c99efc6a85e8f26cf8ee1f1
 ```
 
 The **sha, not the tag, is what gets checked out**, so a re-cut tag cannot
-silently change what you build against. `sysspec pin --check` fails when
+silently change what you build against. [`sysspec pin --check`](/gates/pin-check/) fails when
 the sha is no longer the commit the tag names.
 
 `pin` also writes a `.mcp.json` beside the lock, or adds a `sysspec`
@@ -119,6 +119,11 @@ returned one.
 `sysspec proxy --base-url <url>` serves the proxy on its own, and
 `sysspec evidence check` reads the record, for a suite that is not run
 through `verify`.
+
+`verify`, `evidence check` and `null run` each end with one verdict line
+and a link to their page ([verify](/gates/verify/),
+[evidence check](/gates/evidence-check/), [null run](/gates/null-run/)),
+and `--format json` prints the same as one document for a script.
 
 Consumers run `sysspec verify --against-mocks -- <suite command>`: the
 suite against the pinned mocks (`SYSSPEC_REST_URL`, `SYSSPEC_EVENTS_URL`),

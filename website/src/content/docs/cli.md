@@ -59,8 +59,10 @@ the same word means the same thing on every command:
                         (site check), the fetch (fetch, verify), a template
   --record <file>       the run record
   --format <text|json>  on a check, a lint, codeowners --check, site check,
-                        catalog diagrams, mocks test, contract test and
-                        doctor: json is one document on stdout, for a script
+                        catalog diagrams, mocks test, contract test,
+                        verify, evidence check, null run, pin --check,
+                        template check and doctor: json is one document
+                        on stdout, for a script
 
 every check and lint ends with one line - sysspec <gate>: ok, REFUSED,
 SKIPPED or COULD NOT RUN - and says each finding as
@@ -141,9 +143,11 @@ sysspec check version: REFUSED - 1 finding
   red looks like, how to fix it.
 
 `--format json` on any `check`, any `lint`, `codeowners --check`,
-`site check`, `catalog diagrams`, `mocks test` and `contract test`
-prints one document on stdout and what a person would have read on
-stderr. It is the same document for one gate and for several:
+`site check`, `catalog diagrams`, `mocks test`, `contract test`, and in
+an implementation or consumer repo `verify`, `evidence check`,
+`null run`, `pin --check` and `template check`, prints one document on
+stdout and what a person would have read on stderr. A suite that
+`verify` or `null run` starts prints to stderr too. It is the same document for one gate and for several:
 
 ```json
 {
@@ -1282,6 +1286,8 @@ flags:
   --results <file>   cucumber JSON the suite writes (required)
   --port <n>         null service port (default 9099)
   --timeout <s>      suite timeout in seconds (default 300)
+  --format <text|json>  json: one document on stdout, as for check; what
+                     the suite prints goes to stderr
 ```
 
 ### sysspec outline
@@ -1324,6 +1330,7 @@ flags:
   --require-record  fail when the run record is missing (after a full
                     run); --record is the old spelling
   --protocol        print the protocol and stop
+  --format <text|json>  json: one document on stdout, as for check
 ```
 
 ### sysspec pin
@@ -1347,6 +1354,8 @@ flags:
   --no-mcp              leave .mcp.json alone
   --check               change nothing: fail unless the lock's sha is the
                         commit its tag names
+  --format <text|json>  with --check: json is one document on stdout, as
+                        for check
 ```
 
 ### sysspec fetch
@@ -1415,6 +1424,9 @@ flags:
   --compose-file <file>    the Microcks stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
   --async-minion-url <url> default http://localhost:8081
+  --format <text|json>     json: one document on stdout, as for check -
+                           verify's verdict and that of each check in it;
+                           what the suite prints goes to stderr
 ```
 
 ### sysspec proxy
@@ -1451,6 +1463,7 @@ flags:
   --service-dir <dir>   the service's specs (default: the pinned fetch)
   --lock <file>         default contracts.lock
   --dir <dir>           the fetch (default .contracts)
+  --format <text|json>  json: one document on stdout, as for check
 ```
 
 <!-- generated:cli-flags:end - task site:reference -->

@@ -180,12 +180,12 @@ verify: null service - the suite against a service that answers 200 {}
 null service answering 200 {} on http://127.0.0.1:9099 - every scenario must fail
 check: nothing to listen to
 null run: suite exited 1 (non-zero expected here)
-null run: no cucumber JSON at .null-results.json, but the suite failed against the null service
+sysspec null run: ok - no cucumber JSON at .null-results.json, but the suite failed against the null service
 
 verify: greeter/v1.3.0
   pass    the suite against the pinned mocks
   pass    null service - the suite against a service that answers 200 {}
-verify ok: this repository satisfies greeter/v1.3.0
+sysspec verify: ok - this repository satisfies greeter/v1.3.0
 ```
 
 Two checks, and both have to hold:
@@ -205,7 +205,10 @@ check: 2 badges for one greeting delivered twice
 ...
   FAIL    the suite against the pinned mocks
   pass    null service - the suite against a service that answers 200 {}
-verify: 1 of 2 checks failed
+
+What this gate checks and how to fix it: https://sysspec.dev/gates/verify/
+
+sysspec verify: REFUSED - 1 of 2 checks failed against greeter/v1.3.0
 ```
 
 That is lesson 2's scenario catching the bug it was written for, in a

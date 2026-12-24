@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { asScope, inScope, scopeLabel } from "./scope.js";
 import { artifactFiles, Exit, inParallel, isFile, jobs, loadYaml, run, serviceDirs as allServiceDirs, Usage } from "./util.js";
-import { Found, pass, refuse } from "./findings.js";
+import { Found, isJson, pass, refuse } from "./findings.js";
 
 const MOCKS_TEST = "mocks test";
 const CONTRACT_TEST = "contract test";
@@ -40,7 +40,7 @@ export function composeFile(arg: string | null): string {
 }
 
 function dc(file: string, ...args: string[]): void {
-  const res = run(["docker", "compose", "-f", file, ...args], { inherit: true });
+  const res = run(["docker", "compose", "-f", file, ...args], { inherit: isJson() ? "stderr" : true });
   if (res.status !== 0) {
     throw new Usage(`docker compose ${args.join(" ")} failed (exit ${res.status})`);
   }
@@ -128,7 +128,7 @@ export function sendOperations(doc: Dict): string[] {
  * Starting the stack is not retried: a failure there is the stack's. */
 export async function pull(compose: string, attempts = 3): Promise<void> {
   for (let attempt = 1; ; attempt++) {
-    const res = run(["docker", "compose", "-f", compose, "pull"], { inherit: true });
+    const res = run(["docker", "compose", "-f", compose, "pull"], { inherit: isJson() ? "stderr" : true });
     if (res.status === 0) return;
     if (attempt === attempts) {
       throw new Usage(`docker compose pull failed (exit ${res.status}) after ${attempts} attempts`);

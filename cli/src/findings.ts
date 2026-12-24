@@ -48,7 +48,7 @@ export type Found = string | (Partial<Finding> & { message: string });
 const SITE = "https://sysspec.dev";
 
 /** Gates with a page. The rest have none, and say nothing of one. */
-const PAGES = new Set([
+export const PAGES = new Set([
   "check version",
   "check compat",
   "check intent",
@@ -64,12 +64,18 @@ const PAGES = new Set([
   "mocks test",
   "mocks parity",
   "contract test",
+  "verify",
+  "evidence check",
+  "null run",
+  "pin --check",
+  "template check",
 ]);
 
 export function pageOf(gate: string): string | null {
   // The mock checks share a page: three commands about one thing.
   const page = gate === "mocks parity" || gate === "contract test" ? "mocks test" : gate;
-  return PAGES.has(gate) ? `${SITE}/gates/${page.replace(/ /g, "-")}/` : null;
+  // "pin --check" is at /gates/pin-check/: a flag is not part of a path.
+  return PAGES.has(gate) ? `${SITE}/gates/${page.replace(/ --/g, " ").replace(/ /g, "-")}/` : null;
 }
 
 const results: GateResult[] = [];
@@ -344,6 +350,11 @@ export interface RefuseOptions {
   advice?: string;
   /** The exit code where it is not 1: a linter's own. */
   code?: number;
+  /** The gate has already printed its findings in a layout of its own
+   * (verify's table of checks): they are kept, and not printed twice. */
+  listed?: boolean;
+  /** The verdict's one line, where "N findings" is not the way to say it. */
+  summary?: string;
 }
 
 /** The gate refused: every finding, the same way, then what to do. */
@@ -351,8 +362,8 @@ export function refuse(gate: string, found: Found[], opts: RefuseOptions = {}): 
   const all = found.map((f) => read(gate, f, opts.specsDir ?? null));
   const findings = all.map((f) => f.finding);
   const link = pageOf(gate);
-  const summary = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
-  console.error(all.map((f) => f.text).join("\n"));
+  const summary = opts.summary ?? `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
+  if (!opts.listed) console.error(all.map((f) => f.text).join("\n"));
   if (opts.advice) console.error(`\n${opts.advice}`);
   if (link) console.error(`\nWhat this gate checks and how to fix it: ${link}`);
   console.error(`\nsysspec ${gate}: REFUSED - ${summary}`);

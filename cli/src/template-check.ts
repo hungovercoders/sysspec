@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
+import { Found, pass, refuse } from "./findings.js";
 import { Exit, loadYaml, Usage } from "./util.js";
 
 type Dict = Record<string, any>;
@@ -127,13 +128,20 @@ export function runTemplateCheck(opts: TemplateCheckOptions): number {
   const protocol = opts.protocol ?? readProtocol();
   const problems = templateProblems({ ...opts, protocol });
   if (problems.length) {
-    console.error(`template check failed - ${opts.dir} does not meet template protocol ${protocol.protocol}`);
-    for (const p of problems) console.error(`  - ${p}`);
-    return 1;
+    // A problem names a file of the template, from the template's top,
+    // or a task, which is in its Taskfile.
+    const found = problems.map((message): Found => {
+      const named = message.startsWith("task ") ? "Taskfile.yml" : (/^([\w@./-]+\.[a-z]+)[: ]/.exec(message)?.[1] ?? null);
+      const file = named ? path.join(opts.dir, named) : null;
+      return file && existsSync(file) ? { message, file: path.normalize(file) } : message;
+    });
+    return refuse("template check", found, {
+      advice: `${opts.dir} does not meet template protocol ${protocol.protocol}.`,
+    });
   }
-  console.log(
-    `template check ok: ${opts.dir} meets template protocol ${protocol.protocol} - ${Object.keys(protocol.tasks).length} tasks` +
+  return pass(
+    "template check",
+    `${opts.dir} meets template protocol ${protocol.protocol} - ${Object.keys(protocol.tasks).length} tasks` +
       (opts.peer ? `, ${protocol.shared.files.length} stack-neutral files the same as ${opts.peer}` : ""),
   );
-  return 0;
 }

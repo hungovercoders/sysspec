@@ -37,8 +37,9 @@ sysspec template check --dir .
 
 fails, naming each one, when a task is missing or renamed, a place is
 missing, a component declares nothing, or the run record is in another
-format. `--record` also fails when the record is not there, for use after
-a full run.
+format. `--require-record` also fails when the record is not there, for
+use after a full run. [template check](/gates/template-check/) has what
+red looks like and how to fix it.
 
 To keep two templates in step, give one the other as its peer:
 

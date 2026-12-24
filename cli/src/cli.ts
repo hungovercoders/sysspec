@@ -94,8 +94,10 @@ the same word means the same thing on every command:
                         (site check), the fetch (fetch, verify), a template
   --record <file>       the run record
   --format <text|json>  on a check, a lint, codeowners --check, site check,
-                        catalog diagrams, mocks test, contract test and
-                        doctor: json is one document on stdout, for a script
+                        catalog diagrams, mocks test, contract test,
+                        verify, evidence check, null run, pin --check,
+                        template check and doctor: json is one document
+                        on stdout, for a script
 
 every check and lint ends with one line - sysspec <gate>: ok, REFUSED,
 SKIPPED or COULD NOT RUN - and says each finding as
@@ -594,7 +596,9 @@ flags:
                         later pin keeps it
   --no-mcp              leave .mcp.json alone
   --check               change nothing: fail unless the lock's sha is the
-                        commit its tag names`,
+                        commit its tag names
+  --format <text|json>  with --check: json is one document on stdout, as
+                        for check`,
   fetch: `usage: sysspec fetch [flags]
 
   Checks out specs/<service> and mocks/ at the pinned commit into
@@ -652,7 +656,10 @@ flags:
                            mocks, beside the specs root)
   --compose-file <file>    the Microcks stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
-  --async-minion-url <url> default http://localhost:8081`,
+  --async-minion-url <url> default http://localhost:8081
+  --format <text|json>     json: one document on stdout, as for check -
+                           verify's verdict and that of each check in it;
+                           what the suite prints goes to stderr`,
   proxy: `usage: sysspec proxy --base-url <url> [flags]
 
   Serves a recording proxy until interrupted: point a suite's base URL
@@ -699,7 +706,8 @@ flags:
                     stack-neutral must be the same in both
   --require-record  fail when the run record is missing (after a full
                     run); --record is the old spelling
-  --protocol        print the protocol and stop`,
+  --protocol        print the protocol and stop
+  --format <text|json>  json: one document on stdout, as for check`,
   evidence: `usage: sysspec evidence check [flags]
 
   Reads a run record: fails unless every exchange was valid, every
@@ -710,7 +718,8 @@ flags:
   --record <file>       default .sysspec/run-record.json
   --service-dir <dir>   the service's specs (default: the pinned fetch)
   --lock <file>         default contracts.lock
-  --dir <dir>           the fetch (default .contracts)`,
+  --dir <dir>           the fetch (default .contracts)
+  --format <text|json>  json: one document on stdout, as for check`,
   null: `usage: sysspec null run --results <file> [flags] -- <suite command>
 
   Runs the suite against a service that answers 200 {} to everything:
@@ -719,7 +728,9 @@ flags:
 flags:
   --results <file>   cucumber JSON the suite writes (required)
   --port <n>         null service port (default 9099)
-  --timeout <s>      suite timeout in seconds (default 300)`,
+  --timeout <s>      suite timeout in seconds (default 300)
+  --format <text|json>  json: one document on stdout, as for check; what
+                     the suite prints goes to stderr`,
 };
 
 /** The commands that give a verdict, and so take --format json. */
@@ -1145,12 +1156,14 @@ async function dispatch(argv: string[]): Promise<number> {
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check", "client", "no-mcp");
+    args.only("repo", "lock", "check", "client", "no-mcp", "format");
     const lock = args.get("lock", "contracts.lock")!;
     if (args.bool("check")) {
       if (sub) throw new Usage("sysspec pin --check: takes no service - it checks the lock as written");
+      verdictFormat(args, "sysspec pin --check");
       return contracts.checkPin(args.get("repo"), lock);
     }
+    if (args.given("format")) throw new Usage("sysspec pin: --format goes with --check");
     return contracts.pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"));
   }
   if (command === "fetch") {
@@ -1166,7 +1179,9 @@ async function dispatch(argv: string[]): Promise<number> {
       "base-url", "rest-endpoint", "async-endpoint", "against-mocks", "microcks", "results", "null-port",
       "events-url", "proxy-port", "record",
       "timeout", "lock", "dir", "service-dir", "mocks-dir", "compose-file", "microcks-url", "async-minion-url",
+      "format",
     );
+    verdictFormat(args, "sysspec verify");
     if (args.given("mocks-dir") && !args.given("service-dir")) {
       throw new Usage("sysspec verify: --mocks-dir goes with --service-dir - a pin brings its own mocks");
     }
@@ -1202,11 +1217,12 @@ async function dispatch(argv: string[]): Promise<number> {
   if (command === "template" && sub === "check") {
     // --record is a file everywhere else: here it was a switch.
     args.renamed("record", "require-record");
-    args.only("dir", "peer", "require-record", "protocol");
+    args.only("dir", "peer", "require-record", "protocol", "format");
     if (args.bool("protocol")) {
       process.stdout.write(JSON.stringify(readProtocol(), null, 2) + "\n");
       return 0;
     }
+    verdictFormat(args, "sysspec template check");
     return runTemplateCheck({ dir: args.get("dir", ".")!, peer: args.get("peer") ?? null, record: args.bool("require-record") });
   }
   if (command === "outline") {
@@ -1226,7 +1242,10 @@ async function dispatch(argv: string[]): Promise<number> {
   }
   if (command === "proxy" || (command === "evidence" && sub === "check")) {
     // evidence check reads a run record; only the proxy has a target to stand in front of.
-    if (command === "evidence") args.only("record", "service-dir", "lock", "dir");
+    if (command === "evidence") {
+      args.only("record", "service-dir", "lock", "dir", "format");
+      verdictFormat(args, "sysspec evidence check");
+    }
     else {
       // The implementation's URL is --base-url, as for verify.
       args.renamed("target", "base-url");
@@ -1257,7 +1276,8 @@ async function dispatch(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "null" && sub === "run") {
-    args.only("port", "results", "timeout");
+    args.only("port", "results", "timeout", "format");
+    verdictFormat(args, "sysspec null run");
     return runNull(
       args.int("port", 9099),
       args.require("results"),

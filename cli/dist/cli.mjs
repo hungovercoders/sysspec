@@ -7372,7 +7372,7 @@ import path from "path";
 import { spawnSync } from "child_process";
 function pageOf(gate2) {
   const page = gate2 === "mocks parity" || gate2 === "contract test" ? "mocks test" : gate2;
-  return PAGES.has(gate2) ? `${SITE}/gates/${page.replace(/ /g, "-")}/` : null;
+  return PAGES.has(gate2) ? `${SITE}/gates/${page.replace(/ --/g, " ").replace(/ /g, "-")}/` : null;
 }
 function asJson(on = true) {
   if (on === json) return;
@@ -7570,8 +7570,8 @@ function refuse(gate2, found, opts = {}) {
   const all = found.map((f) => read(gate2, f, opts.specsDir ?? null));
   const findings2 = all.map((f) => f.finding);
   const link = pageOf(gate2);
-  const summary = `${findings2.length} finding${findings2.length === 1 ? "" : "s"}`;
-  console.error(all.map((f) => f.text).join("\n"));
+  const summary = opts.summary ?? `${findings2.length} finding${findings2.length === 1 ? "" : "s"}`;
+  if (!opts.listed) console.error(all.map((f) => f.text).join("\n"));
   if (opts.advice) console.error(`
 ${opts.advice}`);
   if (link) console.error(`
@@ -7612,7 +7612,12 @@ var init_findings = __esm({
       "catalog diagrams",
       "mocks test",
       "mocks parity",
-      "contract test"
+      "contract test",
+      "verify",
+      "evidence check",
+      "null run",
+      "pin --check",
+      "template check"
     ]);
     results = [];
     json = false;
@@ -25095,6 +25100,7 @@ init_compat();
 
 // src/contracts.ts
 var import_yaml12 = __toESM(require_dist(), 1);
+init_findings();
 import { spawn as spawn3 } from "child_process";
 import {
   appendFileSync as appendFileSync2,
@@ -25254,7 +25260,7 @@ function composeFile(arg) {
   return target;
 }
 function dc(file, ...args) {
-  const res = run(["docker", "compose", "-f", file, ...args], { inherit: true });
+  const res = run(["docker", "compose", "-f", file, ...args], { inherit: isJson() ? "stderr" : true });
   if (res.status !== 0) {
     throw new Usage(`docker compose ${args.join(" ")} failed (exit ${res.status})`);
   }
@@ -25319,7 +25325,7 @@ function sendOperations(doc) {
 }
 async function pull(compose, attempts = 3) {
   for (let attempt = 1; ; attempt++) {
-    const res = run(["docker", "compose", "-f", compose, "pull"], { inherit: true });
+    const res = run(["docker", "compose", "-f", compose, "pull"], { inherit: isJson() ? "stderr" : true });
     if (res.status === 0) return;
     if (attempt === attempts) {
       throw new Usage(`docker compose pull failed (exit ${res.status}) after ${attempts} attempts`);
@@ -26195,9 +26201,11 @@ function runBundle(only, specsDir, mocksDir, out, source) {
 }
 
 // src/nullsvc.ts
+init_findings();
 import { spawn as spawn2 } from "child_process";
 import { readFileSync as readFileSync17, rmSync as rmSync5 } from "fs";
 import { createServer as createServer2 } from "http";
+var GATE4 = "null run";
 function serve2(port) {
   return new Promise((resolve, reject) => {
     const server = createServer2((req, res) => {
@@ -26210,7 +26218,7 @@ function serve2(port) {
       res.end(body);
     });
     server.on("error", (exc) => {
-      console.log(`null run: cannot bind 127.0.0.1:${port} (${exc.message}) - pass --port`);
+      refuse(GATE4, [{ message: `cannot bind 127.0.0.1:${port} (${exc.message}) - pass --port`, rule: "cannot-bind" }]);
       reject(new Error("bind failed"));
     });
     server.listen(port, "127.0.0.1", () => resolve(server));
@@ -26237,40 +26245,43 @@ function check(results2) {
   try {
     text6 = readFileSync17(results2, "utf-8");
   } catch {
-    console.log(
-      `null run: ${results2} was not written - the suite command must emit cucumber-format JSON there (e.g. --format json:<file>); a missing result is never a pass`
-    );
-    return 1;
+    return refuse(GATE4, [
+      {
+        message: `${results2} was not written - the suite command must emit cucumber-format JSON there (e.g. --format json:<file>); a missing result is never a pass`,
+        rule: "no-results"
+      }
+    ]);
   }
   let doc;
   try {
     doc = JSON.parse(text6);
   } catch (exc) {
-    console.log(
-      `null run: ${results2} is not cucumber-format JSON (${exc instanceof Error ? exc.message : exc})`
-    );
-    return 1;
+    return refuse(GATE4, [
+      {
+        message: `${results2} is not cucumber-format JSON (${exc instanceof Error ? exc.message : exc})`,
+        file: results2,
+        rule: "not-cucumber-json"
+      }
+    ]);
   }
   if (!Array.isArray(doc)) {
-    console.log(`null run: ${results2} is not a cucumber-format feature array`);
-    return 1;
+    return refuse(GATE4, [{ message: `${results2} is not a cucumber-format feature array`, file: results2, rule: "not-cucumber-json" }]);
   }
   const [passed, total] = passedScenarios(doc);
   if (!total) {
-    console.log(`null run: no scenarios in ${results2} - wrong results file?`);
-    return 1;
+    return refuse(GATE4, [{ message: `no scenarios in ${results2} - wrong results file?`, file: results2, rule: "no-scenarios" }]);
   }
   if (passed.length) {
-    console.log(
-      `null run: ${passed.length} of ${total} scenarios passed against a service that answers 200 {} to everything - these bindings prove nothing:`
+    return refuse(
+      GATE4,
+      // "<feature file>:<line> <name>": the scenario, where it is written.
+      passed.map((line2) => ({ message: `${line2} - passed against the null service`, rule: "scenario-passed" })),
+      {
+        advice: `${passed.length} of ${total} scenarios passed against a service that answers 200 {} to everything: their bindings prove nothing. Make each step assert on what the response or the event carries.`
+      }
     );
-    for (const line2 of passed) console.log(`  ${line2}`);
-    return 1;
   }
-  console.log(
-    `null run: ${total} scenarios, 0 passed against the null service - the suite is falsifiable`
-  );
-  return 0;
+  return pass(GATE4, `${total} scenarios, 0 passed against the null service - the suite is falsifiable`);
 }
 async function againstNull(port, timeout, cmd, env = {}) {
   let server;
@@ -26285,7 +26296,8 @@ async function againstNull(port, timeout, cmd, env = {}) {
   try {
     const returncode = await new Promise((resolve) => {
       const child = spawn2(cmd[0], cmd.slice(1), {
-        stdio: "inherit",
+        // In json, stdout holds the document and nothing else.
+        stdio: ["inherit", isJson() ? 2 : "inherit", "inherit"],
         env: { ...process.env, ...env }
       });
       const timer = setTimeout(() => {
@@ -26302,9 +26314,12 @@ async function againstNull(port, timeout, cmd, env = {}) {
       });
     });
     if (returncode === null) {
-      console.log(
-        `null run: suite exceeded ${timeout}s against the null service - likely an event await with no client timeout`
-      );
+      refuse(GATE4, [
+        {
+          message: `the suite exceeded ${timeout}s against the null service - likely an event await with no client timeout`,
+          rule: "timed-out"
+        }
+      ]);
       return null;
     }
     console.log(`null run: suite exited ${returncode} (non-zero expected here)`);
@@ -26315,10 +26330,7 @@ async function againstNull(port, timeout, cmd, env = {}) {
   }
 }
 async function runNull(port, results2, timeout, cmd, env = {}) {
-  if (cmd.length === 0) {
-    console.log("null run: no suite command after --");
-    return 1;
-  }
+  if (cmd.length === 0) return refuse(GATE4, [{ message: "no suite command after --", rule: "no-suite" }]);
   rmSync5(results2, { force: true });
   if (await againstNull(port, timeout, cmd, env) === null) return 1;
   return check(results2);
@@ -26978,6 +26990,7 @@ function walk(dir) {
 }
 
 // src/proxy.ts
+init_findings();
 init_util();
 import { mkdirSync as mkdirSync7, readFileSync as readFileSync20, writeFileSync as writeFileSync10 } from "fs";
 import { createServer as createServer3, request as httpRequest } from "http";
@@ -27332,11 +27345,24 @@ function evidenceProblems(contract2, record) {
   }
   return problems;
 }
+function ruleOf(problem) {
+  if (problem.startsWith("responses the contract documents")) return "response-not-returned";
+  if (problem.startsWith("events the contract says")) return "event-not-seen";
+  if (problem.startsWith("messages the contract says")) return "message-not-delivered";
+  return "invalid-exchange";
+}
 function checkEvidence(contract2, recordFile) {
+  const gate2 = "evidence check";
   const record = readRecord(recordFile);
   if (record.service && record.service !== contract2.service) {
-    console.log(`evidence: ${recordFile} is a record of ${record.service}, not ${contract2.service}`);
-    return 1;
+    return refuse(gate2, [
+      {
+        message: `${recordFile} is a record of ${record.service}, not ${contract2.service}`,
+        file: recordFile,
+        service: contract2.service,
+        rule: "another-service"
+      }
+    ]);
   }
   const strays = Object.keys(record.unmatched);
   if (strays.length) {
@@ -27344,15 +27370,19 @@ function checkEvidence(contract2, recordFile) {
   }
   const problems = evidenceProblems(contract2, record);
   if (problems.length) {
-    console.log("evidence: the run does not show what the contract says");
-    for (const p of problems) console.log(`  ${p}`);
-    return 1;
+    return refuse(
+      gate2,
+      // A finding is about the run, not about a line of a file: the
+      // record is where it was read from, and the service is whose it is.
+      problems.map((message) => ({ message, service: contract2.service, rule: ruleOf(message) })),
+      { advice: `The run recorded in ${recordFile} does not show what the contract says.` }
+    );
   }
   const responses = contract2.http.reduce((n, op) => n + Object.keys(record.responses[op.id] ?? {}).length, 0);
-  console.log(
-    `evidence ok: ${contract2.http.length} operation(s) returned ${responses} documented response(s), ${Object.keys(record.published).length} event(s) seen, ${Object.keys(record.delivered).length} message(s) delivered, every exchange valid`
+  return pass(
+    gate2,
+    `${contract2.service}: ${contract2.http.length} operation(s) returned ${responses} documented response(s), ${Object.keys(record.published).length} event(s) seen, ${Object.keys(record.delivered).length} message(s) delivered, every exchange valid`
   );
-  return 0;
 }
 
 // src/contracts.ts
@@ -27535,16 +27565,20 @@ function checkPin(repoFlag, lockFile) {
   const repo = requireRepo(repoFlag, lockFile, "sysspec pin --check");
   const sha = releaseTags(repo, lock.service).get(lock.version);
   const tag = `${lock.service}/v${lock.version}`;
+  const gate2 = "pin --check";
   if (!sha) {
-    console.log(`pin: ${tag} is not a release tag in ${repoUrl(repo)}`);
-    return 1;
+    return refuse(gate2, [
+      { message: `${tag} is not a release tag in ${repoUrl(repo)}`, file: lockFile, service: lock.service, rule: "no-such-release" }
+    ]);
   }
   if (sha !== lock.sha) {
-    console.log(`pin: ${lockFile} has sha ${lock.sha}, but ${tag} names ${sha}`);
-    return 1;
+    return refuse(
+      gate2,
+      [{ message: `${lockFile} has sha ${lock.sha}, but ${tag} names ${sha}`, file: lockFile, service: lock.service, rule: "sha-is-not-the-tag" }],
+      { advice: `Run 'sysspec pin ${lock.service}@${lock.version}' to write the commit the tag names, and never edit the sha by hand. If the tag was cut again, ask the spec repo why: a release is not moved.` }
+    );
   }
-  console.log(`pin ok: ${tag} at ${sha}`);
-  return 0;
+  return pass(gate2, `${tag} at ${sha}`);
 }
 function chmodTree(dir, writable) {
   if (!existsSync6(dir)) return;
@@ -27608,7 +27642,10 @@ function fetched(lock, dir) {
 }
 function runSuite(cmd, env, timeout) {
   return new Promise((resolve) => {
-    const child = spawn3(cmd[0], cmd.slice(1), { stdio: "inherit", env: { ...process.env, ...env } });
+    const child = spawn3(cmd[0], cmd.slice(1), {
+      stdio: ["inherit", isJson() ? 2 : "inherit", "inherit"],
+      env: { ...process.env, ...env }
+    });
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       console.log(`verify: the suite exceeded ${timeout}s`);
@@ -27746,10 +27783,9 @@ verify: ${name}`);
       const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, nullEnv);
       if (rc === null) return 1;
       if (existsSync6(opts.results)) return check(opts.results);
-      console.log(
-        rc !== 0 ? `null run: no cucumber JSON at ${opts.results}, but the suite failed against the null service` : "null run: the suite passed against a service that answers 200 {} - it checks nothing"
-      );
-      return rc !== 0 ? 0 : 1;
+      return rc !== 0 ? pass("null run", `no cucumber JSON at ${opts.results}, but the suite failed against the null service`) : refuse("null run", [
+        { message: "the suite passed against a service that answers 200 {} - it checks nothing", rule: "suite-passed" }
+      ]);
     });
   } else {
     const contract2 = readContract(path24.join(specsDir, lock.service));
@@ -27807,7 +27843,7 @@ verify: ${name}`);
         for (const file of sfc.openapi) {
           const res = run(
             ["uvx", "--from", SCHEMATHESIS, "schemathesis", "run", file, "--url", opts.baseUrl],
-            { inherit: true }
+            { inherit: isJson() ? "stderr" : true }
           );
           rc ||= res.status;
         }
@@ -27822,11 +27858,16 @@ verify: ${lock.service}/v${lock.version}`);
   for (const [name, verdict, why] of verdicts) {
     console.log(`  ${verdict.padEnd(7)} ${name}${why ? ` - ${why}` : ""}`);
   }
-  const red = verdicts.filter(([, v]) => v === "FAIL").length;
-  console.log(
-    red ? `verify: ${red} of ${verdicts.length} checks failed` : `verify ok: this repository satisfies ${lock.service}/v${lock.version}`
-  );
-  return red ? 1 : 0;
+  const failed = verdicts.filter(([, v]) => v === "FAIL");
+  if (failed.length) {
+    return refuse(
+      "verify",
+      failed.map(([name]) => ({ message: `failed: ${name}`, service: lock.service, rule: "check-failed" })),
+      // The table above is the list; what each check found is under its own heading.
+      { listed: true, summary: `${failed.length} of ${verdicts.length} checks failed against ${lock.service}/v${lock.version}` }
+    );
+  }
+  return pass("verify", `this repository satisfies ${lock.service}/v${lock.version}`);
 }
 function contractDir(serviceDir, lockFile, dir = CONTRACTS_DIR) {
   if (serviceDir) {
@@ -28750,7 +28791,7 @@ function unknownKeysIn(file, kind) {
 init_teams();
 init_util();
 init_util();
-var GATE4 = "lint manifest";
+var GATE5 = "lint manifest";
 var SPEC_SUFFIXES = /* @__PURE__ */ new Set([".yaml", ".yml", ".feature"]);
 var MESSAGE_RE = /"([a-z][a-z0-9]*(?:_[a-z0-9]+)*_v\d+)"/g;
 var CHANNEL_RE = /"([a-z0-9]+(?:\.[a-z0-9-]+)*\.v\d+)"/g;
@@ -29229,7 +29270,7 @@ function owedNow(specsDir) {
 }
 function runLint(only, specsDir) {
   const got = gather(only, specsDir);
-  if ("cannot" in got) return couldNotRun(GATE4, got.cannot);
+  if ("cannot" in got) return couldNotRun(GATE5, got.cannot);
   const { problems, checked, clients, outside, full, scoped } = got;
   if (full) for (const note of systemNotes(specsDir)) console.log(note);
   const applied = applyBaseline(loadBaseline(specsDir), problems, specsDir, (service) => full || scoped.has(service));
@@ -29239,10 +29280,10 @@ function runLint(only, specsDir) {
       `owed: ${applied.accepted.length} finding(s) recorded in ${baselinePath(specsDir)} when ${contracts.join(", ")} came in are not failures - sysspec baseline lists them`
     );
   }
-  if (applied.problems.length) return refuse(GATE4, applied.problems, { specsDir });
+  if (applied.problems.length) return refuse(GATE5, applied.problems, { specsDir });
   const counted2 = [`${checked} manifest(s)`, ...clients ? [`${clients} client(s)`] : [], ...outside ? [`${outside} external system(s)`] : []];
   return pass(
-    GATE4,
+    GATE5,
     `${counted2.length > 2 ? `${counted2.slice(0, -1).join(", ")} and ${counted2.at(-1)}` : counted2.join(" and ")} consistent with contracts and specs graph`
   );
 }
@@ -30767,7 +30808,7 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
     }
   }
   if (problems.length) {
-    return refuse(GATE5, problems.map((message) => ({ message, rule: ruleOf(message) })));
+    return refuse(GATE6, problems.map((message) => ({ message, rule: ruleOf2(message) })));
   }
   const browser = `sideways scroll at ${WIDTHS.join("/")}px, console errors, outside requests, page weight and accessibility in both themes`;
   const what = linksOnly ? "every internal link resolves" : loaded.length < pages.length ? `every link; ${loaded.length} of them in a browser, the largest of each kind of page, for ${browser}` : `links, ${browser}`;
@@ -30775,10 +30816,10 @@ async function runSiteCheck(dirArg, baseArg, linksOnly, budgetKb = DEFAULT_BUDGE
   if (heaviest) {
     console.log(`site check: heaviest page ${heaviest[0]} at ${heaviest[1]} KB as served (budget ${budgetKb || "off"})`);
   }
-  return pass(GATE5, `${pages.length} page(s) in ${dirArg} - ${what}`);
+  return pass(GATE6, `${pages.length} page(s) in ${dirArg} - ${what}`);
 }
-var GATE5 = "site check";
-function ruleOf(message) {
+var GATE6 = "site check";
+function ruleOf2(message) {
   if (message.includes(": accessibility - ")) return `accessibility-${/accessibility - ([\w-]+):/.exec(message)?.[1] ?? "violation"}`;
   if (message.includes("scrolls sideways")) return "sideways-scroll";
   if (message.includes("KB as served")) return "page-weight";
@@ -30789,6 +30830,7 @@ function ruleOf(message) {
 }
 
 // src/template-check.ts
+init_findings();
 init_util();
 import { existsSync as existsSync12, readFileSync as readFileSync31 } from "fs";
 import path38 from "path";
@@ -30878,14 +30920,19 @@ function runTemplateCheck(opts) {
   const protocol = opts.protocol ?? readProtocol();
   const problems = templateProblems({ ...opts, protocol });
   if (problems.length) {
-    console.error(`template check failed - ${opts.dir} does not meet template protocol ${protocol.protocol}`);
-    for (const p of problems) console.error(`  - ${p}`);
-    return 1;
+    const found = problems.map((message) => {
+      const named = message.startsWith("task ") ? "Taskfile.yml" : /^([\w@./-]+\.[a-z]+)[: ]/.exec(message)?.[1] ?? null;
+      const file = named ? path38.join(opts.dir, named) : null;
+      return file && existsSync12(file) ? { message, file: path38.normalize(file) } : message;
+    });
+    return refuse("template check", found, {
+      advice: `${opts.dir} does not meet template protocol ${protocol.protocol}.`
+    });
   }
-  console.log(
-    `template check ok: ${opts.dir} meets template protocol ${protocol.protocol} - ${Object.keys(protocol.tasks).length} tasks` + (opts.peer ? `, ${protocol.shared.files.length} stack-neutral files the same as ${opts.peer}` : "")
+  return pass(
+    "template check",
+    `${opts.dir} meets template protocol ${protocol.protocol} - ${Object.keys(protocol.tasks).length} tasks` + (opts.peer ? `, ${protocol.shared.files.length} stack-neutral files the same as ${opts.peer}` : "")
   );
-  return 0;
 }
 
 // src/surface.ts
@@ -31540,7 +31587,7 @@ function parse11(toml, { maxDepth = 1e3, integersAsBigInt } = {}) {
 init_findings();
 init_util();
 init_versioning();
-var GATE6 = "check surface";
+var GATE7 = "check surface";
 function versionOf2(text6, versionFile, key) {
   if (text6 === null) return null;
   let doc = versionFile.endsWith(".toml") ? parse11(text6) : JSON.parse(text6);
@@ -31549,36 +31596,36 @@ function versionOf2(text6, versionFile, key) {
 }
 function runGate4(base, versionFile, jsonKey, paths, allowMissingBase = false) {
   const mb = mergeBase(base);
-  if (mb === null) return missingBase(base, allowMissingBase, GATE6);
+  if (mb === null) return missingBase(base, allowMissingBase, GATE7);
   const changed = changedSince(mb).filter(
     (f) => paths.some((p) => f.startsWith(p))
   );
   if (changed.length === 0) {
-    return pass(GATE6, "surface unchanged - no bump needed");
+    return pass(GATE7, "surface unchanged - no bump needed");
   }
   const baseText = blob(mb, versionFile);
   const before = versionOf2(baseText, versionFile, jsonKey);
   const nowText = readFileSync32(versionFile, "utf-8");
   const now = versionOf2(nowText, versionFile, jsonKey);
   if (now === null) {
-    return refuse(GATE6, [{ message: `${versionFile} has no version string at '${jsonKey}'`, file: versionFile, rule: "no-version" }]);
+    return refuse(GATE7, [{ message: `${versionFile} has no version string at '${jsonKey}'`, file: versionFile, rule: "no-version" }]);
   }
-  if (baseText === null) return pass(GATE6, `new surface manifest @ ${now}`);
+  if (baseText === null) return pass(GATE7, `new surface manifest @ ${now}`);
   if (before === null) {
     return pass(
-      GATE6,
+      GATE7,
       `surface changed (${changed.length} file(s)): base ${versionFile} had no version string at '${jsonKey}' - nothing to compare, ${now} accepted as the first`
     );
   }
   const wrong = notABump(now, before);
   if (wrong?.kind === "unordered") {
-    return pass(GATE6, `surface changed (${changed.length} file(s)), ${wrong.message}`);
+    return pass(GATE7, `surface changed (${changed.length} file(s)), ${wrong.message}`);
   }
   if (wrong === null && now !== before) {
-    return pass(GATE6, `surface changed (${changed.length} file(s)), version ${before} -> ${now}`);
+    return pass(GATE7, `surface changed (${changed.length} file(s)), version ${before} -> ${now}`);
   }
   return refuse(
-    GATE6,
+    GATE7,
     [
       ...changed.slice(0, 20).map((file) => ({
         message: "Surface changed without a version bump",
@@ -31603,7 +31650,7 @@ init_findings();
 init_util();
 import { readFileSync as readFileSync33 } from "fs";
 import path39 from "path";
-var GATE7 = "check teams";
+var GATE8 = "check teams";
 var ApiError = class extends Error {
 };
 async function githubMembers(apiUrl, token, team) {
@@ -31643,10 +31690,10 @@ async function runTeamsCheck(specsDir, opts) {
   const where = path39.join(specsDir, TEAMS_FILE);
   const read3 = readTeams(specsDir);
   if (read3.names === null) {
-    return pass(GATE7, `no ${where} - no teams to check`);
+    return pass(GATE8, `no ${where} - no teams to check`);
   }
   if (read3.problems.length) {
-    return refuse(GATE7, read3.problems.map((message) => ({ message, rule: "teams-file-invalid" })), {
+    return refuse(GATE8, read3.problems.map((message) => ({ message, rule: "teams-file-invalid" })), {
       specsDir,
       advice: `${where} is not valid - fix it (sysspec lint manifest) before checking it against GitHub.`
     });
@@ -31656,7 +31703,7 @@ async function runTeamsCheck(specsDir, opts) {
   if (opts.team !== null) {
     teams = teams.filter((t) => t.name === opts.team);
     if (!teams.length) {
-      return couldNotRun(GATE7, `${where}: no team '${opts.team}' (${[...read3.names].sort().join(", ")})`);
+      return couldNotRun(GATE8, `${where}: no team '${opts.team}' (${[...read3.names].sort().join(", ")})`);
     }
   }
   const held = teams.filter((t) => t.github !== void 0 && t.members !== void 0);
@@ -31668,11 +31715,11 @@ async function runTeamsCheck(specsDir, opts) {
     }
   }
   if (!held.length) {
-    return pass(GATE7, "no team declares both members and a github team - nothing to check");
+    return pass(GATE8, "no team declares both members and a github team - nothing to check");
   }
   if (!opts.token) {
     return couldNotRun(
-      GATE7,
+      GATE8,
       `${held.length} team(s) to check against GitHub, and no token: set GH_TOKEN or GITHUB_TOKEN to one that can read the organisation's teams. https://sysspec.dev/gates/check-teams/`
     );
   }
@@ -31721,8 +31768,8 @@ async function runTeamsCheck(specsDir, opts) {
       });
     }
   }
-  if (!failed) return pass(GATE7, `${held.length} team(s) have the members GitHub has`);
-  return refuse(GATE7, found, {
+  if (!failed) return pass(GATE8, `${held.length} team(s) have the members GitHub has`);
+  return refuse(GATE8, found, {
     advice: `${failed} of ${held.length} team(s) failed. ${TEAMS_FILE} says who should be on a team: change it there (reviewed, versioned) or put GitHub back - whichever is wrong.`
   });
 }
@@ -31737,7 +31784,7 @@ init_findings();
 init_util();
 import { existsSync as existsSync13, mkdirSync as mkdirSync11, readFileSync as readFileSync34, writeFileSync as writeFileSync16 } from "fs";
 import path40 from "path";
-var GATE8 = "codeowners";
+var GATE9 = "codeowners";
 var START = "# sysspec:codeowners:start";
 var END = "# sysspec:codeowners:end";
 var HEADER2 = [
@@ -31862,12 +31909,12 @@ function runCodeowners(specsDir, opts) {
   const shown = path40.relative(process.cwd(), file) || file;
   const held = isFile(file) ? blockIn(readFileSync34(file, "utf-8")) : null;
   if (opts.check && held === null) {
-    return pass(GATE8, `${shown} has no block written by sysspec - nothing to hold. \`sysspec codeowners\` writes one`);
+    return pass(GATE9, `${shown} has no block written by sysspec - nothing to hold. \`sysspec codeowners\` writes one`);
   }
   const { rules, warnings, strict } = codeowners(specsDir, opts.mocksDir, top);
   if (strict && warnings.length) {
     return refuse(
-      GATE8,
+      GATE9,
       warnings.map((w) => ({ message: w.replace(/ - left out$/, ""), rule: "owner-without-github-team" })),
       {
         specsDir,
@@ -31883,9 +31930,9 @@ function runCodeowners(specsDir, opts) {
   }
   const wanted = block(rules);
   if (opts.check) {
-    if (held === wanted) return pass(GATE8, `${shown}: ${rules.length} line(s), as the manifests say`);
+    if (held === wanted) return pass(GATE9, `${shown}: ${rules.length} line(s), as the manifests say`);
     return refuse(
-      GATE8,
+      GATE9,
       [
         {
           message: "is not what the manifests say: an owner, a service, a client or a domain has changed since it was written",
@@ -31970,8 +32017,10 @@ the same word means the same thing on every command:
                         (site check), the fetch (fetch, verify), a template
   --record <file>       the run record
   --format <text|json>  on a check, a lint, codeowners --check, site check,
-                        catalog diagrams, mocks test, contract test and
-                        doctor: json is one document on stdout, for a script
+                        catalog diagrams, mocks test, contract test,
+                        verify, evidence check, null run, pin --check,
+                        template check and doctor: json is one document
+                        on stdout, for a script
 
 every check and lint ends with one line - sysspec <gate>: ok, REFUSED,
 SKIPPED or COULD NOT RUN - and says each finding as
@@ -32469,7 +32518,9 @@ flags:
                         later pin keeps it
   --no-mcp              leave .mcp.json alone
   --check               change nothing: fail unless the lock's sha is the
-                        commit its tag names`,
+                        commit its tag names
+  --format <text|json>  with --check: json is one document on stdout, as
+                        for check`,
   fetch: `usage: sysspec fetch [flags]
 
   Checks out specs/<service> and mocks/ at the pinned commit into
@@ -32527,7 +32578,10 @@ flags:
                            mocks, beside the specs root)
   --compose-file <file>    the Microcks stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
-  --async-minion-url <url> default http://localhost:8081`,
+  --async-minion-url <url> default http://localhost:8081
+  --format <text|json>     json: one document on stdout, as for check -
+                           verify's verdict and that of each check in it;
+                           what the suite prints goes to stderr`,
   proxy: `usage: sysspec proxy --base-url <url> [flags]
 
   Serves a recording proxy until interrupted: point a suite's base URL
@@ -32574,7 +32628,8 @@ flags:
                     stack-neutral must be the same in both
   --require-record  fail when the run record is missing (after a full
                     run); --record is the old spelling
-  --protocol        print the protocol and stop`,
+  --protocol        print the protocol and stop
+  --format <text|json>  json: one document on stdout, as for check`,
   evidence: `usage: sysspec evidence check [flags]
 
   Reads a run record: fails unless every exchange was valid, every
@@ -32585,7 +32640,8 @@ flags:
   --record <file>       default .sysspec/run-record.json
   --service-dir <dir>   the service's specs (default: the pinned fetch)
   --lock <file>         default contracts.lock
-  --dir <dir>           the fetch (default .contracts)`,
+  --dir <dir>           the fetch (default .contracts)
+  --format <text|json>  json: one document on stdout, as for check`,
   null: `usage: sysspec null run --results <file> [flags] -- <suite command>
 
   Runs the suite against a service that answers 200 {} to everything:
@@ -32594,7 +32650,9 @@ flags:
 flags:
   --results <file>   cucumber JSON the suite writes (required)
   --port <n>         null service port (default 9099)
-  --timeout <s>      suite timeout in seconds (default 300)`
+  --timeout <s>      suite timeout in seconds (default 300)
+  --format <text|json>  json: one document on stdout, as for check; what
+                     the suite prints goes to stderr`
 };
 var verdictOf = null;
 function verdictFormat(args, usage) {
@@ -32995,12 +33053,14 @@ async function dispatch2(argv) {
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check", "client", "no-mcp");
+    args.only("repo", "lock", "check", "client", "no-mcp", "format");
     const lock = args.get("lock", "contracts.lock");
     if (args.bool("check")) {
       if (sub) throw new Usage("sysspec pin --check: takes no service - it checks the lock as written");
+      verdictFormat(args, "sysspec pin --check");
       return checkPin(args.get("repo"), lock);
     }
+    if (args.given("format")) throw new Usage("sysspec pin: --format goes with --check");
     return pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"));
   }
   if (command === "fetch") {
@@ -33030,8 +33090,10 @@ async function dispatch2(argv) {
       "mocks-dir",
       "compose-file",
       "microcks-url",
-      "async-minion-url"
+      "async-minion-url",
+      "format"
     );
+    verdictFormat(args, "sysspec verify");
     if (args.given("mocks-dir") && !args.given("service-dir")) {
       throw new Usage("sysspec verify: --mocks-dir goes with --service-dir - a pin brings its own mocks");
     }
@@ -33063,11 +33125,12 @@ async function dispatch2(argv) {
   }
   if (command === "template" && sub === "check") {
     args.renamed("record", "require-record");
-    args.only("dir", "peer", "require-record", "protocol");
+    args.only("dir", "peer", "require-record", "protocol", "format");
     if (args.bool("protocol")) {
       process.stdout.write(JSON.stringify(readProtocol(), null, 2) + "\n");
       return 0;
     }
+    verdictFormat(args, "sysspec template check");
     return runTemplateCheck({ dir: args.get("dir", "."), peer: args.get("peer") ?? null, record: args.bool("require-record") });
   }
   if (command === "outline") {
@@ -33086,8 +33149,10 @@ async function dispatch2(argv) {
     );
   }
   if (command === "proxy" || command === "evidence" && sub === "check") {
-    if (command === "evidence") args.only("record", "service-dir", "lock", "dir");
-    else {
+    if (command === "evidence") {
+      args.only("record", "service-dir", "lock", "dir", "format");
+      verdictFormat(args, "sysspec evidence check");
+    } else {
       args.renamed("target", "base-url");
       args.only("base-url", "port", "record", "events-url", "service-dir", "lock", "dir");
     }
@@ -33116,7 +33181,8 @@ async function dispatch2(argv) {
     return 0;
   }
   if (command === "null" && sub === "run") {
-    args.only("port", "results", "timeout");
+    args.only("port", "results", "timeout", "format");
+    verdictFormat(args, "sysspec null run");
     return runNull(
       args.int("port", 9099),
       args.require("results"),
