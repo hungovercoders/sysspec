@@ -23,9 +23,10 @@ import {
   searchSpecs,
   traceChannel,
 } from "./core.js";
-import { BundledSpecSource, type SpecsBundle } from "./source/bundle.js";
+import { BundledSpecSource, splitBundle, type BundlePart, type SpecsBundle } from "./source/bundle.js";
 
-export type { SpecsBundle };
+export { splitBundle };
+export type { BundlePart, SpecsBundle };
 
 type Args = Record<string, any>;
 
@@ -67,11 +68,16 @@ function given(args: Args): Args {
   return out;
 }
 
-export function createTools(bundle: SpecsBundle): {
+/** The tools over a bundle: whole, or its index with `loadPart` to read
+ * a part when a call needs a file in it (see splitBundle). */
+export function createTools(
+  bundle: SpecsBundle,
+  loadPart?: (part: number) => Promise<BundlePart>,
+): {
   names: readonly ToolName[];
   call: (name: string, args?: Args) => Promise<ToolOutcome>;
 } {
-  const source = new BundledSpecSource(bundle);
+  const source = new BundledSpecSource(bundle, loadPart);
   const table: Record<ToolName, (a: Args) => Promise<unknown>> = {
     get_system: () => getSystem(source),
     list_services: (a) => listServices(source, a as any),

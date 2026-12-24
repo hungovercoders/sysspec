@@ -2,11 +2,12 @@
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import ToolExplorer from '../components/ToolExplorer.astro';
 import { callText, choices as toolChoices, workedAnswers } from '../lib/ask';
-import { services, system, withBase } from '../lib/specs';
+import { manyServices, services, system, withBase } from '../lib/specs';
 
 // Answered when the page is built, by the tools an agent would call.
 const worked = await workedAnswers();
-const choices = await toolChoices();
+// The forms' lists: in the page, or fetched by it where the suite is large.
+const lists = manyServices ? { choicesSrc: withBase('/ask-choices.json') } : { choices: await toolChoices() };
 
 // The plugin and skills live in the sysspec repo, not this spec repo.
 // `sysspec init` substitutes the token; in the sysspec repo itself the
@@ -223,7 +224,7 @@ const clients: { client: string; where: string; text: string }[] = [
     was built from. No model is involved, so the same question always gets
     the same answer, and it is what an agent would be served.
   </p>
-  <ToolExplorer id="explore" choices={choices} start={firstChannel ? { address: firstChannel } : {}} />
+  <ToolExplorer id="explore" {...lists} start={firstChannel ? { address: firstChannel } : {}} />
 
   <h2 id="check-a-payload">Check a payload</h2>
   <p>
@@ -235,7 +236,7 @@ const clients: { client: string; where: string; text: string }[] = [
     id="check"
     only="validate_payload"
     run="Check"
-    choices={choices}
+    {...lists}
     start={checkerService ? { service: checkerService, ...(namedMessage ? { message: namedMessage } : {}) } : {}}
   />
 

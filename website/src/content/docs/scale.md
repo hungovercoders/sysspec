@@ -83,6 +83,12 @@ by domain, so that no page grows with the suite:
   changelog has all of its own. **Fields** is paged by name once its
   rows are too many for one page.
 
+**Ask these specs** reads the specs in parts at any size, 20 services
+to a part: a question about one service fetches the part it is in, and
+a search fetches them all. Past 30 services its forms' lists are
+fetched when the page is open, and its worked answer to "which
+services make up this system" lists the first twelve.
+
 A suite that declares no domains is arranged the same way under the
 one heading, so declare them ([domains](/model/#domains)) before the
 suite is large.

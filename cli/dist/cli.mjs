@@ -9891,7 +9891,9 @@ var init_git_history = __esm({
 // src/docs-data.ts
 var docs_data_exports = {};
 __export(docs_data_exports, {
+  BUNDLE_PART: () => BUNDLE_PART,
   buildData: () => buildData,
+  bundleParts: () => bundleParts,
   collectMermaid: () => collectMermaid,
   contractAbout: () => contractAbout,
   featureData: () => featureData,
@@ -10515,6 +10517,15 @@ function specsBundle(manifests, specsDir) {
     }))
   };
 }
+function bundleParts(bundle, size = BUNDLE_PART) {
+  const parts = [];
+  const services = bundle.services.map((svc, i) => {
+    const part = Math.floor(i / size);
+    (parts[part] ??= {})[svc.dir] = svc.files ?? {};
+    return { dir: svc.dir, manifestYaml: svc.manifestYaml, part };
+  });
+  return { index: { ...bundle, services }, parts };
+}
 function changeAgainst(base, specsDir) {
   if (!base) return null;
   try {
@@ -10546,14 +10557,18 @@ function runData(specsDir, siteDir, mocksDir = "mocks", base = null) {
       cpSync(source, target, { preserveTimestamps: true });
     }
   }
-  writeFileSync3(
-    path10.join(path10.dirname(dataFile), "specs-bundle.json"),
-    JSON.stringify(specsBundle(manifests, specsDir)) + "\n"
-  );
+  const bundle = specsBundle(manifests, specsDir);
+  writeFileSync3(path10.join(path10.dirname(dataFile), "specs-bundle.json"), JSON.stringify(bundle) + "\n");
+  const partsDir = path10.join(path10.dirname(dataFile), "specs-bundle");
+  rmSync2(partsDir, { recursive: true, force: true });
+  mkdirSync(partsDir, { recursive: true });
+  const { index, parts } = bundleParts(bundle);
+  writeFileSync3(path10.join(partsDir, "index.json"), JSON.stringify(index) + "\n");
+  parts.forEach((part, n) => writeFileSync3(path10.join(partsDir, `part-${n}.json`), JSON.stringify(part) + "\n"));
   console.log(`emitted specs data for ${manifests.length} service(s) to ${dataFile}`);
   return 0;
 }
-var import_yaml7, stem, securityNames;
+var import_yaml7, stem, securityNames, BUNDLE_PART;
 var init_docs_data = __esm({
   "src/docs-data.ts"() {
     "use strict";
@@ -10571,6 +10586,7 @@ var init_docs_data = __esm({
     import_yaml7 = __toESM(require_dist(), 1);
     stem = (p) => path10.basename(p).replace(/\.[^.]*$/, "");
     securityNames = (requirements) => Array.isArray(requirements) ? [...new Set(requirements.flatMap((r) => Object.keys(r ?? {})))] : [];
+    BUNDLE_PART = 20;
   }
 });
 
@@ -27019,6 +27035,7 @@ var SKIP = /* @__PURE__ */ new Set([
   "docs-site/.astro",
   "docs-site/src/data/specs.json",
   "docs-site/src/data/specs-bundle.json",
+  "docs-site/src/data/specs-bundle",
   "docs-site/public/specs"
 ]);
 function templatesRoot() {

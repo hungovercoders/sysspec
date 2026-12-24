@@ -28763,7 +28763,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.7",
+  version: "1.15.8",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -34674,20 +34674,17 @@ var FsSpecSource = class {
 // src/source/bundle.ts
 var import_yaml4 = __toESM(require_dist2(), 1);
 var BundledSpecSource = class {
-  services = /* @__PURE__ */ new Map();
-  files = /* @__PURE__ */ new Map();
-  system;
-  teams;
-  domains;
-  clients;
-  concepts = /* @__PURE__ */ new Map();
-  unreadable = new UnreadableLog();
-  constructor(bundle) {
+  constructor(bundle, loadPart) {
+    this.loadPart = loadPart;
     for (const svc of bundle.services) {
       const manifest = (0, import_yaml4.parse)(svc.manifestYaml) ?? {};
       const name = manifest.name || svc.dir;
       this.services.set(name, { name, dir: svc.dir, manifest });
-      this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
+      if (svc.files === void 0 && svc.part !== void 0 && loadPart) {
+        this.partOf.set(name, { part: svc.part, dir: svc.dir, manifestYaml: svc.manifestYaml });
+      } else {
+        this.files.set(name, { ...svc.files, "service.yaml": svc.manifestYaml });
+      }
     }
     this.system = bundle.systemYaml ? (0, import_yaml4.parse)(bundle.systemYaml) ?? null : null;
     this.teams = bundle.teamsYaml ? (0, import_yaml4.parse)(bundle.teamsYaml) ?? null : null;
@@ -34704,6 +34701,18 @@ var BundledSpecSource = class {
     }
     this.domains = bundle.domainsYaml ? (0, import_yaml4.parse)(bundle.domainsYaml) ?? null : null;
   }
+  loadPart;
+  services = /* @__PURE__ */ new Map();
+  files = /* @__PURE__ */ new Map();
+  /** Where each service's files are, for those not in the bundle itself. */
+  partOf = /* @__PURE__ */ new Map();
+  loading = /* @__PURE__ */ new Map();
+  system;
+  teams;
+  domains;
+  clients;
+  concepts = /* @__PURE__ */ new Map();
+  unreadable = new UnreadableLog();
   async loadDomains() {
     return this.domains;
   }
@@ -34722,8 +34731,25 @@ var BundledSpecSource = class {
   async loadServices() {
     return new Map(this.services);
   }
+  /** A service's files: in the bundle, or in a part read once. A part
+   * that cannot be read is asked for again by the next call. */
+  async filesOf(name) {
+    const held = this.files.get(name);
+    const where = this.partOf.get(name);
+    if (held || !where) return held;
+    let pending = this.loading.get(where.part);
+    if (!pending) {
+      pending = this.loadPart(where.part);
+      this.loading.set(where.part, pending);
+      pending.catch(() => this.loading.delete(where.part));
+    }
+    const part = await pending;
+    const files = { ...part[where.dir] ?? {}, "service.yaml": where.manifestYaml };
+    this.files.set(name, files);
+    return files;
+  }
   async readFile(service2, relPath) {
-    const text = this.files.get(service2.name)?.[relPath];
+    const text = (await this.filesOf(service2.name))?.[relPath];
     if (text === void 0) {
       throw new ArtifactMissingError(`Declared but missing: ${relPath}`);
     }

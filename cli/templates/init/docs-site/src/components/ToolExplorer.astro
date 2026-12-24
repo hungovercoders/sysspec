@@ -7,16 +7,20 @@ import { TOOLS, type ToolSpec } from '../lib/ask';
 
 interface Props {
   id: string;
-  choices: unknown;
+  /** The suite's values for the form's lists, in the page... */
+  choices?: unknown;
+  /** ...or where they are fetched from: a large suite's are most of the
+   * page's weight, and both forms on a page share the one fetch. */
+  choicesSrc?: string;
   only?: string;
   start?: Record<string, string>;
   run?: string;
 }
-const { id, choices, only, start = {}, run = 'Run' } = Astro.props;
+const { id, choices, choicesSrc, only, start = {}, run = 'Run' } = Astro.props;
 const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
 ---
 <div class="sc-explorer" data-explorer data-only={only ?? ''}>
-  <script type="application/json" data-explorer-config set:html={JSON.stringify({ tools: offered, choices, start }).replace(/</g, '\\u003c')} />
+  <script type="application/json" data-explorer-config set:html={JSON.stringify({ tools: offered, choices, choicesSrc, start }).replace(/</g, '\\u003c')} />
   <form class="sc-explorer-form" aria-label={only ? `Call ${only}` : 'Call a tool'}>
     {!only && (
       <label class="sc-field">
@@ -48,11 +52,16 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
   type Arg = { name: string; from?: string; input?: string; optional?: boolean; hint?: string };
   type Tool = { name: string; asks: string; args: Arg[] };
 
-  // The tools and the specs are fetched on first use, not with the page.
+  // The tools and the specs are fetched on first use, not with the page:
+  // the specs as an index and parts, a part read when a call needs a
+  // file in it (`sysspec docs data` writes both).
+  const whole = (m: any) => m.default ?? m;
+  const parts = import.meta.glob('../data/specs-bundle/part-*.json');
   let loading: Promise<{ call: (n: string, a: Record<string, unknown>) => Promise<Outcome> }> | null = null;
   const load = () =>
-    (loading ??= Promise.all([import('../lib/spec-tools.mjs'), import('../data/specs-bundle.json')]).then(
-      ([mod, bundle]) => mod.createTools((bundle as any).default ?? bundle),
+    (loading ??= Promise.all([import('../lib/spec-tools.mjs'), import('../data/specs-bundle/index.json')]).then(
+      ([mod, index]) =>
+        mod.createTools(whole(index), async (part: number) => whole(await parts[`../data/specs-bundle/part-${part}.json`]())),
     ));
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string) => {
@@ -190,10 +199,34 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
     return box;
   }
 
-  for (const root of document.querySelectorAll<HTMLElement>('[data-explorer]')) {
+  // The lists of a large suite are fetched, once for every form on the page.
+  const fetched = new Map<string, Promise<any>>();
+  const choicesAt = (src: string): Promise<any> => {
+    if (!fetched.has(src)) {
+      fetched.set(
+        src,
+        fetch(src).then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status} from ${src}`)))),
+      );
+    }
+    return fetched.get(src)!;
+  };
+
+  const setUp = async (root: HTMLElement) => {
     const config = JSON.parse(root.querySelector('[data-explorer-config]')!.textContent!);
     const toolList: Tool[] = config.tools;
-    const choices = config.choices;
+    let choices = config.choices;
+    if (!choices) {
+      const asks = root.querySelector<HTMLElement>('[data-asks]')!;
+      const before = asks.textContent;
+      asks.textContent = 'Loading this suite\u2019s names\u2026';
+      try {
+        choices = await choicesAt(config.choicesSrc);
+      } catch (err) {
+        asks.textContent = `This suite's names could not be loaded: ${err instanceof Error ? err.message : err}`;
+        return;
+      }
+      asks.textContent = before;
+    }
     const start: Record<string, string> = config.start ?? {};
     const form = root.querySelector('form')!;
     const argsBox = root.querySelector<HTMLElement>('[data-args]')!;
@@ -330,5 +363,7 @@ const offered: ToolSpec[] = only ? TOOLS.filter((t) => t.name === only) : TOOLS;
     });
 
     build();
-  }
+  };
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-explorer]')) void setUp(root);
 </script>

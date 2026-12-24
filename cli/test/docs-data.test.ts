@@ -5,11 +5,12 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { bundleParts } from "../src/docs-data.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = path.join(here, "fixtures");
@@ -47,6 +48,37 @@ test("docs data copies raw artifacts under public/specs", () => {
   const copied = path.join(tmp, "site", "public", "specs", "orders", "contracts", "openapi.v3.yaml");
   const original = path.join(tmp, "specs", "orders", "contracts", "openapi.v3.yaml");
   expect(readFileSync(copied, "utf-8")).toBe(readFileSync(original, "utf-8"));
+});
+
+test("docs data writes the bundle in parts too: an index without the files, and the files by part", () => {
+  const data = path.join(tmp, "site", "src", "data");
+  const bundle = JSON.parse(readFileSync(path.join(data, "specs-bundle.json"), "utf-8"));
+  const index = JSON.parse(readFileSync(path.join(data, "specs-bundle", "index.json"), "utf-8"));
+  // The index is the bundle without the services' files.
+  expect(index.services.map((s: { dir: string }) => s.dir)).toEqual(bundle.services.map((s: { dir: string }) => s.dir));
+  expect(index.services.every((s: { files?: unknown; part: number }) => s.files === undefined && s.part === 0)).toBe(true);
+  expect({ ...index, services: null }).toEqual({ ...bundle, services: null });
+  // Put back together, the parts are the bundle.
+  const part = JSON.parse(readFileSync(path.join(data, "specs-bundle", "part-0.json"), "utf-8"));
+  for (const svc of bundle.services) {
+    expect(part[svc.dir]).toEqual(svc.files);
+    expect(index.services.find((s: { dir: string }) => s.dir === svc.dir).manifestYaml).toBe(svc.manifestYaml);
+  }
+});
+
+test("a bundle of many services is written a part to every twenty, and a stale part does not outlive its run", () => {
+  const services = Array.from({ length: 45 }, (_, i) => ({ dir: `svc${i}`, manifestYaml: `name: svc${i}\n`, files: { "a.yaml": String(i) } }));
+  const { index, parts } = bundleParts({ services, systemYaml: "name: x\n" });
+  expect(parts.map((p) => Object.keys(p).length)).toEqual([20, 20, 5]);
+  expect((index.services as { part: number }[]).map((s) => s.part)).toEqual([...Array(20).fill(0), ...Array(20).fill(1), ...Array(5).fill(2)]);
+  expect(parts[2].svc44).toEqual({ "a.yaml": "44" });
+  expect(index.systemYaml).toBe("name: x\n");
+
+  // A run leaves only its own parts.
+  const stale = path.join(tmp, "site", "src", "data", "specs-bundle", "part-7.json");
+  writeFileSync(stale, "{}");
+  execFileSync(process.execPath, [cliEntry, "docs", "data", "--site-dir", "site"], { cwd: tmp, stdio: "pipe" });
+  expect(existsSync(stale)).toBe(false);
 });
 
 test("docs data bundles the declared artifacts as text for the page's tools", () => {

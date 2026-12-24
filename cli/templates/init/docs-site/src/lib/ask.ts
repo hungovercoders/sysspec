@@ -189,6 +189,9 @@ export async function choices() {
   return { services: perService, channels, kinds };
 }
 
+/** More services than this and the worked answer lists the first of them. */
+const WORKED_SERVICES = 12;
+
 export interface Worked {
   question: string;
   /** The answer in a sentence or two, composed from the results. */
@@ -232,10 +235,16 @@ export async function workedAnswers(): Promise<Worked[]> {
       r.note,
     ]);
   }
+  // A suite of many services is answered by its first few: the answer
+  // an agent gets is a page too, and says where the next one starts.
+  const many = services.length > WORKED_SERVICES;
   await add(
     `Which services make up ${system.name ? system.title : 'this system'}, and who owns each one?`,
-    [['list_services', { limit: 500 }]],
-    ([r]) => r.map((s: any) => `${s.title} (v${s.version}) is owned by ${s.owner ?? 'nobody named'}: ${s.summary ?? ''}`),
+    [['list_services', { limit: many ? WORKED_SERVICES : 500 }]],
+    ([r]) => [
+      ...r.map((s: any) => `${s.title} (v${s.version}) is owned by ${s.owner ?? 'nobody named'}: ${s.summary ?? ''}`),
+      many ? `And ${services.length - r.length} more: list_services returns them a page at a time, or one domain's or one team's alone.` : '',
+    ],
   );
   if (channel && message) {
     await add(
