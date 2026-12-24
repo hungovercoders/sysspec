@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/domains.schema.json",
+  "title": "sysspec Domains manifest",
+  "type": "object",
+  "description": "specs/domains.yaml: the business domains the suite's services belong to, and the team that owns each.",
+  "properties": {
+    "apiVersion": {
+      "const": "sysspec/v1",
+      "description": "The manifest format. Always sysspec/v1."
+    },
+    "kind": {
+      "const": "Domains",
+      "description": "What this file is. Always Domains."
+    },
+    "strict_ownership": {
+      "type": "boolean",
+      "description": "When true, every service in a domain is owned by the domain's team, unless the domain lists it under exceptions."
+    },
+    "domains": {
+      "type": "array",
+      "description": "The domains.",
+      "items": {
+        "type": "object",
+        "description": "One domain.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The domain's name, lower-kebab-case. It is what a domain: names.",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "title": {
+            "type": "string",
+            "description": "The name people read.",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "description": "The business problem the domain is.",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "description": "The team that owns the domain."
+          },
+          "exceptions": {
+            "type": "array",
+            "description": "Services in the domain that another team owns, under strict_ownership.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "title",
+          "summary",
+          "owner"
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "A key of your own. sysspec reads nothing under it."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "domains"
+  ]
+}

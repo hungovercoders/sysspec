@@ -42,9 +42,10 @@ import { parse } from "yaml";
 import { driftProblems } from "./consumer-drift.js";
 import { SLOS_SUBDIR, sloProblems } from "./slo.js";
 import { CLIENT_FILE, callList, callProblems, clientDirs, clientServices, lintClient } from "./clients.js";
-import { readConcepts } from "./concepts.js";
-import { Domains, domainProblems, exceptionProblems, ownershipProblems, readDomains } from "./domains.js";
-import { ownerProblems, readTeams } from "./teams.js";
+import { conceptFiles, readConcepts } from "./concepts.js";
+import { DOMAINS_FILE, Domains, domainProblems, exceptionProblems, ownershipProblems, readDomains } from "./domains.js";
+import { unknownKeysIn } from "./manifest-schema.js";
+import { TEAMS_FILE, ownerProblems, readTeams } from "./teams.js";
 export { serviceDirs } from "./util.js";
 import {
   artifactFiles,
@@ -679,6 +680,19 @@ export function runLint(only: string | null, specsDir: string): number {
 
   // Suite-wide, so only on a full run: `--service` scopes to one service.
   const problems: string[] = [...unreadable, ...(only ? [] : lintSystem(specsDir))];
+  // A key no manifest has is a key nothing reads: what it was meant to
+  // say is not said. Held for every manifest a run covers.
+  for (const d of dirs) {
+    if (!only || path.basename(d) === only) problems.push(...unknownKeysIn(path.join(d, "service.yaml"), "service"));
+  }
+  if (!only) {
+    problems.push(
+      ...unknownKeysIn(path.join(specsDir, "system.yaml"), "system"),
+      ...unknownKeysIn(path.join(specsDir, TEAMS_FILE), "teams"),
+      ...unknownKeysIn(path.join(specsDir, DOMAINS_FILE), "domains"),
+      ...[...conceptFiles(specsDir).values()].flatMap((file) => unknownKeysIn(file, "concepts")),
+    );
+  }
   // The teams file is suite-wide too; a service's own owner is held on
   // every run.
   const teams = readTeams(specsDir);
@@ -770,6 +784,7 @@ export function runLint(only: string | null, specsDir: string): number {
       if (!uses.has(only)) continue;
     }
     clients += 1;
+    problems.push(...unknownKeysIn(path.join(d, CLIENT_FILE), "client"));
     problems.push(...lintClient(d, specsDir, serviceNames, producedBy, teams.names, domains.names));
   }
   // A consumer's copy of a message is held to the producer's; a scoped

@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/system.schema.json",
+  "title": "sysspec System manifest",
+  "type": "object",
+  "description": "specs/system.yaml: the system this suite describes, which names its catalog.",
+  "properties": {
+    "apiVersion": {
+      "const": "sysspec/v1",
+      "description": "The manifest format. Always sysspec/v1."
+    },
+    "kind": {
+      "const": "System",
+      "description": "What this file is. Always System."
+    },
+    "name": {
+      "type": "string",
+      "description": "The system's name, lower-kebab-case.",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "title": {
+      "type": "string",
+      "description": "The name people read, shown in the catalog's header.",
+      "minLength": 1
+    },
+    "domain": {
+      "type": "string",
+      "description": "The business area the system sits in, shown beside its name. Free text.",
+      "minLength": 1
+    },
+    "org": {
+      "type": [
+        "string",
+        "number",
+        "null"
+      ],
+      "description": "The organisation's namespace for event types, reverse-DNS and without spaces: com.acme."
+    },
+    "mcp": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^https?://\\S+$",
+      "description": "The http(s) address of the MCP endpoint that answers for these specs."
+    },
+    "summary": {
+      "type": "string",
+      "description": "What the system is, in a sentence or two."
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "A key of your own. sysspec reads nothing under it."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "title",
+    "domain"
+  ]
+}

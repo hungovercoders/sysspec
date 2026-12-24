@@ -1,0 +1,144 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/teams.schema.json",
+  "title": "sysspec Teams manifest",
+  "type": "object",
+  "description": "specs/teams.yaml: the teams that own the suite's services, domains and clients, and how each is reached.",
+  "properties": {
+    "apiVersion": {
+      "const": "sysspec/v1",
+      "description": "The manifest format. Always sysspec/v1."
+    },
+    "kind": {
+      "const": "Teams",
+      "description": "What this file is. Always Teams."
+    },
+    "teams": {
+      "type": "array",
+      "description": "The teams.",
+      "items": {
+        "type": "object",
+        "description": "One team.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The team's name, lower-kebab-case. It is what an owner: names.",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "title": {
+            "type": "string",
+            "description": "The name people read.",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the team is responsible for."
+          },
+          "contacts": {
+            "type": "array",
+            "description": "How the team is reached. At least one.",
+            "items": {
+              "type": "object",
+              "description": "One way to reach the team.",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of contact, one lower-case word: email, slack.",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "address": {
+                  "type": "string",
+                  "description": "The address: an email address, a channel name.",
+                  "minLength": 1
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A link that opens it.",
+                  "pattern": "^https?://\\S+$"
+                }
+              },
+              "patternProperties": {
+                "^x-": {
+                  "description": "A key of your own. sysspec reads nothing under it."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "address"
+              ]
+            },
+            "minItems": 1
+          },
+          "github": {
+            "type": "string",
+            "description": "The GitHub team, as <org>/<team-slug>. check teams holds members to it."
+          },
+          "members": {
+            "type": "array",
+            "description": "The team's members, as GitHub logins.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Places worth knowing about: a runbook, a board.",
+            "items": {
+              "type": "object",
+              "description": "One link.",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "What it is.",
+                  "minLength": 1
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Where it is.",
+                  "pattern": "^https?://\\S+$"
+                }
+              },
+              "patternProperties": {
+                "^x-": {
+                  "description": "A key of your own. sysspec reads nothing under it."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "url"
+              ]
+            }
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "title",
+          "contacts"
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "A key of your own. sysspec reads nothing under it."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "teams"
+  ]
+}

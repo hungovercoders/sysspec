@@ -350,6 +350,41 @@ what makes one instance's site recognisably its own. `sysspec init` seeds it
 from `--org`, `--system` and `--domain`; a suite without the file still
 renders, generically.
 
+## The manifests' keys
+
+Each manifest has a fixed set of keys, and `lint:manifest` refuses any
+other, at any depth. A misspelt key would otherwise be a key nothing
+reads, and what it was meant to say would not be said:
+
+```text
+specs/teams.yaml: unknown key 'contcats' in teams[0] - did you mean 'contacts'? (a key of your own starts with x-)
+```
+
+A key of your own starts with `x-`. sysspec reads nothing under it, so
+it is where a cost centre, a tier or a link to another tool goes:
+
+```yaml
+name: orders
+x-cost-centre: 4410
+```
+
+The keys are in a JSON Schema per manifest, shipped with the CLI
+(`templates/schemas/` in the package) and readable at
+`https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/<manifest>.schema.json`,
+where `<manifest>` is `service`, `client`, `system`, `teams`, `domains`
+or `concepts`. An editor that reads YAML schemas (the YAML language
+server, which VS Code's YAML extension uses) completes the keys and
+flags a wrong one as you type, given the schema on the file's first line:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/service.schema.json
+apiVersion: sysspec/v1
+kind: Service
+```
+
+The lint, not the schema, has the last word: it also holds what a
+schema cannot, such as an owner being a declared team.
+
 ## Two classes of artifact
 
 | Class | Kinds | Authority | Editable |

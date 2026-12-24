@@ -1,0 +1,277 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/concepts.schema.json",
+  "title": "sysspec Concepts manifest",
+  "type": "object",
+  "description": "specs/concepts/<domain>.yaml: the business concepts of one domain - what each means, which service is its source of truth, and where the contracts carry it.",
+  "properties": {
+    "apiVersion": {
+      "const": "sysspec/v1",
+      "description": "The manifest format. Always sysspec/v1."
+    },
+    "kind": {
+      "const": "Concepts",
+      "description": "What this file is. Always Concepts."
+    },
+    "concepts": {
+      "type": "array",
+      "description": "The domain's concepts.",
+      "items": {
+        "type": "object",
+        "description": "One concept.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The concept's name, lower-kebab-case.",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "title": {
+            "type": "string",
+            "description": "The name people read.",
+            "minLength": 1
+          },
+          "definition": {
+            "type": "string",
+            "description": "What it is.",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "description": "The service in this domain that is the concept's source of truth. A concept has an owner or is external, not both."
+          },
+          "external": {
+            "type": "boolean",
+            "description": "True for a concept another domain or system owns, which this domain only refers to."
+          },
+          "identified_by": {
+            "type": "string",
+            "description": "The property that identifies one of them, as the contracts name it."
+          },
+          "represented_by": {
+            "type": "array",
+            "description": "Where the contracts represent the concept.",
+            "items": {
+              "type": "object",
+              "description": "Where the contracts represent it.",
+              "properties": {
+                "service": {
+                  "type": "string",
+                  "description": "The service whose artifact it is."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The artifact, as that service's manifest lists it."
+                },
+                "pointer": {
+                  "type": "string",
+                  "description": "A JSON pointer into a YAML contract. One of pointer and table.",
+                  "pattern": "^/"
+                },
+                "table": {
+                  "type": "string",
+                  "description": "A table, or <table>.<column>, of a data contract. One of pointer and table."
+                }
+              },
+              "patternProperties": {
+                "^x-": {
+                  "description": "A key of your own. sysspec reads nothing under it."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "service",
+                "path"
+              ]
+            }
+          },
+          "relationships": {
+            "type": "array",
+            "description": "How the concept relates to others.",
+            "items": {
+              "type": "object",
+              "description": "One relationship.",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "The other concept: its name, or <domain>/<name> in another domain."
+                },
+                "as": {
+                  "type": "string",
+                  "description": "What this concept is to it.",
+                  "minLength": 1
+                }
+              },
+              "patternProperties": {
+                "^x-": {
+                  "description": "A key of your own. sysspec reads nothing under it."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "to",
+                "as"
+              ]
+            }
+          },
+          "rules": {
+            "type": "array",
+            "description": "What must always be true of the concept. Each has a scenario tagged @rule:<domain>.<concept>.<id>.",
+            "items": {
+              "type": "object",
+              "description": "One rule.",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The rule's id, lower-kebab-case.",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "statement": {
+                  "type": "string",
+                  "description": "What must always be true.",
+                  "minLength": 1
+                }
+              },
+              "patternProperties": {
+                "^x-": {
+                  "description": "A key of your own. sysspec reads nothing under it."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "statement"
+              ]
+            }
+          },
+          "terms": {
+            "type": "array",
+            "description": "Words the domain uses about the concept.",
+            "items": {
+              "type": "object",
+              "description": "One term.",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The term.",
+                  "minLength": 1
+                },
+                "definition": {
+                  "type": "string",
+                  "description": "What it means.",
+                  "minLength": 1
+                },
+                "represented_by": {
+                  "description": "Where the contracts carry the term: one place, or a list of them.",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "Where the contracts represent it.",
+                      "properties": {
+                        "service": {
+                          "type": "string",
+                          "description": "The service whose artifact it is."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "The artifact, as that service's manifest lists it."
+                        },
+                        "pointer": {
+                          "type": "string",
+                          "description": "A JSON pointer into a YAML contract. One of pointer and table.",
+                          "pattern": "^/"
+                        },
+                        "table": {
+                          "type": "string",
+                          "description": "A table, or <table>.<column>, of a data contract. One of pointer and table."
+                        }
+                      },
+                      "patternProperties": {
+                        "^x-": {
+                          "description": "A key of your own. sysspec reads nothing under it."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "service",
+                        "path"
+                      ]
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "Where the contracts represent it.",
+                        "properties": {
+                          "service": {
+                            "type": "string",
+                            "description": "The service whose artifact it is."
+                          },
+                          "path": {
+                            "type": "string",
+                            "description": "The artifact, as that service's manifest lists it."
+                          },
+                          "pointer": {
+                            "type": "string",
+                            "description": "A JSON pointer into a YAML contract. One of pointer and table.",
+                            "pattern": "^/"
+                          },
+                          "table": {
+                            "type": "string",
+                            "description": "A table, or <table>.<column>, of a data contract. One of pointer and table."
+                          }
+                        },
+                        "patternProperties": {
+                          "^x-": {
+                            "description": "A key of your own. sysspec reads nothing under it."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "service",
+                          "path"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "patternProperties": {
+                "^x-": {
+                  "description": "A key of your own. sysspec reads nothing under it."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "definition"
+              ]
+            }
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "title",
+          "definition"
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "A key of your own. sysspec reads nothing under it."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "concepts"
+  ]
+}

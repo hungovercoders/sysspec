@@ -195,6 +195,9 @@ and the scenario wins on behaviour. Raise the conflict either way.
 - A service that has a live implementation may name it in the manifest as
   `implementationRepo: <owner>/<repo>`, which is optional metadata for docs
   and the specs graph, nothing more.
+- A manifest's keys are fixed: `lint:manifest` refuses a key the manifest
+  does not have and names the one it is near. Something of the suite's
+  own goes under a key that starts with `x-`, which nothing reads.
 - Every schema element you add (message, payload property, endpoint,
   parameter, ODCS column, ODCS `enum` value) must be named in that
   service's feature files. The feature change is part of the contract

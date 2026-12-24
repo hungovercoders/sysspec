@@ -1,0 +1,172 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/hungovercoders/sysspec/main/cli/templates/schemas/service.schema.json",
+  "title": "sysspec Service manifest",
+  "type": "object",
+  "description": "specs/<service>/service.yaml: one service, what it declares and the artifacts that are its spec of record.",
+  "properties": {
+    "apiVersion": {
+      "const": "sysspec/v1",
+      "description": "The manifest format. Always sysspec/v1."
+    },
+    "kind": {
+      "const": "Service",
+      "description": "What this file is. Always Service."
+    },
+    "name": {
+      "type": "string",
+      "description": "The service's name. It is the name of its directory."
+    },
+    "title": {
+      "type": "string",
+      "description": "The name people read, shown in the catalog. Without it the name is used."
+    },
+    "version": {
+      "type": "string",
+      "description": "The service's version, x.y.z. A change to a gated artifact moves it.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "published",
+        "deprecated"
+      ],
+      "description": "Where the service is in its life. Absent means published. A draft changes without version bumps and cannot be pinned."
+    },
+    "deprecation": {
+      "type": "string",
+      "description": "What consumers of a deprecated service should do. Required with status: deprecated, refused without it.",
+      "minLength": 1
+    },
+    "domain": {
+      "type": "string",
+      "description": "The business domain the service belongs to. With a domains.yaml it is required and must be a domain declared there."
+    },
+    "owner": {
+      "type": "string",
+      "description": "The team that owns the service. With a teams.yaml it is required and must be a team declared there."
+    },
+    "summary": {
+      "type": "string",
+      "description": "What the service does, in a sentence or two.",
+      "minLength": 1
+    },
+    "implementationRepo": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[\\w.-]+/[\\w.-]+$",
+      "description": "Where the service is built, as <owner>/<repo>. The catalog links to it."
+    },
+    "artifacts": {
+      "type": "array",
+      "description": "The files that make up the service's specs. Every file under contracts/, features/ and slos/ is listed here.",
+      "items": {
+        "type": "object",
+        "description": "One file of the service's specs.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "What the file is. The gated kinds are asyncapi, openapi, data-contract, feature and slo; doc is context and is not gated.",
+            "examples": [
+              "asyncapi",
+              "openapi",
+              "data-contract",
+              "feature",
+              "slo",
+              "doc"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "The file, relative to the service's directory."
+          },
+          "version": {
+            "type": "string",
+            "description": "The artifact's version. For a contract it is the version the contract itself states."
+          },
+          "gated": {
+            "type": "boolean",
+            "description": "Whether a change to the file takes a version bump. Absent, the kind decides: every kind but doc is gated."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the file holds, in a line."
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "produces": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "The channel addresses the service publishes on. Each has a send operation in its AsyncAPI contract."
+    },
+    "consumes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "The channel addresses the service listens on. Each is produced by a service in the suite."
+    },
+    "calls": {
+      "type": "array",
+      "description": "The operations of other services that this one calls over HTTP.",
+      "items": {
+        "type": "object",
+        "description": "One operation of another service that this one calls.",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "The service called: the name in its service.yaml.",
+            "minLength": 1
+          },
+          "operation": {
+            "type": "string",
+            "description": "The operation called: an operationId in that service's OpenAPI contract.",
+            "minLength": 1
+          }
+        },
+        "patternProperties": {
+          "^x-": {
+            "description": "A key of your own. sysspec reads nothing under it."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service",
+          "operation"
+        ]
+      }
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "A key of your own. sysspec reads nothing under it."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "version",
+    "summary"
+  ]
+}
