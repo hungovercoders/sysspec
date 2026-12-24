@@ -16,8 +16,8 @@ specs or feature files; the copies you would find are not the record.
 
 ## Two classes of artifact
 
-**Gated** artifacts are the AsyncAPI, OpenAPI, ODCS data contracts and
-Gherkin features. These are the contract of record. If an implementation disagrees with a
+**Gated** artifacts are the AsyncAPI, OpenAPI, ODCS data contracts,
+Gherkin features and service levels (OpenSLO). These are the contract of record. If an implementation disagrees with a
 gated artifact, the implementation is wrong. Never adjust one to make a
 failing test or handler pass. If a gated artifact genuinely looks wrong,
 say so and stop: changing it is a deliberate, versioned act in the specs
@@ -66,10 +66,11 @@ Every `get_artifact` response tells you which class it is. Believe it.
    - `get_operation(service, operation_id="place_order_v5")` for one REST
      operation with its request and responses resolved inline
    - `get_data_contract(service, table="...")` for one table of a data
-     contract as columns, enums and relationships; without `table` it
-     returns the contract's reader `context` (instructions, verified
-     question/answer pairs, constraints), which you follow when answering
-     questions about the data
+     contract as columns, enums and relationships; with neither `table`
+     nor `path` it lists the service's data contracts and their tables;
+     with `path` alone it returns that contract's reader `context`
+     (instructions, verified question/answer pairs, constraints), which
+     you follow when answering questions about the data
    - `get_artifact(service, path, section="/components/schemas/Order")`
      for one section of a YAML spec (RFC 6901 pointer; `~1` escapes `/`
      in OpenAPI paths); omit `section` only for a whole spec or doc
@@ -152,7 +153,7 @@ and the scenario wins on behaviour. Raise the conflict either way.
   event alike, and every tag names a real operation. Tag a scenario with
   each operation it exercises.
 - Free-form string values are not gated. A `const` like
-  `com.hungovercoders.orders.placed.v2` or `application/json` is an
+  `com.example.orders.placed.v2` or `application/json` is an
   identifier, and only `enum` members are treated as a controlled
   vocabulary.
 - Channel addresses: `<service>.<event>.v<major>`, lowercase, dot separated
@@ -162,7 +163,7 @@ and the scenario wins on behaviour. Raise the conflict either way.
   (`application/cloudevents+json`): `specversion` `"1.0"`, `id` (uuid),
   `source` (`/<service>`), `type`
   (`com.<org>.<service>.<event>.v<major>`, a reverse-DNS org matching the
-  channel major; these specs use `com.hungovercoders`), `subject` (the aggregate id), `time`, `datacontenttype`, and the
+  channel major; the suite's existing events show which org to use), `subject` (the aggregate id), `time`, `datacontenttype`, and the
   domain payload under `data`. Envelope and `data` both set
   `additionalProperties: false` and an explicit `required`.
 - Money is an integer in minor units, suffixed `_pence`. Never a float.

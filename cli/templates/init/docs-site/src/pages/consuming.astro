@@ -18,7 +18,7 @@ const flow = `flowchart TD
   subgraph consumer["Consumer repo (UI, client, downstream system)"]
     lock["sysspec pin<br/>contracts.lock: the tag + its commit sha"]
     fetch["sysspec fetch<br/>read-only .contracts/ (specs + mocks)"]
-    mocks["sysspec mocks load<br/>pinned mocks up, fixtures included"]
+    mocks["sysspec mocks serve<br/>pinned mocks up, fixtures included"]
     build["build<br/>generate types from the fetched specs"]
     verify{"verify against the mocks"}
     done(["consumer satisfies<br/>the pinned surface"])
@@ -72,9 +72,18 @@ const headings = [
   </p>
 
   <h2 id="2-stand-up-the-pinned-mocks">2. Stand up the pinned mocks</h2>
-  <pre><code>{`sysspec mocks load --service <service> --specs-dir .contracts/specs --mocks-dir .contracts/mocks
-sysspec mocks watch --channel <Title>/<version>/<operation>
-sysspec mocks down`}</code></pre>
+  <pre tabindex="0" aria-label="Serving the pinned mocks"><code>{`sysspec mocks serve --specs-dir .contracts/specs --mocks-dir .contracts/mocks
+sysspec mocks watch --channel <Title>/<version>/<operation> \\
+  --async-minion-url http://localhost:8686`}</code></pre>
+  <p>
+    <code>mocks serve</code> answers from the pinned examples and needs
+    nothing else running, Docker included. It refuses an example it cannot
+    answer exactly as Microcks would and says which; for those,
+    <code> sysspec mocks load</code> with the same two flags brings the
+    Microcks stack up instead (Docker; the same paths on
+    <code> http://localhost:8585</code> and <code>ws://localhost:8081</code>;
+    <code> sysspec mocks down</code> stops it).
+  </p>
   <p>
     Point the client at the mocks (title and version come from the spec's
     <code> info</code> block):
@@ -82,13 +91,13 @@ sysspec mocks down`}</code></pre>
   <ul>
     <li>
       <strong>REST</strong> mocks answer at
-      <code> http://localhost:8585/rest/&lt;Title&gt;/&lt;version&gt;/…</code>
+      <code> http://localhost:8686/rest/&lt;Title&gt;/&lt;version&gt;/…</code>
       with fixture data included, so list and detail screens render
       real-looking aggregates.
     </li>
     <li>
       <strong>Events</strong> arrive on
-      <code> ws://localhost:8081/api/ws/&lt;Title&gt;/&lt;version&gt;/&lt;operation&gt;</code>,
+      <code> ws://localhost:8686/api/ws/&lt;Title&gt;/&lt;version&gt;/&lt;operation&gt;</code>,
       which emits the example CloudEvents on a schedule.
     </li>
   </ul>

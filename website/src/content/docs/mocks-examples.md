@@ -24,9 +24,9 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Orders API      # == info.title
-  version: 3.2.0        # == info.version
+  version: 5.0.0        # == info.version
 operations:
-  'POST /orders':
+  'POST /v5/orders':
     placed:
       request:
         headers: { Content-Type: application/json }

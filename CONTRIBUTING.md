@@ -51,7 +51,7 @@ in order:
 | `site:build` | the sysspec website (`website/`, the tool's own docs) builds |
 | `site:check` | both built sites hold up in a browser: every internal link and anchor resolves, no page scrolls sideways at 390, 768 or 1440 wide, no console error, no request to a host other than the site's own, no page fetching more than its weight budget (1500 KB as served, `--budget-kb`), and no serious accessibility violation (axe, WCAG 2 A and AA) in either theme. Its browser passes run three at a time (`SYSSPEC_SITE_CHECK_JOBS`) |
 | `check:loop` | the landing page's loop (change a contract, red `check:intent`, a scenario, green) is run against a fresh scaffold and must print what `website/src/data/loop.json` holds; `task site:loop` writes it again |
-| `docs:big` | the catalog built from a generated suite of 24 services across five domains (`cli/test/fixtures/big-suite.mjs`) builds with every link resolving (`FULL=1` runs the whole site check over it, which takes minutes): what the graph, the indexes and the sidebar are held to beyond the two-service demo. `node cli/test/fixtures/big-suite.mjs <dir> [n]` writes the suite to design against |
+| `docs:big` | the catalog built from a generated suite of 24 services across five domains (`cli/test/fixtures/big-suite.mjs`) builds with every link resolving (`FULL=1` runs the whole site check over it, which takes minutes): what the graph, the indexes and the sidebar are held to beyond the four-service demo. `node cli/test/fixtures/big-suite.mjs <dir> [n]` writes the suite to design against |
 | `check:commits` | conventional commit messages |
 | `check:compat` | breaking contract changes carry major bumps on both artifact and service, checked with oasdiff for OpenAPI, structurally for AsyncAPI (a message a service only receives is read as an input: it may loosen, it may not tighten), and `datacontract breaking` for ODCS; a feature file whose existing scenario changed or went takes at least a minor, and the gate names the scenario and its operations |
 | `check:intent` | every schema element added to a contract is named in the service's feature files, with no escape hatch; ODCS columns and enum values included |
@@ -59,7 +59,7 @@ in order:
 | `check:conventions` | the gates hold the dialect, not the house's preferences: a suite with other conventions passes them all, and fails the house rules it does not take |
 | `check:rules` | the house rules about values each fail on a violation: an identifier that is not a uuid, money that is not an integer |
 | `check:example` | the reference implementation (`examples/greeter-service`) satisfies a fresh scaffold: pinned, fetched and held by `verify`, as an implementation repo runs it |
-| `check:reference` | the website's generated reference (CLI, MCP tools, scaffold tasks) is what the tool prints today; `task site:reference` writes it again |
+| `check:reference` | the website's generated reference (CLI, MCP tools, scaffold tasks) is what the tool prints today (`task site:reference` writes it again); and every `sysspec` command and flag, `task` and MCP tool or argument that the skills and the scaffold's own docs show in code exists |
 | `check:null` | the falsifiability gate self-test: a hollow suite goes red, an honest all-failing one green |
 | `check:verify` | `fetch` and `verify` self-test, as a consumer repo runs them: this commit pinned and fetched, a suite that passes against the mocks `verify` serves and fails against the null service, and a suite that checks nothing flagged |
 | `check:verify:microcks` | the same self-test with `--microcks`, against the Microcks stack (in the mocks group: needs Docker) |
@@ -70,18 +70,20 @@ Scope most tasks to one service with `SERVICE=<name>`.
 
 ## Changing the specs
 
-Gated artifacts (AsyncAPI, OpenAPI, ODCS data contracts, feature files)
-are the spec of record, the system intent. Never edit one to make an
+Gated artifacts (AsyncAPI, OpenAPI, ODCS data contracts, feature files,
+service levels) are the spec of record, the system intent. Never edit one to make an
 implementation or a test pass; that direction is a finding, not a fix. When
 you do change one deliberately:
 
 1. Run `task bump` (`sysspec bump`): it writes the version each changed
-   artifact owes - a major for a breaking change, otherwise a minor
-   (`task bump -- --level patch` for a clarification) - to
+   artifact owes - a minor (`task bump -- --level patch` for a
+   clarification) - to
    `specs/<service>/service.yaml`, to the contract's own `info.version`
    and to the mock example files that name it, and moves the service's
-   top-level `version:` to match. `check:version` and `check:compat` still
-   have the last word.
+   top-level `version:` to match. A breaking change it refuses, and
+   writes nothing: a file holds one major, so that change is a new file
+   beside the old (`openapi.v6.yaml`), which it names. `check:version`
+   and `check:compat` still have the last word.
 2. If you added a schema element, name it in a scenario in that service's
    `features/`, or `check:intent` fails; there is deliberately no escape
    hatch. That includes an ODCS column and an ODCS `enum` value, because a

@@ -64,15 +64,9 @@ All four compare the working tree against a base ref (`--base`, default
   version file, which is how the repo enforces its own package and plugin
   version bumps.
 
-| Flag | Applies to | Default |
-| --- | --- | --- |
-| `--base <ref>` | all four | `$SYSSPEC_BASE`, else `origin/$GITHUB_BASE_REF`, else `origin/main` |
-| `--specs-dir <dir>` | all four | `specs` |
-| `--service <name>` | `compat`, `intent` | all services |
-| `--version-file <file>` | `surface` | required |
-| `--json-key <key>` | `surface` | `version` (dotted path into the version file) |
-| `--paths <a/,b/>` | `surface` | required, comma-separated path prefixes |
-| `--allow-missing-base` | all four | off |
+Every flag, with what it applies to and its default, is under
+[sysspec check](#sysspec-check) below, which is generated from the
+command's own help.
 
 A typo'd or unknown flag is an error, never a silent fall-back to a
 default.
@@ -162,9 +156,10 @@ scope to one service.
 
 ### `docs`
 
-- `docs data` emits the spec data the generated docs site renders from.
-  Flags: `--specs-dir`, `--site-dir` (default `docs-site`), `--mocks-dir`
-  (default `mocks`).
+- `docs data` emits the spec data the generated docs site renders from,
+  and with it the change the branch makes against `--base` (the site's
+  "This change" page). Flags: `--specs-dir`, `--site-dir` (default
+  `docs-site`), `--mocks-dir` (default `mocks`), `--base`, `--no-change`.
 - `docs diagrams` parses every mermaid diagram in the generated site.
   Flags: `--specs-dir`, `--docs-dir` (default `docs`), `--site-dir`.
 
@@ -184,9 +179,10 @@ scope to one service.
 ### `init`
 
 `sysspec init <dir> --org <reverse-dns>` scaffolds a complete spec repo:
-starter service, `specs/system.yaml`, Taskfile, mise toolchain, mock stack,
-docs site, GitHub workflows and Renovate wiring, green from the first
-commit.
+starter service with its mock examples, `specs/system.yaml`, Taskfile,
+mise toolchain, docs site, GitHub workflows and Renovate wiring, green
+from the first commit. The Microcks stack is not scaffolded: the CLI
+ships it and brings it up on `mocks up`.
 
 | Flag | Default | Effect |
 | --- | --- | --- |
@@ -203,13 +199,16 @@ can be edited there afterwards. See [Getting started](/getting-started/).
 
 `sysspec bump` writes the versions `check version` and `check compat` ask
 for, so nobody works them out. For every gated artifact changed since
-`--base` and not yet bumped it takes a major when the change is breaking
-(the same classifiers as `check compat`), otherwise `--level` (default
-`minor`), and writes that number to `service.yaml`, to the contract's own
+`--base` and not yet bumped it takes `--level` (default `minor`; at
+least a minor where an existing scenario changed), and writes that
+number to `service.yaml`, to the contract's own
 `info.version` (ODCS `version`) and to the mock example files that name
 it; the service version takes the largest bump among its artifacts. Only
 the version scalars change: comments, quoting and layout stay as they
-were. Run it again and it reports nothing to bump. Flags: `--level`,
+were. Run it again and it reports nothing to bump. A breaking change to
+a contract (the same classifiers as `check compat`) it refuses, writing
+nothing: a file holds one major, so the change belongs in a new file
+beside the old one, which the message names. Flags: `--level`,
 `--base`, `--specs-dir`, `--mocks-dir`, `--service`.
 
 ### `mocks` and `contract test`
@@ -227,18 +226,10 @@ holds the served mocks to the same example suite the stack answers, and
 `mocks test --microcks-url <url> --async-minion-url <url>` does the same
 for a deployed one.
 
-| Flag | Applies to | Default |
-| --- | --- | --- |
-| `--compose-file <file>` | `mocks *` | `mocks/docker-compose.yml`, else the bundled stack |
-| `--service <name>` | `load`, `test`, `contract test` | all services |
-| `--specs-dir` / `--mocks-dir` | `load`, `test`, `contract test` | `specs` / `mocks` |
-| `--microcks-url <url>` | `load`, `test`, `contract test` | `http://localhost:8585` |
-| `--async-minion-url <url>` | `load`, `test`, `watch` | `http://localhost:8081` |
-| `--channel <Title/version/operation>` | `watch` | required |
-| `--serve` | `test` | off; runs the suite against a bundle this process serves |
-| `--port` / `--host` | `serve`, `test --serve` | `8686` / `127.0.0.1` (`0` picks a free port) |
-| `--out <file>` / `--source <ref>` | `bundle` | required / none |
-| `--rest-endpoint` / `--async-endpoint` | `contract test` | the mocks themselves |
+Every flag is under [sysspec mocks](#sysspec-mocks) and
+[sysspec contract](#sysspec-contract) below, generated from the commands'
+own help. Without `--rest-endpoint` or `--async-endpoint`, `contract test`
+replays the examples against the mocks themselves.
 
 ### The falsifiability gate (`null run`)
 
@@ -295,7 +286,7 @@ What each command prints for `--help`, written here from the CLI itself.
 ### sysspec check
 
 ```text
-usage: sysspec check version|compat|intent|surface [flags]
+usage: sysspec check version|compat|intent|surface|teams [flags]
 
   version   a changed gated artifact bumps its manifest version and the
             service version, upwards only; an artifact major forces a
@@ -451,9 +442,11 @@ flags:
   --compose-file <file>      up, down, load: compose file (default: bundled)
   --service <name>           load, test, serve, bundle: one service only
   --specs-dir <dir>          load, test, serve, bundle: specs root
-                             (default specs; .contracts/specs for a pin)
+                             (default specs; for a pin, pass
+                             .contracts/specs)
   --mocks-dir <dir>          load, test, serve, bundle: examples
-                             (default mocks; .contracts/mocks for a pin)
+                             (default mocks; for a pin, pass
+                             .contracts/mocks)
   --microcks-url <url>       default http://localhost:8585
   --async-minion-url <url>   default http://localhost:8081; the served
                              mocks' own address to watch those

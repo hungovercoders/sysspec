@@ -166,7 +166,7 @@ tasks:
         echo "commit messages ok ($(git log origin/main..HEAD --oneline | wc -l | tr -d ' ') checked)"
 
   bump:
-    desc: 'Write the version bumps a spec change owes - a major when breaking, else a minor (task bump -- --level patch)'
+    desc: 'Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file'
     cmds:
       - |
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
@@ -267,7 +267,7 @@ tasks:
       - node website/scripts/reference.mjs
 
   check:reference:
-    desc: The reference pages must say what the tools say (after site:build, which installs what it needs)
+    desc: The reference pages say what the tools say, and the skills and scaffold docs name only commands, flags, tasks and MCP tools that exist (after site:build)
     cmds:
       - node website/scripts/reference.mjs --check
 

@@ -27615,7 +27615,7 @@ in the repository of an implementation or a consumer:
 
 sysspec <command> --help shows a command's flags; sysspec --version its version.`;
 var HELP = {
-  check: `usage: sysspec check version|compat|intent|surface [flags]
+  check: `usage: sysspec check version|compat|intent|surface|teams [flags]
 
   version   a changed gated artifact bumps its manifest version and the
             service version, upwards only; an artifact major forces a
@@ -27736,9 +27736,11 @@ flags:
   --compose-file <file>      up, down, load: compose file (default: bundled)
   --service <name>           load, test, serve, bundle: one service only
   --specs-dir <dir>          load, test, serve, bundle: specs root
-                             (default specs; .contracts/specs for a pin)
+                             (default specs; for a pin, pass
+                             .contracts/specs)
   --mocks-dir <dir>          load, test, serve, bundle: examples
-                             (default mocks; .contracts/mocks for a pin)
+                             (default mocks; for a pin, pass
+                             .contracts/mocks)
   --microcks-url <url>       default http://localhost:8585
   --async-minion-url <url>   default http://localhost:8081; the served
                              mocks' own address to watch those
@@ -28157,6 +28159,9 @@ async function main(argv = process.argv.slice(2)) {
   }
   if (command === "outline") {
     args.only("service-dir", "lock", "dir", "out", "check", "format");
+    if (sub === "http" && args.given("format")) {
+      throw new Exit("sysspec outline http: --format is for 'outline operations'; http writes the .http format");
+    }
     return runOutline(
       sub,
       contractDir(
@@ -28168,7 +28173,8 @@ async function main(argv = process.argv.slice(2)) {
     );
   }
   if (command === "proxy" || command === "evidence" && sub === "check") {
-    args.only("target", "port", "record", "events-url", "service-dir", "lock", "dir");
+    if (command === "evidence") args.only("record", "service-dir", "lock", "dir");
+    else args.only("target", "port", "record", "events-url", "service-dir", "lock", "dir");
     const contract2 = readContract(
       contractDir(
         args.get("service-dir"),

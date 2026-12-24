@@ -22,13 +22,13 @@ lightweight git tag `<service>/v<version>`. A consuming repo records one
 of those in a `contracts.lock` at its root, written by the CLI:
 
 ```bash title="in the implementation or consumer repo"
-sysspec pin orders --repo <owner>/<specs-repo>   # the newest release; orders@3.3.0 names one
+sysspec pin orders --repo <owner>/<specs-repo>   # the newest release; orders@5.0.0 names one
 ```
 
 ```yaml
 # contract pin - version is the spec repo's release tag, sha its commit
 repo: <owner>/<specs-repo>
-version: orders/v3.3.0
+version: orders/v5.0.0
 sha: 0f6c49430651f7bb5c99efc6a85e8f26cf8ee1f1
 ```
 

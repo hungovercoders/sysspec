@@ -28,6 +28,7 @@ In a spec repo it composes, in order:
 | `docs:diagrams` | every mermaid diagram in the generated site parses |
 | `docs:check` | the built site holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes |
 | `contract:test` / `mocks:test` | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
+| `mocks:parity` | the mocks the CLI serves itself answer that example suite exactly as the Microcks stack does |
 
 Scope most tasks to one service with `SERVICE=<name>`.
 
@@ -45,11 +46,11 @@ own Taskfile.
 
 | Task | What it does |
 | --- | --- |
-| `task setup` | One-shot onboarding - install the pinned toolchain and the pre-commit hook |
+| `task setup` | One-shot onboarding - install the pinned toolchain and the git hooks (pre-commit, pre-push) |
 | `task ci` | Full verification - identical locally and in CI |
 | `task check:fast` | Pre-commit tier - lint and the diff gates, without the docs build |
 | `task check` | Diff gates and the docs build |
-| `task bump` | Write the version bumps a spec change owes - a major when breaking, else a minor (task bump -- --level patch) |
+| `task bump` | Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file |
 | `task change` | What the working tree would do if it merged - what changes, whether the gates allow it, who it reaches (task change -- --format json) |
 | `task check:version` | Gated artifacts must bump their manifest versions when they change |
 | `task check:compat` | Breaking contract changes must carry a major version bump |

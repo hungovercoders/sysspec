@@ -151,3 +151,21 @@ test("nearest offers only names close enough to be a slip", async () => {
   expect(nearest("svc01", ["svc010", "svc011", "svc001", "svc100", "billing"])).toEqual(["svc001", "svc010", "svc011"]);
   expect(nearest("zzz", ["orders", "payments"])).toEqual([]);
 });
+
+test("a flag a command does not use is refused, not ignored", async () => {
+  // evidence check reads a run record: it has no target to stand in front of.
+  for (const flag of ["--target", "--port", "--events-url"]) {
+    await expect(main(["evidence", "check", flag, "x"])).rejects.toThrow(`unknown flag ${flag}`);
+  }
+  await expect(main(["outline", "http", "--format", "md"])).rejects.toThrow(
+    "--format is for 'outline operations'",
+  );
+});
+
+test("check's help names every gate it runs", async () => {
+  const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(await main(["check", "--help"])).toBe(0);
+  const text = spy.mock.calls.flat().join("\n");
+  spy.mockRestore();
+  expect(text).toContain("usage: sysspec check version|compat|intent|surface|teams");
+});

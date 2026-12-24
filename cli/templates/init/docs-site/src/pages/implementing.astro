@@ -126,6 +126,12 @@ sha: <commit sha of that tag>`}</code></pre>
   </p>
   <ol>
     <li>
+      <strong>Contract tests</strong>, when asked for with
+      <code>--rest-endpoint</code> or <code>--async-endpoint</code>:
+      Microcks replays the mock examples against the implementation.
+      This is the one check that needs Docker.
+    </li>
+    <li>
       <strong>The bound scenario suite, through a recording proxy.</strong>
       The suite's base URL is a proxy in front of the implementation. It
       holds every response to the contract as it passes and writes a run
@@ -136,11 +142,6 @@ sha: <commit sha of that tag>`}</code></pre>
       The run record must show every documented response returned, every
       published event seen and every received message delivered. A
       response no scenario reaches is a gap in the spec, and it fails here.
-    </li>
-    <li>
-      <strong>Contract tests</strong>, when asked for with
-      <code>--rest-endpoint</code> or <code>--async-endpoint</code>:
-      Microcks replays the mock examples against the implementation.
     </li>
     <li>
       <strong>The negative control.</strong>
@@ -162,8 +163,8 @@ sha: <commit sha of that tag>`}</code></pre>
     One trap worth knowing: the endpoint overrides in check 1 resolve from
     <em>inside</em> the Microcks containers, so an implementation on your
     host is <code>host.docker.internal</code> rather than
-    <code>localhost</code>, while checks 2 and 3 run on the host and use the
-    local URL. Two views of the same running service.
+    <code>localhost</code>, while every other check runs on the host and
+    uses the local URL. Two views of the same running service.
   </p>
   <p>
     These gates are deterministic and live with the specs rather than the
