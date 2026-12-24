@@ -14,3 +14,4 @@ website/.astro/
 .wrangler/
 .sysspec/
 .big/
+.scale/

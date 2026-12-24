@@ -319,6 +319,7 @@ tasks:
       - task: ci:mcp
       - task: ci:docs
       - task: ci:mocks
+      - task: ci:scale
 
   # The groups CI runs as parallel jobs (contracts.yml). Every gate lives
   # in exactly one group, so the matrix and `task ci` cannot drift apart.
@@ -365,6 +366,21 @@ tasks:
       - task: check:loop
       - task: site:check
       - task: docs:big
+
+  ci:scale:
+    desc: CI group - a generated suite of 100 services, then of 300, with every step held to its budget
+    cmds:
+      - task: scale
+        vars: { COUNT: 100 }
+      - task: scale
+        vars: { COUNT: 300 }
+
+  scale:
+    desc: Write a realistic suite of COUNT services into .scale/ and measure the lints, the diff gates, the catalog and the MCP server against cli/test/scale/budgets.json (COUNT=100)
+    vars:
+      COUNT: '{{.COUNT | default "100"}}'
+    cmds:
+      - node cli/test/scale/scale.mjs {{.COUNT}}
 
   ci:mocks:
     desc: CI group - the Microcks mock cycle (needs Docker)
