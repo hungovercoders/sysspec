@@ -4,9 +4,9 @@
  * escaped so generated artifacts are stable across environments.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { constants } from "node:os";
+import { availableParallelism, constants } from "node:os";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 
@@ -100,6 +100,54 @@ export function git(...args: string[]): string {
 export function blob(ref: string, path: string): string | null {
   const res = run(["git", "show", `${ref}:${fromHere(path)}`]);
   return res.status === 0 ? res.stdout : null;
+}
+
+/** How many tools a lint runs at once: the machine's cores, at most
+ * eight, or $SYSSPEC_JOBS. */
+export function jobs(): number {
+  const asked = Number(process.env.SYSSPEC_JOBS);
+  if (Number.isInteger(asked) && asked > 0) return asked;
+  return Math.max(1, Math.min(availableParallelism(), 8));
+}
+
+/** A command run without waiting on it, its output kept: stdout and
+ * stderr together, as a terminal would have shown them. */
+export function runKept(cmd: string[], opts: { env?: NodeJS.ProcessEnv } = {}): Promise<{ status: number; output: string }> {
+  const [file, ...args] = cmd;
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { env: opts.env, stdio: ["ignore", "pipe", "pipe"] });
+    const chunks: Buffer[] = [];
+    child.stdout.on("data", (c: Buffer) => chunks.push(c));
+    child.stderr.on("data", (c: Buffer) => chunks.push(c));
+    child.on("error", (err) => {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        reject(
+          new Exit(
+            `'${file}' is not installed or not on PATH - run 'mise install' ` +
+              "(the repo pins its toolchain in mise.toml) and retry",
+          ),
+        );
+      } else reject(err);
+    });
+    child.on("close", (code, signal) => {
+      const killed = signal ? 128 + ((constants.signals as Record<string, number>)[signal] ?? 0) : 1;
+      resolve({ status: code ?? killed, output: Buffer.concat(chunks).toString("utf-8") });
+    });
+  });
+}
+
+/** `work` over every item, at most `limit` at a time, the results in the items' order. */
+export async function inParallel<T, R>(items: T[], limit: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await work(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return results;
 }
 
 /** blob() for the files of a specs tree at the merge base, without a

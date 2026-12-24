@@ -50,6 +50,9 @@ own Taskfile.
 | --- | --- |
 | `task setup` | One-shot onboarding - install the pinned toolchain and the git hooks (pre-commit, pre-push) |
 | `task ci` | Full verification - identical locally and in CI |
+| `task ci:gates` | CI group - the lints and the diff gates |
+| `task ci:docs` | CI group - the docs site, its diagrams and the site check |
+| `task ci:mocks` | CI group - the mock cycle (needs Docker) |
 | `task check:fast` | Pre-commit tier - lint of what changed and the diff gates, without the docs build |
 | `task check` | Diff gates and the docs build |
 | `task bump` | Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file |
@@ -137,6 +140,18 @@ uses: hungovercoders/sysspec/.github/workflows/sysspec-ci.yml@v0
 | `sysspec-release-tags.yml` | tag each changed service `<service>/v<version>` at the commit given as `ref` |
 | `sysspec-change.yml` | on a pull request, `task change` into the job summary and one comment on the pull request, kept up to date; it reports and never fails a change |
 | `sysspec-mcp-image.yml` | build and push a Docker image of the MCP server with your specs: the published `sysspec-mcp` at your `.mcp.json` pin by default, or your own `dockerfile` |
+
+The scaffold's `ci.yml` calls `sysspec-ci.yml` once for each group of
+`task ci` (`ci:gates`, `ci:docs` and `ci:mocks`) as parallel jobs, so a
+pull request waits for the slowest group and not for their sum. One
+check, `ci green`, passes when every group has: that is the one to
+require in branch protection. A suite scaffolded before the groups runs
+`task ci` as one job; to move it, take the three `ci:*` tasks and
+`.github/workflows/ci.yml` from a fresh scaffold.
+
+The mock cycle runs up to four contract tests at once (`SYSSPEC_JOBS`
+lowers it), each one's output kept together, and reports every contract
+that fails.
 
 `sysspec init` wires the first four up for you; updates arrive by moving
 the major tag, never by editing your repo. The scaffolded release tagging

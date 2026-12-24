@@ -7367,9 +7367,9 @@ var require_dist = __commonJS({
 });
 
 // src/util.ts
-import { spawnSync } from "child_process";
+import { spawn, spawnSync } from "child_process";
 import { readdirSync, readFileSync, statSync } from "fs";
-import { constants } from "os";
+import { availableParallelism, constants } from "os";
 import path from "path";
 function run(cmd, opts = {}) {
   const [file, ...args] = cmd;
@@ -7430,6 +7430,45 @@ function git(...args) {
 function blob(ref, path28) {
   const res = run(["git", "show", `${ref}:${fromHere(path28)}`]);
   return res.status === 0 ? res.stdout : null;
+}
+function jobs() {
+  const asked = Number(process.env.SYSSPEC_JOBS);
+  if (Number.isInteger(asked) && asked > 0) return asked;
+  return Math.max(1, Math.min(availableParallelism(), 8));
+}
+function runKept(cmd, opts = {}) {
+  const [file, ...args] = cmd;
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { env: opts.env, stdio: ["ignore", "pipe", "pipe"] });
+    const chunks = [];
+    child.stdout.on("data", (c) => chunks.push(c));
+    child.stderr.on("data", (c) => chunks.push(c));
+    child.on("error", (err) => {
+      if (err.code === "ENOENT") {
+        reject(
+          new Exit(
+            `'${file}' is not installed or not on PATH - run 'mise install' (the repo pins its toolchain in mise.toml) and retry`
+          )
+        );
+      } else reject(err);
+    });
+    child.on("close", (code, signal) => {
+      const killed = signal ? 128 + (constants.signals[signal] ?? 0) : 1;
+      resolve({ status: code ?? killed, output: Buffer.concat(chunks).toString("utf-8") });
+    });
+  });
+}
+async function inParallel(items, limit, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await work(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return results;
 }
 function baseReader(ref, specsDir) {
   let same = null;
@@ -11266,9 +11305,9 @@ function keptVerdict(gate2, key) {
   try {
     const file = fileFor(gate2);
     if (!file) return null;
-    const kept = JSON.parse(readFileSync10(file, "utf-8"));
-    if (kept.key !== key || typeof kept.ok !== "boolean" || !Array.isArray(kept.lines)) return null;
-    return { ok: kept.ok, lines: kept.lines, ...Array.isArray(kept.compat) ? { compat: kept.compat } : {} };
+    const kept2 = JSON.parse(readFileSync10(file, "utf-8"));
+    if (kept2.key !== key || typeof kept2.ok !== "boolean" || !Array.isArray(kept2.lines)) return null;
+    return { ok: kept2.ok, lines: kept2.lines, ...Array.isArray(kept2.compat) ? { compat: kept2.compat } : {} };
   } catch {
     return null;
   }
@@ -11362,10 +11401,10 @@ function scenarioRules(text5) {
 }
 function gate(name, key, fn, observe = () => {
 }) {
-  const kept = key === null ? null : keptVerdict(name, key);
-  if (kept && (name !== "check:compat" || kept.compat)) {
-    for (const result of kept.compat ?? []) observe(result);
-    return { gate: name, ok: kept.ok, lines: kept.ok ? [] : kept.lines };
+  const kept2 = key === null ? null : keptVerdict(name, key);
+  if (kept2 && (name !== "check:compat" || kept2.compat)) {
+    for (const result of kept2.compat ?? []) observe(result);
+    return { gate: name, ok: kept2.ok, lines: kept2.ok ? [] : kept2.lines };
   }
   const lines = [];
   const [log, error] = [console.log, console.error];
@@ -23886,7 +23925,7 @@ init_compat();
 
 // src/contracts.ts
 var import_yaml10 = __toESM(require_dist(), 1);
-import { spawn as spawn2 } from "child_process";
+import { spawn as spawn3 } from "child_process";
 import {
   appendFileSync,
   chmodSync,
@@ -23904,6 +23943,7 @@ import path18 from "path";
 // src/mocks.ts
 init_scope();
 init_util();
+import { AsyncLocalStorage } from "async_hooks";
 import { copyFileSync, mkdirSync as mkdirSync3, readdirSync as readdirSync7, readFileSync as readFileSync12 } from "fs";
 import path15 from "path";
 import { fileURLToPath } from "url";
@@ -24040,6 +24080,38 @@ async function load(only, specsDir, mocksDir, microcksUrl, minionUrl, compose) {
   }
   throw new Exit("async-minion not responding after 60s (no HTTP response from /health)");
 }
+var kept = new AsyncLocalStorage();
+async function together(units, limit = Math.min(jobs(), 4)) {
+  const log = console.log;
+  console.log = (...parts) => {
+    const lines = kept.getStore();
+    if (lines) lines.push(parts.map(String).join(" "));
+    else log(...parts);
+  };
+  const failures = [];
+  try {
+    await inParallel(
+      units,
+      limit,
+      (unit) => kept.run([], async () => {
+        try {
+          await unit();
+        } catch (err) {
+          if (!(err instanceof Exit)) throw err;
+          failures.push(err.message);
+        } finally {
+          const lines = kept.getStore();
+          if (lines.length) log(lines.join("\n"));
+        }
+      })
+    );
+  } finally {
+    console.log = log;
+  }
+  if (failures.length === 1) throw new Exit(failures[0]);
+  if (failures.length) throw new Exit(`${failures.length} failed:
+  ${failures.join("\n  ")}`);
+}
 async function runTest(microcksUrl, serviceId, runner, endpoint, timeoutMs, operation) {
   const label = `[${runner}${operation ? ` / ${operation}` : ""}]`;
   console.log(`contract test: ${serviceId} ${label} -> ${endpoint}`);
@@ -24096,17 +24168,20 @@ async function runTest(microcksUrl, serviceId, runner, endpoint, timeoutMs, oper
   console.log(`contract ok: ${serviceId} - ${exchanges} exchanges validated`);
 }
 async function contract(only, specsDir, microcksUrl, restEndpoint, asyncEndpoint) {
+  const tests = [];
   for (const d of serviceDirs2(specsDir, only)) {
     for (const [, doc] of specDocs(d, "openapi")) {
       const [title, version] = info(doc);
       const encoded = title.replaceAll(" ", "+");
-      await runTest(
-        microcksUrl,
-        `${title}:${version}`,
-        "OPEN_API_SCHEMA",
-        restEndpoint || `http://microcks:8080/rest/${encoded}/${version}`,
-        2e4,
-        null
+      tests.push(
+        () => runTest(
+          microcksUrl,
+          `${title}:${version}`,
+          "OPEN_API_SCHEMA",
+          restEndpoint || `http://microcks:8080/rest/${encoded}/${version}`,
+          2e4,
+          null
+        )
       );
     }
     for (const [, doc] of specDocs(d, "asyncapi")) {
@@ -24121,17 +24196,11 @@ async function contract(only, specsDir, microcksUrl, restEndpoint, asyncEndpoint
         } else {
           endpoint = `ws://async-minion:8081/api/ws/${encoded}/${version}/${op}`;
         }
-        await runTest(
-          microcksUrl,
-          `${title}:${version}`,
-          "ASYNC_API_SCHEMA",
-          endpoint,
-          15e3,
-          `SEND ${op}`
-        );
+        tests.push(() => runTest(microcksUrl, `${title}:${version}`, "ASYNC_API_SCHEMA", endpoint, 15e3, `SEND ${op}`));
       }
     }
   }
+  await together(tests);
   return 0;
 }
 function bodyMatches(expected, actual) {
@@ -24240,7 +24309,7 @@ async function eventSmoke(doc, minionUrl) {
   }
 }
 async function test(only, specsDir, mocksDir, microcksUrl, minionUrl) {
-  let checked = 0;
+  const smokes = [];
   for (const d of serviceDirs2(specsDir, only)) {
     for (const [, doc] of specDocs(d, "openapi")) {
       const examplesPath = path15.join(mocksDir, `${path15.basename(d)}.rest.examples.yaml`);
@@ -24249,20 +24318,12 @@ async function test(only, specsDir, mocksDir, microcksUrl, minionUrl) {
         continue;
       }
       const [title, version] = info(doc);
-      await restSmoke(
-        title,
-        version,
-        loadYaml(examplesPath) ?? {},
-        microcksUrl
-      );
-      checked += 1;
+      smokes.push(() => restSmoke(title, version, loadYaml(examplesPath) ?? {}, microcksUrl));
     }
-    for (const [, doc] of specDocs(d, "asyncapi")) {
-      await eventSmoke(doc, minionUrl);
-      checked += 1;
-    }
+    for (const [, doc] of specDocs(d, "asyncapi")) smokes.push(() => eventSmoke(doc, minionUrl));
   }
-  if (checked === 0) throw new Exit("mocks test validated nothing - no specs found");
+  if (smokes.length === 0) throw new Exit("mocks test validated nothing - no specs found");
+  await together(smokes);
   return 0;
 }
 async function watch(channel, minionUrl) {
@@ -24744,7 +24805,7 @@ function runBundle(only, specsDir, mocksDir, out, source) {
 }
 
 // src/nullsvc.ts
-import { spawn } from "child_process";
+import { spawn as spawn2 } from "child_process";
 import { readFileSync as readFileSync14, rmSync as rmSync4 } from "fs";
 import { createServer as createServer2 } from "http";
 function serve2(port) {
@@ -24833,7 +24894,7 @@ async function againstNull(port, timeout, cmd, env = {}) {
   );
   try {
     const returncode = await new Promise((resolve) => {
-      const child = spawn(cmd[0], cmd.slice(1), {
+      const child = spawn2(cmd[0], cmd.slice(1), {
         stdio: "inherit",
         env: { ...process.env, ...env }
       });
@@ -25465,7 +25526,7 @@ function fetched(lock, dir) {
 }
 function runSuite(cmd, env, timeout) {
   return new Promise((resolve) => {
-    const child = spawn2(cmd[0], cmd.slice(1), { stdio: "inherit", env: { ...process.env, ...env } });
+    const child = spawn3(cmd[0], cmd.slice(1), { stdio: "inherit", env: { ...process.env, ...env } });
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       console.log(`verify: the suite exceeded ${timeout}s`);
@@ -25720,7 +25781,7 @@ function resolveRuleset(text5) {
   });
   return found ? resolved : null;
 }
-function spectral(files, suiteRuleset, fallback) {
+async function spectral(files, suiteRuleset, fallback, what) {
   let ruleset = fallback;
   let written = null;
   if (isFile(suiteRuleset)) {
@@ -25736,15 +25797,24 @@ function spectral(files, suiteRuleset, fallback) {
     }
   }
   try {
-    return run(
-      ["npx", "-y", SPECTRAL_CLI, "lint", ...files, "--fail-severity=warn", "--ruleset", ruleset],
-      { inherit: true }
-    ).status;
+    const shares = Math.max(1, Math.min(jobs(), Math.ceil(files.length / 25)));
+    const size = Math.ceil(files.length / shares);
+    const chunks = Array.from({ length: shares }, (_, i) => files.slice(i * size, (i + 1) * size)).filter((c) => c.length);
+    const results = await inParallel(
+      chunks,
+      shares,
+      (chunk) => runKept(["npx", "-y", SPECTRAL_CLI, "lint", ...chunk, "--fail-severity=warn", "--display-only-failures", "--ruleset", ruleset])
+    );
+    const failed = results.filter((r) => r.status !== 0);
+    for (const r of failed) console.error(r.output.trimEnd());
+    if (failed.length) return Math.max(...failed.map((r) => r.status));
+    console.log(`${files.length} ${what}: nothing at 'warn' or above against ${isFile(suiteRuleset) ? suiteRuleset : "the default ruleset"}`);
+    return 0;
   } finally {
     if (written !== null) rmSync6(written, { force: true });
   }
 }
-function specs(only, specsDir) {
+async function specs(only, specsDir) {
   const files = [];
   for (const d of serviceDirs2(specsDir, only)) {
     for (const kind of ["asyncapi", "openapi"]) {
@@ -25755,7 +25825,7 @@ function specs(only, specsDir) {
     console.log(`no API contracts for '${scopeLabel(asScope(only))}'`);
     return 0;
   }
-  return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"]);
+  return spectral(files, RULESET_NAME, HOUSE_RULESETS["sysspec:house"], "API contract(s)");
 }
 function features(only, specsDir) {
   const scope = asScope(only);
@@ -25845,7 +25915,16 @@ function validateOdcs(files) {
   const validate = ajv.compile(schema);
   let failed = 0;
   for (const dc2 of files) {
-    const problems = odcsSchemaProblems(loadYaml(dc2), validate);
+    let doc;
+    try {
+      doc = loadYaml(dc2);
+    } catch (err) {
+      if (!(err instanceof Exit)) throw err;
+      failed = 1;
+      console.error(err.message);
+      continue;
+    }
+    const problems = odcsSchemaProblems(doc, validate);
     if (problems.length === 0) continue;
     failed = 1;
     console.error(`${dc2}: does not satisfy ${path19.basename(ODCS_SCHEMA)}`);
@@ -25853,7 +25932,51 @@ function validateOdcs(files) {
   }
   return failed;
 }
-function datacontracts(only, specsDir) {
+var DATACONTRACT_MANY = `
+import sys, importlib.metadata as md
+main = next(e for e in md.entry_points(group="console_scripts") if e.name == "datacontract").load()
+for f in sys.argv[1:]:
+    sys.argv = ["datacontract", "lint", f]
+    rc = 0
+    try:
+        main()
+    except SystemExit as e:
+        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    except Exception as e:
+        print(f"{type(e).__name__}: {e}")
+        rc = 1
+    sys.stdout.flush(); sys.stderr.flush()
+    print(f"\\x01{rc}\\x01{f}", flush=True)
+`;
+function splitLintOutput(output, files) {
+  const found = /* @__PURE__ */ new Map();
+  let lines = [];
+  for (const line of output.split("\n")) {
+    const mark = /^\x01(\d+)\x01(.*)$/.exec(line);
+    if (!mark) {
+      lines.push(line);
+      continue;
+    }
+    if (files.includes(mark[2])) found.set(mark[2], { status: Number(mark[1]), output: lines.join("\n") });
+    lines = [];
+  }
+  return found;
+}
+async function datacontractLint(files) {
+  const shares = Math.max(Math.min(jobs(), Math.ceil(files.length / 10)), Math.ceil(files.length / 100));
+  const size = Math.ceil(files.length / shares);
+  const chunks = Array.from({ length: shares }, (_, i) => files.slice(i * size, (i + 1) * size)).filter((c) => c.length);
+  const results = /* @__PURE__ */ new Map();
+  await inParallel(chunks, jobs(), async (chunk) => {
+    const many = await runKept(["uvx", "--from", DATACONTRACT_CLI, "python", "-c", DATACONTRACT_MANY, ...chunk]);
+    for (const [file, result] of splitLintOutput(many.output, chunk)) results.set(file, result);
+  });
+  const missed = files.filter((f) => !results.has(f));
+  const alone = await inParallel(missed, jobs(), (dc2) => runKept(["uvx", "--from", DATACONTRACT_CLI, "datacontract", "lint", dc2]));
+  missed.forEach((f, i) => results.set(f, alone[i]));
+  return files.map((f) => results.get(f));
+}
+async function datacontracts(only, specsDir) {
   const files = [];
   for (const d of serviceDirs2(specsDir, only)) {
     files.push(...artifactFiles(d, "data-contract"));
@@ -25862,20 +25985,19 @@ function datacontracts(only, specsDir) {
     console.log(`no data contracts for '${scopeLabel(asScope(only))}'`);
     return 0;
   }
-  console.log(`validating against ${path19.basename(ODCS_SCHEMA)}`);
   const schemaRc = validateOdcs(files);
-  if (schemaRc) return schemaRc;
-  for (const dc2 of files) {
-    console.log(`linting ${dc2}`);
-    const rc = run(["uvx", "--from", DATACONTRACT_CLI, "datacontract", "lint", dc2], {
-      inherit: true
-    }).status;
-    if (rc) return rc;
-  }
-  console.log(
-    `checking data contract naming against ${isFile(DC_RULESET_NAME) ? DC_RULESET_NAME : "the default ruleset"}`
-  );
-  return spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT);
+  if (!schemaRc) console.log(`${files.length} data contract(s) satisfy ${path19.basename(ODCS_SCHEMA)}`);
+  const linted = await datacontractLint(files);
+  let cliRc = 0;
+  linted.forEach((r, i) => {
+    if (r.status === 0) return;
+    cliRc = cliRc || r.status;
+    console.error(`${files[i]}: datacontract lint failed`);
+    console.error(r.output.trimEnd());
+  });
+  if (!cliRc) console.log(`${files.length} data contract(s) pass datacontract lint`);
+  const namingRc = await spectral(files, DC_RULESET_NAME, DC_RULESET_DEFAULT, "data contract(s)");
+  return schemaRc || cliRc || namingRc;
 }
 
 // src/manifest-lint.ts

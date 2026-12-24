@@ -14,9 +14,31 @@ tasks:
   ci:
     desc: Full verification - identical locally and in CI
     cmds:
-      - defer: { task: mocks:down }
+      - task: ci:gates
+      - task: ci:docs
+      - task: ci:mocks
+
+  # The groups CI runs as parallel jobs (.github/workflows/ci.yml). Every
+  # check is in exactly one group, so the jobs together are `task ci`.
+  ci:gates:
+    desc: CI group - the lints and the diff gates
+    cmds:
       - task: lint
-      - task: check
+      - task: check:version
+      - task: check:compat
+      - task: check:intent
+
+  ci:docs:
+    desc: CI group - the docs site, its diagrams and the site check
+    cmds:
+      - task: docs:build
+      - task: docs:diagrams
+      - task: docs:check
+
+  ci:mocks:
+    desc: CI group - the mock cycle (needs Docker)
+    cmds:
+      - defer: { task: mocks:down }
       - task: contract:test
       - task: mocks:test
       - task: mocks:parity

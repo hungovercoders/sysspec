@@ -5,11 +5,12 @@
  * example files - nothing here knows any service by name.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { asScope, inScope, scopeLabel } from "./scope.js";
-import { artifactFiles, Exit, isFile, loadYaml, run, serviceDirs as allServiceDirs } from "./util.js";
+import { artifactFiles, Exit, inParallel, isFile, jobs, loadYaml, run, serviceDirs as allServiceDirs } from "./util.js";
 import { parse } from "yaml";
 
 type Dict = Record<string, any>;
@@ -192,6 +193,40 @@ export async function load(
   throw new Exit("async-minion not responding after 60s (no HTTP response from /health)");
 }
 
+const kept = new AsyncLocalStorage<string[]>();
+
+/** Run the units several at once. What each prints is held and shown
+ * together when it ends, so two units' lines never interleave; a unit
+ * that fails does not stop the others, and every failure is reported. */
+export async function together(units: (() => Promise<void>)[], limit = Math.min(jobs(), 4)): Promise<void> {
+  const log = console.log;
+  console.log = (...parts: unknown[]): void => {
+    const lines = kept.getStore();
+    if (lines) lines.push(parts.map(String).join(" "));
+    else log(...parts);
+  };
+  const failures: string[] = [];
+  try {
+    await inParallel(units, limit, (unit) =>
+      kept.run([], async () => {
+        try {
+          await unit();
+        } catch (err) {
+          if (!(err instanceof Exit)) throw err;
+          failures.push(err.message);
+        } finally {
+          const lines = kept.getStore()!;
+          if (lines.length) log(lines.join("\n"));
+        }
+      }),
+    );
+  } finally {
+    console.log = log;
+  }
+  if (failures.length === 1) throw new Exit(failures[0]);
+  if (failures.length) throw new Exit(`${failures.length} failed:\n  ${failures.join("\n  ")}`);
+}
+
 async function runTest(
   microcksUrl: string,
   serviceId: string,
@@ -264,17 +299,21 @@ export async function contract(
   restEndpoint: string | null,
   asyncEndpoint: string | null,
 ): Promise<number> {
+  // One test a contract, or an operation of one: Microcks runs several at once.
+  const tests: (() => Promise<void>)[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     for (const [, doc] of specDocs(d, "openapi")) {
       const [title, version] = info(doc);
       const encoded = title.replaceAll(" ", "+");
-      await runTest(
-        microcksUrl,
-        `${title}:${version}`,
-        "OPEN_API_SCHEMA",
-        restEndpoint || `http://microcks:8080/rest/${encoded}/${version}`,
-        20000,
-        null,
+      tests.push(() =>
+        runTest(
+          microcksUrl,
+          `${title}:${version}`,
+          "OPEN_API_SCHEMA",
+          restEndpoint || `http://microcks:8080/rest/${encoded}/${version}`,
+          20000,
+          null,
+        ),
       );
     }
     for (const [, doc] of specDocs(d, "asyncapi")) {
@@ -297,12 +336,11 @@ export async function contract(
         } else {
           endpoint = `ws://async-minion:8081/api/ws/${encoded}/${version}/${op}`;
         }
-        await runTest(
-          microcksUrl, `${title}:${version}`, "ASYNC_API_SCHEMA", endpoint, 15000, `SEND ${op}`,
-        );
+        tests.push(() => runTest(microcksUrl, `${title}:${version}`, "ASYNC_API_SCHEMA", endpoint, 15000, `SEND ${op}`));
       }
     }
   }
+  await together(tests);
   return 0;
 }
 
@@ -448,7 +486,7 @@ export async function test(
   microcksUrl: string,
   minionUrl: string,
 ): Promise<number> {
-  let checked = 0;
+  const smokes: (() => Promise<void>)[] = [];
   for (const d of serviceDirs(specsDir, only)) {
     for (const [, doc] of specDocs(d, "openapi")) {
       const examplesPath = path.join(mocksDir, `${path.basename(d)}.rest.examples.yaml`);
@@ -457,20 +495,12 @@ export async function test(
         continue;
       }
       const [title, version] = info(doc);
-      await restSmoke(
-        title,
-        version,
-        (loadYaml(examplesPath) ?? {}) as Dict,
-        microcksUrl,
-      );
-      checked += 1;
+      smokes.push(() => restSmoke(title, version, (loadYaml(examplesPath) ?? {}) as Dict, microcksUrl));
     }
-    for (const [, doc] of specDocs(d, "asyncapi")) {
-      await eventSmoke(doc, minionUrl);
-      checked += 1;
-    }
+    for (const [, doc] of specDocs(d, "asyncapi")) smokes.push(() => eventSmoke(doc, minionUrl));
   }
-  if (checked === 0) throw new Exit("mocks test validated nothing - no specs found");
+  if (smokes.length === 0) throw new Exit("mocks test validated nothing - no specs found");
+  await together(smokes);
   return 0;
 }
 

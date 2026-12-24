@@ -13,5 +13,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # `task ci` as its groups (Taskfile.yml ci:*), each a job of its own.
+  # Together they are exactly `task ci`, still the definition of green.
   ci:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [gates, docs, mocks]
     uses: __SYSSPEC_REPO_SLUG__/.github/workflows/sysspec-ci.yml@__KIT_MAJOR__
+    with:
+      task-command: ci:${{ matrix.group }}
+
+  # One check for branch protection to require, whatever the groups become.
+  ci-green:
+    name: ci green
+    if: always()
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every ci group passed
+        env:
+          RESULT: ${{ needs.ci.result }}
+        run: '[ "$RESULT" = "success" ] || { echo "ci groups: $RESULT"; exit 1; }'

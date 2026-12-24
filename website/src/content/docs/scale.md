@@ -19,20 +19,20 @@ held to. A change to sysspec that takes a step past its budget fails
 
 | | 100 services: today | budget | 300 services: today | budget |
 | --- | --- | --- | --- | --- |
-| `lint manifest` | 0.9 s | 5 s | 2.6 s | 8 s |
-| `lint features` | 0.7 s | 5 s | 1.1 s | 5 s |
-| `lint specs` | 21.2 s | 65 s | 62.3 s | 190 s |
-| `lint datacontracts` | 69.7 s | 210 s | 216.7 s | 650 s |
-| `bump`, one service changed | 0.6 s | 5 s | 1.8 s | 6 s |
-| `check version` | 0.7 s | 5 s | 2.1 s | 7 s |
-| `check compat` | 0.5 s | 5 s | 1.6 s | 5 s |
+| `lint manifest` | 1.1 s | 5 s | 2.5 s | 8 s |
+| `lint features` | 0.9 s | 5 s | 0.9 s | 5 s |
+| `lint specs` | 9.6 s | 30 s | 27.8 s | 85 s |
+| `lint datacontracts` | 9.5 s | 30 s | 23.7 s | 75 s |
+| `bump`, one service changed | 0.6 s | 5 s | 1.5 s | 5 s |
+| `check version` | 0.4 s | 5 s | 0.9 s | 5 s |
+| `check compat` | 0.3 s | 5 s | 0.6 s | 5 s |
 | `check intent` | 0.2 s | 5 s | 0.3 s | 5 s |
-| `change` | 2.1 s | 10 s | 6.6 s | 20 s |
-| `docs data`, five release tags a service | 15.9 s | 50 s | 51.4 s | 155 s |
-| the catalog build | 17.5 s | 55 s | 103.8 s | 315 s |
+| `change` | 0.7 s | 5 s | 1.1 s | 5 s |
+| `docs data`, five release tags a service | 2.6 s | 10 s | 6 s | 20 s |
+| the catalog build | 19.6 s | 55 s | 86.4 s | 315 s |
 | the catalog on disk | 171 MB | 215 MB | 1291 MB | 1615 MB |
 | the MCP server, until it answers | 0.1 s | 3 s | 0.1 s | 3 s |
-| the slowest MCP tool call | 2.3 s | 7 s | 8.2 s | 25 s |
+| the slowest MCP tool call | 2.3 s | 7 s | 6.4 s | 25 s |
 | the largest MCP response | 36 KB | 45 KB | 109 KB | 137 KB |
 
 <!-- generated:scale-budgets:end - task site:reference -->
