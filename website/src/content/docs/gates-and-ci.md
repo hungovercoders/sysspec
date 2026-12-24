@@ -5,14 +5,18 @@ description: task ci is the definition of green, identical locally and in CI, wi
 
 Everything runs through [Task](https://taskfile.dev). If a command is not a
 `task`, it is not part of the workflow. The checks are identical locally
-and in CI, in three tiers, each holding everything the one before it
-does:
+and in CI, in two tiers, and neither needs Docker:
 
 | Tier | When | What it runs |
 | --- | --- | --- |
 | `task check:fast` | before each commit (the pre-commit hook) | the lints over what changed, and the diff gates |
-| `task check` | before each push (the pre-push hook) | every lint, the diff gates, `CODEOWNERS`, and the catalog built and checked |
-| `task ci` | in CI, and whenever you want the whole answer | `check`, and the mocks (which need Docker) |
+| `task ci` | in CI, before each push (the pre-push hook runs `task check`, the same checks), and whenever you want the whole answer | every lint, the diff gates, `CODEOWNERS`, the catalog built and checked, and the mocks served by sysspec |
+
+`task ci:microcks` is not part of green. It loads the same mock example
+files into the Microcks stack, has Microcks contract-test them and runs
+the example suite against it: a second engine's word, for a suite that
+wants it. It needs a running Docker daemon; to run it in CI, add
+`microcks` to the matrix in `.github/workflows/ci.yml`.
 
 What a tier runs is said by the CLI, not by the Taskfile: `task check:fast`
 is `sysspec ci --before commit`, `task check` is
@@ -41,8 +45,8 @@ In a spec repo it composes, in order:
 | `catalog:build` | the catalog builds, from the source that ships with the pinned sysspec |
 | [`catalog:diagrams`](/gates/catalog-diagrams/) | every mermaid diagram the catalog draws parses |
 | [`catalog:check`](/gates/site-check/) | the built catalog holds up in a browser: links and anchors resolve, no sideways scroll on a phone, no console error, no request to another host, no page over its weight budget, accessible in both themes. Every link is checked; in the browser a kind of page with more than eight pages is held by its largest (`task docs:check ALL=1` loads every page) |
-| [`contract:test` / `mocks:test`](/gates/mocks-test/) | Microcks mocks load, contract-test, and smoke-test green (needs a running Docker daemon) |
-| [`mocks:parity`](/gates/mocks-test/) | the mocks the CLI serves itself answer that example suite exactly as the Microcks stack does |
+| [`mocks:parity`](/gates/mocks-test/) | the mock example files answer as the contracts say, served by the CLI itself: every HTTP example and every event, with no Docker |
+| [`contract:test` / `mocks:test`](/gates/mocks-test/) | only in `task ci:microcks`: the Microcks stack loads the examples, contract-tests them and answers that example suite (needs a running Docker daemon) |
 
 Scope most tasks with `SERVICE=<name>` (or several, `SERVICE=a,b`), and
 the lints to what differs from the base with `CHANGED=true`; the flags
@@ -73,9 +77,10 @@ own Taskfile.
 | `task ci` | Full verification - identical locally and in CI |
 | `task ci:gates` | CI group - the lints, the diff gates and CODEOWNERS |
 | `task ci:catalog` | CI group - the catalog, its diagrams and the site check (ALL=1 loads every page, not one of each kind) |
-| `task ci:mocks` | CI group - the mocks, on Microcks and served by sysspec (needs Docker) |
+| `task ci:mocks` | CI group - the mock example files answer as the contracts say, served by sysspec (no Docker) |
+| `task ci:microcks` | The same examples on the Microcks stack, and Microcks' own contract test of them (needs Docker) |
 | `task check:fast` | Pre-commit tier - the lints over what changed, and the diff gates |
-| `task check` | Pre-push tier - every lint, the diff gates, CODEOWNERS and the catalog (everything in ci but the mocks) |
+| `task check` | Pre-push tier - the checks ci runs |
 | `task base` | Fetch the base the diff gates compare against - once, however many gates run |
 | `task add` | One more service, client, team, domain or concepts file - task add -- service orders --http --events (task add -- --help lists the flags) |
 | `task list` | What the suite has, as a table - task list, or task list -- channels (also clients, domains, teams, operations, concepts) |
@@ -107,7 +112,7 @@ own Taskfile.
 | `task mocks:load` | Load every service's contracts and examples into Microcks (scope with SERVICE=) |
 | `task mocks:serve` | Serve the mocks straight from the specs and examples, no Docker (PORT=, HOST=) |
 | `task mocks:bundle` | Bake the mocks into a bundle a Worker or other runtime can serve (OUT=) |
-| `task mocks:parity` | The served mocks must answer the example suite exactly as the Microcks stack does |
+| `task mocks:parity` | The mock example files answer as the contracts say, served by sysspec - the example suite the Microcks stack is held to (no Docker) |
 | `task mocks:watch` | Watch a mock event channel (CHANNEL=&lt;Title>/&lt;version>/&lt;operation>) |
 | `task contract:test` | Hold a real implementation (REST_ENDPOINT/ASYNC_ENDPOINT) - or, with no overrides, the mocks - to the contracts |
 | `task mocks:test` | Smoke-test the HTTP and event mocks against the example files |

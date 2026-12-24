@@ -15,6 +15,8 @@ concurrency:
 jobs:
   # `task ci` as its groups (Taskfile.yml ci:*), each a job of its own.
   # Together they are exactly `task ci`, still the definition of green.
+  # None needs Docker. Add microcks to the list to run the mocks on the
+  # Microcks stack as well (task ci:microcks).
   ci:
     strategy:
       fail-fast: false

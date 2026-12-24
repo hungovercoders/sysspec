@@ -115,9 +115,14 @@ ci:catalog:
     - npx -y {{.SYSSPEC}} ci catalog {{if .ALL}}--all-pages{{end}} {{.CLI_ARGS}}
 
 ci:mocks:
-  desc: CI group - the mocks (needs Docker)
+  desc: CI group - the mock example files answer as the contracts say, served by sysspec (no Docker)
   cmds:
     - npx -y {{.SYSSPEC}} ci mocks {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
+
+ci:microcks:
+  desc: The same examples on the Microcks stack (needs Docker; not part of ci)
+  cmds:
+    - npx -y {{.SYSSPEC}} ci microcks {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
 check:fast:
   desc: Pre-commit tier - the lints over what changed, and the diff gates
@@ -126,11 +131,18 @@ check:fast:
     - npx -y {{.SYSSPEC}} ci --before commit {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 
 check:
-  desc: Pre-push tier - everything in ci but the mocks
+  desc: Pre-push tier - the checks ci runs
   deps: [base]
   cmds:
     - npx -y {{.SYSSPEC}} ci --before push {{if .SERVICE}}--service {{.SERVICE}}{{end}} {{.CLI_ARGS}}
 ```
+
+With these, `task ci` needs no Docker: its `mocks` group serves the mock
+example files itself. The Microcks cycle the older `ci:mocks` ran is
+`ci:microcks`, which nothing runs unless you ask: on a machine with
+Docker, or in CI by adding `microcks` to the matrix in
+`.github/workflows/ci.yml`. A suite that keeps its older tasks keeps
+running Microcks in `task ci`, as before.
 
 A suite scaffolded before the CI groups has one job running `task ci`;
 it keeps working, and `.github/workflows/ci.yml` from a fresh scaffold

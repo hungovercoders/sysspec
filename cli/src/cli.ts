@@ -45,7 +45,7 @@ import * as versioning from "./versioning.js";
 const USAGE = `usage: sysspec <command> <subcommand> [flags]
 
 commands:
-  ci [gates|catalog|mocks]              every check of a suite, or one group; --before commit|push for a tier
+  ci [gates|catalog|mocks|microcks]     every check of a suite, or one group; --before commit|push for a tier
   check [version|compat|intent]         the diff gates against a base ref: all three, or one
   check surface|teams                   a version bump for changed paths; team members against GitHub's
   lint [manifest|specs|features|datacontracts]   the lints: all four, or one
@@ -380,7 +380,7 @@ flags:
   --definition <text>      concepts: what it is (required)
   --specs-dir <dir>        specs root (default specs)
   --mocks-dir <dir>        mock examples (default mocks)`,
-  ci: `usage: sysspec ci [gates|catalog|mocks] [flags]
+  ci: `usage: sysspec ci [gates|catalog|mocks|microcks] [flags]
        sysspec ci --before commit|push
 
   The checks of a suite, in the groups CI runs as parallel jobs. Each is
@@ -390,15 +390,18 @@ flags:
   gates      sysspec lint, sysspec check, sysspec codeowners --check
   catalog    sysspec catalog build, sysspec catalog diagrams,
              sysspec site check --dir site --sample
-  mocks      sysspec mocks load, sysspec contract test, sysspec mocks test,
-             sysspec mocks test --serve, then sysspec mocks down (needs
-             Docker)
-  (none)     all three: the definition of green
+  mocks      sysspec mocks test --serve: the example files answer as
+             the contracts say, served by sysspec itself
+  (none)     those three: the definition of green. None needs Docker.
+
+  microcks   the same examples on the Microcks stack: sysspec mocks load,
+             sysspec contract test, sysspec mocks test, then sysspec
+             mocks down. Needs Docker, and is not part of green: a suite
+             that wants it runs it as well.
 
   --before commit     what a pre-commit hook runs, in seconds:
                       sysspec lint --changed, sysspec check
-  --before push       what a pre-push hook runs, in minutes: gates and
-                      catalog - everything but the mocks
+  --before push       what a pre-push hook runs, in minutes: all of it
   --service <name,...>  the lints, the diff gates and the mocks of these
   --all-pages         the site check loads every page, not one of each kind
   --specs-dir <dir>   default $SPECS_DIR, else specs

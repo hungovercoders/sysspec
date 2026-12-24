@@ -62,9 +62,13 @@ failed to connect to the docker API at unix:///var/run/docker.sock
 docker compose pull failed (exit 1) after 3 attempts
 ```
 
-Only the mock checks need Docker: `mocks:up`, `mocks:load`,
-`contract:test`, `mocks:test`, and so `task ci`. Start Docker, or run
-`task check`, which covers every other gate without it.
+Only the Microcks stack needs Docker: `mocks:up`, `mocks:load`,
+`contract:test`, `mocks:test`, and so `task ci:microcks`. `task ci` does
+not: the mocks it checks are served by sysspec itself. A suite scaffolded
+before sysspec 0.65.36 still runs the Microcks checks in `task ci`;
+[Upgrading](/upgrading/#a-suite-whose-taskfile-lists-its-checks) has the
+tasks that change that. Until then, start Docker, or run `task check`,
+which covers every other gate without it.
 
 ## Ports 8585 or 8081 are already in use
 

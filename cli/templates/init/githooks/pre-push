@@ -1,5 +1,5 @@
 #!/bin/sh
-# Before a push: every lint, the diff gates and the catalog. CI adds the
-# mocks on top.
+# Before a push: what CI runs - every lint, the diff gates, the catalog
+# and the mocks.
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX
 exec task check

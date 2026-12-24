@@ -138,7 +138,8 @@ the outlines (`sysspec outline`), the template protocol and its check
 (`sysspec template check`), and the spec-writing skill (`author-service`).
 Of section 4, the `slo` kind (#92), the lifecycle status (#93), live
 majors side by side (#86) and replaceable conventions (#94) are built;
-and so is the mock tier without Docker (#76, landed as #212 and #217).
+and so is the mock tier without Docker (#76, landed as #212 and #217;
+the scaffold's `task ci` runs on it, and needs no Docker, since #250).
 The licence notices of section 0 (#68) landed as #211.
 
 The model has also grown beyond this plan, each part optional and held

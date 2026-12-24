@@ -1,25 +1,31 @@
 ---
 title: mocks:test, mocks:parity and contract:test
-description: The mocks answer as the examples say, the examples are as the contract says, and both mock engines agree.
+description: The examples are as the contract says and the mocks answer as the examples say, with no Docker; the Microcks stack is a second engine a suite can ask as well.
 ---
 
 **Where it runs:** the spec repo. `task mocks:parity` needs nothing but
-Node and runs anywhere; `task mocks:test` and `task contract:test` run
-against the Microcks stack, so they need Docker and are in `task ci`
-(the `ci:mocks` group), not in `task check`.
+Node and is the mock check `task ci` runs (the `ci:mocks` group).
+`task mocks:test` and `task contract:test` run against the Microcks
+stack, so they need Docker; they are in `task ci:microcks`, which is not
+part of `task ci` and runs only where a suite asks for it.
 
 ## What they check
 
 A consumer builds against the examples under `mocks/`. Three checks hold
 those examples and what serves them:
 
-- **`mocks:test`** asks the Microcks stack for every example and expects
-  the answer the example states: the status, and a JSON body that
-  matches. Every event example is received and validated against its
-  message's schema in the AsyncAPI contract.
-- **`mocks:parity`** (`sysspec mocks test --serve`) runs that same suite
-  against the mocks sysspec serves itself. Both engines answer the same
-  assertions, or one of them is wrong.
+- **`mocks:parity`** (`sysspec mocks test --serve`) first holds every
+  HTTP example to the OpenAPI contract, reading the files: the operation
+  is one the contract declares, the status is one it documents for that
+  operation, the response body validates against that response's
+  schema, and where the example says the service accepted the request,
+  the request body validates against the request's. Then it serves the
+  mocks itself, asks for every example and expects the answer the
+  example states: the status, and a JSON body that matches. Every event
+  example is received and validated against its message's schema in the
+  AsyncAPI contract.
+- **`mocks:test`** runs that same suite against the Microcks stack. Both
+  engines answer the same assertions, or one of them is wrong.
 - **`contract:test`** has Microcks call each service and validate every
   exchange against the contract: the mocks by default, a real
   implementation with `REST_ENDPOINT=` and `ASYNC_ENDPOINT=`. A test
@@ -46,18 +52,27 @@ What this gate checks and how to fix it: https://sysspec.dev/gates/mocks-test/
 sysspec mocks parity: REFUSED - 2 findings
 ```
 
-An example that is not what its contract says:
+An example that is not what its contract says, an event's and then
+three of an HTTP contract's:
 
 ```text
   mocks/greeter.events.v2.examples.yaml: greeter: event payload does not validate: data/data must have required property 'display_name'  [example-not-as-the-contract]
+  mocks/greeter.rest.examples.yaml: greeter: POST /v1/greetings [greeted]: the response body does not validate against the contract's 201 response: body must have required property 'greeted_at', body/name must be string  [example-not-as-the-contract]
+  mocks/greeter.rest.examples.yaml: greeter: POST /v1/greetings [greeted]: the request body does not validate against the contract's request: body must have required property 'name', body must NOT have additional properties  [example-not-as-the-contract]
+  mocks/greeter.rest.examples.yaml: greeter: GET /v1/greetings/{greeting_id} [not_found]: the contract documents no 410 response for this operation (it documents 200, 400, 404)  [example-not-as-the-contract]
 ```
+
+A mock serves a wrong example as faithfully as a right one, so the
+examples are held to the contract before anything is asked of a mock.
+Formats (`uuid`, `date-time`) are not enforced, and a response the
+contract gives no schema is not judged.
 
 The rule says which it is:
 
 | Rule | What it means | The file named |
 | --- | --- | --- |
 | `event-without-example` | an event the contract sends has no example | the contract |
-| `example-not-as-the-contract` | an event example does not validate against its message schema | the examples file |
+| `example-not-as-the-contract` | an event example does not validate against its message schema; an HTTP example is for an operation or a status the contract does not have, or its body does not validate against the contract's schema | the examples file |
 | `mock-not-as-the-example` | a mock answered with another status or body than the example states | the examples file |
 | `does-not-conform` (`contract:test`) | an exchange did not validate against the contract; the detail is in Microcks, under Tests | the contract |
 

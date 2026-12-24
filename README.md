@@ -53,12 +53,13 @@ cd my-specs
 git init
 mise install && task setup   # pinned toolchain + the git hooks
 git add -A && git commit -m "chore: scaffold specs"   # runs the hook
-task ci                      # gates + mock checks, green from the first commit
+task ci                      # every gate, the catalog and the mocks: green from the first commit
 ```
 
-`mise install` covers the toolchain; the `mocks:*` and `contract:test`
-stages additionally need a running Docker daemon (they run the Microcks
-stack). Without Docker, `task check` runs every other gate.
+`mise install` covers the toolchain, and `task ci` needs no Docker: the
+mocks it checks are served by sysspec itself. `task ci:microcks` runs
+them on the Microcks stack as well, and that one needs a running Docker
+daemon.
 
 The scaffold owns its specs, and a thin layer that says how sysspec is
 run on them: a `Taskfile.yml` whose tasks each call the CLI, five short
