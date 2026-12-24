@@ -1,71 +1,29 @@
 ---
 name: consume-service
-description: Build a consumer of a service in a sysspec suite, meaning a UI, client app, or downstream system that calls its API or subscribes to its events, against mocks and before or without the real service existing. Use when asked to build a frontend or client against one of the suite's services, integrate with a service's API or events from outside, generate a client from the contracts, or develop against mock data.
+description: Build something that uses a service in a sysspec suite - a UI, a frontend, a client app, a partner integration, a report, a job or a downstream system - against its pinned mocks, before the service itself exists or without it. Use when asked to build a frontend or a client against one of the suite's services, to call its API or subscribe to its events from outside, to generate a client or types from the contracts, to develop against mock data, or to bring a consumer up to a new release of what it uses.
 ---
 
 # Consume a service
 
 You are building something that *uses* a service. You implement none of its
-contracts; you rely on them. The Microcks stack stands in for the real service,
-so the consumer can be built and verified end-to-end before an
+contracts; you rely on them. The mocks stand in for the real service, so
+the consumer can be built and verified end-to-end before an
 implementation exists. Every path below is parameterized by the consumed
 service's name; a consumer may pin more than one.
 
-## Before you build: is the consumer declared?
+`pinning.md` beside the `sysspec` skill says what a contract surface, a
+release tag and the lock are, and how a repository pins, fetches and
+stays in step.
 
-A consumer that publishes no contract of its own is a *client* of the
-system, declared in the spec repo as `specs/<name>/client.yaml`: what it
-is, who owns it, and the operations it calls, the channels it consumes
-and the data contracts it reads. That is what lets a contract change say
-it reaches this consumer. If it is not declared, or you are about to use
-an operation it does not list, say so and propose the change to the spec
-repo; do not use what it does not declare.
+## When to use it
 
-A client's **journeys** are feature files under `specs/<name>/features/`
-in the spec repo, listed in its `client.yaml`: what its users do, across
-the services it calls. They are yours to bind: write the step
-definitions in the client's repository and run them against the pinned
-mocks in phase 3. They are gated in the spec repo, so a journey that
-looks wrong is a change to propose there, with its owner, never a file
-to edit here. Pin with `--client <name>` and `fetch` brings them to
-`.contracts/specs/<name>/features/`.
+- A UI, a client, an integration, a report or a job is to be built on a
+  service's API or events.
+- A consumer's verification is red, or a new release of what it uses has
+  arrived.
 
-## Phase 0. Locate the contracts and mocks
-
-- **Interactive sessions** use the `sysspec` MCP tools, where this
-  repository's `.mcp.json` has that server (the plugin brings skills, not
-  a server). `sysspec pin` writes it: the server reads the fetch under
-  `.contracts/specs`, answers for the pinned release of that one service,
-  and says so (`get_system` `serving`; `pinned_view` on every answer).
-  It cannot see the rest of the system, so who else is on a channel is a
-  question for the suite's own endpoint. `get_service(<name>)`
-  gives the surface, `get_acceptance_criteria(<name>, names_only=true)` the
-  index of what the service guarantees (then the scenarios you depend on,
-  one at a time), `get_operation(<name>, operation_id=...)` one request
-  and its responses, and `get_message_schema(<name>, <Message>)` the event
-  shapes. Without the MCP
-  server, read the fetched files under `.contracts/` instead: the same
-  pinned surface.
-- **CI, and anything needing reproducible paths**, pins a released surface
-  in `contracts.lock`, exactly as an implementation repo does, with the
-  `sysspec` CLI (the npm package, at one pinned version):
-
-  ```sh
-  npx -y sysspec@<version> pin <service> --repo <owner/specs-repo>   # writes contracts.lock
-  npx -y sysspec@<version> fetch                                      # read-only .contracts/
-  npx -y sysspec@<version> mocks serve \
-    --specs-dir .contracts/specs --mocks-dir .contracts/mocks        # the pinned mocks, no Docker
-  ```
-
-  `mocks serve` answers from the pinned examples on Microcks' URL shapes
-  and needs nothing else running. It refuses an example it cannot answer
-  exactly as Microcks would (a templated payload, two cases a URL cannot
-  tell apart) and says which; for those, `mocks load` with the same two
-  flags brings the Microcks stack up instead, which needs Docker, and
-  `mocks down` stops it.
-
-  Wrap `fetch` and `verify` (phase 3) as the tasks `contracts:fetch` and
-  `contracts:verify`; never write the lock or the checkout by hand.
+If the thing you are building publishes a contract of its own, it is a
+service: `implement-service`.
 
 ## Ground rules
 
@@ -84,7 +42,28 @@ to edit here. Pin with `--client <name>` and `fetch` brings them to
   an aggregate, and tolerate additive change, because a minor bump must
   never break you.
 
-## Phase 1. Interview
+## Steps
+
+### 1. Check the consumer is declared
+
+A consumer that publishes no contract of its own is a *client* of the
+system, declared in the spec repo as `specs/<name>/client.yaml`: what it
+is, who owns it, and the operations it calls, the channels it consumes
+and the data contracts it reads. That is what lets a contract change say
+it reaches this consumer. If it is not declared, or you are about to use
+an operation it does not list, say so and propose the change to the spec
+repo, where `author-service` makes it; do not use what it does not
+declare.
+
+A client's **journeys** are feature files under `specs/<name>/features/`
+in the spec repo, listed in its `client.yaml`: what its users do, across
+the services it calls. They are yours to bind: write the step
+definitions in the client's repository and run them against the pinned
+mocks in step 5. They are gated in the spec repo, so a journey that
+looks wrong is a change to propose there, with its owner, never a file
+to edit here.
+
+### 2. Interview
 
 1. **Which service or services are consumed?** Ask if it is not already
    stated.
@@ -101,9 +80,41 @@ to edit here. Pin with `--client <name>` and `fetch` brings them to
 Do **not** interview about anything the contract decides: endpoints, status
 codes, payload shapes, event semantics.
 
-## Phase 2. Build against the mocks
+### 3. Pin, fetch and serve the mocks
 
-- Serve the pinned mocks (`sysspec mocks serve`, above), then point the client at
+Pin and fetch as `pinning.md` says, with the `sysspec` CLI at one pinned
+version (a declared client pins with `--client <name>`, which brings its
+journeys), then serve what was fetched:
+
+```sh
+npx -y sysspec@<version> pin <service> --repo <owner/specs-repo>   # writes contracts.lock
+npx -y sysspec@<version> fetch                                      # read-only .contracts/
+npx -y sysspec@<version> mocks serve \
+  --specs-dir .contracts/specs --mocks-dir .contracts/mocks        # the pinned mocks, no Docker
+```
+
+`mocks serve` answers from the pinned examples on Microcks' URL shapes
+and needs nothing else running. It refuses an example it cannot answer
+exactly as Microcks would (a templated payload, two cases a URL cannot
+tell apart) and says which; for those, `mocks load` with the same two
+flags brings the Microcks stack up instead, which needs Docker, and
+`mocks down` stops it.
+
+Wrap `fetch` and `verify` (step 5) as the tasks `contracts:fetch` and
+`contracts:verify`.
+
+Read the pinned surface as the `sysspec` skill says, through the tools
+`sysspec pin` wired or the fetched files: `get_service(<name>)` gives the
+surface, `get_acceptance_criteria(<name>, names_only=true)` the index of
+what the service guarantees (then the scenarios you depend on, one at a
+time), `get_operation(<name>, operation_id=...)` one request and its
+responses, and `get_message_schema(<name>, <Message>)` the event shapes.
+From a pin the tools see only what was pinned: who else is on a channel
+is a question for the suite itself.
+
+### 4. Build against the mocks
+
+- Serve the pinned mocks (`sysspec mocks serve`, step 3), then point the client at
   them (title and version come from the spec's `info` block):
   - REST mocks answer at `http://localhost:8686/rest/<Title>/<version>/...`
     with fixture data included, so list and detail screens render
@@ -120,7 +131,7 @@ codes, payload shapes, event semantics.
 - A UI built this way is demonstrable, with data, before any backend
   exists.
 
-## Phase 3. Verify (the consumer's definition of done)
+### 5. Verify (the consumer's definition of done)
 
 One command runs the suite headlessly against the pinned mocks and then
 proves it can fail (this is the `contracts:verify` task the sync loop
@@ -138,22 +149,22 @@ variables, never from a fixed port. Add `--microcks` to run it against
 the Microcks stack instead (Docker), which is only needed where the
 served mocks refuse an example. What the suite must cover:
 
-0. **The client's journeys, where it declares any.** Every scenario in
+1. **The client's journeys, where it declares any.** Every scenario in
    `.contracts/specs/<client>/features/` has step definitions and passes
    against the mocks. A journey step the mocks have no example for (an
    order becoming `paid`) is driven through the client's own seam for
    that state, and says so.
-1. **Client flows against the REST mocks.** Every call the consumer makes
+2. **Client flows against the REST mocks.** Every call the consumer makes
    is exercised against the mocks, with responses parsed through the
    generated types.
-2. **Event handling against real envelopes.** Feed the handler from the WS
+3. **Event handling against real envelopes.** Feed the handler from the WS
    mock or directly from `.contracts/mocks/<service>.events.examples.yaml`, and
    validate each consumed payload against the AsyncAPI schema before acting
    on it.
-3. **Idempotence.** Replaying the same envelope `id` must not double-apply.
+4. **Idempotence.** Replaying the same envelope `id` must not double-apply.
    The features promise at-least-once delivery, so this is contract rather
    than hygiene.
-4. **The null service.** A verify suite whose checks are empty shells
+5. **The null service.** A verify suite whose checks are empty shells
    passes forever and verifies nothing, so `sysspec verify` replays it
    against the null service, which answers `200 {}` to every request and
    emits no events. With cucumber JSON written to `$SYSSPEC_RESULTS`,
@@ -164,30 +175,28 @@ Green here proves the consumer satisfies the pinned surface's examples and
 schemas, and the lock records exactly which surface that was. It does not
 prove the real service behaves; that is the *service's* verification loop.
 
-## Phase 4. Wire the consumer's CI
+### 6. Wire CI and stay current
 
 mise-action → `task contracts:fetch` → `task contracts:verify`. Nothing
 to start and nothing to stop: `verify` serves the mocks for as long as
 the suite runs. (With `--microcks`, end with `sysspec mocks down`.)
-Everything resolves against `.contracts/`, so CI verifies exactly the
-surface the lock names.
 
-## Phase 5. Stay current
-
-The same as for an implementation: the spec repo publishes
-`<service>/v<version>` tags, Renovate bumps `contracts.lock`, and the
-templates in `skills/implement-service/templates/` (`renovate.json`,
-`contract-converge.yml`) drive the loop. Copy them in and substitute the
-service name and specs owner/repo (`__SERVICE__`, `__SPECS_REPO__`), and
-replace the gates step's start-the-implementation lines with nothing: a
-consumer's `contracts:verify` is `sysspec verify --against-mocks`. Additive minors go green
-and auto-merge, bringing new mocks and new fixtures with no human involved.
-A red run or a major bump means the surface moved under you, and only then
-does an agent wake to converge the consumer, with the failing suite as its
-scope.
+Staying current is the loop `pinning.md` sets out, the same as for an
+implementation: Renovate bumps `contracts.lock` when a release is
+tagged, and the templates in `../implement-service/templates/`
+(`renovate.json`, `contract-converge.yml`) drive it. Copy them in,
+substitute the placeholders, and replace the gates step's
+start-the-implementation lines with nothing: a consumer's
+`contracts:verify` is `sysspec verify --against-mocks`. Additive minors
+go green and auto-merge, bringing new mocks and new fixtures with no
+human involved. A red run or a major bump means the surface moved under
+you, and only then does an agent wake to converge the consumer, with the
+failing suite as its scope.
 
 ## Done when
 
+- [ ] the consumer is declared as a client in the spec repo, and uses
+      only what it declares
 - [ ] `contracts.lock`, written by `sysspec pin`, pins the intended release tag
 - [ ] `task contracts:fetch` produces a read-only `.contracts/` (gitignored)
 - [ ] every call and handler runs against the pinned mocks, responses and
@@ -198,3 +207,12 @@ scope.
 - [ ] CI runs fetch → verify on every push
 - [ ] `renovate.json` + `contract-converge.yml` installed with the
       placeholders substituted
+
+## Hand over
+
+| When | The skill |
+| --- | --- |
+| the consumer is not declared, needs an operation it does not list, or a journey looks wrong | `author-service`, in the spec repo |
+| a contract blocks you, or the service should do something it does not | `author-service`, with the service's owner |
+| what you are building publishes a contract of its own | `implement-service` |
+| a question about the rest of the system: who else is on a channel, who to talk to | `sysspec`, asked of the suite itself |

@@ -156,7 +156,12 @@ function shippedFiles() {
   const skills = path.join(repo, 'plugin', 'skills');
   const init = path.join(repo, 'cli', 'templates', 'init');
   return [
-    ...readdirSync(skills).map((name) => path.join(skills, name, 'SKILL.md')),
+    // A skill, and the files beside it that the skills read.
+    ...readdirSync(skills).flatMap((name) =>
+      readdirSync(path.join(skills, name))
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => path.join(skills, name, file)),
+    ),
     path.join(init, 'README.md'),
     path.join(init, 'AGENTS.md'),
     ...['ask', 'implementing', 'consuming'].map((page) => path.join(init, 'docs-site', 'src', 'pages', `${page}.astro`)),

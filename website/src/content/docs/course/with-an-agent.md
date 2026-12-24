@@ -30,7 +30,8 @@ Claude Code:
 /plugin install sysspec@hungovercoders
 ```
 
-Four skills. In a spec repo the one that matters is `author-service`.
+Five skills. In a spec repo the one that matters most is `author-service`;
+`shape-suite` is the one for teams, domains and adding a service.
 An agent that does not load plugins can be pointed at
 [the skill's file](https://github.com/hungovercoders/sysspec/blob/main/plugin/skills/author-service/SKILL.md)
 and told to follow it.

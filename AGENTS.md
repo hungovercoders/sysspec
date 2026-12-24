@@ -22,9 +22,12 @@ below are the agent-specific sharp edges.
   tools tell you which artifacts are gated, who consumes what and which
   team to talk to.
 - **Skills define the deeper processes.** `plugin/skills/sysspec/SKILL.md` covers
-  the authoring conventions and how to work against specs.
+  how to read a suite, with the conventions beside it (`conventions.md`).
   `plugin/skills/author-service/SKILL.md` covers writing and changing a service's
-  specs with their owner: ask, propose, confirm, never invent.
+  specs with their owner, and reviewing a spec change: ask, propose,
+  confirm, never invent. `plugin/skills/shape-suite/SKILL.md` covers the
+  suite's shape: teams, domains, and adding, deprecating, retiring,
+  splitting and moving a service.
   `plugin/skills/implement-service/SKILL.md` covers building a real implementation
   of a service, from contracts.lock pinning through the verification loop
   to staying in sync. `plugin/skills/consume-service/SKILL.md` covers building a

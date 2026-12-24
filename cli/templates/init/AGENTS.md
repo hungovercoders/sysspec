@@ -15,7 +15,9 @@ It holds specs only; what is built from them lives in other repositories.
 - **Skills define the processes.** They come with the sysspec plugin
   (`/plugin marketplace add __SYSSPEC_REPO_SLUG__`, then
   `/plugin install sysspec@hungovercoders`): `author-service` for writing
-  specs here, `sysspec` for the conventions, and `implement-service` and
+  specs here and reviewing a change to them, `shape-suite` for teams,
+  domains and adding, deprecating or moving a service, `sysspec` for
+  reading the suite and its conventions, and `implement-service` and
   `consume-service` for building against a release, in the repository of
   what is built. If your tool does not load plugins, read the skill at
   `https://github.com/__SYSSPEC_REPO_SLUG__/blob/main/plugin/skills/<name>/SKILL.md`

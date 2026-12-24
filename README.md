@@ -30,7 +30,7 @@ The repo holds three things.
    and to datacontract-cli, fetched on demand by uvx.
 2. **The distribution.** Reusable GitHub workflows
    (`.github/workflows/sysspec-*.yml`) and a Claude Code plugin carrying
-   the four skills.
+   the five skills.
 3. **The living example.** **sysspec demo** is the commerce suite
    that `specs/system.yaml` names (four services, `orders`, `payments`,
    `fulfilment` and `notifications`, and a `storefront` client), and it
@@ -191,7 +191,8 @@ sysspec/
 ├── .github/workflows/        sysspec-*.yml reusable; thin local callers
 ├── plugin/                   the Claude Code plugin: its manifest and
 │                             skills/ (sysspec, author-service,
-│                             implement-service, consume-service)
+│                             shape-suite, implement-service,
+│                             consume-service)
 ├── .claude-plugin/           the marketplace manifest, naming plugin/
 ├── .mcp.json                 this repository's own: the server over specs/
 ├── mocks/                    Microcks stack + per-service example files
@@ -291,7 +292,7 @@ Code session:
 /plugin install sysspec@hungovercoders
 ```
 
-You get the four skills in every project, and no MCP server: since
+You get the five skills in every project, and no MCP server: since
 plugin 3.0.0 the plugin brings none, where it used to bring one that
 answered about this repository's example suite whatever project it was
 in. To pick up a new version later: `/plugin marketplace update

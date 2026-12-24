@@ -37,8 +37,10 @@ system intent as versioned, gated artifacts. Built on
   repository from `AGENTS.md`, and the deeper processes via the sysspec
   plugin's skills. Install with
   `/plugin marketplace add __SYSSPEC_REPO_SLUG__` then
-  `/plugin install sysspec@hungovercoders`. Here, ask for a service, an
-  operation or a field and `author-service` writes the spec with you. In
+  `/plugin install sysspec@hungovercoders`. Here, ask for an operation,
+  an event or a field and `author-service` writes the spec with you; ask
+  for a new service, a team or a domain and `shape-suite` gives it its
+  place. In
   the repository of what is built, `implement-service` and
   `consume-service` carry the whole loop, from contract pin to verified
   definition of done. Each reads as a walkthrough in its own right.
