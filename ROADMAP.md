@@ -41,7 +41,7 @@ version, never by being copied: a copy drifts, a pin cannot drift silently.
 | Change | Done when |
 | --- | --- |
 | A `LICENSE` file at the repository root (MIT), added with this roadmap. `cli/package.json` said MIT, but GitHub reported no licence, which stops a company adopting it | GitHub shows the licence |
-| The licence in each npm package and the image, and third-party notices: #68 | #68 is merged |
+| The licence in each npm package and the image, and third-party notices (#68, landed as #211) | Each package carries its licence and notices |
 | **One dialect** (#86). sysspec adopts the templates': a contract file per live major, `lower_snake_case` operation ids ending `_v<N>`, paths under `/v<N>`, scenarios tagged `@operation:<id>`. Decided; a major for every service, the CLI, the MCP server and the plugin | The same `specs/` for one service passes sysspec's gates and template-aws-api's unchanged |
 
 ## 1. Commands, not prose (#89)
@@ -138,8 +138,8 @@ the outlines (`sysspec outline`), the template protocol and its check
 (`sysspec template check`), and the spec-writing skill (`author-service`).
 Of section 4, the `slo` kind (#92), the lifecycle status (#93), live
 majors side by side (#86) and replaceable conventions (#94) are built;
-the mock tier without Docker is an open pull request (#76), as are the
-licence notices of section 0 (#68).
+and so is the mock tier without Docker (#76, landed as #212 and #217).
+The licence notices of section 0 (#68) landed as #211.
 
 The model has also grown beyond this plan, each part optional and held
 by `lint:manifest` once declared: teams and their members, business

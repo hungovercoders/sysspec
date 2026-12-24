@@ -4,10 +4,12 @@
 // tools and their descriptions, the tasks of a scaffolded suite - between
 // markers in the pages that show them. `--check` writes nothing and fails
 // when a page differs, so a reference page cannot disagree with the tool.
+// Either way it then holds what is written by hand and ships to every
+// adopter - the skills, the scaffold's own docs - to the same tools.
 //   task site:reference         write
 //   task check:reference        check (part of ci:docs)
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -105,6 +107,126 @@ async function generated() {
   };
 }
 
+// ---------------------------------------------------------------------
+// What the skills and the scaffold's docs name must exist.
+//
+// The pages above are generated, so they cannot be wrong. These are
+// written by hand and ship to every adopter: the skills, and the README,
+// AGENTS.md and catalog pages of a scaffolded suite. Each `sysspec`
+// command, subcommand and flag, each `task`, and each MCP tool and
+// argument they show in code is held to the tools here.
+// ---------------------------------------------------------------------
+
+/** Tasks an implementation or consumer repository is told to write. */
+const THEIR_TASKS = new Set(['contracts:fetch', 'contracts:verify']);
+
+function shippedFiles() {
+  const skills = path.join(repo, 'plugin', 'skills');
+  const init = path.join(repo, 'cli', 'templates', 'init');
+  return [
+    ...readdirSync(skills).map((name) => path.join(skills, name, 'SKILL.md')),
+    path.join(init, 'README.md'),
+    path.join(init, 'AGENTS.md'),
+    ...['ask', 'implementing', 'consuming'].map((page) => path.join(init, 'docs-site', 'src', 'pages', `${page}.astro`)),
+  ].filter((file) => existsSync(file));
+}
+
+/** Every piece of code a page shows, with the line it starts on. */
+function codeIn(text) {
+  const out = [];
+  const lineOf = (index) => text.slice(0, index).split('\n').length;
+  const add = (body, index) => out.push({ body, line: lineOf(index) });
+  let rest = text;
+  // Fenced blocks first, blanked so their backticks are not read as spans.
+  rest = rest.replace(/^( *)```[^\n]*\n([\s\S]*?)^\1```/gm, (all, _i, body, index) => {
+    add(body, index);
+    return all.replace(/[^\n]/g, ' ');
+  });
+  rest = rest.replace(/<code>([\s\S]*?)<\/code>/g, (all, body, index) => {
+    add(body.replace(/^\{`|`\}$/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), index);
+    return all.replace(/[^\n]/g, ' ');
+  });
+  for (const m of rest.matchAll(/`([^`\n]+(?:\n[^`\n]+){0,3})`/g)) add(m[1], m.index);
+  return out;
+}
+
+async function named() {
+  const usage = help();
+  const commands = new Map();
+  for (const name of new Set([...usage.matchAll(/^  ([a-z]+) /gm)].map((m) => m[1]))) {
+    const own = help(name);
+    const text = own && own !== usage ? own : usage;
+    // The words a command takes next: `usage: sysspec check version|compat|...`,
+    // and for one without help of its own, its lines in the general usage.
+    const lines = [
+      ...(text.match(new RegExp(`^usage: sysspec ${name} (.*)$`, 'm')) ?? []).slice(1),
+      ...[...usage.matchAll(new RegExp(`^  ${name} ([a-z|]+)`, 'gm'))].map((m) => m[1]),
+    ];
+    const subs = new Set(lines.flatMap((l) => (l.split(' ')[0].match(/^[a-z|]+$/) ? l.split(' ')[0].split('|') : [])));
+    commands.set(name, { text, subs });
+  }
+  const tools = new Map((await mcpTools()).map((t) => [t.name, new Set(Object.keys(t.inputSchema?.properties ?? {}))]));
+  const taskfile = parse(readFileSync(path.join(repo, 'cli', 'templates', 'init', 'Taskfile.yml'), 'utf8'));
+  const tasks = new Set([...Object.keys(taskfile.tasks), ...THEIR_TASKS]);
+  const groups = new Set([...tasks].filter((t) => t.includes(':')).map((t) => t.split(':')[0]));
+
+  const problems = [];
+  for (const file of shippedFiles()) {
+    const where = path.relative(repo, file);
+    for (const { body, line } of codeIn(readFileSync(file, 'utf8'))) {
+      const say = (message) => problems.push(`${where}:${line}: ${message}`);
+      const text = body.replace(/\\\n\s*/g, ' ');
+      // A tool call may run over a line; a command does not.
+      for (const m of text.replace(/\s+/g, ' ').matchAll(/\b((?:get|list|trace|validate|search)_[a-z_]+|impact)\(([^()]*)\)/g)) {
+        const args = tools.get(m[1]);
+        if (!args) {
+          say(`'${m[1]}' is not an MCP tool`);
+          continue;
+        }
+        for (const part of m[2].split(',').map((x) => x.trim()).filter(Boolean)) {
+          const key = part.match(/^([a-z_]+)\s*=/)?.[1] ?? (/^[a-z_]+$/.test(part) ? part : null);
+          if (key && !args.has(key)) say(`'${m[1]}' takes no ${key}`);
+        }
+      }
+      for (const full of text.split('\n')) {
+        const row = full.replace(/\s#\s.*$/, ''); // a comment is prose
+        // sysspec <command> [<subcommand>] [--flags], and the same without
+        // the name where a page says `mocks test --serve`.
+        const calls = [
+          ...row.matchAll(/(?:^|[\s;&|(])sysspec(?:@\S+)? ([a-z]+)((?: [^;&#|]*)?)/g),
+          ...row.matchAll(/^\s*()([a-z]+) ([a-z|]+)((?: [^;&#]*)?)$/g),
+        ];
+        for (const m of calls) {
+          const bare = m[1] === '';
+          const name = bare ? m[2] : m[1];
+          const after = (bare ? `${m[3]}${m[4]}` : m[2]).trim();
+          const command = commands.get(name);
+          if (!command) {
+            if (!bare) say(`'sysspec ${name}' is not a command`);
+            continue;
+          }
+          const next = after.split(/\s+/)[0] ?? '';
+          const words = /^[a-z|]+$/.test(next) ? next.split('|') : [];
+          if (bare && !(command.subs.size && words.length && words.every((w) => command.subs.has(w)))) continue;
+          if (command.subs.size) for (const w of words) if (!command.subs.has(w)) say(`'sysspec ${name} ${w}' is not a subcommand`);
+          for (const flag of after.match(/(?<![\w-])--[a-z][a-z-]*/g) ?? []) {
+            if (flag === '--help') continue;
+            if (!new RegExp(`${flag}(?![a-z-])`).test(command.text)) say(`'sysspec ${name}' takes no ${flag}`);
+          }
+        }
+        for (const m of row.matchAll(/(?:^|[\s;&|(`])task ([a-z][a-z0-9:-]*)/g)) {
+          if (!tasks.has(m[1])) say(`'task ${m[1]}' is not a task of a scaffolded suite`);
+        }
+        const whole = row.trim();
+        if (/^[a-z]+(?::[a-z][a-z-]*)+$/.test(whole) && groups.has(whole.split(':')[0]) && !tasks.has(whole)) {
+          say(`'${whole}' is not a task of a scaffolded suite`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 const marker = (file, name, edge) =>
   file.endsWith('.mdx') ? `{/* generated:${name}:${edge} - task site:reference */}` : `<!-- generated:${name}:${edge} - task site:reference -->`;
 
@@ -134,3 +256,11 @@ if (stale.length) {
   process.exit(1);
 }
 console.log(check ? 'reference pages agree with the tools' : 'reference pages written');
+
+const unknown = await named();
+if (unknown.length) {
+  console.error(`the skills and the scaffold's docs name ${unknown.length} thing(s) the tools do not have:`);
+  for (const line of unknown) console.error(`  ${line}`);
+  process.exit(1);
+}
+console.log("the skills and the scaffold's docs name only what the tools have");

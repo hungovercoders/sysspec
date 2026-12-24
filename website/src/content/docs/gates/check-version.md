@@ -40,7 +40,8 @@ Let the tool write the bumps the change owes:
 task bump
 ```
 
-It reads the same diff the gates read: a major where the change is
-breaking, otherwise a minor (`task bump -- --level patch` for a change of
-wording). If the change was not meant, revert it instead. Never lower a
+It reads the same diff the gates read and writes a minor
+(`task bump -- --level patch` for a change of wording). A breaking change
+it refuses, and says which new file to make it in: a file holds one
+major, so `openapi.v5.yaml` stays as published beside `openapi.v6.yaml`. If the change was not meant, revert it instead. Never lower a
 version or edit the base to get green.

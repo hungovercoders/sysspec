@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npx -y sysspec@__KIT_VERSION__ check teams
         env:
           # A token that can read the organisation's teams (organisation

@@ -8,8 +8,8 @@ description: Build a real implementation of a sysspec service, from interview to
 You are building a real service whose behaviour is already decided: the
 contracts in the spec repo say what it must do; you choose how. This skill
 covers the whole journey, from what to ask through what to create to the
-exact commands that prove you are done. Examples use the `orders` service and the
-`hungovercoders/sysspec` spec repo; substitute your own.
+exact commands that prove you are done. Examples use a service called
+`orders` and a spec repo called `<owner>/<specs-repo>`; substitute your own.
 
 ## What you end up with
 
@@ -43,9 +43,11 @@ your running implementation. Nothing in the spec repo changes.
   sha. It is the single source of truth for which surface this
   implementation satisfies.
 - **The Microcks stack** is a docker-compose stack the `sysspec` CLI
-  starts. For consumers it serves mocks of the contracts; for you it is the
-  engine that replays every contract operation against your running
-  service. `sysspec verify` starts and loads it; you install nothing else.
+  starts. For you it is the engine that replays every contract operation
+  against your running service. `sysspec verify` starts and loads it only
+  when you ask for those contract tests (`--rest-endpoint`,
+  `--async-endpoint`), which is the one part of `verify` that needs
+  Docker; you install nothing else.
 - **Strict binding** runs the feature files against your service through
   step definitions you write. Strict means an unbound or pending step fails
   the build, so every sentence in the contract is enforced or the suite is
@@ -83,12 +85,10 @@ Ask before writing code, in one round of questions where possible.
    somewhere.
 6. **Where will it be hosted, and does it deploy from CI yet?** This
    affects the scaffolding (deploy config, PR preview environments) and
-   nothing contractual. Offer the spec repo's own demo as the reference,
-   Cloudflare Workers with per-PR preview URLs (`deploy/cloudflare/` and
-   the `cloudflare-*.yml` workflows), with AWS (S3+CloudFront / App Runner)
-   documented as the alternative in `deploy/README.md`. Any host that
-   serves HTTP and can run the service's runtime is valid, so record the
-   choice in the implementation repo's README.
+   nothing contractual. Any host that serves HTTP and can run the
+   service's runtime is valid; per-pull-request preview environments are
+   worth having where the host offers them. Record the choice in the
+   implementation repo's README.
 
 Do **not** interview about anything the contract already decides: endpoints,
 status codes, payload shapes, channel addresses, event semantics. If the
@@ -128,11 +128,11 @@ tasks:
 Then:
 
 ```sh
-npx -y sysspec@<version> pin orders --repo hungovercoders/sysspec
+npx -y sysspec@<version> pin orders --repo <owner>/<specs-repo>
 task contracts:fetch
 ```
 
-`sysspec pin` finds the newest `orders/v<x.y.z>` tag (`orders@3.1.0` pins
+`sysspec pin` finds the newest `orders/v<x.y.z>` tag (`orders@5.0.0` pins
 a named one), writes `contracts.lock` with the tag and the commit it
 names, and gitignores `.contracts/`. `sysspec fetch` checks out
 `specs/orders` and `mocks/` at that *commit* - a tag cut again cannot
@@ -157,11 +157,11 @@ implementation serves every file that is there.
 In interactive sessions, where this repository's `.mcp.json` has a
 `sysspec` server, also use its tools to explore (the plugin brings
 skills, not a server; `get_system` names the suite a server answers for).
-`list_services()`, `get_service(orders)`,
-`get_acceptance_criteria(orders, names_only=true)` for the scenario index
-(then one scenario at a time), `get_operation(orders, operation_id=...)`
-for a handler's request and responses, `get_message_schema(orders,
-order_placed_v2)` and `trace_channel(<address>)` will tell you what exists
+`list_services()`, `get_service("orders")`,
+`get_acceptance_criteria("orders", names_only=true)` for the scenario index
+(then one scenario at a time), `get_operation("orders", operation_id=...)`
+for a handler's request and responses, `get_message_schema("orders",
+"order_placed_v2")` and `trace_channel(<address>)` will tell you what exists
 and who you would break. `validate_payload` checks a fixture or a captured
 event against its schema, and `impact` lists who reads a shape before you
 rely on it. If the MCP server is not available, nothing is lost: the

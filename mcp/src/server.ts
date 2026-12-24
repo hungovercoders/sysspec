@@ -225,7 +225,7 @@ export function createServer(source: SpecSource): McpServer {
         "'/') for one part of a YAML spec. Omit section only when you genuinely\n" +
         "need the whole document. Responses are capped at max_bytes and say so\n" +
         "via the truncated flag — never silently cut.\n\n" +
-        "Gated artifacts (asyncapi, openapi, data-contract, feature) are the\n" +
+        "Gated artifacts (asyncapi, openapi, data-contract, feature, slo) are the\n" +
         "record. If the implementation disagrees with a gated artifact, the\n" +
         "implementation is wrong — do not edit the artifact to make it pass.",
       inputSchema: {

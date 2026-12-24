@@ -28871,7 +28871,7 @@ var EMPTY_COMPLETION_RESULT = {
 // package.json
 var package_default = {
   name: "sysspec-mcp",
-  version: "1.15.5",
+  version: "1.15.6",
   description: "Read-only MCP access to versioned system specs: AsyncAPI, OpenAPI, ODCS data contracts and Gherkin acceptance criteria.",
   license: "MIT",
   repository: {
@@ -32197,7 +32197,7 @@ function createServer(source) {
   registerTool(
     "get_artifact",
     {
-      description: "Fetch one declared artifact, or one section of it.\n\nPrefer the narrowest call that answers the question: get_message_schema\nfor a single payload, or section= (an RFC 6901 JSON pointer such as\n'/components/schemas/Order' or '/paths/~1orders/post' \u2014 '~1' escapes\n'/') for one part of a YAML spec. Omit section only when you genuinely\nneed the whole document. Responses are capped at max_bytes and say so\nvia the truncated flag \u2014 never silently cut.\n\nGated artifacts (asyncapi, openapi, data-contract, feature) are the\nrecord. If the implementation disagrees with a gated artifact, the\nimplementation is wrong \u2014 do not edit the artifact to make it pass.",
+      description: "Fetch one declared artifact, or one section of it.\n\nPrefer the narrowest call that answers the question: get_message_schema\nfor a single payload, or section= (an RFC 6901 JSON pointer such as\n'/components/schemas/Order' or '/paths/~1orders/post' \u2014 '~1' escapes\n'/') for one part of a YAML spec. Omit section only when you genuinely\nneed the whole document. Responses are capped at max_bytes and say so\nvia the truncated flag \u2014 never silently cut.\n\nGated artifacts (asyncapi, openapi, data-contract, feature, slo) are the\nrecord. If the implementation disagrees with a gated artifact, the\nimplementation is wrong \u2014 do not edit the artifact to make it pass.",
       inputSchema: {
         service: external_exports.string(),
         path: external_exports.string(),

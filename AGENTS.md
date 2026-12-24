@@ -5,7 +5,7 @@ spec rules there apply to you exactly as they do to humans. The points
 below are the agent-specific sharp edges.
 
 - **The specs are the authority.** Gated artifacts (AsyncAPI, OpenAPI,
-  data contracts, feature files) are never edited to make a check, test, or
+  data contracts, feature files, service levels) are never edited to make a check, test, or
   implementation pass. They document system intent; if a gated artifact
   looks wrong, stop and say so. Changing it is a deliberate, versioned act
   with its own gates.

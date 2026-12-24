@@ -36,7 +36,11 @@ Only the mock cycle needs Docker: `mocks:up`, `mocks:load`,
 The mock stack publishes Microcks on host port 8585 and its async minion
 on 8081. If either is taken, `mocks:up` fails to bind. Stop whatever
 holds the port (`task mocks:down` if it is an earlier stack of your own),
-or change the host side of the mapping in `mocks/docker-compose.yml`.
+or change the host side of the mapping. A scaffolded suite has no
+compose file of its own: the CLI writes the one it ships to
+`.sysspec/docker-compose.yml` on every `mocks up`. Copy that to
+`mocks/docker-compose.yml`, which the CLI then uses in its place, and
+change the port there.
 
 ## The first run is slow
 
@@ -54,8 +58,9 @@ Three things download once and are cached after:
 containers call your service. On Docker Desktop they reach the host as
 `host.docker.internal`; on native Linux Docker, GitHub runners included,
 that name exists only when the compose file maps it. The mock stack the
-CLI ships maps it, from sysspec 0.29.0. A suite scaffolded before that
-has its own copy: add to both services in `mocks/docker-compose.yml`
+CLI ships maps it, from sysspec 0.29.0. A suite that keeps its own
+`mocks/docker-compose.yml` (one scaffolded before that, or one copied to
+change a port) needs it added to both services
 
 ```yaml
     extra_hosts:

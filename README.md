@@ -51,7 +51,7 @@ npx -y sysspec init my-specs --org com.acme \
   --system "Acme Commerce" --domain Commerce
 cd my-specs
 git init
-mise install && task setup   # pinned toolchain + the pre-commit hook
+mise install && task setup   # pinned toolchain + the git hooks
 git add -A && git commit -m "chore: scaffold specs"   # runs the hook
 task ci                      # gates + mock cycle, green from the first commit
 ```
