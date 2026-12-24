@@ -76,7 +76,11 @@ Every `get_artifact` response tells you which class it is. Believe it.
 4. `impact(service, message=...)` (or `column="table.column"`, or
    `operation="<id>"` for exactly the scenarios tagged for one operation) before
    changing any published shape: the consumers, scenarios, data contracts
-   and relationships it lists are what you will break.
+   and relationships it lists are what you will break. For a column,
+   `read_by_clients` is every client that declares it reads the contract.
+   Asked of a service that only receives a message, the answer names
+   whose message it is (`copy_of`): ask there. A long answer is cut to
+   `max_bytes` and says which lists it cut, in `truncated`.
    `trace_channel(address)` answers the narrower question for one address;
    an empty `produced_by` and `consumed_by` means nothing references it,
    not an error.

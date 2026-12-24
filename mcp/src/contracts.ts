@@ -16,6 +16,7 @@ import {
   callersOf,
   Chosen,
   chooseContract,
+  clientIndex,
   journeysTaking,
   clientsConsuming,
   DEFAULT_MAX_BYTES,
@@ -291,6 +292,40 @@ export interface ImpactArgs {
   concept?: string | null;
   /** A concept's rule, `<domain>.<concept>.<rule>`. */
   rule?: string | null;
+  /** The size the answer is kept to; what is cut is said. */
+  max_bytes?: number;
+}
+
+/** The lists of an impact answer that grow with the suite. */
+const GROWING = ["features", "scenarios", "relationships", "data_contracts", "journeys", "carried_by", "talk_to"];
+
+/** An answer kept to max_bytes by shortening its longest lists, and
+ * saying so: `truncated` gives, for each list cut, how many of how many
+ * it kept. Nothing is cut silently, and what is not a list is never cut. */
+export function boundLists<T extends object>(result: T, maxBytes: number): T {
+  const size = (v: unknown) => utf8Len(JSON.stringify(v, null, 2));
+  if (size(result) <= maxBytes) return result;
+  const out: Dict = { ...result };
+  const totals: Record<string, number> = {};
+  for (;;) {
+    const longest = GROWING.filter((k) => Array.isArray(out[k]) && out[k].length > 1).sort(
+      (a, b) => size(out[b]) - size(out[a]),
+    )[0];
+    if (!longest) break;
+    totals[longest] ??= out[longest].length;
+    out[longest] = out[longest].slice(0, Math.ceil(out[longest].length / 2));
+    if (size(out) <= maxBytes) break;
+  }
+  const truncated = Object.fromEntries(
+    Object.entries(totals).map(([k, total]) => [k, { returned: out[k].length, total }]),
+  );
+  return {
+    ...out,
+    truncated,
+    truncated_note:
+      `Kept to ${maxBytes} bytes: the lists in truncated are cut short, each with how many of how many it kept. ` +
+      "Raise max_bytes for the rest.",
+  } as T;
 }
 
 /** The service's scenarios tagged with any of the operations: exact, by
@@ -356,21 +391,45 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
         const messages = (Array.isArray(op.messages) ? op.messages : [])
           .map((m: Dict) => String(m?.$ref ?? "").split("/").pop())
           .filter(Boolean);
-        const services = await source.loadServices();
+        const services = [...(await source.loadServices()).values()];
+        const receives = op.action === "receive";
+        const producers = address
+          ? pySorted(services.filter((s) => (s.manifest.produces ?? []).includes(String(address))).map((s) => s.name))
+          : [];
+        // Who else listens: for a receive operation that is everyone but
+        // this service, which is the one asking.
+        const consumers = address
+          ? pySorted(
+              services
+                .filter((s) => (s.manifest.consumes ?? []).includes(String(address)))
+                .map((s) => s.name)
+                .filter((name) => !(receives && name === svc.name)),
+            )
+          : [];
+        const readers = address ? await clientsConsuming(source, String(address)) : [];
+        // A send operation's change reaches whoever listens; a receive
+        // operation's message is its producer's to change.
+        const talk = receives
+          ? await talkTo(source, producers.filter((p) => p !== svc.name))
+          : await talkTo(source, consumers, readers);
         found = {
           kind: "event",
           declared_in: a.path,
           action: op.action,
           channel: address ?? null,
           messages,
-          consumed_by: address
-            ? pySorted(
-                [...services.values()]
-                  .filter((s) => (s.manifest.consumes ?? []).includes(String(address)))
-                  .map((s) => s.name),
-              )
-            : [],
-          consumed_by_clients: address ? await clientsConsuming(source, String(address)) : [],
+          produced_by: producers,
+          consumed_by: consumers,
+          consumed_by_clients: readers,
+          ...(talk.length ? { talk_to: talk } : {}),
+          ...(receives
+            ? {
+                receive_note:
+                  `${svc.name} receives this: the message is ` +
+                  `${producers.filter((p) => p !== svc.name).join(", ") || "its producer"}'s to change, and what ` +
+                  `${svc.name} does with it is what the scenarios below state. consumed_by is who else listens.`,
+              }
+            : {}),
         };
       }
     }
@@ -390,7 +449,9 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
     service: svc.name,
     operation,
     ...found,
-    features,
+    // The same key as message=: scenarios are the ones tagged with the
+    // operation; features, where a mode has it, is text that names a thing.
+    scenarios: features,
     ...(slos.length ? { slos } : {}),
     note:
       `${count} scenario(s) are tagged @operation:${operation}: they are the behaviour a change to it ` +
@@ -399,8 +460,14 @@ async function operationImpact(source: SpecSource, svc: ServiceEntry, operation:
   };
 }
 
-/** Features in any service whose scenarios name any of the needles. */
-async function featureMentions(source: SpecSource, needles: string[]): Promise<Dict[]> {
+/** Features in any service whose scenarios name any of the needles. A
+ * `names` test, given, decides instead: (scenario text, service) -> does
+ * this scenario name the thing. */
+async function featureMentions(
+  source: SpecSource,
+  needles: string[],
+  names?: (gherkin: string, service: string) => boolean,
+): Promise<Dict[]> {
   const out: Dict[] = [];
   for (const svc of (await source.loadServices()).values()) {
     for (const a of artifacts(svc).filter((x) => x.kind === "feature")) {
@@ -412,12 +479,18 @@ async function featureMentions(source: SpecSource, needles: string[]): Promise<D
         throw err;
       }
       const scenarios = splitGherkin(text)
-        .scenarios.filter((s) => needles.some((n) => s.gherkin.includes(n)))
+        .scenarios.filter((s) => (names ? names(s.gherkin, svc.name) : needles.some((n) => s.gherkin.includes(n))))
         .map((s) => s.name);
       if (scenarios.length) out.push({ service: svc.name, path: a.path, scenarios });
     }
   }
   return out;
+}
+
+/** Is `word` in `text` as a whole name - not inside a longer one? */
+function namesWord(text: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`).test(text);
 }
 
 async function messageImpact(source: SpecSource, svc: ServiceEntry, message: string): Promise<object> {
@@ -478,6 +551,29 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
 
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
   const clients = pySorted(new Set([...clientReaders.values()].flat()));
+  // A consumer declares the messages it receives too: its copy of what
+  // the producer publishes. A change is the producer's to make, so the
+  // answer says whose message this is and does not tell a consumer that
+  // it would break the others.
+  const owners = pySorted(new Set(channels.flatMap((c) => c.produced_by))).filter((p) => p !== svc.name);
+  const isCopy = channels.length > 0 && channels.every((c) => !c.produced_by.includes(svc.name)) && owners.length > 0;
+  if (isCopy) {
+    const talk = await talkTo(source, owners);
+    return {
+      service: svc.name,
+      message,
+      copy_of: owners.map((owner) => ({ service: owner, message })),
+      channels,
+      ...(talk.length ? { talk_to: talk } : {}),
+      operations,
+      scenarios: await taggedScenarios(source, svc, operations),
+      note:
+        `${svc.name} receives ${message}: this is its copy of what ${owners.join(", ")} publishes, and it is ` +
+        `${owners.join(", ")}'s to change. For who a change reaches, ask ` +
+        `impact(service=${pyRepr(owners[0])}, message=${pyRepr(message)}). What ${svc.name} does with the ` +
+        "message is what the scenarios above state.",
+    };
+  }
   const talk = await talkTo(source, consumers, clients);
   return {
     service: svc.name,
@@ -572,14 +668,35 @@ async function columnImpact(source: SpecSource, svc: ServiceEntry, target: strin
       }
     }
   }
+  // The clients that declare they read this data contract: a change to
+  // any of it reaches them.
+  const readers = pySorted(
+    [...(await clientIndex(source)).values()]
+      .filter((c) => c.reads.some((r) => r.service === svc.name && r.path === found!.file))
+      .map((c) => c.name),
+  );
+  const talk = await talkTo(source, [], readers);
+  // A scenario names the column when it is one of this service's and
+  // has the column's name as a word, or - in any service - when it names
+  // the table too. A bare `order_id` in another service's scenario is
+  // that service's own field, not this column.
+  const features = await featureMentions(source, [], (gherkin, name) =>
+    name === svc.name
+      ? namesWord(gherkin, col)
+      : namesWord(gherkin, `${table}.${col}`) || (namesWord(gherkin, table) && namesWord(gherkin, col)),
+  );
   return {
     service: svc.name,
     column: target,
+    declared_in: found.file,
     relationships,
-    features: await featureMentions(source, [col]),
+    read_by_clients: readers,
+    ...(talk.length ? { talk_to: talk } : {}),
+    features,
     note:
       "Removing or retyping a column is breaking (check:compat asks for a major); every " +
-      "relationship listed above stops resolving if it goes.",
+      "relationship listed above stops resolving if it goes" +
+      (readers.length ? `, and ${readers.join(", ")} read${readers.length === 1 ? "s" : ""} this data contract.` : "."),
   };
 }
 
@@ -597,16 +714,24 @@ export async function impact(source: SpecSource, args: ImpactArgs): Promise<obje
     );
   }
   // A concept and a rule belong to a domain, not to one service.
-  if (concept !== null) return conceptImpact(source, concept);
-  if (rule !== null) return ruleImpact(source, rule, (s, op) => operationImpact(source, s, op) as Promise<Dict>);
+  const budget = args.max_bytes ?? DEFAULT_MAX_BYTES;
+  if (concept !== null) return boundLists(await conceptImpact(source, concept), budget);
+  if (rule !== null) {
+    return boundLists(
+      await ruleImpact(source, rule, (s, op) => operationImpact(source, s, op) as Promise<Dict>),
+      budget,
+    );
+  }
   if (!args.service) throw new Error("service= is required with message=, column= or operation=");
   const svc = await service(source, args.service);
-  const out =
+  const out = boundLists(
     operation !== null
       ? await operationImpact(source, svc, operation)
       : message !== null
         ? await messageImpact(source, svc, message)
-        : await columnImpact(source, svc, col!);
+        : await columnImpact(source, svc, col!),
+    budget,
+  );
   // A change to a service on its way out, or not yet released, reads differently.
   const life = lifecycle(svc.manifest);
   if (life.status === "published") return out;

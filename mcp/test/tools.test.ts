@@ -361,7 +361,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
   test("impact_of_an_operation_lists_exactly_its_tagged_scenarios", async () => {
     const http: any = await impact(source, { service: "orders", operation: "get_order_v5" });
     expect(http).toMatchObject({ kind: "http", method: "GET", path: "/v5/orders/{order_id}" });
-    expect(http.features).toEqual([
+    expect(http.scenarios).toEqual([
       {
         path: "features/place-order.feature",
         scenarios: [
@@ -379,8 +379,8 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       messages: ["order_placed_v2"],
       consumed_by: ["fulfilment", "notifications", "payments"],
     });
-    expect(event.features[0].scenarios).toContain("Order events are CloudEvents envelopes");
-    expect(event.features[0].scenarios).not.toContain("Fetching an unknown order returns 404");
+    expect(event.scenarios[0].scenarios).toContain("Order events are CloudEvents envelopes");
+    expect(event.scenarios[0].scenarios).not.toContain("Fetching an unknown order returns 404");
     await expect(impact(source, { service: "orders", operation: "nope_v1" })).rejects.toThrow(
       /No operation 'nope_v1'.*get_order_v5/,
     );
