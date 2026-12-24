@@ -17,7 +17,7 @@ test("the marketplace installs the plugin directory, not the repository", () => 
   expect(market.plugins[0]).toMatchObject({ name: "sysspec", source: "./plugin" });
 });
 
-test("the plugin holds a manifest and skills, and no MCP server or spec tree", () => {
+test("the plugin holds a manifest and skills, and no MCP server or suite", () => {
   expect(readdirSync(plugin).sort()).toEqual([".claude-plugin", "skills"]);
   expect(readdirSync(path.join(plugin, ".claude-plugin"))).toEqual(["plugin.json"]);
   const manifest = json(path.join(plugin, ".claude-plugin/plugin.json"));

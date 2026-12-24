@@ -1,4 +1,4 @@
-/** The mock cycle runs its tests several at once: against a stand-in
+/** The mock checks run their tests several at once: against a stand-in
  * for Microcks that counts how many it is running. */
 
 import { createServer, type Server } from "node:http";

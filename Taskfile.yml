@@ -286,8 +286,13 @@ tasks:
     cmds:
       - node website/scripts/reference.mjs --check
 
+  check:terms:
+    desc: One word for one thing - the names the glossary retired are not used, in a page, a message, a task or a skill
+    cmds:
+      - node website/scripts/terms.mjs
+
   site:build:
-    desc: Build the sysspec website (the tool's own docs, not the spec catalog) into website/dist
+    desc: Build the sysspec website (the tool's own docs, not the catalog) into website/dist
     dir: website
     cmds:
       - |
@@ -374,6 +379,7 @@ tasks:
       - task: catalog:diagrams
       - task: site:build
       - task: check:reference
+      - task: check:terms
       - task: check:loop
       - task: site:check
       - task: catalog:big
@@ -394,7 +400,7 @@ tasks:
       - node cli/test/scale/scale.mjs {{.COUNT}} {{.SITE_CHECK}}
 
   ci:mocks:
-    desc: CI group - the Microcks mock cycle (needs Docker)
+    desc: CI group - the mock checks, on Microcks and served by sysspec (needs Docker)
     cmds:
       - defer: { task: mocks:down }
       - task: mocks:load
@@ -487,7 +493,7 @@ tasks:
         cd / && rm -rf "$tmp"
 
   check:null:
-    desc: Self-test the falsifiability gate - a hollow suite must go red, an all-failing one green
+    desc: Self-test the null service check - a hollow suite must go red, an all-failing one green
     cmds:
       - |
         tmp=$(mktemp -d)
@@ -544,13 +550,13 @@ tasks:
         cd / && chmod -R u+w "$tmp" && rm -rf "$tmp"
 
   mocks:up:
-    desc: Start the Microcks mock stack
+    desc: Start the Microcks stack
     run: once
     cmds:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs mocks up
 
   mocks:down:
-    desc: Stop the Microcks mock stack
+    desc: Stop the Microcks stack
     cmds:
       - node {{.ROOT_DIR}}/cli/dist/cli.mjs mocks down
 

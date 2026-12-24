@@ -108,7 +108,7 @@ task scale COUNT=100     # or any size; 100 and 300 have budgets
 ```
 
 It writes the suite to `.scale/<count>/`, which stays there to look at:
-it is a spec repository like any other, so `task`, the catalog and an MCP
+it is a spec repo like any other, so `task`, the catalog and an MCP
 client all work on it. `node cli/test/fixtures/scale-suite.mjs <dir> <services> [tags]`
 writes one anywhere.
 

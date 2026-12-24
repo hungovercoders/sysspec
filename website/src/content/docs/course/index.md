@@ -6,7 +6,8 @@ description: Twelve lessons on one small system, in two parts. The loop - spec, 
 Twelve lessons in two parts. You build one small system and keep it
 through the whole course: a `greeter` service that publishes an event,
 and a `badges` service that reacts to it. Each lesson ends with something
-that works and a few questions to check yourself against.
+that works and a few questions to check yourself against. A word you
+do not know is in the [glossary](/glossary/), a line each.
 
 - **Part 1, the loop**, is seven lessons and under two hours. At the end
   you have a service a release accepts and a consumer verified against
@@ -45,7 +46,7 @@ You need Node 20 or later, git and [mise](https://mise.jdx.dev). Docker is
 not needed: the one place the course runs mocks, lesson 7, serves them
 without it.
 
-Inside the spec repository every command is a `task`. Lessons 4 to 7 also
+Inside the spec repo every command is a `task`. Lessons 4 to 7 also
 run `sysspec` directly, some of them in other directories, so put it on
 your path once:
 

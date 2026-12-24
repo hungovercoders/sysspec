@@ -22,7 +22,7 @@ the implementation to it rather than the reverse.
 
 The repo holds three things.
 
-1. **The toolkit.** Two npm packages. [`sysspec`](cli/) is the CLI (gates,
+1. **The packages.** Two, on npm. [`sysspec`](cli/) is the CLI (gates,
    lint, docs, mock orchestration for consumers, contract testing for
    implementations, `init` scaffold), and [`sysspec-mcp`](mcp/) is the MCP
    server, serving stdio locally and streamable HTTP behind a URL. ODCS
@@ -31,20 +31,20 @@ The repo holds three things.
 2. **The distribution.** Reusable GitHub workflows
    (`.github/workflows/sysspec-*.yml`) and a Claude Code plugin carrying
    the four skills.
-3. **The living example.** **sysspec demo** is the commerce spec suite
+3. **The living example.** **sysspec demo** is the commerce suite
    that `specs/system.yaml` names (four services, `orders`, `payments`,
    `fulfilment` and `notifications`, and a `storefront` client), and it
    doubles as the
-   toolkit's regression suite, so every toolkit change has to keep it
+   regression suite of sysspec itself, so every change here has to keep it
    green. It is published as a live catalog at
    **<https://demo.sysspec.dev>**, with its MCP endpoint at `/mcp`.
 
 Docs for the tool itself (CLI, MCP server, plugin and the spec model) live
 at **<https://sysspec.dev>** (source in [website/](website/)) and deploy to
-Cloudflare as the `sysspec-site` Worker, separate from the demo spec
+Cloudflare as the `sysspec-site` Worker, separate from the demo's
 catalog. [deploy/README.md](deploy/README.md) covers both.
 
-## Start your own spec suite
+## Start your own suite
 
 ```bash
 npx -y sysspec init my-specs --org com.acme \
@@ -53,7 +53,7 @@ cd my-specs
 git init
 mise install && task setup   # pinned toolchain + the git hooks
 git add -A && git commit -m "chore: scaffold specs"   # runs the hook
-task ci                      # gates + mock cycle, green from the first commit
+task ci                      # gates + mock checks, green from the first commit
 ```
 
 `mise install` covers the toolchain; the `mocks:*` and `contract:test`
@@ -113,7 +113,7 @@ scenarios. The full story: <https://sysspec.dev/ask-the-specs/>.
 
 ## Implement or consume a service
 
-Building against a spec suite happens in its own repository; the spec repo
+Building against a suite happens in its own repository; the spec repo
 stays contracts-only. Install the plugin (see
 [below](#use-it-from-another-project)) so the skills are in
 your session, then ask for what you want ("implement orders", "build a UI
@@ -145,7 +145,7 @@ driving.
 ## The model
 
 A **service** is the unit. It owns artifacts and declares the channels it
-produces and consumes, so the spec suite is a graph rather than a folder.
+produces and consumes, so the suite is a graph rather than a folder.
 
 Artifacts come in two classes:
 
@@ -159,7 +159,7 @@ specs, and they are the ones most at risk of being softened to make a
 test pass, so they get the same protection as a schema.
 
 Every event is a CloudEvents 1.0 structured envelope with a
-`com.<org>.<service>.<event>.v<major>` type. The gates enforce that
+`<org>.<service>.<event>.v<major>` type (`org` is reverse-DNS, such as `com.acme`). The gates enforce that
 breaking changes take majors (`check:compat`) and that every schema
 element added to a contract is named in the service's features
 (`check:intent`, with no escape hatch), ODCS columns and enum values
@@ -195,7 +195,7 @@ sysspec/
 ├── .claude-plugin/           the marketplace manifest, naming plugin/
 ├── .mcp.json                 this repository's own: the server over specs/
 ├── mocks/                    Microcks stack + per-service example files
-├── deploy/                   the demo Worker (docs site + MCP), Cloudflare
+├── deploy/                   the demo Worker (catalog + MCP), Cloudflare
 ├── website/                  the sysspec website (tool docs), Cloudflare
 ├── examples/                 a reference implementation of the scaffold's
 │                             starter service, held by `sysspec verify`
@@ -303,7 +303,7 @@ loads the same skills for one session.
 then serves that project's specs, or does not exist.
 
 - A spec repo scaffolded by `sysspec init` already has it, pinned.
-- Any other spec tree, by its path:
+- Any other suite, by its path:
 
   ```bash
   claude mcp add sysspec --scope project \
@@ -325,7 +325,7 @@ then serves that project's specs, or does not exist.
   hosts (any Docker host, Coolify, AWS, Cloudflare); the deployment is
   host-agnostic.
 
-In an implementation or consumer repository, use the suite's hosted
+In an implementation or consumer repo, use the suite's hosted
 endpoint where it has one (`mcp:` in its `system.yaml`): it answers for
 the whole suite. What the build is held to is still the pinned copy
 under `.contracts/`.

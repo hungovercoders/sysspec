@@ -1,6 +1,6 @@
 /**
  * The tools with no server: the same functions the MCP server registers,
- * over a bundled spec tree, as one call(name, args). It has no Node
+ * over a bundled suite, as one call(name, args). It has no Node
  * dependency, so a page can run it - the catalog's "Ask these specs"
  * explorer does, which is why what a reader sees there is exactly what
  * an agent is served.

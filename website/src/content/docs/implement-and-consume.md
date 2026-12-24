@@ -1,9 +1,9 @@
 ---
 title: Implement or consume a service
-description: Building against a spec suite is its own journey, in its own repository.
+description: Building against a suite is its own journey, in its own repository.
 ---
 
-Building against a spec suite happens in its own repository; the spec repo
+Building against a [suite](/glossary/) happens in its own repository; the spec repo
 stays contracts-only ([Setting up repositories](/repositories/) says why). Install the [plugin](/plugin-and-skills/) so the
 skills are in your session, then ask for what you want
 ("implement orders", "build a UI against payments") and the matching skill
@@ -17,7 +17,7 @@ A new repo that:
    (`sysspec pin`).
 2. Fetches that surface read-only into `.contracts/` (`sysspec fetch`).
 3. Binds the feature files strictly: each scenario maps to a test, and the
-   negative control proves the suite would go red against a service that
+   null service check proves the suite would go red against a service that
    does nothing.
 4. Proves itself with one command, `sysspec verify`, the same locally and
    in CI.

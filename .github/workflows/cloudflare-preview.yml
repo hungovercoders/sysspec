@@ -1,4 +1,4 @@
-# Per-PR preview of the whole sysspec demo: docs site + spec MCP server
+# Per-PR preview of the whole sysspec demo: catalog + spec MCP server
 # from the PR's spec commit, uploaded as a Worker version with a stable
 # pr-<number> preview alias. The URL is posted as a sticky PR comment.
 # Uploading a version never touches the deployed demo.
@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-      - name: Build the docs site at the root base path
+      - name: Build the catalog at the root base path
         run: task catalog:build
         env:
           DOCS_SITE_BASE: /

@@ -1,6 +1,6 @@
 # Deploying the sysspec demo
 
-The demo is live at **<https://demo.sysspec.dev>** (spec catalog at `/`, MCP
+The demo is live at **<https://demo.sysspec.dev>** (catalog at `/`, MCP
 endpoint at `/mcp`); the tool's own website is at
 **<https://sysspec.dev>**. Both are Cloudflare Workers in this repo, and
 both custom domains are attached to their Worker in the Cloudflare
@@ -8,7 +8,7 @@ dashboard rather than declared in `wrangler.jsonc`, so a deploy never
 touches DNS.
 
 The demo is one deployable unit built from the same spec commit: the
-generated docs site and the read-only spec MCP server. Anything that can
+catalog and the read-only spec MCP server. Anything that can
 serve static files and run the stateless streamable-HTTP MCP server can
 host it. The server keeps no session state and reads specs from a baked
 bundle (`mcp/scripts/bundle-specs.mjs`), so there is no filesystem or
@@ -16,7 +16,7 @@ database dependency.
 
 ## Cloudflare (implemented, and what this repo's demo runs on)
 
-One Worker (`deploy/cloudflare/`): the docs site as static assets at `/`,
+One Worker (`deploy/cloudflare/`): the catalog as static assets at `/`,
 the MCP server at `/mcp` via `nodejs_compat` (the unchanged `node:http`
 server behind `httpServerHandler`).
 
@@ -34,7 +34,7 @@ imports the baked specs bundle), then `npm run dev` in `deploy/cloudflare/`.
 ## The sysspec website (second Worker)
 
 The tool's own website ([`website/`](../website/), which documents the
-CLI, MCP server, plugin and the spec model rather than rendering a spec
+CLI, MCP server, plugin and the spec model rather than rendering a suite as a
 catalog) deploys
 as a separate static-assets-only Worker, `sysspec-site`, with the same
 pattern: `site-deploy.yml` on main pushes touching `website/`,

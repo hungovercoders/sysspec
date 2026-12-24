@@ -6,6 +6,8 @@ description: One spec repo for the system, one repo for each thing built from it
 sysspec assumes the specs and the things built from them live apart. The
 specs change by review, are released by tag, and are pulled by whoever
 builds against them; nothing built from a spec can change it on the way.
+(The names used here - spec repo, implementation repo, consumer repo,
+pin - are in the [glossary](/glossary/).)
 
 ## The recommended layout
 
@@ -13,7 +15,7 @@ builds against them; nothing built from a spec can change it on the way.
 | --- | --- | --- |
 | **The spec repo**, one for the system | `specs/`: every service and client, `system.yaml`, `domains.yaml`, `teams.yaml`; the mock example files | Runs the gates on every change, tags each service release `<service>/v<version>`, publishes the catalog and the MCP endpoint |
 | **An implementation repo**, one for each service | The service's code, and a [`contracts.lock`](/contracts-lock/) pinning the release it implements | Fetches the pinned contracts read-only, and proves itself with `sysspec verify` |
-| **A client repo**, one for each UI, integration, report or job | The client's code, and a `contracts.lock` pinning the releases it uses | Builds against the pinned mocks; is declared in the spec repo as a [client](/model/#clients) |
+| **A consumer repo**, one for each UI, integration, report or job | The client's code, and a `contracts.lock` pinning the releases it uses | Builds against the pinned mocks; is declared in the spec repo as a [client](/model/#clients) |
 
 Start the spec repo with [`sysspec init`](/getting-started/). An
 implementation repo is usually made from a stack template, which follows
@@ -43,7 +45,7 @@ described in [Implement or consume a service](/implement-and-consume/).
 | Add or change behaviour | the feature file and contract, with version bumps | the spec repo |
 | Build that behaviour | the code, after bumping the pin | the implementation repo |
 | Use a new operation from a UI | the client's `client.yaml` | the spec repo |
-| Then build on it | the code, after bumping the pin | the client repo |
+| Then build on it | the code, after bumping the pin | the consumer repo |
 | Add a team, a domain or a member | `teams.yaml`, `domains.yaml` | the spec repo |
 
 ## One API, one repository
@@ -93,7 +95,7 @@ spec repo as `owner/repo`, which is read as its `https://github.com`
 address, or as any address git accepts. Whatever builds from the specs
 needs read access to them:
 
-- an implementation or client repo's CI, through a deploy key or a token
+- an implementation or consumer repo's CI, through a deploy key or a token
   that git is configured to use for the spec repo
 - Renovate, which bumps the pins: it has to be able to read the spec
   repo's tags

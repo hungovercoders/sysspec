@@ -24325,7 +24325,7 @@ async function http(method, url, body = null, headers = {}, timeoutSeconds = 10)
   } catch (err) {
     const cause = err.cause?.code ?? err.name;
     throw new Usage(
-      `cannot reach ${new URL(url).origin} (${cause}) - is the mock stack running? Start it with 'task mocks:up' (or 'sysspec mocks up'), or pass the right URL flag.`
+      `cannot reach ${new URL(url).origin} (${cause}) - is the Microcks stack running? Start it with 'task mocks:up' (or 'sysspec mocks up'), or pass the right URL flag.`
     );
   }
   return [resp.status, await resp.text()];
@@ -26039,7 +26039,7 @@ verify: ${name}`);
         await new Promise((resolve) => served.close(() => resolve()));
       }
     });
-    await step("negative control - the suite against a service that answers 200 {}", async () => {
+    await step("null service - the suite against a service that answers 200 {}", async () => {
       const nullEnv = {
         ...env,
         BASE_URL: nullUrl,
@@ -26098,7 +26098,7 @@ verify: ${name}`);
       async () => checkEvidence(contract2, recordFile)
     );
     await step(
-      "negative control - the suite against a service that answers 200 {}",
+      "null service - the suite against a service that answers 200 {}",
       () => runNull(opts.nullPort, opts.results, opts.timeout, opts.suite, {
         BASE_URL: nullUrl,
         SYSSPEC_EVIDENCE_URL: `${nullUrl}/__sysspec`,
@@ -27521,7 +27521,7 @@ Next steps:
   git init
   mise install && task setup  # pinned toolchain + the pre-commit hook
   git add -A && git commit -m 'chore: scaffold specs'   # through the hook
-  task ci                     # gates + mock cycle, green from the start
+  task ci                     # gates + mock checks, green from the start
   Replace the greeter starter service with your first real one.
   Fill in specs/system.yaml - it annotates every catalog page.
   Enable Renovate and GitHub Pages on the repository.`
@@ -29161,8 +29161,8 @@ flags:
                     hundreds of services is a handful of templates.
                     Every link of every page is still checked. A
                     page's kind is the elements and classes it is made
-                    of, so use it on a generated site, not one written
-                    by hand
+                    of, so use it on a site made from templates, as
+                    the catalog is, not one written by hand
 
 The browser passes (a theme and a width each) run three at a time;
 $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
@@ -29268,7 +29268,7 @@ flags:
                            socket per send operation at <url>/<operation>
   --proxy-port <n>         the recording proxy (default 9098)
   --record <file>          the run record (default .sysspec/run-record.json)
-  --rest-endpoint <url>    replay the mock examples too: how the mock
+  --rest-endpoint <url>    replay the mock examples too: how the Microcks
                            stack's containers reach the implementation
   --async-endpoint <url>   and where they hear its events (ws://, kafka://, ...)
   --against-mocks          verify a consumer
@@ -29285,7 +29285,7 @@ flags:
                            that lives beside its specs
   --mocks-dir <dir>        with --service-dir: its mock examples (default
                            mocks, beside the specs root)
-  --compose-file <file>    the mock stack (default: bundled)
+  --compose-file <file>    the Microcks stack (default: bundled)
   --microcks-url <url>     default http://localhost:8585
   --async-minion-url <url> default http://localhost:8081`,
   proxy: `usage: sysspec proxy --base-url <url> [flags]

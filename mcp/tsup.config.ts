@@ -23,8 +23,8 @@ export default defineConfig([{
   dts: false,
   splitting: false,
 },
-// dist/browser.mjs: the tools as one call(name, args) over a bundled spec
-// tree, with nothing from Node, for a page to run. The catalog template
+// dist/browser.mjs: the tools as one call(name, args) over a bundled
+// suite, with nothing from Node, for a page to run. The catalog template
 // carries a copy (scripts/copy-browser.mjs), since a scaffolded catalog
 // has the CLI's templates and not this package.
 {

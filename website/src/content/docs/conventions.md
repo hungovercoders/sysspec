@@ -59,7 +59,7 @@ with neither file gets the defaults. `sysspec init` writes a
 `.spectral.yaml` that extends `sysspec:house`, so a new suite starts with
 all of them and gets their updates with the CLI. Nothing in
 `lint:manifest` or `check:intent` assumes an envelope or a casing: the
-toolkit's own tests keep a camelCase, plain-JSON, decimal-money suite
+sysspec's own tests keep a camelCase, plain-JSON, decimal-money suite
 green through every gate (`task check:conventions`).
 
 ## Naming
@@ -92,8 +92,8 @@ green through every gate (`task check:conventions`).
 
 - Every event is a CloudEvents 1.0 **structured** envelope
   (`application/cloudevents+json`): `specversion` `"1.0"`, `id` (uuid),
-  `source` (`/<service>`), `type` (`com.<org>.<service>.<event>.v<major>`,
-  reverse-DNS org, matching the channel major), `subject` (the aggregate id),
+  `source` (`/<service>`), `type` (`<org>.<service>.<event>.v<major>`, where
+  `org` is the system's reverse-DNS name such as `com.acme`, and the major matches the channel's), `subject` (the aggregate id),
   `time`, `datacontenttype`, and the domain payload under `data`. Envelope
   and `data` both set `additionalProperties: false` and an explicit
   `required`.

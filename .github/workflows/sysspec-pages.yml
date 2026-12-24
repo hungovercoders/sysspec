@@ -1,4 +1,4 @@
-# Reusable GitHub Pages deploy for a sysspec repo's generated docs.
+# Reusable GitHub Pages deploy for a sysspec repo's catalog.
 #
 # Consumers (the caller must grant the permissions):
 #   permissions: { contents: read, pages: write, id-token: write }

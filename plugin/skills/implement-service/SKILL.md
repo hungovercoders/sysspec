@@ -289,7 +289,7 @@ What each check proves, in order:
    message delivered, with no exchange that broke the contract. A response
    no scenario reaches is a finding about the spec (a missing scenario, or
    a response that cannot happen): report it, do not fake the call.
-4. **The negative control.** The same suite is replayed against
+4. **The null service.** The same suite is replayed against
    a null service the CLI serves, which answers `200 {}` to every request
    and emits no events (event awaits just time out). Red unless **zero**
    scenarios pass, naming any that do. Green against your real service

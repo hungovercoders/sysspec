@@ -51,7 +51,7 @@ The catalog's tasks were `docs:*` (`docs:generate`, `docs:build`,
 A suite scaffolded today answers to those names too; one scaffolded
 before the rename has only them, and they keep working there.
 
-The falsifiability gate (`sysspec null run`) belongs to the
+The null service check (`sysspec null run`) belongs to the
 [implement/consume journeys](/implement-and-consume/) rather than a spec
 repo's `task ci`: an implementation's bound suite must fail entirely
 against a service that proves nothing before its green means anything.
@@ -92,8 +92,8 @@ own Taskfile.
 | `task catalog:build` | Build the catalog into ./site |
 | `task catalog:check` | The built catalog holds up in a browser - links, phones, both themes, accessibility, no request to another host (ALL=1 loads every page, not one of each kind) |
 | `task catalog:serve` | Serve the catalog locally with live reload |
-| `task mocks:up` | Start the Microcks mock stack |
-| `task mocks:down` | Stop the Microcks mock stack |
+| `task mocks:up` | Start the Microcks stack |
+| `task mocks:down` | Stop the Microcks stack |
 | `task mocks:load` | Load every service's contracts and examples into Microcks (scope with SERVICE=) |
 | `task mocks:serve` | Serve the mocks straight from the specs and examples, no Docker (PORT=, HOST=) |
 | `task mocks:bundle` | Bake the mocks into a bundle a Worker or other runtime can serve (OUT=) |
@@ -170,7 +170,7 @@ require in branch protection. A suite scaffolded before the groups runs
 `task ci` as one job; to move it, take the three `ci:*` tasks and
 `.github/workflows/ci.yml` from a fresh scaffold.
 
-The mock cycle runs up to four contract tests at once (`SYSSPEC_JOBS`
+The mock checks run up to four contract tests at once (`SYSSPEC_JOBS`
 lowers it), each one's output kept together, and reports every contract
 that fails.
 

@@ -33,7 +33,7 @@ Serve the sysspec read-only MCP tools over stdio or HTTP.
                    e.g. mcp.example.com — requests carrying any other Host
                    are rejected (env: SYSSPEC_MCP_ALLOWED_HOSTS)
 
-SPECS_DIR must point at the spec tree to serve. Pointed at the fetch of a
+SPECS_DIR must point at the suite to serve. Pointed at the fetch of a
 pinned release (.contracts/specs, as \`sysspec pin\` wires it), the tools
 answer for that one service at that release and say so; SYSSPEC_LOCK
 names the lock where it is not the contracts.lock beside .contracts/.`;

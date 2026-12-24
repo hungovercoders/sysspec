@@ -4,7 +4,7 @@ import starlight from '@astrojs/starlight';
 import { bundledPackagesPlugin } from '../scripts/third-party-notices.mjs';
 
 // The sysspec website: docs for the tool itself (CLI, MCP server, plugin,
-// the spec model). Distinct from docs-site/, which renders a spec suite.
+// the spec model). Distinct from docs-site/, which renders a suite.
 // Served at the root of its own Cloudflare Worker (sysspec-site), so no
 // base-path handling is needed.
 //
@@ -120,6 +120,7 @@ export default defineConfig({
             { label: 'CLI (sysspec)', link: '/cli/' },
             { label: 'MCP server (sysspec-mcp)', link: '/mcp/' },
             { label: 'How big a suite can get', link: '/scale/' },
+            { label: 'Glossary', link: '/glossary/' },
             { label: 'Troubleshooting', link: '/troubleshooting/' },
           ],
         },

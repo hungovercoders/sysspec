@@ -1,8 +1,8 @@
 # sysspec (CLI)
 
-The `sysspec` command on npm: deterministic gates, lint, generated docs,
+The `sysspec` command on npm: deterministic gates, lint, the catalog,
 mocks (the Microcks stack, or served straight from the specs) and the
-`init` scaffold for a contract-first spec repository.
+`init` scaffold for a contract-first spec repo.
 
 ```bash
 npx -y sysspec init my-specs --org com.acme \
@@ -39,7 +39,7 @@ stays in `mise.toml`.
   byte-comparison against a frozen snapshot
   (`test/fixtures/expected-specs.json`), gate logic units,
   scaffold/rename/packaging pins (`pack.test.ts` guards the npm tarball
-  contents), and the null-service falsifiability gate.
+  contents), and the null service check.
 
 ## Development
 

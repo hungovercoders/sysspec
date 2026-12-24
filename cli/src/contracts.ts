@@ -537,7 +537,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
         await new Promise<void>((resolve) => served.close(() => resolve()));
       }
     });
-    await step("negative control - the suite against a service that answers 200 {}", async () => {
+    await step("null service - the suite against a service that answers 200 {}", async () => {
       const nullEnv = {
         ...env,
         BASE_URL: nullUrl,
@@ -597,7 +597,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     await step("evidence - every exchange valid, every documented response, event and message reached", async () =>
       checkEvidence(contract, recordFile),
     );
-    await step("negative control - the suite against a service that answers 200 {}", () =>
+    await step("null service - the suite against a service that answers 200 {}", () =>
       runNull(opts.nullPort, opts.results, opts.timeout, opts.suite, {
         BASE_URL: nullUrl,
         SYSSPEC_EVIDENCE_URL: `${nullUrl}/__sysspec`,

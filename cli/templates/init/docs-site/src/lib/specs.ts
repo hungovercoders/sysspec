@@ -309,7 +309,7 @@ export const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-/** address → producing service, across the whole spec suite. */
+/** address → producing service, across the whole suite. */
 export const channelProducers: Record<string, Service> = Object.fromEntries(
   services.flatMap((s) => s.channels.map((c) => [c.address, s])),
 );

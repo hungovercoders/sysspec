@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bake a spec tree into src/generated/specs-bundle.json for spec sources
+// Bake a suite into src/generated/specs-bundle.json for spec sources
 // that have no filesystem (the Cloudflare Worker adapter, or any other
 // bundled deployment). Only declared artifacts are included, preserving
 // the server's "an undeclared file is not reachable" property at build

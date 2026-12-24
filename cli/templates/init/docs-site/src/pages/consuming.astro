@@ -42,7 +42,7 @@ const headings = [
 <StarlightPage headings={headings} frontmatter={{ title: 'Build a consumer' }}>
   <p>
     A consumer (a UI, client app, or downstream system) implements none of
-    these contracts; it relies on them. The Microcks mock stack stands in
+    these contracts; it relies on them. The Microcks stack stands in
     for the real services, so a consumer can be built and demonstrated,
     with data, before any implementation exists. This is what the mocks are
     for: consumers, and the spec repo's own conformance checks. Holding a
@@ -129,7 +129,7 @@ sysspec mocks watch --channel <Title>/<version>/<operation> \\
       at-least-once delivery, so this is contract rather than hygiene.
     </li>
     <li>
-      <strong>Falsifiability.</strong>
+      <strong>The null service.</strong>
       <code> sysspec verify --against-mocks -- &lt;suite command&gt;</code> runs
       the suite against the pinned mocks and then against the CLI's null
       service, where it must fail. A check that stays green
@@ -145,7 +145,7 @@ sysspec mocks watch --channel <Title>/<version>/<operation> \\
 
   <h2 id="5-stay-current">5. Stay current</h2>
   <p>
-    Identical machinery to implementations: new release tags arrive as
+    The same as for an implementation: new release tags arrive as
     Renovate pin-bump PRs, the suite above runs against the new pin with
     new mocks and new fixtures, and green minors auto-merge with no human
     and no agent. The <code>consume-service</code> skill

@@ -1,5 +1,5 @@
 # Deploy the sysspec website (website/ — the tool's own docs, distinct from
-# the sysspec-demo spec catalog) to Cloudflare on every main push that
+# the sysspec-demo catalog) to Cloudflare on every main push that
 # touches it. Same build as the PR previews in site-preview.yml, promoted
 # with `wrangler deploy`.
 #

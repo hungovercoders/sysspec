@@ -149,7 +149,7 @@ async function generated() {
 // argument they show in code is held to the tools here.
 // ---------------------------------------------------------------------
 
-/** Tasks an implementation or consumer repository is told to write. */
+/** Tasks an implementation or consumer repo is told to write. */
 const THEIR_TASKS = new Set(['contracts:fetch', 'contracts:verify']);
 
 function shippedFiles() {

@@ -1,4 +1,4 @@
-/** The null service - a falsifiability gate for bound feature suites.
+/** The null service - the check that a bound feature suite can fail.
  *
  * Strict binding proves every step is bound; it cannot prove a binding does
  * anything. A suite is falsifiable only if every scenario fails against a

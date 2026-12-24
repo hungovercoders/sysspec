@@ -1,6 +1,6 @@
 # sysspec-mcp
 
-Read-only MCP access to a sysspec spec tree: AsyncAPI, OpenAPI, ODCS data
+Read-only MCP access to a sysspec suite: AsyncAPI, OpenAPI, ODCS data
 contracts and Gherkin acceptance criteria, served as twenty-two narrow tools
 (`get_system`, `list_services`, `get_service`, `list_clients`, `get_client`,
 `list_domains`, `get_domain`, `list_concepts`, `get_concept`,
@@ -96,7 +96,7 @@ npm run build       # dist/ is committed; this repository's .mcp.json runs it di
 ```
 
 `dist/browser.mjs` is the tools with no server: `createTools(bundle).call(name, args)`
-over a bundled spec tree, with nothing from Node. Given the bundle's index and
+over a bundled suite, with nothing from Node. Given the bundle's index and
 a function that reads a part (`createTools(index, loadPart)`, as `splitBundle`
 divides one), it reads a service's files when a call needs them. The build copies it into the
 catalog template (`cli/templates/init/docs-site/src/lib/spec-tools.mjs`), where

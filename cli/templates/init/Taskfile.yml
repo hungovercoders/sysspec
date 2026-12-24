@@ -199,13 +199,13 @@ tasks:
       - npm run dev
 
   mocks:up:
-    desc: Start the Microcks mock stack
+    desc: Start the Microcks stack
     run: once
     cmds:
       - npx -y {{.SYSSPEC}} mocks up
 
   mocks:down:
-    desc: Stop the Microcks mock stack
+    desc: Stop the Microcks stack
     cmds:
       - npx -y {{.SYSSPEC}} mocks down
 

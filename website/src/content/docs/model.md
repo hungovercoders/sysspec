@@ -4,7 +4,9 @@ description: The unit is the service; artifacts are gated or ungated; every chan
 ---
 
 A **service** is the unit. It owns artifacts and declares the channels it
-produces and consumes, so the spec suite is a graph rather than a folder:
+produces and consumes, so the suite is a graph rather than a folder.
+(Each word used here has one meaning: the [glossary](/glossary/) has them
+all, a line each.)
 
 ```text
 specs/
@@ -281,10 +283,30 @@ own repository runs its journeys against the pinned mocks: name the
 client when pinning (`sysspec pin <service> --client <name>`) and
 `sysspec fetch` brings `specs/<name>/` with the service's contracts.
 
+### Service or client
+
+The line is whose behaviour the suite specifies.
+
+- A **service** is a part of the system. The suite says what it must do:
+  its feature files are its acceptance criteria, it has a version and
+  releases, and an implementation is held to it by `sysspec verify`.
+- A **client** is at the system's edge. The suite says what it uses and
+  the journeys it takes, and nothing about how it is built.
+
 Something that publishes a contract of its own is a service, however
 little it does: a backend-for-frontend, or an API that only translates
 the system for outside parties, has consumers and so has promises to
 keep.
+
+Something that publishes nothing can be a service too. `notifications`
+in the demo reads three events and publishes none, and it is a service:
+the suite says what it must do when each arrives, and its implementation
+is verified against that. A report that reads the same events and is
+nobody's to specify is a client.
+
+**Consumer** is a role either can play, not a third kind: whatever uses
+a service's contract is a consumer of it. A client always is one; a
+service is one of each service it names under `consumes` or `calls`.
 
 ### A service that calls another
 
@@ -503,7 +525,7 @@ When you change a gated artifact deliberately:
    hatch.
 
 Every event is a CloudEvents 1.0 structured envelope with a
-`com.<org>.<service>.<event>.v<major>` type; the gates enforce that breaking
+`<org>.<service>.<event>.v<major>` type (`org` is reverse-DNS, so `com.acme.orders.placed.v2`); the gates enforce that breaking
 changes take majors (`check:compat`) and that every added schema element is
 named in the service's features (`check:intent`).
 

@@ -1,5 +1,5 @@
 /** Golden test for the docs data emitter: a frozen copy of the living
- * spec tree, rendered in a fresh git repo (no release tags, so the
+ * suite, rendered in a fresh git repo (no release tags, so the
  * changelog branch is deterministic), must produce byte-identical
  * specs.json to the frozen snapshot (test/fixtures/expected-specs.json).
  */
