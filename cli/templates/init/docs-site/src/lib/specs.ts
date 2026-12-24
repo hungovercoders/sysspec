@@ -191,7 +191,6 @@ export interface Service {
 export interface System {
   name: string | null;
   title: string;
-  domain: string | null;
   org: string | null;
   summary: string;
   /** Hosted MCP endpoint these specs answer questions on, if any. */
@@ -203,7 +202,6 @@ export interface System {
 export const system = (data as { system?: System }).system ?? {
   name: null,
   title: 'System specs',
-  domain: null,
   org: null,
   summary: '',
   mcp: null,

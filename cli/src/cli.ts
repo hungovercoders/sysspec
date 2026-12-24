@@ -245,7 +245,8 @@ $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
 flags:
   --org <reverse-dns>      event namespace, e.g. com.acme (required)
   --system <title>         the system's display name
-  --domain <name>          the business domain
+  --domain <name>          the first domain in domains.yaml, which the
+                           starter service is in (default Examples)
   --sysspec-repo <o/r>     where the reusable workflows live
                            (default hungovercoders/sysspec)`,
   mocks: `usage: sysspec mocks up|down|load|test|watch|serve|bundle [flags]

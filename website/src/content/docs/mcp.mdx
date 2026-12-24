@@ -49,7 +49,7 @@ connects where to start (its `instructions`).
 
 | Tool | What it is for |
 | --- | --- |
-| `get_system()` | Describe the system these specs specify: its name, title, business domain, event namespace (org), summary and hosted MCP endpoint, and (externals) the systems outside it that its services depend on: what each sends and offers, which services use it, and the team to ask. |
+| `get_system()` | Describe the system these specs specify: its name, title, event namespace (org), summary and hosted MCP endpoint, and (externals) the systems outside it that its services depend on: what each sends and offers, which services use it, and the team to ask. |
 | `list_services(domain?, team?, status?, limit?, offset?)` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
 | `get_service(service)` | Describe one service: its artifact index, event dependencies, what it uses of systems outside the suite (uses_external), where its code is when the manifest says (implementation_repo), service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
 | `list_clients()` | List the clients of the system: what uses its contracts and publishes none of its own - a UI, a partner's integration, a report, a job. Each has its type, owner, domain and the services it uses; external marks one nobody here can change. |
@@ -133,6 +133,11 @@ say. A client that reads them by key needs these:
 The arguments renamed in 1.16 (`name`, `operation`, and `path` for a
 route) are still read in 2.0.
 
+`get_system` still has a `domain` key. `system.yaml` no longer carries
+one ([the system](/model/#the-system)), so it is `null` unless an older
+suite still has the line; the key goes with the next major.
+`list_domains` has the system's domains.
+
 A `get_acceptance_criteria` scenario match carries `rule_index` when the
 scenario sits inside a Rule. `rules[rule_index]` is that Rule's block
 (its line, description and Background), and a scenario stands alone as
@@ -151,8 +156,8 @@ before it calls it, narrowing parameters included.
 ### get_system
 
 ```text
-Describe the system these specs specify: its name, title, business
-domain, event namespace (org), summary and hosted MCP endpoint, and
+Describe the system these specs specify: its name, title, event
+namespace (org), summary and hosted MCP endpoint, and
 (externals) the systems outside it that its services depend on: what
 each sends and offers, which services use it, and the team to ask.
 

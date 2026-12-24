@@ -10601,7 +10601,6 @@ function systemEntry(manifests, raw, titles = /* @__PURE__ */ new Map()) {
   return {
     name: text6(raw?.name),
     title: text6(raw?.title) ?? "System specs",
-    domain: text6(raw?.domain),
     org: text6(raw?.org),
     summary: text6(raw?.summary) ?? "",
     // Where these specs can be asked questions, if they are served
@@ -26755,7 +26754,7 @@ function lintSystem(specsDir) {
       `${where}: apiVersion must be 'sysspec/v1', got ${pyRepr(manifest.apiVersion ?? null)}`
     );
   }
-  for (const field of ["name", "title", "domain"]) {
+  for (const field of ["name", "title"]) {
     const value = manifest[field];
     if (typeof value !== "string" || !value.trim()) {
       problems.push(`${where}: ${field} is required and must be a non-empty string`);
@@ -26775,6 +26774,20 @@ function lintSystem(specsDir) {
     );
   }
   return problems;
+}
+function systemNotes(specsDir) {
+  const file = path23.join(specsDir, "system.yaml");
+  if (!isFile(file)) return [];
+  let manifest;
+  try {
+    manifest = readYaml5(file);
+  } catch {
+    return [];
+  }
+  if (manifest.domain === void 0) return [];
+  return [
+    `note: ${file}: 'domain' is no longer read - the system's domains are the ones ${path23.join(specsDir, DOMAINS_FILE)} declares, and the catalog lists those. Remove the line; nothing else changes.`
+  ];
 }
 function eventType(doc, schema, depth = 0) {
   if (!schema || typeof schema !== "object" || depth > 6) return void 0;
@@ -27199,6 +27212,7 @@ function runLint(only, specsDir) {
     console.error(`no such service: ${scopeLabel(scope)}`);
     return 1;
   }
+  if (full) for (const note of systemNotes(specsDir)) console.log(note);
   if (problems.length) {
     console.error("Manifest drift:\n  " + problems.join("\n  "));
     explain("lint-manifest");
@@ -27499,8 +27513,8 @@ function runInit(targetDir, org, sysspecRepo, system = null, domain = null) {
     __ORG__: org,
     __SYSTEM_TITLE__: systemTitle,
     __SYSTEM_NAME__: systemName(systemTitle),
-    // The starter service sits in the Examples domain; the system it
-    // belongs to says so until a real service replaces it.
+    // The first domain domains.yaml declares, by its title: the one the
+    // starter service is in until a real service replaces it.
     __SYSTEM_DOMAIN__: systemDomain,
     // What the starter service and domains.yaml call it: the title, as a name.
     __DOMAIN_NAME__: systemName(systemDomain),
@@ -29171,7 +29185,8 @@ $SYSSPEC_SITE_CHECK_JOBS changes that - 1 on a machine with a core to spare.`,
 flags:
   --org <reverse-dns>      event namespace, e.g. com.acme (required)
   --system <title>         the system's display name
-  --domain <name>          the business domain
+  --domain <name>          the first domain in domains.yaml, which the
+                           starter service is in (default Examples)
   --sysspec-repo <o/r>     where the reusable workflows live
                            (default hungovercoders/sysspec)`,
   mocks: `usage: sysspec mocks up|down|load|test|watch|serve|bundle [flags]

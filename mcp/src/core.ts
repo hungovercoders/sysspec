@@ -1051,6 +1051,8 @@ export async function getSystem(source: SpecSource): Promise<object> {
     present: true,
     name: system.name ?? null,
     title: system.title ?? null,
+    // No longer part of the model (list_domains has the system's domains):
+    // what an older system.yaml still says, until the next major drops the key.
     domain: system.domain ?? null,
     org: system.org ?? null,
     mcp: system.mcp ?? null,

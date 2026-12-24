@@ -25,8 +25,8 @@
     },
     "domain": {
       "type": "string",
-      "description": "The business area the system sits in, shown beside its name. Free text.",
-      "minLength": 1
+      "deprecated": true,
+      "description": "No longer read. It named the line of business the system sits in; the system's domains are the ones domains.yaml declares. Remove it: lint manifest says so and does not fail."
     },
     "org": {
       "type": [
@@ -64,7 +64,6 @@
     "apiVersion",
     "kind",
     "name",
-    "title",
-    "domain"
+    "title"
   ]
 }

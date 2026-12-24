@@ -12,7 +12,6 @@
 .sc-chip--gated { background: var(--ss-accent-soft); color: var(--ss-accent-high); border-color: transparent; }
 .sc-chip--ok { background: color-mix(in srgb, var(--ss-ok) 14%, transparent); color: var(--ss-ok); border-color: transparent; }
 .sc-chip--warn { background: color-mix(in srgb, var(--ss-warn) 14%, transparent); color: var(--ss-warn); border-color: transparent; }
-.sc-chip--domain { background: var(--ss-surface-3); color: var(--ss-text); border-color: var(--ss-hairline-strong); }
 .sc-kind-label {
   font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   display: inline-flex; align-items: center; gap: 0.4em; color: var(--ss-text-3);

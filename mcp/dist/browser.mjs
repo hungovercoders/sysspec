@@ -7282,6 +7282,8 @@ async function getSystem(source) {
     present: true,
     name: system.name ?? null,
     title: system.title ?? null,
+    // No longer part of the model (list_domains has the system's domains):
+    // what an older system.yaml still says, until the next major drops the key.
     domain: system.domain ?? null,
     org: system.org ?? null,
     mcp: system.mcp ?? null,
@@ -10208,7 +10210,7 @@ async function listOperations(source, args = {}) {
 var TOOLS = [
   {
     name: "get_system",
-    description: "Describe the system these specs specify: its name, title, business\ndomain, event namespace (org), summary and hosted MCP endpoint, and\n(externals) the systems outside it that its services depend on: what\neach sends and offers, which services use it, and the team to ask.\n\nAlso says what is being served (serving): where the specs are read\nfrom and the commit they are at - or, in a repository that builds\nagainst a pinned release, that this is the fetch of that one\nservice's release and not the suite.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
+    description: "Describe the system these specs specify: its name, title, event\nnamespace (org), summary and hosted MCP endpoint, and\n(externals) the systems outside it that its services depend on: what\neach sends and offers, which services use it, and the team to ask.\n\nAlso says what is being served (serving): where the specs are read\nfrom and the commit they are at - or, in a repository that builds\nagainst a pinned release, that this is the fetch of that one\nservice's release and not the suite.\n\nA good first call for a plain-language question about the system as a\nwhole; list_services then names its parts.",
     args: [],
     call: (source) => getSystem(source)
   },

@@ -124,8 +124,8 @@ export function runInit(
     __ORG__: org,
     __SYSTEM_TITLE__: systemTitle,
     __SYSTEM_NAME__: systemName(systemTitle),
-    // The starter service sits in the Examples domain; the system it
-    // belongs to says so until a real service replaces it.
+    // The first domain domains.yaml declares, by its title: the one the
+    // starter service is in until a real service replaces it.
     __SYSTEM_DOMAIN__: systemDomain,
     // What the starter service and domains.yaml call it: the title, as a name.
     __DOMAIN_NAME__: systemName(systemDomain),

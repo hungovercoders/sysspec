@@ -40,14 +40,14 @@ tag, which is the release hook the
   an AsyncAPI contract, a data contract and a feature file) that already
   passes every gate. Swap it for your first real service.
 - A `specs/system.yaml` naming the system those services add up to, with
-  its title, business domain, event namespace and, optionally, the `mcp:`
+  its title, event namespace and, optionally, the `mcp:`
   endpoint your specs are served on. It annotates every page of your
   catalog, so the site is unmistakably yours rather than a generic
-  "System specs". `--system` and `--domain` seed it, and you edit it in
+  "System specs". `--system` and `--org` seed it, and you edit it in
   place from there.
 - A `specs/domains.yaml` declaring the business domain the starter
-  service sits in and the team that owns it. A service's `domain` has to
-  be a domain in this file.
+  service sits in (`--domain` names it) and the team that owns it. A
+  service's `domain` has to be a domain in this file.
 - A `specs/teams.yaml` declaring the team that owns the starter service
   and how to reach it. A service's `owner` has to be a team in this file.
 - A catalog (Astro/Starlight) rendering your services, contracts

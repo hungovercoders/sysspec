@@ -419,15 +419,14 @@ declares. The tag is what ties a sentence to the contract.
 ## The system
 
 One level up sits the suite itself. `specs/system.yaml` says which system
-these services belong to, naming its `title`, the business `domain` it sits
-in, and the reverse-DNS `org` every event type is prefixed with:
+these services belong to, naming its `title` and the reverse-DNS `org`
+every event type is prefixed with:
 
 ```yaml
 apiVersion: sysspec/v1
 kind: System
 name: acme-commerce
 title: Acme Commerce
-domain: Commerce
 org: com.acme
 summary: >
   What this system is for, in a sentence or two.
@@ -440,9 +439,18 @@ file, `teams.yaml`, `domains.yaml` and the rulesets - and is who
 It is ungated, with no versioned change ceremony, but `lint:manifest` holds
 it to being complete when present. The generated catalog reads it for its
 title, its header badge, its overview annotation and its footer, which is
-what makes one instance's site recognisably its own. `sysspec init` seeds it
-from `--org`, `--system` and `--domain`; a suite without the file still
-renders, generically.
+what makes one suite's catalog recognisably its own. `sysspec init` seeds it
+from `--org` and `--system`; a suite without the file still renders,
+generically.
+
+The file used to carry a `domain` too: the line of business the whole
+system sits in, written `Commerce`, beside the domains the system is
+divided into, written `commerce`. One word meant two things, and
+`get_domain("Commerce")` failed on a name `get_system` had just given.
+It is no longer read. The system's domains are the ones
+[`domains.yaml`](#domains) declares, the catalog's home page lists them,
+and `sysspec init --domain` names the first. A suite that still has the
+line is told by `lint:manifest`, which passes; delete it when convenient.
 
 ## The manifests' keys
 

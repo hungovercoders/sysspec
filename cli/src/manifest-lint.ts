@@ -261,8 +261,8 @@ export function relationshipProblems(doc: Record<string, any>, file: string): st
 /** The optional suite-level system manifest.
  *
  * Absent is fine (the catalog falls back to generic wording), but a
- * half-filled one is not: an instance that claims a system must say
- * which one, in which domain, so its catalog is unmistakably its own.
+ * half-filled one is not: a suite that claims a system must say which
+ * one, so its catalog is unmistakably its own.
  * `mcp` is the one genuinely optional field: the hosted endpoint these
  * specs answer questions on, checked for shape when it is there.
  */
@@ -280,7 +280,7 @@ export function lintSystem(specsDir: string): string[] {
       `${where}: apiVersion must be 'sysspec/v1', got ${pyRepr(manifest.apiVersion ?? null)}`,
     );
   }
-  for (const field of ["name", "title", "domain"]) {
+  for (const field of ["name", "title"]) {
     const value = manifest[field];
     if (typeof value !== "string" || !value.trim()) {
       problems.push(`${where}: ${field} is required and must be a non-empty string`);
@@ -305,6 +305,29 @@ export function lintSystem(specsDir: string): string[] {
     );
   }
   return problems;
+}
+
+/** What the system manifest still says that nothing reads any more: said,
+ * and not a failure, so a suite written before keeps passing.
+ *
+ * `domain` was one word for two things: the line of business the whole
+ * system sits in, here, and the areas the system is divided into, in
+ * domains.yaml. A fresh suite had `domain: Commerce` here and
+ * `domain: commerce` on a service. The second is the one the model uses. */
+export function systemNotes(specsDir: string): string[] {
+  const file = path.join(specsDir, "system.yaml");
+  if (!isFile(file)) return [];
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = readYaml(file);
+  } catch {
+    return [];
+  }
+  if (manifest.domain === undefined) return [];
+  return [
+    `note: ${file}: 'domain' is no longer read - the system's domains are the ones ${path.join(specsDir, DOMAINS_FILE)} ` +
+      "declares, and the catalog lists those. Remove the line; nothing else changes.",
+  ];
 }
 
 /** The CloudEvents type a message's payload fixes (`type: { const }`),
@@ -837,6 +860,7 @@ export function runLint(only: string | readonly string[] | null, specsDir: strin
     console.error(`no such service: ${scopeLabel(scope)}`);
     return 1;
   }
+  if (full) for (const note of systemNotes(specsDir)) console.log(note);
   if (problems.length) {
     console.error("Manifest drift:\n  " + problems.join("\n  "));
     explain("lint-manifest");

@@ -5,7 +5,6 @@ apiVersion: sysspec/v1
 kind: System
 name: sysspec-demo
 title: sysspec demo
-domain: Commerce
 # Every event type in this system is prefixed with it, e.g.
 # com.hungovercoders.orders.placed.v2.
 org: com.hungovercoders

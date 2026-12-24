@@ -313,7 +313,7 @@ ships it and brings it up on `mocks up`.
 | --- | --- | --- |
 | `--org <reverse-dns>` | required | The event-type namespace (`com.acme.greeter.greeted.v1`), recorded in `specs/system.yaml`. |
 | `--system <title>` | the org's last label, title-cased | The system's name, used for the generated catalog's title, header and footer. |
-| `--domain <name>` | `Examples` | The business domain the system sits in, shown beside its name. |
+| `--domain <name>` | `Examples` | The first domain in `domains.yaml`, by its title: the one the starter service is in. |
 | `--sysspec-repo <owner/repo>` | `hungovercoders/sysspec` | Points the scaffold's reusable-workflow references at a fork. |
 
 `--system` and `--domain` are what make one catalog recognisably its own
@@ -614,7 +614,8 @@ usage: sysspec init <dir> --org <reverse-dns> [flags]
 flags:
   --org <reverse-dns>      event namespace, e.g. com.acme (required)
   --system <title>         the system's display name
-  --domain <name>          the business domain
+  --domain <name>          the first domain in domains.yaml, which the
+                           starter service is in (default Examples)
   --sysspec-repo <o/r>     where the reusable workflows live
                            (default hungovercoders/sysspec)
 ```
