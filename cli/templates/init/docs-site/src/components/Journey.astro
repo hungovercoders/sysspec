@@ -1,0 +1,37 @@
+---
+// One journey of a repository that builds against these specs: its
+// steps, and under the step that verifies, what `verify` checks.
+import { gatePage, headingsOf, inline, type Journey } from '../lib/journeys';
+
+interface Props {
+  journey: Journey;
+}
+const { journey } = Astro.props;
+const headings = headingsOf(journey.steps);
+---
+{
+  journey.steps.map((step, i) => (
+    <>
+      <h2 id={headings[i].slug}>{headings[i].text}</h2>
+      {step.command && (
+        <pre tabindex="0" aria-label={step.title}><code>{step.command}</code></pre>
+      )}
+      <p set:html={inline(step.text)} />
+      {step.checks && (
+        <ol>
+          {journey.checks.map((check) => (
+            <li>
+              <strong>{check.title}.</strong> <span set:html={inline(check.text)} />
+              {check.page && (
+                <>
+                  {' '}
+                  <a href={gatePage(check)}>What red looks like and how to fix it</a>.
+                </>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  ))
+}

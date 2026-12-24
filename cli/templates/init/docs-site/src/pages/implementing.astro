@@ -1,6 +1,8 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Journey from '../components/Journey.astro';
 import Mermaid from '../components/Mermaid.astro';
+import { headingsOf, journey } from '../lib/journeys';
 import { withBase } from '../lib/specs';
 
 // Build-time only: on Pages this is the spec repo's slug; locally a placeholder.
@@ -32,15 +34,10 @@ const flow = `flowchart TD
   tag -.->|"each new tag: Renovate re-pins"| lock`;
 
 
-// "On this page": the sections below, in order.
-const headings = [
-  { depth: 2, slug: '1-pin-the-released-surface', text: '1. Pin the released surface' },
-  { depth: 2, slug: '2-fetch-read-only-never-vendor', text: '2. Fetch read-only, never vendor' },
-  { depth: 2, slug: '3-build-with-the-specs-in-context-over-mcp', text: '3. Build with the specs in context, over MCP' },
-  { depth: 2, slug: '4-bind-the-acceptance-criteria-strict', text: '4. Bind the acceptance criteria, strict' },
-  { depth: 2, slug: '5-verify-the-definition-of-done', text: '5. Verify (the definition of done)' },
-  { depth: 2, slug: '6-stay-converged', text: '6. Stay converged' },
-];
+// The steps are said once, in src/lib/journeys.json: this page and
+// "Build a consumer" read them from there.
+const implement = journey('implement');
+const headings = headingsOf(implement.steps);
 ---
 <StarlightPage headings={headings} frontmatter={{ title: 'Drive an implementation' }}>
   <p>
@@ -51,137 +48,25 @@ const headings = [
   </p>
   <p>
     The loop below is carried end-to-end by the
-    <code> implement-service</code> skill (and <code>consume-service</code>
-    for UIs and clients building against the mocks). Install the plugin
-    (<code> /plugin marketplace add {sysspecRepo}</code>, then
-    <code> /plugin install</code>) and ask to implement a service; the
+    <code>{implement.skill}</code> skill. Install the plugin
+    (<code>/plugin marketplace add {sysspecRepo}</code>, then
+    <code>/plugin install</code>) and ask to implement a service; the
     skill runs everything on this page, from interview to verified
     definition of done. What follows is the shape of that loop, so you can
     recognise it, review it, or run it by hand.
   </p>
   <Mermaid chart={flow} />
 
-  <h2 id="1-pin-the-released-surface">1. Pin the released surface</h2>
-  <p>
-    A merge to the spec repo's main publishes each changed service as a
-    lightweight git tag <code>&lt;service&gt;/v&lt;version&gt;</code>. The
-    implementation records which surface it satisfies in a
-    <code> contracts.lock</code> at its root, written by
-    <code> sysspec pin &lt;service&gt; --repo &lt;owner/specs-repo&gt;</code>:
-  </p>
-  <pre><code>{`# contract pin - version is the spec repo's release tag, sha its commit
-repo: <owner/specs-repo>
-version: <service>/v<version>
-sha: <commit sha of that tag>`}</code></pre>
+  <Journey journey={implement} />
 
-  <h2 id="2-fetch-read-only-never-vendor">2. Fetch read-only, never vendor</h2>
-  <p>
-    <code>sysspec fetch</code> checks out
-    <code> specs/&lt;service&gt;</code> at the pinned <em>sha</em> into a
-    write-protected <code>.contracts/</code> directory, along with the spec
-    repo's <code>mocks/</code> examples. Every fetch replaces what is
-    there, so a local edit cannot survive, and the sha rather than the tag
-    is what gets checked out, so a re-cut tag cannot silently change what
-    you build against.
-  </p>
-
-  <h2 id="3-build-with-the-specs-in-context-over-mcp">3. Build with the specs in context, over MCP</h2>
-  <p>
-    The agent implementing the service reads these specs as it works, never
-    from a remembered or vendored copy. Interactive sessions use the
-    <code> sysspec</code> MCP server:
-  </p>
-  <pre><code>{`claude mcp add sysspec --scope project \\
-  --env SPECS_DIR=/path/to/checkout/specs \\
-  -- npx -y sysspec-mcp`}</code></pre>
-  <p>
-    Then <code>list_services()</code> → <code>get_service(service)</code> →
-    narrow reads (<code>get_acceptance_criteria</code>,
-    <code> get_message_schema</code>, <code>get_artifact</code>);
-    <code> trace_channel(address)</code> shows who a change would break. CI
-    and anything needing reproducible file paths read the same surface from
-    <code> .contracts/</code>, which is one source with two access routes.
-    The
-    <code> implement-service</code> and <code>consume-service</code> skills
-    (<a href={`https://github.com/${sysspecRepo}`}>{sysspecRepo}</a>) carry
-    the deeper process the agent follows, written to be read as
-    documentation and executed as agent process.
-  </p>
-
-  <h2 id="4-bind-the-acceptance-criteria-strict">4. Bind the acceptance criteria, strict</h2>
-  <p>
-    The feature files run from <code>.contracts/</code> as-is, so the specs
-    keep the sentences and the implementation owns the step definitions. Strict mode
-    is mandatory, because an unbound or pending scenario fails the build and
-    an unbound scenario is a spec obligation silently dropped. Strict mode
-    has one blind spot, a bound-but-empty step that passes, which is exactly
-    what the null service in the next section exists to catch.
-  </p>
-
-  <h2 id="5-verify-the-definition-of-done">5. Verify (the definition of done)</h2>
-  <p>
-    One command, <code>sysspec verify --base-url … --events-url … -- &lt;suite command&gt;</code>,
-    run with the implementation up. It runs these checks and ends with a
-    verdict for each:
-  </p>
-  <ol>
-    <li>
-      <strong>Contract tests</strong>, when asked for with
-      <code>--rest-endpoint</code> or <code>--async-endpoint</code>:
-      Microcks replays the mock examples against the implementation.
-      This is the one check that needs Docker.
-    </li>
-    <li>
-      <strong>The bound scenario suite, through a recording proxy.</strong>
-      The suite's base URL is a proxy in front of the implementation. It
-      holds every response to the contract as it passes and writes a run
-      record of what the scenarios reached.
-    </li>
-    <li>
-      <strong>Evidence.</strong>
-      The run record must show every documented response returned, every
-      published event seen and every received message delivered. A
-      response no scenario reaches is a gap in the spec, and it fails here.
-    </li>
-    <li>
-      <strong>The null service.</strong>
-      The same suite is replayed against a null service the CLI serves, answering <code>200 {'{}'}</code>
-      to every request and emitting no events; red unless zero scenarios
-      pass. Strict mode catches unbound steps, this catches bound-but-empty
-      ones: a suite is only trustworthy if it is fully red against a
-      service that does nothing. The fake answer is deliberately a
-      plausible 200 rather than an error, so scenarios that assert nothing
-      beyond a status code get flagged too.
-    </li>
-    <li>
-      <strong>Schema fuzz.</strong>
-      schemathesis against the pinned OpenAPI, for declared-but-unexampled
-      paths.
-    </li>
-  </ol>
-  <p>
-    One trap worth knowing: the endpoint overrides in check 1 resolve from
-    <em>inside</em> the Microcks containers, so an implementation on your
-    host is <code>host.docker.internal</code> rather than
-    <code>localhost</code>, while every other check runs on the host and
-    uses the local URL. Two views of the same running service.
-  </p>
   <p>
     These gates are deterministic and live with the specs rather than the
     implementation, so they cannot be softened to make failing code pass.
-    Mocking is deliberately not on this page: the <code>mocks:*</code>
-    tasks serve consumers and the spec repo's own conformance checks, and
-    have their own loop, covered in <a href={withBase('/consuming/')}>Build a consumer</a>.
-  </p>
-
-  <h2 id="6-stay-converged">6. Stay converged</h2>
-  <p>
-    The specs never push work at implementations; they pull. When a new
-    release tag lands, Renovate opens a pin-bump PR on the implementation and
-    the gates above run against the new surface. A green run, typical for
-    additive minors, auto-merges with no human and no agent. A red run, or a
-    major bump, means the gates have proven code changes are needed, and
-    only then does an agent wake to converge the implementation, with the
-    failing checks as its scope.
+    Mocking is not on this page: the mocks serve consumers, and have their
+    own loop in <a href={withBase('/consuming/')}>Build a consumer</a>.
+    The <a href="https://sysspec.dev/implement-and-consume/">sysspec documentation</a>
+    has the same steps and a course that builds both by hand, and the skill
+    (<a href={`https://github.com/${sysspecRepo}`}>{sysspecRepo}</a>)
+    carries the full process an agent follows.
   </p>
 </StarlightPage>

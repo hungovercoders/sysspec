@@ -4,6 +4,9 @@
 // tools and their descriptions, the tasks of a scaffolded suite - between
 // markers in the pages that show them. `--check` writes nothing and fails
 // when a page differs, so a reference page cannot disagree with the tool.
+// The implement and consume journeys are written the same way, from the
+// one file the catalog's pages read (journeys.json), into the site's
+// pages and the skill that carries them out.
 // Either way it then holds what is written by hand and ships to every
 // adopter - the skills, the scaffold's own docs - to the same tools.
 //   task site:reference         write
@@ -150,6 +153,34 @@ function manifestRegions() {
   return regions;
 }
 
+// The implement and consume journeys are said once, in the file the
+// catalog's pages read. The site's pages and the skill are written from it.
+const JOURNEYS = path.join(repo, 'cli', 'templates', 'init', 'docs-site', 'src', 'lib', 'journeys.json');
+const journeys = () => JSON.parse(readFileSync(JOURNEYS, 'utf8'));
+const indent = (text) => text.split('\n').map((line) => (line ? `   ${line}` : line)).join('\n');
+
+/** The steps of one journey, as a numbered list. */
+const journeySteps = (name) =>
+  journeys()
+    [name].steps.map((step, i) => {
+      const command = step.command ? `\n\n${indent('```sh\n' + step.command + '\n```')}` : '';
+      return `${i + 1}. **${step.title}.** ${step.text}${command}`;
+    })
+    .join('\n\n');
+
+/** What `verify` runs for one journey; `gate` says how a check's page is linked. */
+const journeyChecks = (name, gate) =>
+  journeys()
+    [name].checks.map((check, i) => `${i + 1}. **${check.title}.** ${check.text}${check.page ? ` ${gate(check)}` : ''}`)
+    .join('\n');
+const onSite = (check) => `[What red looks like and how to fix it](/gates/${check.page}/).`;
+const fromAnywhere = (check) => `What red looks like and how to fix it: https://sysspec.dev/gates/${check.page}/`;
+
+/** The journeys as a page a reader of the catalog would see: what the
+ * commands they name are held to, below. */
+const journeysAsText = () =>
+  ['implement', 'consume'].map((name) => `${journeySteps(name)}\n\n${journeyChecks(name, fromAnywhere)}`).join('\n\n');
+
 async function generated() {
   const usage = help();
   const commands = [...usage.matchAll(/^  ([a-z]+) /gm)].map((m) => m[1]);
@@ -209,6 +240,15 @@ async function generated() {
   ];
 
   return {
+    'implement-and-consume.md': { 'journey-implement': journeySteps('implement'), 'journey-consume': journeySteps('consume') },
+    'gates/verify.md': {
+      'verify-checks-implement': journeyChecks('implement', onSite),
+      'verify-checks-consume': journeyChecks('consume', onSite),
+    },
+    // A skill is written from the same file: it is outside the site.
+    [path.relative(docs, path.join(repo, 'plugin', 'skills', 'implement-service', 'SKILL.md'))]: {
+      'verify-checks': journeyChecks('implement', fromAnywhere),
+    },
     'releases.md': { 'release-versions': versions.join('\n') },
     'manifests.md': manifestRegions(),
     'model.md': { 'model-service-example': manifestExample('orders/service.yaml') },
@@ -289,10 +329,14 @@ async function named() {
   const groups = new Set([...tasks].filter((t) => t.includes(':')).map((t) => t.split(':')[0]));
 
   const problems = [];
-  for (const file of shippedFiles()) {
-    const where = path.relative(repo, file);
-    for (const { body, line } of codeIn(readFileSync(file, 'utf8'))) {
-      const say = (message) => problems.push(`${where}:${line}: ${message}`);
+  // The journeys are held as the text they are rendered to: a command is code there.
+  const shipped = [
+    ...shippedFiles().map((file) => [path.relative(repo, file), readFileSync(file, 'utf8')]),
+    [`${path.relative(repo, JOURNEYS)} (as the pages show it, line`, journeysAsText()],
+  ];
+  for (const [where, content] of shipped) {
+    for (const { body, line } of codeIn(content)) {
+      const say = (message) => problems.push(`${where}${where.endsWith('line') ? ` ${line})` : `:${line}`}: ${message}`);
       const text = body.replace(/\\\n\s*/g, ' ');
       // A tool call may run over a line; a command does not.
       for (const m of text.replace(/\s+/g, ' ').matchAll(/\b((?:get|list|trace|validate|search)_[a-z_]+|impact)\(([^()]*)\)/g)) {
@@ -366,11 +410,11 @@ for (const [file, regions] of Object.entries(await generated())) {
     after = `${after.slice(0, from)}${start}\n\n${body}\n\n${after.slice(to)}`;
   }
   if (after === before) continue;
-  if (check) stale.push(file);
+  if (check) stale.push(path.relative(repo, full));
   else writeFileSync(full, after);
 }
 if (stale.length) {
-  console.error(`reference pages differ from the tools: ${stale.join(', ')} - run 'task site:reference' and commit`);
+  console.error(`generated pages differ from their source: ${stale.join(', ')} - run 'task site:reference' and commit`);
   process.exit(1);
 }
 console.log(check ? 'reference pages agree with the tools' : 'reference pages written');

@@ -66,27 +66,12 @@ sysspec verify --base-url http://localhost:3000 \
   -- <suite command>
 ```
 
-1. **Strict-bound scenarios, through the recording proxy.** The suite
-   command runs with `BASE_URL` set to a proxy the CLI serves in front of
-   `--base-url`: every pinned feature-file scenario, with no pending or
-   unbound steps. The proxy holds every exchange to the contract as it
-   passes, a status the contract does not document or a body that breaks
-   its schema, and writes the run record.
-2. **Evidence.** The run record must show every response the contract
-   documents returned to a scenario, every event it says is published
-   seen, and every message it says is received delivered. A scenario that
-   names a response without reaching it fails here.
-3. **The null service.** The same command replayed against the CLI's
-   null service (`200 {}` to everything, no events) must fail entirely,
-   because a suite that stays green against nothing verifies nothing.
-4. **Schema fuzz.** For services with an OpenAPI surface, schemathesis
-   checks declared-but-unexampled paths still honour the schemas.
-
-With `--rest-endpoint` and `--async-endpoint` (how the Microcks stack's
-containers reach the implementation), Microcks also replays the mock
-examples against it. That needs the implementation to hold the examples'
-state, so it is optional: the proxy already holds the suite's own
-exchanges to the contract.
+The checks it runs, for an implementation and for a consumer, are listed
+once, on [verify](/gates/verify/), with what red looks like and how to
+fix it. Replaying the mock examples (`--rest-endpoint`,
+`--async-endpoint`) needs the implementation to hold the examples' state,
+so it is optional: the proxy already holds the suite's own exchanges to
+the contract.
 
 ### The run record
 
