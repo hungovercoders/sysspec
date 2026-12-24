@@ -1,0 +1,60 @@
+asyncapi: 3.0.0
+info:
+  title: __SERVICE_TITLE__
+  version: 1.0.0
+  description: >
+    The starter contract - one event, as a CloudEvents 1.0 structured
+    envelope. Handlers dedupe on the envelope id. Replace it with what
+    __SERVICE__ publishes.
+  contact:
+    name: __OWNER__
+    url: https://example.com
+    email: __OWNER__@example.com
+  tags:
+    - name: __SERVICE__
+
+defaultContentType: application/cloudevents+json
+
+channels:
+  created:
+    address: __SERVICE__.created.v1
+    bindings:
+      ws: {}
+    messages:
+      __THING___created_v1:
+        $ref: '#/components/messages/__THING___created_v1'
+
+operations:
+  publish___THING___created_v1:
+    action: send
+    description: Emitted when a name is recorded.
+    channel:
+      $ref: '#/channels/created'
+    messages:
+      - $ref: '#/channels/created/messages/__THING___created_v1'
+
+components:
+  messages:
+    __THING___created_v1:
+      name: __THING___created_v1
+      title: __THING_TITLE__ created
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        additionalProperties: false
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /__SERVICE__ }
+          type: { type: string, const: __ORG__.__SERVICE__.created.v1 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [__THING___id, name, created_at]
+            additionalProperties: false
+            properties:
+              __THING___id: { type: string, format: uuid }
+              name: { type: string }
+              created_at: { type: string, format: date-time }

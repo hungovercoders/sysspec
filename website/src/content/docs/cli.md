@@ -22,7 +22,8 @@ commands:
   catalog data|diagrams                  the data the catalog renders, and its diagrams
   site check --dir <built site>          links, phones, accessibility, outside requests
   doctor [--format json]                 the tools these commands need, and whether this machine has them
-  init <dir> --org <reverse-dns> [--system <title>] [--domain <name>]
+  init <dir> --org <reverse-dns> [--system <title>] [--domain <name>] [--service <name>]
+  add service|client|team|domain|concepts <name>   one more of them, in a suite that exists
   mocks up|down|load|test|watch|serve|bundle
   contract test
   null run --results <file> -- <suite command>
@@ -735,13 +736,76 @@ flags:
 ```text
 usage: sysspec init <dir> --org <reverse-dns> [flags]
 
+  A new spec repo: the gates, the workflows, the catalog and a first
+  service to try them on. That service is a starter called greeter,
+  unless --service names it.
+
 flags:
   --org <reverse-dns>      event namespace, e.g. com.acme (required)
   --system <title>         the system's display name
   --domain <name>          the first domain in domains.yaml, which the
                            starter service is in (default Examples)
+  --service <name>         the first service, in place of greeter, with
+                           the starter contracts 'sysspec add service'
+                           writes and a team named team-<name>
+  --thing <name>           with --service: what it is about, as the
+                           contracts spell it (order, gift_card)
   --sysspec-repo <o/r>     where the reusable workflows live
                            (default hungovercoders/sysspec)
+```
+
+### sysspec add
+
+```text
+usage: sysspec add service|client|team|domain|concepts <name> [flags]
+
+  One more of them, in a suite that exists. Each writes what the manifest
+  lint asks of the thing added, and prints the files it wrote. Nothing
+  that is the owner's to say is made up: a team's contact, a domain's
+  owner and a concept's definition are flags.
+
+  service <name>    specs/<name>/service.yaml, as a draft. With --http,
+                    --events or --data it also gets a starter contract of
+                    that kind, a feature file whose scenarios are tagged
+                    for every operation, and the mock examples: they
+                    record a name and look the record up, and are there
+                    to be replaced.
+  client <name>     specs/<name>/client.yaml: something that only uses
+                    the system
+  team <name>       an entry in teams.yaml (the file, if there is none)
+  domain <name>     an entry in domains.yaml (the file, if there is none)
+  concepts <domain> specs/concepts/<domain>.yaml, with its first concept
+
+flags:
+  --owner <team>           service, client, domain: the team that owns it
+                           (default: the only team there is). For
+                           concepts: the service that owns the concept.
+  --domain <name>          service, client: its domain (default: the only
+                           domain there is)
+  --title <title>          the name people read (default: from the name)
+  --summary <text>         what it is, in a sentence; required for a client
+                           and a domain
+  --http, --events, --data service: the starter contracts to write
+  --thing <name>           service: what it is about, as the contracts
+                           spell it (order, gift_card; default record)
+  --published              service: not a draft - its first merge is its
+                           first release
+  --org <reverse-dns>      service: the event namespace, where system.yaml
+                           does not say
+  --type <type>            client: ui, partner, report or job (required)
+  --calls <svc>:<op>,...   client: the operations it calls
+  --consumes <address>,... client: the channels it listens on
+  --reads <svc>:<path>,... client: the data contracts it reads; a client
+                           uses at least one thing
+  --external               client: run by someone outside the
+                           organisation. concepts: owned elsewhere.
+  --contact <kind>:<addr>  team: how it is reached, e.g. slack:#orders
+                           (required)
+  --github <org>/<slug>    team: its GitHub team
+  --concept <name>         concepts: the first concept (required)
+  --definition <text>      concepts: what it is (required)
+  --specs-dir <dir>        specs root (default specs)
+  --mocks-dir <dir>        mock examples (default mocks)
 ```
 
 ### sysspec mocks

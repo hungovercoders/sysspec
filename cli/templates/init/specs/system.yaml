@@ -10,7 +10,7 @@ kind: System
 name: __SYSTEM_NAME__
 title: __SYSTEM_TITLE__
 # The reverse-DNS namespace every event type in this system is prefixed
-# with, e.g. __ORG__.greeter.greeted.v1.
+# with, e.g. __ORG__.__STARTER_EVENT__.
 org: __ORG__
 # Optional: the hosted MCP endpoint these specs are served on, once you
 # have one. The catalog's "Ask these specs" page then hands readers a URL

@@ -1,0 +1,56 @@
+# The starter data contract (ODCS). Replace it with your first real one -
+# what a table holds, who may rely on it and what must always be true of it.
+apiVersion: v3.2.0
+kind: DataContract
+id: __SERVICE__-records-v1
+name: __SERVICE_TITLE__ records
+version: 1.0.0
+status: active
+domain: __DOMAIN_TITLE__
+description:
+  purpose: >
+    The starter table: one row for each name __SERVICE__ has recorded.
+  usage: >
+    Counting and auditing after the fact.
+  limitations: >
+    A starter. Nothing is promised of it until it is replaced.
+
+schema:
+  - id: __TABLE__
+    name: __TABLE__
+    logicalType: object
+    physicalName: __TABLE__
+    physicalType: table
+    description: One row per __THING_WORDS__.
+    properties:
+      - name: __THING___id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        unique: true
+        primaryKey: true
+        description: What identifies the row.
+      - name: name
+        logicalType: string
+        physicalType: text
+        required: true
+        description: The name that was recorded.
+        quality:
+          - type: sql
+            description: A row always has a name.
+            dimension: completeness
+            query: SELECT COUNT(*) FROM __TABLE__ WHERE name = ''
+            mustBe: 0
+      - name: created_at
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        partitioned: true
+        description: When it was recorded.
+
+team:
+  name: __OWNER_TITLE__
+  description: Owns __SERVICE__ and everything published from it.
+  members:
+    - username: __OWNER__
+      role: owner

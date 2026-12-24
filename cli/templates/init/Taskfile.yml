@@ -75,6 +75,11 @@ tasks:
         base="${SYSSPEC_BASE:-origin/${GITHUB_BASE_REF:-main}}"
         git fetch -q origin "${base#origin/}" 2>/dev/null || true
 
+  add:
+    desc: 'One more service, client, team, domain or concepts file - task add -- service orders --http --events (task add -- --help lists the flags)'
+    cmds:
+      - npx -y {{.SYSSPEC}} add {{.CLI_ARGS}}
+
   bump:
     desc: 'Write the version bumps a spec change owes - a minor, or task bump -- --level patch; a breaking change is refused and belongs in a new major file'
     cmds:

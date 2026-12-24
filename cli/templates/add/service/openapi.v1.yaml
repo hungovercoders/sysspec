@@ -1,0 +1,98 @@
+openapi: 3.1.0
+info:
+  title: __SERVICE_TITLE__ API
+  version: 1.0.0
+  description: The starter contract - records a name and looks the record up. Replace it with what __SERVICE__ does.
+  contact:
+    name: __OWNER__
+
+tags:
+  - name: __SERVICE__
+    description: The starter operations.
+
+paths:
+  /v1/__SERVICE__:
+    post:
+      operationId: create___THING___v1
+      summary: Record a name
+      description: >
+        Records a name as a new __THING_WORDS__.__EVENT_NOTE__
+      tags: [__SERVICE__]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Create__THING_TITLE__Request'
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/__THING_TITLE__'
+        '400':
+          description: The name is missing or empty.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/__SERVICE__/{__THING___id}:
+    get:
+      operationId: get___THING___v1
+      summary: Fetch one by its id
+      description: Returns the __THING_WORDS__ by its id.
+      tags: [__SERVICE__]
+      parameters:
+        - name: __THING___id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The __THING_WORDS__.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/__THING_TITLE__'
+        '400':
+          description: The __THING___id is not a UUID.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such __THING_WORDS__.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+components:
+  schemas:
+    Create__THING_TITLE__Request:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+    __THING_TITLE__:
+      type: object
+      required: [__THING___id, name, created_at]
+      additionalProperties: false
+      properties:
+        __THING___id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [error_code, message]
+      additionalProperties: false
+      properties:
+        error_code:
+          type: string
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_name, invalid___THING___id, __THING___not_found).
+        message:
+          type: string
+          description: Human-readable explanation of the failure.

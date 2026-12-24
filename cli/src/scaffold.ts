@@ -10,6 +10,7 @@
 import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { type AddOptions, runAdd } from "./add.js";
 import { SYSSPEC_MCP } from "./pins.js";
 import { Exit, ORG_RE, Usage } from "./util.js";
 
@@ -67,16 +68,22 @@ export function ownVersion(): string {
   return JSON.parse(readFileSync(pkg, "utf-8")).version;
 }
 
-function copy(node: string, target: string, subs: Record<string, string>, rel = ""): string[] {
+function copy(
+  node: string,
+  target: string,
+  subs: Record<string, string>,
+  leave: (rel: string) => boolean,
+  rel = "",
+): string[] {
   const written: string[] = [];
   for (const child of readdirSync(node, { withFileTypes: true })) {
     const childRel = rel ? `${rel}/${child.name}` : child.name;
-    if (SKIP.has(childRel)) continue;
+    if (SKIP.has(childRel) || leave(childRel)) continue;
     const out = path.join(target, RENAMES[child.name] ?? child.name);
     const source = path.join(node, child.name);
     if (child.isDirectory()) {
       mkdirSync(out, { recursive: true });
-      written.push(...copy(source, out, subs, childRel));
+      written.push(...copy(source, out, subs, leave, childRel));
     } else {
       let text = readFileSync(source, "utf-8");
       for (const [key, value] of Object.entries(subs)) {
@@ -93,15 +100,40 @@ function copy(node: string, target: string, subs: Record<string, string>, rel = 
   return written;
 }
 
+/** What the scaffold starts with: the `greeter` starter, or a starter
+ * service under the name given. */
+export interface Starter {
+  /** `--service <name>`: the first service, in place of greeter. */
+  service: string | null;
+  /** `--thing <name>`: what that service is about (order, gift_card). */
+  thing: string | null;
+}
+
+const STARTER_FILES = /^(specs\/greeter|mocks\/greeter\.[^/]+$)/;
+const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+const titled = (name: string) =>
+  name
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+
 export function runInit(
   targetDir: string,
   org: string,
   sysspecRepo: string,
   system: string | null = null,
   domain: string | null = null,
+  starter: Starter = { service: null, thing: null },
 ): number {
   if (!ORG_RE.test(org)) {
     throw new Usage(`--org must be reverse-DNS (e.g. com.acme), got '${org}'`);
+  }
+  if (starter.service !== null && !NAME_RE.test(starter.service)) {
+    throw new Usage(`sysspec init: --service is lower-kebab-case (orders, gift-cards), got '${starter.service}'`);
+  }
+  if (starter.thing !== null && starter.service === null) {
+    throw new Usage("sysspec init: --thing says what --service is about - pass --service <name> with it");
   }
   const target = targetDir;
   let existing: string[] = [];
@@ -120,7 +152,32 @@ export function runInit(
   const systemDomain = (domain ?? "Examples").trim();
   if (!systemTitle) throw new Usage("--system must not be empty");
   if (!systemDomain) throw new Usage("--domain must not be empty");
+  // The starter the templates name: greeter, unless another was asked for.
+  const service = starter.service ?? "greeter";
+  const thing = starter.service === null ? "greeting" : (starter.thing ?? "record");
   const subs: Record<string, string> = {
+    __STARTER_TEAM_TITLE__: titled(service),
+    __STARTER_TEAM__: `team-${service}`,
+    __STARTER_EVENT__: starter.service === null ? "greeter.greeted.v1" : `${service}.created.v1`,
+    __STARTER__: service,
+    __DOMAIN_SUMMARY__:
+      starter.service === null
+        ? "Holds the starter service. Replace it with your first real business domain."
+        : "The business problem this domain is, in a sentence. Replace this.",
+    __TEAM_SUMMARY__:
+      starter.service === null
+        ? "Owns the starter service. Replace it with your first real team."
+        : `Owns ${service}. Say what the team is responsible for, and how it is reached.`,
+    __CONCEPT_TITLE__: titled(thing).replaceAll(" ", ""),
+    __CONCEPT_DEFINITION__:
+      starter.service === null
+        ? "What the greeter says to someone it has been given the name of."
+        : "What it is, in the domain's own words.",
+    __CONCEPT__: thing,
+    __README_STARTER__:
+      starter.service === null
+        ? "The `greeter` service is scaffold output - an HTTP contract, an event\ncontract, a data contract and a feature file - replace it with your first\nreal service."
+        : `The contracts of \`${service}\` are a starter - an HTTP contract, an event\ncontract, a data contract and a feature file that record a name and look\nit up - replace them with what the service does.`,
     __ORG__: org,
     __SYSTEM_TITLE__: systemTitle,
     __SYSTEM_NAME__: systemName(systemTitle),
@@ -134,7 +191,15 @@ export function runInit(
     __MCP_VERSION__: SYSSPEC_MCP.split("@")[1],
     __SYSSPEC_REPO_SLUG__: sysspecRepo,
   };
-  const written = copy(templatesRoot(), target, subs);
+  // The longest key first: one placeholder may begin as another does.
+  const ordered = Object.fromEntries(Object.entries(subs).sort(([a], [b]) => b.length - a.length));
+  const leave = (rel: string) => starter.service !== null && STARTER_FILES.test(rel);
+  const written = copy(templatesRoot(), target, ordered, leave);
+  if (starter.service !== null) {
+    // The same starter `sysspec add service` writes, published: a first
+    // service is what the suite's gates and mocks are tried on.
+    written.push(...starterService(target, starter.service, thing, org, titled(starter.service)));
+  }
   for (const p of written.sort()) {
     console.log(`  ${path.relative(target, p)}`);
   }
@@ -146,9 +211,66 @@ export function runInit(
       "  mise install && task setup  # pinned toolchain + the pre-commit hook\n" +
       "  git add -A && git commit -m 'chore: scaffold specs'   # through the hook\n" +
       "  task ci                     # gates + mock checks, green from the start\n" +
-      "  Replace the greeter starter service with your first real one.\n" +
+      (starter.service !== null
+        ? `  Replace the starter contracts of ${starter.service} with what it does,\n` +
+          "  and the placeholder contact in specs/teams.yaml with a real one.\n"
+        : "  Replace the greeter starter service with your first real one.\n") +
       "  Fill in specs/system.yaml - it annotates every catalog page.\n" +
       "  Enable Renovate and GitHub Pages on the repository.",
   );
   return 0;
+}
+
+/** The first service of a scaffold made with `--service`: written by
+ * `sysspec add service`, with every starter contract, and published. */
+function starterService(target: string, service: string, thing: string, org: string, title: string): string[] {
+  const specsDir = path.join(target, "specs");
+  const mocksDir = path.join(target, "mocks");
+  const before = new Set(walk(specsDir).concat(walk(mocksDir)));
+  const opts: AddOptions = {
+    specsDir,
+    mocksDir,
+    title,
+    summary: null,
+    owner: `team-${service}`,
+    domain: null,
+    contact: null,
+    github: null,
+    http: true,
+    events: true,
+    data: true,
+    thing,
+    published: true,
+    org,
+    type: null,
+    external: false,
+    calls: null,
+    consumes: null,
+    reads: null,
+    concept: null,
+    definition: null,
+  };
+  const log = console.log;
+  // Its own account of what it wrote would be said twice.
+  console.log = () => {};
+  try {
+    runAdd("service", service, opts);
+  } finally {
+    console.log = log;
+  }
+  return walk(specsDir)
+    .concat(walk(mocksDir))
+    .filter((file) => !before.has(file));
+}
+
+function walk(dir: string): string[] {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries.flatMap((entry) =>
+    entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)],
+  );
 }

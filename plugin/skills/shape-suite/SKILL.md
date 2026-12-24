@@ -101,18 +101,23 @@ still told, by the user or with their say-so.
 
 1. **Ask**: the system's name, its `org`, the first domain, and the
    first team with how it is reached.
-2. **Scaffold**:
-   `npx -y sysspec@<version> init <dir> --org <reverse-dns> --system "<title>" --domain "<name>"`.
-   It writes the gates, the workflows, the catalog, `.mcp.json` and a
-   starter service called `greeter`, and prints what to do next:
-   `git init`, `mise install && task setup` (the pinned tools and the git
-   hooks), a first commit, and `task ci`, which is green from the start.
+2. **Scaffold**, under the first service's own name:
+   `npx -y sysspec@<version> init <dir> --org <reverse-dns> --system "<title>" --domain "<name>" --service <name> --thing <what it is about>`.
+   It writes the gates, the workflows, the catalog, `.mcp.json`, a team
+   called `team-<name>` and the service with starter contracts, and
+   prints what to do next: `git init`, `mise install && task setup` (the
+   pinned tools and the git hooks), a first commit, and `task ci`, which
+   is green from the start. Without `--service` the starter is a service
+   called `greeter`.
 3. **Fill in `specs/system.yaml`** with the user's words: `title`, `org`
-   and a `summary` of what the system is for.
-4. **Replace the starter.** Declare the first real team and domain
-   ([Teams and domains](#teams-and-domains)) and add the first real
-   service ([Adding a service](#adding-a-service)). Then, in the same
-   change, remove what the scaffold stood in for: `specs/greeter/`,
+   and a `summary` of what the system is for. In `specs/teams.yaml` the
+   team's contact is a placeholder: ask for the real one. In
+   `specs/domains.yaml` the summary is one too.
+4. **Replace the starter contracts.** They record a name and look the
+   record up, so that the gates and the mocks have something to run:
+   `author-service` writes what the service really does in their place.
+   A suite scaffolded without `--service` has `greeter` to remove
+   instead, once its first real service is in: `specs/greeter/`,
    `mocks/greeter.*.yaml`, `team-greeter`, the starter domain, and the
    README's line about the starter. Nobody has pinned a starter.
 5. **Tell the user what only they can switch on**: Renovate and GitHub
@@ -122,6 +127,14 @@ still told, by the user or with their say-so.
    scheduled `check:teams` reads GitHub with.
 
 ## Teams and domains
+
+One command adds each, with what the user said, and never a default for
+it:
+
+```sh
+task add -- team team-orders --contact 'slack:#orders' --github acme/orders
+task add -- domain commerce --owner team-commerce --summary "<the business problem>"
+```
 
 A team, in `specs/teams.yaml`:
 
@@ -165,7 +178,18 @@ A domain, in `specs/domains.yaml`:
 
 1. **Ask** what it is for in a sentence, which domain it belongs to and
    which team owns it. Declare the team or the domain first if it is new.
-2. **Create its place**: `specs/<name>/service.yaml`, as a draft.
+2. **Create its place**, as a draft:
+
+   ```sh
+   task add -- service orders --domain commerce --owner team-orders
+   ```
+
+   With `--http`, `--events` or `--data` (and `--thing order`, what the
+   service is about) it also writes a starter contract of that kind, a
+   feature file tagged for every operation and the mock examples, all of
+   which the gates accept as written. Use them when the user wants
+   something running to shape; leave them out when the specs are to be
+   written from the requirements. Either way the manifest is:
 
    ```yaml
    apiVersion: sysspec/v1
@@ -191,7 +215,9 @@ A domain, in `specs/domains.yaml`:
 Something that only uses the system (a UI, a report, a job) or that the
 system depends on and does not own (a provider, a partner's API) is not a
 service: it is a client or an external system, and `author-service`
-declares it.
+declares it. `task add -- client <name> --type <ui|partner|report|job>
+--summary "<what it is>" --calls <service>:<operation>` writes a client's
+manifest once the user has said what it uses.
 
 ## Deprecating and retiring a service
 
