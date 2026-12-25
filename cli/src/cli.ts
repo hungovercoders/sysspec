@@ -646,7 +646,12 @@ flags:
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
-  SYSSPEC_EVENTS_URL. Against an implementation it gets
+  SYSSPEC_EVENTS_URL, and the same two per service, by name:
+  SYSSPEC_REST_URL_<SERVICE> and SYSSPEC_EVENTS_URL_<SERVICE> (upper
+  case, - as _). A lock of several pins has every pinned service's mocks
+  served, and then only the names per service are set: BASE_URL and the
+  two unqualified names would mean the wrong service for all but one.
+  Against an implementation it gets
   SYSSPEC_EVIDENCE_URL: POST { operation, payload } to
   $SYSSPEC_EVIDENCE_URL/delivered for each message it delivers, and to
   /published for an event seen on a transport the proxy cannot listen to.

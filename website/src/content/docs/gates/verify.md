@@ -26,7 +26,8 @@ For an implementation (`--base-url`), in the order its table prints them:
 <!-- generated:verify-checks-implement:end - task site:reference -->
 
 For a consumer (`--against-mocks`), where the command serves the pinned
-mocks itself:
+mocks itself, of every service the lock pins
+([a suite against several services](/contracts-lock/#a-suite-against-several-services)):
 
 <!-- generated:verify-checks-consume:start - task site:reference -->
 

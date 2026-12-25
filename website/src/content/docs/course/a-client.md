@@ -235,6 +235,12 @@ each service's contracts and mock examples from its own. The journeys
 are there to bind step definitions to, with the contract of every
 operation they take.
 
+`sysspec verify --against-mocks -- <suite>` then serves the mocks of
+both services, and the suite reads each one's address by name:
+`SYSSPEC_REST_URL_GREETER`, `SYSSPEC_REST_URL_BADGES`, and
+`SYSSPEC_EVENTS_URL_` the same. The one `SYSSPEC_REST_URL` of lesson 7
+is not set here, because it could only mean one of the two.
+
 Each pin then moves alone: `sysspec pin greeter` when greeter releases,
 `sysspec pin kiosk` when a journey changes. Pins at different commits
 can disagree, so `fetch` holds what the kiosk says it uses to the

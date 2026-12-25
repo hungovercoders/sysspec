@@ -629,13 +629,15 @@ has the whole loop.
 | `template check [--dir <dir>] [--peer <dir>]` | Holds a stack template, or a repository made from one, to [the template protocol](/template-protocol/): the tasks every template offers, where the specs live, `components.json` and the run record. With `--peer`, the stack-neutral files must be the same in both templates. `--protocol` prints the manifest. |
 | `outline operations` | What the specs decide on their own, as JSON (`--format md` for a table): every operation of the contracts, HTTP, `send` and `receive`, with the scenarios tagged `@operation:<id>` and their sentences. A template turns it into its stack's stubs, a handler per operation and a pending step per sentence; `untagged` lists scenarios that answer for no operation. |
 | `outline http` | One ready-to-send request per HTTP operation in the `.http` format editors and httpYac read: path parameters as file variables, required query and headers, a body sampled from the schema (its example first), `Authorization` where every way in asks for a credential. `--out <file>` writes it; `--out <file> --check` fails when the committed file is not what the contract produces. |
-| `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, which the command serves itself (no Docker; `--microcks` for the Microcks stack), then against the null service. |
+| `verify --against-mocks -- <suite>` | A consumer: the suite against the pinned mocks, which the command serves itself (no Docker; `--microcks` for the Microcks stack), then against the null service. With [several pins](/contracts-lock/#several-pins), the mocks of every pinned service. |
 | `verify --service-dir specs/<service> ...` | Either of the two, for an implementation or consumer that lives in the spec repo beside its specs: the service's own directory and `mocks/` (`--mocks-dir`) stand in for the pin, with no `contracts.lock` and no fetch. |
 
 The suite command reads `BASE_URL` and writes cucumber JSON to
 `$SYSSPEC_RESULTS` (`--results`, default `.null-results.json`); against
 mocks it also gets `SYSSPEC_REST_URL` and `SYSSPEC_EVENTS_URL`, and
-against an implementation `SYSSPEC_EVIDENCE_URL` (see
+the same two for each service by name, `SYSSPEC_REST_URL_<SERVICE>` and
+`SYSSPEC_EVENTS_URL_<SERVICE>` ([with several pins](/contracts-lock/#a-suite-against-several-services),
+only those). Against an implementation it gets `SYSSPEC_EVIDENCE_URL` (see
 [the run record](/contracts-lock/#the-run-record)). Other
 `verify` flags: `--null-port` (9099), `--timeout` (300 seconds per suite
 run), `--lock`, `--dir`, `--compose-file`, `--microcks-url`, `--async-minion-url`.
@@ -1420,7 +1422,12 @@ usage: sysspec verify --base-url <url> [flags] -- <suite command>
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
-  SYSSPEC_EVENTS_URL. Against an implementation it gets
+  SYSSPEC_EVENTS_URL, and the same two per service, by name:
+  SYSSPEC_REST_URL_<SERVICE> and SYSSPEC_EVENTS_URL_<SERVICE> (upper
+  case, - as _). A lock of several pins has every pinned service's mocks
+  served, and then only the names per service are set: BASE_URL and the
+  two unqualified names would mean the wrong service for all but one.
+  Against an implementation it gets
   SYSSPEC_EVIDENCE_URL: POST { operation, payload } to
   $SYSSPEC_EVIDENCE_URL/delivered for each message it delivers, and to
   /published for an event seen on a transport the proxy cannot listen to.
