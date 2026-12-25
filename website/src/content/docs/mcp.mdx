@@ -686,6 +686,27 @@ answer would otherwise read as "nobody uses this" (`trace_channel`,
 told from here. If what is under `.contracts/` is not the pinned commit,
 the same line says to run `sysspec fetch`.
 
+A lock of [several pins](/contracts-lock/#several-pins) is a pinned view
+too, of a client and every service it uses. `serving` then lists each
+release and its commit under `pins`, in place of the one:
+
+```json
+{
+  "view": "pin",
+  "repository": "acme/specs",
+  "client": "storefront",
+  "pins": [
+    { "name": "storefront", "version": "1.0.0", "release": "storefront/v1.0.0", "commit": "4be6b0f6..." },
+    { "name": "fulfilment", "version": "1.3.0", "release": "fulfilment/v1.3.0", "commit": "a2b0ae88..." },
+    { "name": "orders", "version": "5.4.0", "release": "orders/v5.4.0", "commit": "a2b0ae88..." }
+  ]
+}
+```
+
+`get_client` answers for the client and `get_service` for each pinned
+service, each at its own release. The rest of the suite is still not
+visible, and `pinned_view` says so.
+
 Questions about the rest of the system go to the suite itself: its
 hosted endpoint where it has one, whose `get_system` says which commit
 it is serving.

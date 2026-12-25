@@ -88,6 +88,7 @@ test("the conventions and the pin are each written once, beside the sysspec skil
   for (const skill of ["author-service", "shape-suite", "sysspec"]) expect(skillText(skill)).toContain("`conventions.md`");
   for (const skill of ["implement-service", "consume-service", "sysspec"]) expect(skillText(skill)).toContain("`pinning.md`");
   expect(existsSync(path.join(plugin, "skills", "implement-service", "templates", "renovate.json"))).toBe(true);
+  expect(existsSync(path.join(plugin, "skills", "implement-service", "templates", "renovate.pins.json"))).toBe(true);
 });
 
 /** What a request and a description have in common: their words, less

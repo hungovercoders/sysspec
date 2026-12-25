@@ -7312,7 +7312,9 @@ async function getSystem(source) {
     return {
       present: false,
       // A fetch holds one service and no system.yaml: that is not a suite without one.
-      ...serving.view === "pin" ? { note: `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.` } : {},
+      ...serving.view === "pin" ? {
+        note: "pins" in serving ? `This is the fetch of ${serving.pins.map((p) => p.release).join(", ")}, which holds those and not the suite's system.yaml.` : `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.`
+      } : {},
       serving,
       service_count: services.size,
       externals,
@@ -7677,7 +7679,8 @@ async function traceChannel(source, address) {
   }
   const pin = await source.pinned();
   if (pin) {
-    note = `Only ${pin.service} is visible here, so this is not who produces and consumes the channel: ask the suite itself (its hosted endpoint, or its repository) before changing the payload.`;
+    const visible = pin.several ? pin.several.map((p) => p.name).join(", ") : pin.service;
+    note = `Only ${visible} ${pin.several ? "are" : "is"} visible here, so this is not who produces and consumes the channel: ask the suite itself (its hosted endpoint, or its repository) before changing the payload.`;
   }
   const talk = await talkTo(source, pySorted(/* @__PURE__ */ new Set([...producers, ...consumers])), clients);
   return {
@@ -9792,6 +9795,7 @@ async function messageImpact(source, svc, message) {
   }
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
   const clients = pySorted(new Set([...clientReaders.values()].flat()));
+  const pin = await source.pinned();
   const owners = pySorted(new Set(channels.flatMap((c) => c.produced_by))).filter((p) => p !== svc.name);
   const isCopy = channels.length > 0 && channels.every((c) => !c.produced_by.includes(svc.name)) && owners.length > 0;
   if (isCopy) {
@@ -9822,7 +9826,7 @@ async function messageImpact(source, svc, message) {
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses2].map((a) => `"${a}"`)]),
     data_contracts: records,
-    note: await source.pinned() ? "Only this service is visible here, so who consumes this message's channels cannot be said: ask the suite itself (its hosted endpoint, or its repository) who a change reaches. A change still takes the version gates." : consumers.length + clients.length === 0 ? "No service or declared client consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
+    note: pin ? `Only ${pin.several ? "what this repository pins" : "this service"} is visible here, so who ${pin.several ? "else " : ""}consumes this message's channels cannot be said: ask the suite itself (its hosted endpoint, or its repository) who a change reaches. A change still takes the version gates.` : consumers.length + clients.length === 0 ? "No service or declared client consumes this message's channels; a change still takes the version gates." : `A breaking change to ${message} breaks ${[...consumers, ...clients].join(", ")}: it needs a new major channel (.vN) or their agreement, and a major service bump.`
   };
 }
 function refersTo(ref, target) {

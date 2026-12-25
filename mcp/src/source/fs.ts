@@ -3,7 +3,18 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { reasonOf, UnreadableLog } from "../unreadable.js";
-import { ArtifactMissingError, Manifest, Pin, pinnedNote, ServiceEntry, Serving, SpecSource, withoutCredentials } from "./types.js";
+import {
+  ArtifactMissingError,
+  Manifest,
+  Pin,
+  PinnedRelease,
+  pinnedNote,
+  pinnedReleases,
+  ServiceEntry,
+  Serving,
+  SpecSource,
+  withoutCredentials,
+} from "./types.js";
 
 /** One git command's output, or null where git, the repository or the
  * answer is missing: what is served is still said, with less. */
@@ -73,8 +84,8 @@ export class FsSpecSource implements SpecSource {
       const lock = await this.lock(root);
       if (lock) {
         throw new Error(
-          `SPECS_DIR does not exist: ${root} - this repository is pinned to ${lock.release}; ` +
-            "run `sysspec fetch` to check that release out there",
+          `SPECS_DIR does not exist: ${root} - this repository is pinned to ${pinnedReleases(lock)}; ` +
+            `run \`sysspec fetch\` to check ${lock.several ? "those releases" : "that release"} out there`,
         );
       }
       throw new Error(`SPECS_DIR does not exist: ${root}`);
@@ -98,16 +109,27 @@ export class FsSpecSource implements SpecSource {
     } catch {
       return null; // no lock, or not YAML: `sysspec pin --check` says so
     }
-    const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(doc.version ?? ""));
-    const commit = String(doc.sha ?? "");
-    if (!m || !/^[a-f0-9]{40}$/.test(commit)) return null;
+    const release = (entry: unknown): PinnedRelease | null => {
+      const of = (entry ?? {}) as Record<string, unknown>;
+      const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(of.version ?? ""));
+      const commit = String(of.sha ?? "");
+      if (!m || !/^[a-f0-9]{40}$/.test(commit)) return null;
+      return { name: m[1], version: m[2], release: `${m[1]}/v${m[2]}`, commit };
+    };
+    const client = typeof doc.client === "string" && doc.client ? doc.client : null;
+    // One pin, or a list of them: a client's own and each service it uses.
+    const several = Array.isArray(doc.pins) ? doc.pins.map(release) : null;
+    if (several?.some((p) => p === null)) return null;
+    const first = several ? several.find((p) => p!.name !== client) : release(doc);
+    if (!first) return null;
     return {
-      service: m[1],
-      version: m[2],
-      release: `${m[1]}/v${m[2]}`,
-      commit,
+      service: first.name,
+      version: first.version,
+      release: first.release,
+      commit: first.commit,
       ...(typeof doc.repo === "string" && doc.repo ? { repository: withoutCredentials(doc.repo) } : {}),
-      ...(typeof doc.client === "string" && doc.client ? { client: doc.client } : {}),
+      ...(client ? { client } : {}),
+      ...(several ? { several: several as PinnedRelease[] } : {}),
     };
   }
 
@@ -117,6 +139,25 @@ export class FsSpecSource implements SpecSource {
       const root = path.resolve(this.rawSpecsDir);
       const pin = await this.lock(root);
       if (!pin) return null;
+      if (pin.several) {
+        // Several commits make no one checkout: the fetch records what it laid out.
+        const record = await fs.readFile(path.join(path.dirname(root), "pins.json"), "utf-8").then(
+          (t) => JSON.parse(t) as { pins?: { name?: unknown; version?: unknown; sha?: unknown }[] },
+          () => null,
+        );
+        const key = (rows: { name: unknown; version: unknown; sha: unknown }[]) =>
+          rows.map((r) => `${r.name}/v${r.version}@${r.sha}`).sort().join(" ");
+        const pinned = key(pin.several.map((p) => ({ name: p.name, version: p.version, sha: p.commit })));
+        const fetched = Array.isArray(record?.pins) ? key(record.pins.map((p) => ({ name: p.name, version: p.version, sha: p.sha }))) : null;
+        if (fetched === pinned) return pin;
+        return {
+          ...pin,
+          stale:
+            fetched === null
+              ? "What is fetched could not be checked against the pins: run `sysspec fetch`."
+              : "What is fetched is not what the lock pins now: run `sysspec fetch`.",
+        };
+      }
       // A fetch is a checkout of the pinned commit, detached: HEAD is the sha.
       const head = await fs.readFile(path.join(path.dirname(root), ".git", "HEAD"), "utf-8").then(
         (t) => t.trim(),
@@ -135,6 +176,16 @@ export class FsSpecSource implements SpecSource {
 
   async serving(): Promise<Serving> {
     const pin = await this.pinned();
+    if (pin?.several) {
+      return {
+        view: "pin",
+        ...(pin.repository ? { repository: pin.repository } : {}),
+        ...(pin.client ? { client: pin.client } : {}),
+        pins: pin.several,
+        ...(pin.stale ? { stale: pin.stale } : {}),
+        note: pinnedNote(pin),
+      };
+    }
     if (pin) return { view: "pin", ...pin, note: pinnedNote(pin) };
     const root = await this.specsDir();
     const [commit, branch, tag, remote, changed] = await Promise.all([

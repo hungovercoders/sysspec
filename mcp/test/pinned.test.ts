@@ -256,3 +256,76 @@ describe("a pin that is not what is fetched", () => {
     expect(readFileSync(path.join(elsewhere, "locks", "orders.lock"), "utf-8")).toContain("nope");
   });
 });
+
+describe("a lock of several pins", () => {
+  // What `sysspec fetch` lays out for a client: its own release and each
+  // service it uses, every one from its own commit, and a record of them.
+  const other = "b".repeat(40);
+  let dir: string;
+  let lock: string;
+  let mcp: Awaited<ReturnType<typeof served>>;
+  const pins = () => [
+    { name: "storefront", version: "1.0.0", sha: other },
+    { name: "fulfilment", version: "1.3.0", sha },
+    { name: "orders", version: VERSION, sha },
+  ];
+  beforeAll(async () => {
+    const root = path.join(tmp, "storefront-app");
+    dir = path.join(root, ".contracts");
+    for (const name of ["storefront", "fulfilment", "orders"]) {
+      cpSync(path.join(demo, name), path.join(dir, "specs", name), { recursive: true });
+    }
+    writeFileSync(path.join(dir, "pins.json"), JSON.stringify({ repo, pins: pins() }));
+    lock = path.join(root, "contracts.lock");
+    writeFileSync(
+      lock,
+      "repo: https://example.com/acme/specs\nclient: storefront\npins:\n" +
+        pins().map((p) => `  - version: ${p.name}/v${p.version}\n    sha: ${p.sha}\n`).join(""),
+    );
+    mcp = await served(new FsSpecSource(path.join(dir, "specs")));
+  });
+  afterAll(() => mcp.close());
+
+  test("get_system names every pin and its commit, and whose they are", async () => {
+    const out = JSON.parse((await mcp.call("get_system")).texts[0]);
+    const releases = `storefront/v1.0.0 with fulfilment/v1.3.0, ${RELEASE}`;
+    expect(out.serving).toEqual({
+      view: "pin",
+      repository: "https://example.com/acme/specs",
+      client: "storefront",
+      pins: [
+        { name: "storefront", version: "1.0.0", release: "storefront/v1.0.0", commit: other },
+        { name: "fulfilment", version: "1.3.0", release: "fulfilment/v1.3.0", commit: sha },
+        { name: "orders", version: VERSION, release: RELEASE, commit: sha },
+      ],
+      note:
+        `${releases} only - the fetch of the releases this repository is pinned to, each at its own commit. ` +
+        "It holds the client storefront and the services it uses, not the suite: " +
+        "other services, who else consumes what, teams and domains are not visible here.",
+    });
+    expect(out.note).toBe(
+      `This is the fetch of storefront/v1.0.0, fulfilment/v1.3.0, ${RELEASE}, which holds those and not the suite's system.yaml.`,
+    );
+    expect(out.service_count).toBe(2);
+  });
+
+  test("the client and both services answer, and every answer says what the view is first", async () => {
+    const client = JSON.parse((await mcp.call("get_client", { client: "storefront" })).texts[0]);
+    expect(Object.keys(client)[0]).toBe("pinned_view");
+    expect(client.pinned_view).toContain("It holds the client storefront and the services it uses, not the suite");
+    expect(client.name).toBe("storefront");
+    const services = JSON.parse((await mcp.call("list_services")).texts[0]);
+    expect(services.services.map((s: { name: string }) => s.name)).toEqual(["fulfilment", "orders"]);
+  });
+
+  test("a fetch that is not what the lock pins now is said", async () => {
+    const moved = pins().map((p) => (p.name === "orders" ? { ...p, sha: other } : p));
+    writeFileSync(lock, readFileSync(lock, "utf-8").replace(`${RELEASE}\n    sha: ${sha}`, `${RELEASE}\n    sha: ${other}`));
+    expect(moved).toHaveLength(3);
+    const out = JSON.parse((await mcp.call("get_system")).texts[0]);
+    expect(out.serving.stale).toBe("What is fetched is not what the lock pins now: run `sysspec fetch`.");
+    rmSync(path.join(dir, "pins.json"));
+    const unknown = JSON.parse((await mcp.call("get_system")).texts[0]);
+    expect(unknown.serving.stale).toBe("What is fetched could not be checked against the pins: run `sysspec fetch`.");
+  });
+});

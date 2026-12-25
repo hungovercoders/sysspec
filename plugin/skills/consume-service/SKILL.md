@@ -83,8 +83,11 @@ codes, payload shapes, event semantics.
 ### 3. Pin, fetch and serve the mocks
 
 Pin and fetch as `pinning.md` says, with the `sysspec` CLI at one pinned
-version (a declared client pins with `--client <name>`, which brings its
-journeys), then serve what was fetched:
+version, then serve what was fetched. A declared client that has a
+release pins itself and every service it uses in one lock, with
+`pin --client <name> --repo <owner/specs-repo>` in place of the first
+line; `pinning.md` has the rest (a pin that moves alone, `--add`, pins
+that disagree, a client with no release).
 
 ```sh
 npx -y sysspec@<version> pin <service> --repo <owner/specs-repo>   # writes contracts.lock
@@ -145,7 +148,17 @@ It serves the pinned specs and examples itself, on a free port and with
 no Docker, and runs the suite with `SYSSPEC_REST_URL` (also `BASE_URL`)
 and `SYSSPEC_EVENTS_URL` pointing at the mocks; then runs it again
 against the null service. So the suite takes its addresses from those
-variables, never from a fixed port. Add `--microcks` to run it against
+variables, never from a fixed port.
+
+With several services pinned, the mocks of all of them are served and
+each has its own address, by name: `SYSSPEC_REST_URL_<SERVICE>` and
+`SYSSPEC_EVENTS_URL_<SERVICE>`, the service's name in upper case with
+`-` as `_` (`SYSSPEC_REST_URL_ORDERS`). `BASE_URL`, `SYSSPEC_REST_URL`
+and `SYSSPEC_EVENTS_URL` are then not set, so a suite that still reads
+one fails at once. The names per service are set with one pin too:
+write a client's suite against them from the start.
+
+Add `--microcks` to run it against
 the Microcks stack instead (Docker), which is only needed where the
 served mocks refuse an example. What the suite must cover:
 
@@ -184,7 +197,8 @@ the suite runs. (With `--microcks`, end with `sysspec mocks down`.)
 Staying current is the loop `pinning.md` sets out, the same as for an
 implementation: Renovate bumps `contracts.lock` when a release is
 tagged, and the templates in `../implement-service/templates/`
-(`renovate.json`, `contract-converge.yml`) drive it. Copy them in,
+(`renovate.json`, or `renovate.pins.json` for a lock of several pins, and
+`contract-converge.yml`) drive it. Copy them in,
 substitute the placeholders, and replace the gates step's
 start-the-implementation lines with nothing: a consumer's
 `contracts:verify` is `sysspec verify --against-mocks`. Additive minors
@@ -197,7 +211,8 @@ failing suite as its scope.
 
 - [ ] the consumer is declared as a client in the spec repo, and uses
       only what it declares
-- [ ] `contracts.lock`, written by `sysspec pin`, pins the intended release tag
+- [ ] `contracts.lock`, written by `sysspec pin`, pins the intended release tag:
+      for a client that has a release, its own and one of each service it uses
 - [ ] `task contracts:fetch` produces a read-only `.contracts/` (gitignored)
 - [ ] every call and handler runs against the pinned mocks, responses and
       payloads validated through the generated types and schemas

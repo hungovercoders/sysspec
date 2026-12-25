@@ -230,6 +230,13 @@ major bump means the surface moved, and only then does convergence work
 start, with the failing suite as its scope. The specs never push work at
 implementations; they pull.
 
+In a lock of several pins each pin is its own update, so a service's
+release and the client's arrive as separate pull requests. Where one
+needs the other (the client's new release calls an operation of a
+service release the lock does not pin yet), `fetch` refuses the first
+by name and the run is red until both are in. The skills ship the
+Renovate rule for it, `renovate.pins.json`.
+
 The full journeys, covering repo scaffolding, binding rules and CI wiring,
 live in the
 [implement-service and consume-service skills](/plugin-and-skills/).

@@ -86,6 +86,18 @@ export interface SpecSource {
 }
 
 /** A fetch of one service's release (`sysspec pin`, `sysspec fetch`). */
+/** One release a lock pins: a service's, or a client's own. */
+export interface PinnedRelease {
+  name: string;
+  version: string;
+  /** The release tag: `<name>/v<version>`. */
+  release: string;
+  /** The commit the lock names for it. */
+  commit: string;
+}
+
+/** What a lock pins. `service`, `version`, `release` and `commit` are
+ * its one pin, or the first service's in a lock of several. */
 export interface Pin {
   service: string;
   version: string;
@@ -96,6 +108,8 @@ export interface Pin {
   repository?: string;
   /** The client whose journeys the fetch brings, where the lock names one. */
   client?: string;
+  /** Every pin of a lock that holds several, a client's own among them. */
+  several?: PinnedRelease[];
   /** Set when what is under .contracts/ is not the pinned commit. */
   stale?: string;
 }
@@ -115,7 +129,16 @@ export type Serving =
       built_at?: string;
       note?: string;
     }
-  | ({ view: "pin"; note: string } & Pin);
+  | ({ view: "pin"; note: string } & Pin)
+  | {
+      /** A lock of several pins: each release and its commit, under `pins`. */
+      view: "pin";
+      note: string;
+      repository?: string;
+      client?: string;
+      pins: PinnedRelease[];
+      stale?: string;
+    };
 
 /** A remote's address without anything secret: a token or a password in
  * an https URL is dropped. */
@@ -125,9 +148,27 @@ export function withoutCredentials(remote: string): string {
 
 /** What a pinned view says of itself on every answer. */
 export function pinnedNote(pin: Pin): string {
+  if (pin.several) {
+    const own = pin.several.find((p) => p.name === pin.client);
+    return (
+      `${pinnedReleases(pin)} only - the fetch of the releases this repository is pinned to, each at its own commit. ` +
+      `It holds ${own ? `the client ${own.name} and the services it uses` : "those services"}, not the suite: ` +
+      "other services, who else consumes what, teams and domains are not visible here." +
+      (pin.stale ? ` ${pin.stale}` : "")
+    );
+  }
   return (
     `${pin.release} @ ${pin.commit.slice(0, 12)} only - the fetch of the release this repository is pinned to. ` +
     "It holds one service, not the suite: other services, who consumes what, teams and domains are not visible here." +
     (pin.stale ? ` ${pin.stale}` : "")
   );
+}
+
+/** The releases a lock pins, as a sentence names them: the one, or a
+ * client's own with the services pinned beside it. */
+export function pinnedReleases(pin: Pin): string {
+  if (!pin.several) return pin.release;
+  const own = pin.several.find((p) => p.name === pin.client);
+  const services = pin.several.filter((p) => p !== own).map((p) => p.release);
+  return (own ? `${own.release} with ` : "") + services.join(", ");
 }
