@@ -1,8 +1,11 @@
 # Proposal: a client can pin its own journeys, and everything it uses
 
 Status: accepted by the owner, with the recommended answer to each of
-the seven questions. Not built yet. Covers #219 and #220. Each decision
-that was the owner's is marked **Decided**.
+the seven questions, and built in #306 to #309 (sysspec 0.65.47 to
+0.65.50). Covers #219 and #220. Each decision that was the owner's is
+marked **Decided**. The pages that describe what was built are
+`website/src/content/docs/contracts-lock.md` and `model.md`; where this
+file and they differ, they are right.
 
 ## Recommendation
 
