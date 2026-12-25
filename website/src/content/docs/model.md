@@ -403,6 +403,10 @@ both:
 client, so no gate ever asks it for a major. A version only goes up, and
 a client that has one keeps it.
 
+The client's own repository pins that release, with one release of each
+service the client uses, in [one lock](/contracts-lock/#several-pins):
+`sysspec pin --client <name>`.
+
 A `client.yaml` without a `version` is valid: the client is released by
 nobody, and its journeys reach its repository with a service's release,
 as [below](#journeys). `sysspec add client` writes `version: 1.0.0`.
@@ -441,11 +445,11 @@ operation promises stays in its service's feature files. The client's
 catalog lists a client's journeys on its page; `get_client` gives them
 by scenario (and one in full with `journey=`), and `impact` on an HTTP
 operation names the journeys that take it. The client's
-own repository runs its journeys against the pinned mocks: name the
-client when pinning (`sysspec pin <service> --client <name>`) and
-`sysspec fetch` brings `specs/<name>/` with the service's contracts.
-`sysspec pin` does not take a client's own release yet, so the journeys
-still come from the commit of the service's release.
+own repository pins its release (`sysspec pin --client <name>`), and
+`sysspec fetch` brings `specs/<name>/` at that release with the
+contracts of every service it uses. A client that has no version is
+named beside one service (`sysspec pin <service> --client <name>`), and
+its journeys then come from the commit of that service's release.
 
 ### Service or client
 

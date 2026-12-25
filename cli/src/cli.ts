@@ -582,6 +582,7 @@ flags:
   --format <text|json>      json: one document on stdout, as for check
                             (default text)`,
   pin: `usage: sysspec pin <service>[@version] [flags]
+       sysspec pin --client <name> [flags]
        sysspec pin --check
 
   Writes contracts.lock: the service's newest release tag (or the version
@@ -589,15 +590,27 @@ flags:
   and writes .mcp.json beside the lock (or adds a sysspec server to the
   one there) so the MCP tools answer from the pinned release.
 
+  A lock holds one pin, or several. --client <name> with no service
+  writes them all for a client that has a release: its own tag, and the
+  newest release of each service it calls, consumes from or reads. A
+  client's name in place of a service's does the same, at the version
+  named, and keeps the service pins the lock already has. In a lock of
+  several, pinning one of them moves that pin and leaves the rest.
+
 flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
                         repo the lock already names)
   --lock <file>         default contracts.lock
-  --client <name>       a client of the spec repo: fetch brings its
-                        journeys (specs/<name>/) with the pin, and a
-                        later pin keeps it
+  --client <name>       a client of the spec repo. Alone: its release and
+                        every service it uses. With a service: fetch
+                        brings the client's journeys (specs/<name>/) from
+                        that service's commit, for a client that has no
+                        release, and a later pin keeps it
+  --add                 put this pin beside the ones the lock has; a pin
+                        of another service otherwise replaces a lock's
+                        one pin
   --no-mcp              leave .mcp.json alone
-  --check               change nothing: fail unless the lock's sha is the
+  --check               change nothing: fail unless each pin's sha is the
                         commit its tag names
   --format <text|json>  with --check: json is one document on stdout, as
                         for check`,
@@ -606,6 +619,11 @@ flags:
   Checks out specs/<service> and mocks/ at the pinned commit into
   .contracts/, replacing what is there, with the specs write-protected.
   A lock that names a client brings specs/<client>/ too: its journeys.
+
+  With several pins, each service's specs and mock examples come from
+  that service's own commit, and the client's directory from the
+  client's. What the client says it uses is then held to the releases
+  pinned beside it: pins that do not fit together are refused by name.
 
 flags:
   --repo <owner/repo>   default: the repo the lock names
@@ -1158,7 +1176,7 @@ async function dispatch(argv: string[]): Promise<number> {
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check", "client", "no-mcp", "format");
+    args.only("repo", "lock", "check", "client", "add", "no-mcp", "format");
     const lock = args.get("lock", "contracts.lock")!;
     if (args.bool("check")) {
       if (sub) throw new Usage("sysspec pin --check: takes no service - it checks the lock as written");
@@ -1166,7 +1184,7 @@ async function dispatch(argv: string[]): Promise<number> {
       return contracts.checkPin(args.get("repo"), lock);
     }
     if (args.given("format")) throw new Usage("sysspec pin: --format goes with --check");
-    return contracts.pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"));
+    return contracts.pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"), args.bool("add"));
   }
   if (command === "fetch") {
     args.only("repo", "lock", "dir");

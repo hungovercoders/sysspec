@@ -1,5 +1,5 @@
-/** The pull side of a spec repo: what an implementation or a consumer of
- * one service runs in its own repository.
+/** The pull side of a spec repo: what an implementation or a consumer
+ * runs in its own repository.
  *
  *   pin     write contracts.lock - the release tag of a service and the
  *           commit that tag names
@@ -9,6 +9,11 @@
  *
  * verify runs with this CLI against the fetched specs: the pin decides
  * what is verified, the installed CLI decides how.
+ *
+ * A lock holds one pin, or several: a client uses more than one service
+ * and has a release of its own, so its repository pins each. Every pin
+ * is a release tag and the commit it names, and each is fetched from its
+ * own commit.
  */
 
 import { spawn } from "node:child_process";
@@ -27,7 +32,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
-import { isJson, pass, refuse } from "./findings.js";
+import { clientServices, clientUse, operationIds } from "./clients.js";
+import { Found, isJson, pass, refuse } from "./findings.js";
 import * as mocks from "./mocks.js";
 import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
@@ -41,13 +47,43 @@ const IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
 const SERVICE_RE = /^[a-z0-9][a-z0-9-]*$/;
 const SHA_RE = /^[a-f0-9]{40}$/;
 
+/** One release of the spec repo: a service's, or a client's own. */
+export interface Pin {
+  name: string;
+  version: string;
+  sha: string;
+}
+
 export interface Lock {
   repo: string | null;
+  /** The first service pinned: what a lock with one pin is about. */
   service: string;
   version: string;
   sha: string;
   /** A client of the spec repo whose journeys `fetch` brings with the pin. */
   client?: string | null;
+  /** Every pin, in the lock's order. */
+  pins: Pin[];
+  /** Written as a list of pins; a lock with one pin is a `version` and a `sha`. */
+  several: boolean;
+}
+
+const tagOf = (pin: Pin) => `${pin.name}/v${pin.version}`;
+
+/** The client's own release, in a lock that pins one. */
+export function clientPin(lock: Lock): Pin | null {
+  return lock.several && lock.client ? (lock.pins.find((p) => p.name === lock.client) ?? null) : null;
+}
+
+/** The services a lock pins: every pin but the client's own. */
+export function servicePins(lock: Lock): Pin[] {
+  const own = clientPin(lock);
+  return lock.pins.filter((p) => p !== own);
+}
+
+function makeLock(repo: string | null, pins: Pin[], client: string | null, several: boolean): Lock {
+  const first = pins.find((p) => !(several && p.name === client)) ?? pins[0];
+  return { repo, service: first.name, version: first.version, sha: first.sha, ...(client ? { client } : {}), pins, several };
 }
 
 /** `owner/repo` is GitHub shorthand; a URL or a path is used as given. */
@@ -68,20 +104,42 @@ export function readLock(file: string): Lock {
   } catch (err) {
     throw err instanceof Exit ? err : new Exit(`${file} is not readable YAML: ${(err as Error).message}`);
   }
-  const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(doc.version ?? ""));
-  if (!m || !parseSemver(m[2])) {
-    throw new Exit(`${file}: version must be a release tag, <service>/v<x.y.z>`);
-  }
-  const sha = String(doc.sha ?? "");
-  if (!SHA_RE.test(sha)) throw new Exit(`${file}: sha must be a full 40-character commit sha`);
+  const one = (version: unknown, sha: unknown): Pin => {
+    const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(version ?? ""));
+    if (!m || !parseSemver(m[2])) {
+      throw new Exit(`${file}: version must be a release tag, <service>/v<x.y.z>`);
+    }
+    if (!SHA_RE.test(String(sha ?? ""))) throw new Exit(`${file}: sha must be a full 40-character commit sha`);
+    return { name: m[1], version: m[2], sha: String(sha) };
+  };
   const client = doc.client != null ? String(doc.client) : null;
   if (client !== null && !SERVICE_RE.test(client)) throw new Exit(`${file}: client must be a client's name`);
-  return { repo: doc.repo ? String(doc.repo) : null, service: m[1], version: m[2], sha, ...(client ? { client } : {}) };
+  const repo = doc.repo ? String(doc.repo) : null;
+  if (doc.pins === undefined) return makeLock(repo, [one(doc.version, doc.sha)], client, false);
+  if (doc.version !== undefined || doc.sha !== undefined) {
+    throw new Exit(`${file}: has both pins and a version - a lock is a list of pins, or one version and its sha`);
+  }
+  if (!Array.isArray(doc.pins) || doc.pins.length === 0 || doc.pins.some((p) => !p || typeof p !== "object")) {
+    throw new Exit(`${file}: pins must be a list, each a version and its sha`);
+  }
+  const pins = (doc.pins as Record<string, unknown>[]).map((p) => one(p.version, p.sha));
+  const twice = pins.find((p, i) => pins.findIndex((q) => q.name === p.name) !== i);
+  if (twice) throw new Exit(`${file}: ${twice.name} is pinned more than once`);
+  return makeLock(repo, pins, client, true);
 }
 
 /** version and sha stay on adjacent lines, in that order: the Renovate
  * manager that moves the pin matches the pair. */
-export function lockText(lock: Lock): string {
+export function lockText(lock: Omit<Lock, "pins" | "several"> & Partial<Pick<Lock, "pins" | "several">>): string {
+  if (lock.several && lock.pins) {
+    return (
+      "# contract pins - each version is a release tag of the spec repo, sha its commit\n" +
+      (lock.repo ? `repo: ${lock.repo}\n` : "") +
+      (lock.client ? `client: ${lock.client}\n` : "") +
+      "pins:\n" +
+      lock.pins.map((p) => `  - version: ${tagOf(p)}\n    sha: ${p.sha}\n`).join("")
+    );
+  }
   return (
     "# contract pin - version is the spec repo's release tag, sha its commit\n" +
     (lock.repo ? `repo: ${lock.repo}\n` : "") +
@@ -89,6 +147,37 @@ export function lockText(lock: Lock): string {
     `version: ${lock.service}/v${lock.version}\n` +
     `sha: ${lock.sha}\n`
   );
+}
+
+/** Every release tag of a repo, by what it releases: name -> version ->
+ * the commit the tag names. */
+export function allReleaseTags(repo: string): Map<string, Map<string, string>> {
+  const res = run(["git", "ls-remote", "--tags", repoUrl(repo)]);
+  if (res.status !== 0) {
+    throw new Usage(`cannot list the tags of ${repoUrl(repo)}: ${res.stderr.trim()}`);
+  }
+  const tags = new Map<string, Map<string, string>>();
+  const peeled: [string, string, string][] = [];
+  for (const line of res.stdout.split("\n")) {
+    const [sha, ref] = line.trim().split(/\s+/);
+    const m = /^refs\/tags\/([a-z0-9][a-z0-9-]*)\/v(.+?)(\^\{\})?$/.exec(ref ?? "");
+    if (!sha || !m || !parseSemver(m[2])) continue;
+    if (m[3]) peeled.push([m[1], m[2], sha]);
+    else {
+      if (!tags.has(m[1])) tags.set(m[1], new Map());
+      tags.get(m[1])!.set(m[2], sha);
+    }
+  }
+  for (const [name, version, sha] of peeled) tags.get(name)?.set(version, sha);
+  return tags;
+}
+
+/** The newest release among some: a pre-release only when there is
+ * nothing else, as `pin` without a version takes it. */
+function newest(versions: Iterable<string>): string {
+  const all = [...versions];
+  const stable = all.filter((v) => parseSemver(v)!.pre.length === 0);
+  return (stable.length ? stable : all).sort((a, b) => compareVersions(b, a) ?? 0)[0];
 }
 
 /** Every `<service>/v<semver>` tag in the repo with the commit it names.
@@ -181,59 +270,220 @@ export function writeMcpJson(lockFile: string): void {
   console.log(`added the sysspec server to ${file}: the MCP tools answer from the pinned release, once it is fetched`);
 }
 
-/** `sysspec pin <service>[@version]`: the newest release, or the one named. */
+/** Some files of the spec repo as a commit has them, without a checkout
+ * of the rest: `read(rel)` is a file's text, or null where there is
+ * none. Null when the commit cannot be read at all. */
+function peek<T>(
+  repo: string,
+  sha: string,
+  patterns: string[],
+  use: (read: (rel: string) => string | null, list: (dir: string) => string[]) => T,
+): T | null {
+  const tmp = mkdtempSync(path.join(tmpdir(), "sysspec-pin-"));
+  try {
+    const git = (...args: string[]) => run(["git", "-C", tmp, ...args]).status === 0;
+    const ok =
+      run(["git", "init", "-q", tmp]).status === 0 &&
+      git("remote", "add", "origin", repoUrl(repo)) &&
+      git("sparse-checkout", "set", "--no-cone", ...patterns) &&
+      git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha) &&
+      git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
+    if (!ok) return null;
+    return use(
+      (rel) => (isFile(path.join(tmp, rel)) ? readFileSync(path.join(tmp, rel), "utf-8") : null),
+      (dir) => (isDir(path.join(tmp, dir)) ? readdirSync(path.join(tmp, dir)).sort() : []),
+    );
+  } catch {
+    return null;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** The release of `name` to pin: the one named, or the newest. */
+function resolve(repo: string, name: string, wanted: string | undefined, none: string): Pin {
+  const tags = releaseTags(repo, name);
+  if (tags.size === 0) throw new Exit(`no ${name}/v<x.y.z> release tag in ${repoUrl(repo)} - ${none}`);
+  if (!wanted) {
+    // A pre-release is pinned only by name.
+    const version = newest(tags.keys());
+    return { name, version, sha: tags.get(version)! };
+  }
+  const version = wanted.replace(/^v/, "");
+  if (!tags.has(version)) {
+    throw new Exit(
+      `${name}/v${version} is not a release tag in ${repoUrl(repo)} - released: ` +
+        [...tags.keys()].sort((a, b) => compareVersions(a, b) ?? 0).join(", "),
+    );
+  }
+  return { name, version, sha: tags.get(version)! };
+}
+
+const NO_SERVICE_RELEASE =
+  "a service is tagged when a change to it merges, " +
+  "and a draft service (status: draft) is not released, so it cannot be pinned";
+
+function writeLock(lockFile: string, lock: Lock, mcp: boolean): void {
+  writeFileSync(lockFile, lockText(lock));
+  ignore(path.dirname(lockFile));
+  if (mcp) writeMcpJson(lockFile);
+}
+
+/** `sysspec pin <service>[@version]`: the newest release, or the one named.
+ *
+ * `--add` puts the pin beside the ones the lock has, where a plain pin
+ * of another service replaces a lock's one pin. In a lock that already
+ * holds several, a pin of one of them moves that one and leaves the rest.
+ *
+ * A client that has a release is pinned by its own name, or with
+ * `--client <name>` and no service: the lock is then its release and one
+ * of each service it uses. */
 export function pin(
   target: string | undefined,
   repoFlag: string | null,
   lockFile: string,
   clientFlag: string | null = null,
   mcp = false,
+  add = false,
 ): number {
   if (clientFlag !== null && !SERVICE_RE.test(clientFlag)) {
     throw new Usage(`sysspec pin: '${clientFlag}' is not a client name`);
   }
-  // A pin moved keeps the client it was fetching journeys for.
-  let client = clientFlag;
-  if (client === null && isFile(lockFile)) {
+  let existing: Lock | null = null;
+  if (isFile(lockFile)) {
     try {
-      client = readLock(lockFile).client ?? null;
+      existing = readLock(lockFile);
     } catch {
-      client = null;
+      existing = null;
     }
   }
-  if (!target) throw new Usage("sysspec pin: a service is required - sysspec pin <service>[@version]");
-  const [service, wanted] = target.split("@");
-  if (!SERVICE_RE.test(service)) throw new Usage(`sysspec pin: '${service}' is not a service name`);
-  const repo = requireRepo(repoFlag, lockFile, "sysspec pin");
-  const tags = releaseTags(repo, service);
-  if (tags.size === 0) {
-    throw new Exit(
-      `no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - a service is tagged when a change to it merges, ` +
-        "and a draft service (status: draft) is not released, so it cannot be pinned",
-    );
-  }
-  let version: string;
-  if (wanted) {
-    version = wanted.replace(/^v/, "");
-    if (!tags.has(version)) {
-      throw new Exit(
-        `${service}/v${version} is not a release tag in ${repoUrl(repo)} - released: ` +
-          [...tags.keys()].sort((a, b) => compareVersions(a, b) ?? 0).join(", "),
+  if (!target) {
+    if (clientFlag === null) {
+      throw new Usage(
+        "sysspec pin: a service is required - sysspec pin <service>[@version] " +
+          "(or --client <name> alone, for a client's release and every service it uses)",
       );
     }
-  } else {
-    // A pre-release is pinned only by name.
-    const stable = [...tags.keys()].filter((v) => parseSemver(v)!.pre.length === 0);
-    const pool = stable.length ? stable : [...tags.keys()];
-    version = pool.sort((a, b) => compareVersions(b, a) ?? 0)[0];
+    const repo = requireRepo(repoFlag, lockFile, "sysspec pin");
+    return pinClient(clientFlag, undefined, repo, lockFile, null, mcp);
   }
-  const lock: Lock = { repo, service, version, sha: tags.get(version)!, ...(client ? { client } : {}) };
-  writeFileSync(lockFile, lockText(lock));
-  ignore(path.dirname(lockFile));
-  console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
+  const [name, wanted] = target.split("@");
+  if (!SERVICE_RE.test(name)) throw new Usage(`sysspec pin: '${name}' is not a service name`);
+  const repo = requireRepo(repoFlag, lockFile, "sysspec pin");
+  const pinned = resolve(repo, name, wanted, NO_SERVICE_RELEASE);
+  const at = peek(repo, pinned.sha, [`/specs/${name}/service.yaml`, `/specs/${name}/client.yaml`], (read) => ({
+    service: read(`specs/${name}/service.yaml`),
+    client: read(`specs/${name}/client.yaml`),
+  }));
+  if (at && at.service === null && at.client !== null) {
+    // The name is a client's: its release, with what it uses.
+    if (clientFlag !== null && clientFlag !== name) {
+      throw new Usage(`sysspec pin: ${name} is a client, and --client names another (${clientFlag})`);
+    }
+    return pinClient(name, pinned.version, repo, lockFile, existing?.several && existing.client === name ? existing : null, mcp);
+  }
+
+  // A pin moved keeps the client it was fetching journeys for.
+  const client = clientFlag ?? existing?.client ?? null;
+  let lock: Lock;
+  if (existing?.several) {
+    const pins = existing.pins.some((p) => p.name === name)
+      ? existing.pins.map((p) => (p.name === name ? pinned : p))
+      : add
+        ? [...existing.pins, pinned]
+        : null;
+    if (pins === null) {
+      throw new Usage(
+        `sysspec pin: ${lockFile} holds several pins (${existing.pins.map(tagOf).join(", ")}) and ${name} is not one of them - ` +
+          `add it beside them with 'sysspec pin ${name} --add'`,
+      );
+    }
+    lock = makeLock(repo, pins, client, true);
+  } else if (add && existing && existing.service !== name) {
+    lock = makeLock(repo, [...existing.pins, pinned], client, true);
+  } else {
+    lock = makeLock(repo, [pinned], client, false);
+  }
+  writeLock(lockFile, lock, false);
+  console.log(`pinned ${tagOf(pinned)} at ${pinned.sha} in ${lockFile}`);
+  if (lock.several) console.log(`${lockFile} holds ${lock.pins.length} pins: ${lock.pins.map(tagOf).join(", ")}`);
   if (mcp) writeMcpJson(lockFile);
-  const note = deprecationAt(repo, service, lock.sha);
-  if (note !== null) warnDeprecated(service, note);
+  const note = at?.service ? deprecationOf(at.service) : null;
+  if (note !== null) warnDeprecated(name, note);
+  // A client named beside one service has its journeys from that
+  // service's commit. Where it has a release of its own, say so.
+  if (clientFlag !== null && !lock.pins.some((p) => p.name === clientFlag) && releaseTags(repo, clientFlag).size > 0) {
+    console.log(
+      `note: ${clientFlag} has releases of its own - 'sysspec pin --client ${clientFlag}' pins its journeys at one, with every service it uses`,
+    );
+  }
+  return 0;
+}
+
+/** A client's release and one release of each service it uses, as one
+ * lock. A service the lock already pins stays where it is (`keep`);
+ * every other is taken at its newest release. */
+function pinClient(
+  client: string,
+  wanted: string | undefined,
+  repo: string,
+  lockFile: string,
+  keep: Lock | null,
+  mcp: boolean,
+): number {
+  const own = resolve(
+    repo,
+    client,
+    wanted,
+    `a client is released when its client.yaml carries a version. Until ${client} has one, pin a service ` +
+      `and name the client: sysspec pin <service> --client ${client}`,
+  );
+  const at = peek(repo, own.sha, ["/specs/*/service.yaml", `/specs/${client}/client.yaml`], (read, list) => ({
+    manifest: read(`specs/${client}/client.yaml`),
+    services: list("specs")
+      .map((name) => [name, read(`specs/${name}/service.yaml`)] as const)
+      .filter((entry): entry is readonly [string, string] => entry[1] !== null),
+  }));
+  if (at === null) throw new Exit(`cannot read ${tagOf(own)} (${own.sha}) from ${repoUrl(repo)}`);
+  if (at.manifest === null) {
+    throw new Exit(`${tagOf(own)} has no specs/${client}/client.yaml - ${client} is not a client of ${repoUrl(repo)}`);
+  }
+  const producedBy = new Map<string, Set<string>>();
+  for (const [name, text] of at.services) {
+    for (const address of ((parse(text) as any)?.produces ?? []) as unknown[]) {
+      if (typeof address !== "string") continue;
+      if (!producedBy.has(address)) producedBy.set(address, new Set());
+      producedBy.get(address)!.add(name);
+    }
+  }
+  const manifest = (parse(at.manifest) ?? {}) as Record<string, unknown>;
+  const unproduced = clientUse(manifest).consumes.filter((address) => !producedBy.has(address));
+  if (unproduced.length) {
+    throw new Exit(`${tagOf(own)} consumes ${unproduced.join(", ")}, which no service of ${repoUrl(repo)} produces at that commit`);
+  }
+  const uses = [...clientServices(manifest, producedBy)].sort();
+  if (uses.length === 0) throw new Exit(`${tagOf(own)} names nothing it uses, so there is no service to pin with it`);
+  const released = allReleaseTags(repo);
+  const pins: Pin[] = [own];
+  for (const service of uses) {
+    const kept = keep?.pins.find((p) => p.name === service);
+    if (kept) {
+      pins.push(kept);
+      continue;
+    }
+    const tags = released.get(service);
+    if (!tags?.size) {
+      throw new Exit(`${tagOf(own)} uses ${service}, and there is no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - ${NO_SERVICE_RELEASE}`);
+    }
+    const version = newest(tags.keys());
+    pins.push({ name: service, version, sha: tags.get(version)! });
+  }
+  writeLock(lockFile, makeLock(repo, pins, client, true), false);
+  console.log(`pinned ${tagOf(own)} at ${own.sha} in ${lockFile}`);
+  for (const p of pins.slice(1)) {
+    console.log(`  with ${tagOf(p)} at ${p.sha}${keep?.pins.includes(p) ? " (as it was pinned)" : ""}`);
+  }
+  if (mcp) writeMcpJson(lockFile);
   return 0;
 }
 
@@ -248,48 +498,39 @@ function deprecationOf(manifestText: string): string | null {
   return typeof note === "string" ? note.trim().replace(/\s+/g, " ") : "";
 }
 
-/** The same, read from the repo at a commit: only the manifest is
- * fetched. Best effort - a pin is still a pin where this cannot be read. */
-function deprecationAt(repo: string, service: string, sha: string): string | null {
-  const tmp = mkdtempSync(path.join(tmpdir(), "sysspec-pin-"));
-  try {
-    const git = (...args: string[]) => run(["git", "-C", tmp, ...args]).status === 0;
-    const ok =
-      run(["git", "init", "-q", tmp]).status === 0 &&
-      git("remote", "add", "origin", repoUrl(repo)) &&
-      git("sparse-checkout", "set", "--no-cone", `/specs/${service}/service.yaml`) &&
-      git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha) &&
-      git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
-    const manifest = path.join(tmp, "specs", service, "service.yaml");
-    return ok && isFile(manifest) ? deprecationOf(readFileSync(manifest, "utf-8")) : null;
-  } catch {
-    return null;
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
-}
-
-/** `sysspec pin --check`: the lock still names the commit its tag names.
- * A tag that was cut again, or a sha edited by hand, is red. */
+/** `sysspec pin --check`: the lock still names the commit its tag names,
+ * for every pin it holds. A tag that was cut again, or a sha edited by
+ * hand, is red. */
 export function checkPin(repoFlag: string | null, lockFile: string): number {
   const lock = readLock(lockFile);
   const repo = requireRepo(repoFlag, lockFile, "sysspec pin --check");
-  const sha = releaseTags(repo, lock.service).get(lock.version);
-  const tag = `${lock.service}/v${lock.version}`;
   const gate = "pin --check";
-  if (!sha) {
-    return refuse(gate, [
-      { message: `${tag} is not a release tag in ${repoUrl(repo)}`, file: lockFile, service: lock.service, rule: "no-such-release" },
-    ]);
+  const released = lock.several ? allReleaseTags(repo) : new Map([[lock.service, releaseTags(repo, lock.service)]]);
+  const found: Found[] = [];
+  const moved: Pin[] = [];
+  for (const pin of lock.pins) {
+    const sha = released.get(pin.name)?.get(pin.version);
+    if (!sha) {
+      found.push({ message: `${tagOf(pin)} is not a release tag in ${repoUrl(repo)}`, file: lockFile, service: pin.name, rule: "no-such-release" });
+    } else if (sha !== pin.sha) {
+      found.push({ message: `${lockFile} has sha ${pin.sha}, but ${tagOf(pin)} names ${sha}`, file: lockFile, service: pin.name, rule: "sha-is-not-the-tag" });
+      moved.push(pin);
+    }
   }
-  if (sha !== lock.sha) {
+  if (found.length) {
     return refuse(
       gate,
-      [{ message: `${lockFile} has sha ${lock.sha}, but ${tag} names ${sha}`, file: lockFile, service: lock.service, rule: "sha-is-not-the-tag" }],
-      { advice: `Run 'sysspec pin ${lock.service}@${lock.version}' to write the commit the tag names, and never edit the sha by hand. If the tag was cut again, ask the spec repo why: a release is not moved.` },
+      found,
+      moved.length
+        ? {
+            advice:
+              `Run ${moved.map((p) => `'sysspec pin ${p.name}@${p.version}'`).join(" and ")} to write the commit the tag names, ` +
+              "and never edit the sha by hand. If the tag was cut again, ask the spec repo why: a release is not moved.",
+          }
+        : {},
     );
   }
-  return pass(gate, `${tag} at ${sha}`);
+  return pass(gate, lock.several ? `${lock.pins.length} pins, each at the commit its tag names: ${lock.pins.map(tagOf).join(", ")}` : `${tagOf(lock.pins[0])} at ${lock.sha}`);
 }
 
 function chmodTree(dir: string, writable: boolean): void {
@@ -322,6 +563,7 @@ function gitIn(dir: string, ...args: string[]): string {
 export function fetch(repoFlag: string | null, lockFile: string, dir = CONTRACTS_DIR): number {
   const lock = readLock(lockFile);
   const repo = requireRepo(repoFlag, lockFile, "sysspec fetch");
+  if (lock.several) return fetchSeveral(lock, repo, lockFile, dir);
   chmodTree(dir, true);
   rmSync(dir, { recursive: true, force: true });
   const init = run(["git", "init", "-q", dir]);
@@ -352,8 +594,148 @@ export function fetch(repoFlag: string | null, lockFile: string, dir = CONTRACTS
   return 0;
 }
 
+/** What a fetch of several pins laid out, written beside it: the
+ * directory is then no single checkout, so this is what says which
+ * commit each part of it came from. */
+export const PINS_RECORD = "pins.json";
+
+/** What a client's release says it uses, held to the releases pinned
+ * beside it: the pins are at different commits and can disagree. */
+function clientAgainstPins(lock: Lock, specs: string): string[] {
+  const client = lock.client!;
+  const who = clientPin(lock) ? tagOf(clientPin(lock)!) : client;
+  const pinned = new Map(servicePins(lock).map((p) => [p.name, p]));
+  const use = clientUse((loadYaml(path.join(specs, client, "client.yaml")) ?? {}) as Record<string, unknown>);
+  const out: string[] = [];
+  const unpinned = (service: string, what: string) =>
+    `${who} ${what}, and ${service} is not pinned - add it: sysspec pin ${service} --add`;
+  const disagree = (pin: Pin, what: string) =>
+    `${who} ${what}, which ${tagOf(pin)} does not have - the two pins disagree: move one (sysspec pin ${pin.name}[@version])`;
+  for (const c of use.calls) {
+    const pin = pinned.get(c.service);
+    if (!pin) out.push(unpinned(c.service, `calls ${c.service} ${c.operation}`));
+    else if (!operationIds(path.join(specs, c.service)).has(c.operation)) out.push(disagree(pin, `calls ${c.service} ${c.operation}`));
+  }
+  for (const r of use.reads) {
+    const pin = pinned.get(r.service);
+    if (!pin) {
+      out.push(unpinned(r.service, `reads ${r.service} ${r.path}`));
+      continue;
+    }
+    const declared = artifactFiles(path.join(specs, r.service), "data-contract").map((f) =>
+      path.relative(path.join(specs, r.service), f).split(path.sep).join("/"),
+    );
+    if (!declared.includes(r.path)) out.push(disagree(pin, `reads ${r.service} ${r.path}`));
+  }
+  const produced = new Set<string>();
+  for (const name of pinned.keys()) {
+    const manifest = (loadYaml(path.join(specs, name, "service.yaml")) ?? {}) as Record<string, unknown>;
+    for (const address of (Array.isArray(manifest.produces) ? manifest.produces : []) as unknown[]) produced.add(String(address));
+  }
+  for (const address of use.consumes) {
+    if (!produced.has(address)) {
+      out.push(`${who} consumes ${address}, which no pinned release produces - pin the service that does (sysspec pin <service> --add), or move its pin`);
+    }
+  }
+  return out;
+}
+
+/** `sysspec fetch` for a lock of several pins: each service's
+ * `specs/<service>` and its mock examples from that service's commit,
+ * and the client's directory from the client's own. */
+function fetchSeveral(lock: Lock, repo: string, lockFile: string, dir: string): number {
+  const services = servicePins(lock);
+  const own = clientPin(lock);
+  if (services.length === 0) throw new Exit(`${lockFile} pins no service - a client's release is fetched with what it uses`);
+  chmodTree(dir, true);
+  rmSync(dir, { recursive: true, force: true });
+  const init = run(["git", "init", "-q", dir]);
+  if (init.status !== 0) throw new Exit(`git init ${dir} failed: ${init.stderr.trim()}`);
+  gitIn(dir, "remote", "add", "origin", repoUrl(repo));
+  for (const sha of new Set(lock.pins.map((p) => p.sha))) gitIn(dir, "fetch", "-q", "--depth", "1", "origin", sha);
+  const has = (sha: string, rel: string) => run(["git", "-C", dir, "cat-file", "-e", `${sha}:${rel}`]).status === 0;
+  const take = (sha: string, ...paths: string[]) => {
+    if (paths.length) gitIn(dir, "checkout", "-q", sha, "--", ...paths);
+  };
+  const mocksOf = (pin: Pin) =>
+    has(pin.sha, "mocks")
+      ? gitIn(dir, "ls-tree", "--name-only", pin.sha, "mocks/")
+          .split("\n")
+          .filter((f) => f.slice("mocks/".length).startsWith(`${pin.name}.`))
+      : [];
+
+  // What the mocks share (the stack's compose file) comes with the first
+  // service; each service's own examples come from its own commit.
+  if (has(services[0].sha, "mocks")) take(services[0].sha, "mocks");
+  const laid: { name: string; version: string; sha: string; paths: string[] }[] = [];
+  for (const pin of services) {
+    if (!has(pin.sha, `specs/${pin.name}/service.yaml`)) {
+      throw new Exit(`${tagOf(pin)} has no specs/${pin.name}/service.yaml`);
+    }
+    const examples = mocksOf(pin);
+    if (pin !== services[0]) {
+      // Not the first service's idea of this one's examples: its own.
+      const mocks = path.join(dir, "mocks");
+      for (const f of isDir(mocks) ? readdirSync(mocks).filter((f) => f.startsWith(`${pin.name}.`)) : []) {
+        rmSync(path.join(mocks, f), { force: true });
+      }
+    }
+    take(pin.sha, `specs/${pin.name}`, ...(pin === services[0] ? [] : examples));
+    laid.push({ ...pin, paths: [`specs/${pin.name}/`, ...examples] });
+  }
+  if (lock.client) {
+    // Its own release where it has one; else, as in a lock with one pin,
+    // the commit of the first service.
+    const from = own ?? services[0];
+    if (!has(from.sha, `specs/${lock.client}/client.yaml`)) {
+      throw new Exit(`${tagOf(from)} has no specs/${lock.client}/client.yaml - the lock names it as its client`);
+    }
+    take(from.sha, `specs/${lock.client}`);
+    if (own) laid.unshift({ ...own, paths: [`specs/${lock.client}/`] });
+    const problems = clientAgainstPins(lock, path.join(dir, "specs"));
+    if (problems.length) {
+      chmodTree(path.join(dir, "specs"), false);
+      throw new Exit(
+        `${lockFile} pins releases that do not fit together:\n` +
+          problems.map((p) => `  ${p}`).join("\n") +
+          `\n${dir}/ is not to be built against until they do.`,
+      );
+    }
+  }
+  writeFileSync(path.join(dir, PINS_RECORD), JSON.stringify({ repo: repoUrl(repo), pins: laid }, null, 2) + "\n");
+  chmodTree(path.join(dir, "specs"), false);
+  for (const pin of services) {
+    const note = deprecationOf(readFileSync(path.join(dir, "specs", pin.name, "service.yaml"), "utf-8"));
+    if (note !== null) warnDeprecated(pin.name, note);
+  }
+  for (const pin of lock.pins) console.log(`fetched ${tagOf(pin)} (${pin.sha.slice(0, 12)}) into ${dir}/, read-only`);
+  return 0;
+}
+
+/** The pins a fetch of several laid out, or null where there is no
+ * record of one. */
+function laidOut(dir: string): Pin[] | null {
+  try {
+    const doc = JSON.parse(readFileSync(path.join(dir, PINS_RECORD), "utf-8")) as { pins?: Pin[] };
+    return Array.isArray(doc.pins) ? doc.pins : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The fetch is the pin: anything else under .contracts/ is stale. */
 function fetched(lock: Lock, dir: string): void {
+  if (lock.several) {
+    const laid = laidOut(dir);
+    const same =
+      laid !== null &&
+      laid.length === lock.pins.length &&
+      lock.pins.every((p) => laid.some((l) => l.name === p.name && l.version === p.version && l.sha === p.sha));
+    if (!same) {
+      throw new Usage(`${dir}/ is not the pinned ${lock.pins.map(tagOf).join(", ")} - run 'sysspec fetch' first`);
+    }
+    return;
+  }
   const head = isDir(path.join(dir, ".git")) ? run(["git", "-C", dir, "rev-parse", "HEAD"]) : null;
   if (!head || head.status !== 0 || head.stdout.trim() !== lock.sha) {
     throw new Usage(
@@ -476,6 +858,11 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     };
   } else {
     const pinned = readLock(opts.lockFile);
+    if (pinned.several) {
+      throw new Usage(
+        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}), and verify does not run a suite against several yet`,
+      );
+    }
     fetched(pinned, dir);
     lock = pinned;
     specsDir = path.join(dir, "specs");
@@ -657,6 +1044,11 @@ export function contractDir(serviceDir: string | null, lockFile: string, dir = C
     return serviceDir;
   }
   const lock = readLock(lockFile);
+  if (lock.several) {
+    throw new Usage(
+      `${lockFile} holds several pins (${servicePins(lock).map(tagOf).join(", ")}) - say which service: --service-dir ${dir}/specs/<service>`,
+    );
+  }
   fetched(lock, dir);
   return path.join(dir, "specs", lock.service);
 }

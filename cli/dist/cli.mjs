@@ -7812,7 +7812,7 @@ function jobs() {
 }
 function runKept(cmd, opts = {}) {
   const [file, ...args] = cmd;
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     const child = spawn(file, args, { env: opts.env, stdio: ["ignore", "pipe", "pipe"] });
     const chunks = [];
     child.stdout.on("data", (c) => chunks.push(c));
@@ -7824,7 +7824,7 @@ function runKept(cmd, opts = {}) {
     });
     child.on("close", (code, signal) => {
       const killed = signal ? 128 + (constants.signals[signal] ?? 0) : 1;
-      resolve({ status: code ?? killed, output: Buffer.concat(chunks).toString("utf-8") });
+      resolve2({ status: code ?? killed, output: Buffer.concat(chunks).toString("utf-8") });
     });
   });
 }
@@ -15993,7 +15993,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve.call(this, root, ref);
+      let _sch = resolve2.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a = root.localRefs) === null || _a === void 0 ? void 0 : _a[ref];
         const { schemaId } = this.opts;
@@ -16020,7 +16020,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve(root, ref) {
+    function resolve2(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -16850,7 +16850,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve(baseURI, relativeURI, options) {
+    function resolve2(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -17218,7 +17218,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve,
+      resolve: resolve2,
       resolveComponent,
       equal,
       serialize,
@@ -25228,6 +25228,7 @@ init_compat();
 
 // src/contracts.ts
 var import_yaml12 = __toESM(require_dist(), 1);
+init_clients();
 init_findings();
 import { spawn as spawn3 } from "child_process";
 import {
@@ -25739,7 +25740,7 @@ function payloadSchema(doc, opName) {
 }
 async function wsReceiveOne(url, timeoutMs) {
   const { default: WebSocket2 } = await Promise.resolve().then(() => (init_wrapper(), wrapper_exports));
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     const ws = new WebSocket2(url);
     const timer = setTimeout(() => {
       ws.terminate();
@@ -25748,7 +25749,7 @@ async function wsReceiveOne(url, timeoutMs) {
     ws.on("message", (data) => {
       clearTimeout(timer);
       ws.close();
-      resolve(data.toString());
+      resolve2(data.toString());
     });
     ws.on("error", (err) => {
       clearTimeout(timer);
@@ -25854,18 +25855,18 @@ async function watch(channel, minionUrl) {
   const { default: WebSocket2 } = await Promise.resolve().then(() => (init_wrapper(), wrapper_exports));
   const wsBase = minionUrl.replace("http://", "ws://").replace("https://", "wss://");
   const ws = new WebSocket2(`${wsBase}/api/ws/${channel}`);
-  await new Promise((resolve, reject) => {
-    ws.on("open", () => resolve());
+  await new Promise((resolve2, reject) => {
+    ws.on("open", () => resolve2());
     ws.on("error", reject);
   });
   console.log(`watching ${channel} (Ctrl-C to stop)`);
   ws.on("message", (data) => console.log(data.toString()));
-  await new Promise((resolve) => {
+  await new Promise((resolve2) => {
     process.on("SIGINT", () => {
       ws.close();
-      resolve();
+      resolve2();
     });
-    ws.on("close", () => resolve());
+    ws.on("close", () => resolve2());
   });
   return 0;
 }
@@ -26269,9 +26270,9 @@ async function serve(bundle, port, host, intervalMs = PUBLISH_INTERVAL_MS) {
       ws.on("error", () => clearInterval(timer));
     });
   });
-  await new Promise((resolve, reject) => {
+  await new Promise((resolve2, reject) => {
     server.on("error", reject);
-    server.listen(port, host, () => resolve());
+    server.listen(port, host, () => resolve2());
   });
   return server;
 }
@@ -26295,9 +26296,9 @@ async function runServe(only, specsDir, mocksDir, port, host) {
   const shown = host === "0.0.0.0" || host === "::" ? "localhost" : host;
   banner(bundle, `http://${shown}:${port}`, gaps);
   console.log("Ctrl-C to stop");
-  await new Promise((resolve) => {
+  await new Promise((resolve2) => {
     const stop = () => {
-      server.close(() => resolve());
+      server.close(() => resolve2());
       server.closeAllConnections?.();
     };
     process.on("SIGINT", stop);
@@ -26315,7 +26316,7 @@ async function runParity(only, specsDir, mocksDir, port) {
     return await test(only, specsDir, mocksDir, origin, origin, "mocks parity");
   } finally {
     server.closeAllConnections();
-    await new Promise((resolve) => server.close(() => resolve()));
+    await new Promise((resolve2) => server.close(() => resolve2()));
   }
 }
 function runBundle(only, specsDir, mocksDir, out, source) {
@@ -26335,7 +26336,7 @@ import { readFileSync as readFileSync17, rmSync as rmSync5 } from "fs";
 import { createServer as createServer2 } from "http";
 var GATE4 = "null run";
 function serve2(port) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     const server = createServer2((req, res) => {
       req.resume();
       const body = "{}";
@@ -26349,7 +26350,7 @@ function serve2(port) {
       refuse(GATE4, [{ message: `cannot bind 127.0.0.1:${port} (${exc.message}) - pass --port`, rule: "cannot-bind" }]);
       reject(new Error("bind failed"));
     });
-    server.listen(port, "127.0.0.1", () => resolve(server));
+    server.listen(port, "127.0.0.1", () => resolve2(server));
   });
 }
 function passedScenarios(doc) {
@@ -26422,7 +26423,7 @@ async function againstNull(port, timeout, cmd, env = {}) {
     `null service answering 200 {} on http://127.0.0.1:${port} - every scenario must fail`
   );
   try {
-    const returncode = await new Promise((resolve) => {
+    const returncode = await new Promise((resolve2) => {
       const child = spawn2(cmd[0], cmd.slice(1), {
         // In json, stdout holds the document and nothing else.
         stdio: ["inherit", isJson() ? 2 : "inherit", "inherit"],
@@ -26430,15 +26431,15 @@ async function againstNull(port, timeout, cmd, env = {}) {
       });
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
-        resolve(null);
+        resolve2(null);
       }, timeout * 1e3);
       child.on("exit", (code) => {
         clearTimeout(timer);
-        resolve(code ?? 1);
+        resolve2(code ?? 1);
       });
       child.on("error", () => {
         clearTimeout(timer);
-        resolve(1);
+        resolve2(1);
       });
     });
     if (returncode === null) {
@@ -27295,10 +27296,10 @@ function recordMessage(contract2, record, validate, action, operation, payload) 
   }
   return null;
 }
-var readBody = (req) => new Promise((resolve, reject) => {
+var readBody = (req) => new Promise((resolve2, reject) => {
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
-  req.on("end", () => resolve(Buffer.concat(chunks)));
+  req.on("end", () => resolve2(Buffer.concat(chunks)));
   req.on("error", reject);
 });
 async function startProxy(opts) {
@@ -27390,12 +27391,12 @@ async function startProxy(opts) {
     });
     forward.end(body);
   });
-  await new Promise((resolve, reject) => {
+  await new Promise((resolve2, reject) => {
     server.on(
       "error",
       (exc) => reject(new Usage(`sysspec proxy: cannot bind 127.0.0.1:${opts.port} (${exc.message}) - pass --proxy-port`))
     );
-    server.listen(opts.port, "127.0.0.1", () => resolve());
+    server.listen(opts.port, "127.0.0.1", () => resolve2());
   });
   const sockets = [];
   if (opts.eventsUrl) {
@@ -27421,11 +27422,11 @@ async function startProxy(opts) {
   return {
     url: `http://127.0.0.1:${port}`,
     record,
-    close: () => new Promise((resolve) => {
+    close: () => new Promise((resolve2) => {
       for (const ws of sockets) ws.terminate();
       save();
       server.closeAllConnections?.();
-      server.close(() => resolve());
+      server.close(() => resolve2());
     })
   };
 }
@@ -27522,6 +27523,18 @@ var CONTRACTS_DIR = ".contracts";
 var IGNORED = [".contracts/", ".null-results.json", ".sysspec/"];
 var SERVICE_RE = /^[a-z0-9][a-z0-9-]*$/;
 var SHA_RE = /^[a-f0-9]{40}$/;
+var tagOf = (pin2) => `${pin2.name}/v${pin2.version}`;
+function clientPin(lock) {
+  return lock.several && lock.client ? lock.pins.find((p) => p.name === lock.client) ?? null : null;
+}
+function servicePins(lock) {
+  const own = clientPin(lock);
+  return lock.pins.filter((p) => p !== own);
+}
+function makeLock(repo, pins, client, several) {
+  const first = pins.find((p) => !(several && p.name === client)) ?? pins[0];
+  return { repo, service: first.name, version: first.version, sha: first.sha, ...client ? { client } : {}, pins, several };
+}
 function repoUrl(repo) {
   if (isDir(repo)) return path24.resolve(repo);
   return /^[\w.-]+\/[\w.-]+$/.test(repo) ? `https://github.com/${repo}` : repo;
@@ -27536,22 +27549,67 @@ function readLock(file) {
   } catch (err) {
     throw err instanceof Exit ? err : new Exit(`${file} is not readable YAML: ${err.message}`);
   }
-  const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(doc.version ?? ""));
-  if (!m || !parseSemver(m[2])) {
-    throw new Exit(`${file}: version must be a release tag, <service>/v<x.y.z>`);
-  }
-  const sha = String(doc.sha ?? "");
-  if (!SHA_RE.test(sha)) throw new Exit(`${file}: sha must be a full 40-character commit sha`);
+  const one = (version, sha) => {
+    const m = /^([a-z0-9][a-z0-9-]*)\/v(.+)$/.exec(String(version ?? ""));
+    if (!m || !parseSemver(m[2])) {
+      throw new Exit(`${file}: version must be a release tag, <service>/v<x.y.z>`);
+    }
+    if (!SHA_RE.test(String(sha ?? ""))) throw new Exit(`${file}: sha must be a full 40-character commit sha`);
+    return { name: m[1], version: m[2], sha: String(sha) };
+  };
   const client = doc.client != null ? String(doc.client) : null;
   if (client !== null && !SERVICE_RE.test(client)) throw new Exit(`${file}: client must be a client's name`);
-  return { repo: doc.repo ? String(doc.repo) : null, service: m[1], version: m[2], sha, ...client ? { client } : {} };
+  const repo = doc.repo ? String(doc.repo) : null;
+  if (doc.pins === void 0) return makeLock(repo, [one(doc.version, doc.sha)], client, false);
+  if (doc.version !== void 0 || doc.sha !== void 0) {
+    throw new Exit(`${file}: has both pins and a version - a lock is a list of pins, or one version and its sha`);
+  }
+  if (!Array.isArray(doc.pins) || doc.pins.length === 0 || doc.pins.some((p) => !p || typeof p !== "object")) {
+    throw new Exit(`${file}: pins must be a list, each a version and its sha`);
+  }
+  const pins = doc.pins.map((p) => one(p.version, p.sha));
+  const twice = pins.find((p, i) => pins.findIndex((q) => q.name === p.name) !== i);
+  if (twice) throw new Exit(`${file}: ${twice.name} is pinned more than once`);
+  return makeLock(repo, pins, client, true);
 }
 function lockText(lock) {
+  if (lock.several && lock.pins) {
+    return "# contract pins - each version is a release tag of the spec repo, sha its commit\n" + (lock.repo ? `repo: ${lock.repo}
+` : "") + (lock.client ? `client: ${lock.client}
+` : "") + "pins:\n" + lock.pins.map((p) => `  - version: ${tagOf(p)}
+    sha: ${p.sha}
+`).join("");
+  }
   return "# contract pin - version is the spec repo's release tag, sha its commit\n" + (lock.repo ? `repo: ${lock.repo}
 ` : "") + (lock.client ? `client: ${lock.client}
 ` : "") + `version: ${lock.service}/v${lock.version}
 sha: ${lock.sha}
 `;
+}
+function allReleaseTags(repo) {
+  const res = run(["git", "ls-remote", "--tags", repoUrl(repo)]);
+  if (res.status !== 0) {
+    throw new Usage(`cannot list the tags of ${repoUrl(repo)}: ${res.stderr.trim()}`);
+  }
+  const tags = /* @__PURE__ */ new Map();
+  const peeled = [];
+  for (const line2 of res.stdout.split("\n")) {
+    const [sha, ref] = line2.trim().split(/\s+/);
+    const m = /^refs\/tags\/([a-z0-9][a-z0-9-]*)\/v(.+?)(\^\{\})?$/.exec(ref ?? "");
+    if (!sha || !m || !parseSemver(m[2])) continue;
+    if (m[3]) peeled.push([m[1], m[2], sha]);
+    else {
+      if (!tags.has(m[1])) tags.set(m[1], /* @__PURE__ */ new Map());
+      tags.get(m[1]).set(m[2], sha);
+    }
+  }
+  for (const [name, version, sha] of peeled) tags.get(name)?.set(version, sha);
+  return tags;
+}
+function newest(versions) {
+  const all = [...versions];
+  const stable = all.filter((v) => parseSemver(v).pre.length === 0);
+  return (stable.length ? stable : all).sort((a, b) => compareVersions(b, a) ?? 0)[0];
 }
 function releaseTags(repo, service) {
   const res = run(["git", "ls-remote", "--tags", repoUrl(repo), `refs/tags/${service}/v*`]);
@@ -27628,48 +27686,157 @@ function writeMcpJson(lockFile) {
   writeFileSync11(file, JSON.stringify({ ...doc, mcpServers: { ...known, sysspec: server } }, null, 2) + "\n");
   console.log(`added the sysspec server to ${file}: the MCP tools answer from the pinned release, once it is fetched`);
 }
-function pin(target, repoFlag, lockFile, clientFlag = null, mcp = false) {
+function peek(repo, sha, patterns, use) {
+  const tmp = mkdtempSync4(path24.join(tmpdir4(), "sysspec-pin-"));
+  try {
+    const git3 = (...args) => run(["git", "-C", tmp, ...args]).status === 0;
+    const ok = run(["git", "init", "-q", tmp]).status === 0 && git3("remote", "add", "origin", repoUrl(repo)) && git3("sparse-checkout", "set", "--no-cone", ...patterns) && git3("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha) && git3("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
+    if (!ok) return null;
+    return use(
+      (rel) => isFile(path24.join(tmp, rel)) ? readFileSync21(path24.join(tmp, rel), "utf-8") : null,
+      (dir) => isDir(path24.join(tmp, dir)) ? readdirSync11(path24.join(tmp, dir)).sort() : []
+    );
+  } catch {
+    return null;
+  } finally {
+    rmSync7(tmp, { recursive: true, force: true });
+  }
+}
+function resolve(repo, name, wanted, none) {
+  const tags = releaseTags(repo, name);
+  if (tags.size === 0) throw new Exit(`no ${name}/v<x.y.z> release tag in ${repoUrl(repo)} - ${none}`);
+  if (!wanted) {
+    const version2 = newest(tags.keys());
+    return { name, version: version2, sha: tags.get(version2) };
+  }
+  const version = wanted.replace(/^v/, "");
+  if (!tags.has(version)) {
+    throw new Exit(
+      `${name}/v${version} is not a release tag in ${repoUrl(repo)} - released: ` + [...tags.keys()].sort((a, b) => compareVersions(a, b) ?? 0).join(", ")
+    );
+  }
+  return { name, version, sha: tags.get(version) };
+}
+var NO_SERVICE_RELEASE = "a service is tagged when a change to it merges, and a draft service (status: draft) is not released, so it cannot be pinned";
+function writeLock(lockFile, lock, mcp) {
+  writeFileSync11(lockFile, lockText(lock));
+  ignore(path24.dirname(lockFile));
+  if (mcp) writeMcpJson(lockFile);
+}
+function pin(target, repoFlag, lockFile, clientFlag = null, mcp = false, add = false) {
   if (clientFlag !== null && !SERVICE_RE.test(clientFlag)) {
     throw new Usage(`sysspec pin: '${clientFlag}' is not a client name`);
   }
-  let client = clientFlag;
-  if (client === null && isFile(lockFile)) {
+  let existing = null;
+  if (isFile(lockFile)) {
     try {
-      client = readLock(lockFile).client ?? null;
+      existing = readLock(lockFile);
     } catch {
-      client = null;
+      existing = null;
     }
   }
-  if (!target) throw new Usage("sysspec pin: a service is required - sysspec pin <service>[@version]");
-  const [service, wanted] = target.split("@");
-  if (!SERVICE_RE.test(service)) throw new Usage(`sysspec pin: '${service}' is not a service name`);
-  const repo = requireRepo(repoFlag, lockFile, "sysspec pin");
-  const tags = releaseTags(repo, service);
-  if (tags.size === 0) {
-    throw new Exit(
-      `no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - a service is tagged when a change to it merges, and a draft service (status: draft) is not released, so it cannot be pinned`
-    );
-  }
-  let version;
-  if (wanted) {
-    version = wanted.replace(/^v/, "");
-    if (!tags.has(version)) {
-      throw new Exit(
-        `${service}/v${version} is not a release tag in ${repoUrl(repo)} - released: ` + [...tags.keys()].sort((a, b) => compareVersions(a, b) ?? 0).join(", ")
+  if (!target) {
+    if (clientFlag === null) {
+      throw new Usage(
+        "sysspec pin: a service is required - sysspec pin <service>[@version] (or --client <name> alone, for a client's release and every service it uses)"
       );
     }
-  } else {
-    const stable = [...tags.keys()].filter((v) => parseSemver(v).pre.length === 0);
-    const pool = stable.length ? stable : [...tags.keys()];
-    version = pool.sort((a, b) => compareVersions(b, a) ?? 0)[0];
+    const repo2 = requireRepo(repoFlag, lockFile, "sysspec pin");
+    return pinClient(clientFlag, void 0, repo2, lockFile, null, mcp);
   }
-  const lock = { repo, service, version, sha: tags.get(version), ...client ? { client } : {} };
-  writeFileSync11(lockFile, lockText(lock));
-  ignore(path24.dirname(lockFile));
-  console.log(`pinned ${service}/v${version} at ${lock.sha} in ${lockFile}`);
+  const [name, wanted] = target.split("@");
+  if (!SERVICE_RE.test(name)) throw new Usage(`sysspec pin: '${name}' is not a service name`);
+  const repo = requireRepo(repoFlag, lockFile, "sysspec pin");
+  const pinned = resolve(repo, name, wanted, NO_SERVICE_RELEASE);
+  const at2 = peek(repo, pinned.sha, [`/specs/${name}/service.yaml`, `/specs/${name}/client.yaml`], (read3) => ({
+    service: read3(`specs/${name}/service.yaml`),
+    client: read3(`specs/${name}/client.yaml`)
+  }));
+  if (at2 && at2.service === null && at2.client !== null) {
+    if (clientFlag !== null && clientFlag !== name) {
+      throw new Usage(`sysspec pin: ${name} is a client, and --client names another (${clientFlag})`);
+    }
+    return pinClient(name, pinned.version, repo, lockFile, existing?.several && existing.client === name ? existing : null, mcp);
+  }
+  const client = clientFlag ?? existing?.client ?? null;
+  let lock;
+  if (existing?.several) {
+    const pins = existing.pins.some((p) => p.name === name) ? existing.pins.map((p) => p.name === name ? pinned : p) : add ? [...existing.pins, pinned] : null;
+    if (pins === null) {
+      throw new Usage(
+        `sysspec pin: ${lockFile} holds several pins (${existing.pins.map(tagOf).join(", ")}) and ${name} is not one of them - add it beside them with 'sysspec pin ${name} --add'`
+      );
+    }
+    lock = makeLock(repo, pins, client, true);
+  } else if (add && existing && existing.service !== name) {
+    lock = makeLock(repo, [...existing.pins, pinned], client, true);
+  } else {
+    lock = makeLock(repo, [pinned], client, false);
+  }
+  writeLock(lockFile, lock, false);
+  console.log(`pinned ${tagOf(pinned)} at ${pinned.sha} in ${lockFile}`);
+  if (lock.several) console.log(`${lockFile} holds ${lock.pins.length} pins: ${lock.pins.map(tagOf).join(", ")}`);
   if (mcp) writeMcpJson(lockFile);
-  const note = deprecationAt(repo, service, lock.sha);
-  if (note !== null) warnDeprecated(service, note);
+  const note = at2?.service ? deprecationOf(at2.service) : null;
+  if (note !== null) warnDeprecated(name, note);
+  if (clientFlag !== null && !lock.pins.some((p) => p.name === clientFlag) && releaseTags(repo, clientFlag).size > 0) {
+    console.log(
+      `note: ${clientFlag} has releases of its own - 'sysspec pin --client ${clientFlag}' pins its journeys at one, with every service it uses`
+    );
+  }
+  return 0;
+}
+function pinClient(client, wanted, repo, lockFile, keep, mcp) {
+  const own = resolve(
+    repo,
+    client,
+    wanted,
+    `a client is released when its client.yaml carries a version. Until ${client} has one, pin a service and name the client: sysspec pin <service> --client ${client}`
+  );
+  const at2 = peek(repo, own.sha, ["/specs/*/service.yaml", `/specs/${client}/client.yaml`], (read3, list3) => ({
+    manifest: read3(`specs/${client}/client.yaml`),
+    services: list3("specs").map((name) => [name, read3(`specs/${name}/service.yaml`)]).filter((entry) => entry[1] !== null)
+  }));
+  if (at2 === null) throw new Exit(`cannot read ${tagOf(own)} (${own.sha}) from ${repoUrl(repo)}`);
+  if (at2.manifest === null) {
+    throw new Exit(`${tagOf(own)} has no specs/${client}/client.yaml - ${client} is not a client of ${repoUrl(repo)}`);
+  }
+  const producedBy = /* @__PURE__ */ new Map();
+  for (const [name, text6] of at2.services) {
+    for (const address of (0, import_yaml12.parse)(text6)?.produces ?? []) {
+      if (typeof address !== "string") continue;
+      if (!producedBy.has(address)) producedBy.set(address, /* @__PURE__ */ new Set());
+      producedBy.get(address).add(name);
+    }
+  }
+  const manifest = (0, import_yaml12.parse)(at2.manifest) ?? {};
+  const unproduced = clientUse(manifest).consumes.filter((address) => !producedBy.has(address));
+  if (unproduced.length) {
+    throw new Exit(`${tagOf(own)} consumes ${unproduced.join(", ")}, which no service of ${repoUrl(repo)} produces at that commit`);
+  }
+  const uses = [...clientServices(manifest, producedBy)].sort();
+  if (uses.length === 0) throw new Exit(`${tagOf(own)} names nothing it uses, so there is no service to pin with it`);
+  const released = allReleaseTags(repo);
+  const pins = [own];
+  for (const service of uses) {
+    const kept2 = keep?.pins.find((p) => p.name === service);
+    if (kept2) {
+      pins.push(kept2);
+      continue;
+    }
+    const tags = released.get(service);
+    if (!tags?.size) {
+      throw new Exit(`${tagOf(own)} uses ${service}, and there is no ${service}/v<x.y.z> release tag in ${repoUrl(repo)} - ${NO_SERVICE_RELEASE}`);
+    }
+    const version = newest(tags.keys());
+    pins.push({ name: service, version, sha: tags.get(version) });
+  }
+  writeLock(lockFile, makeLock(repo, pins, client, true), false);
+  console.log(`pinned ${tagOf(own)} at ${own.sha} in ${lockFile}`);
+  for (const p of pins.slice(1)) {
+    console.log(`  with ${tagOf(p)} at ${p.sha}${keep?.pins.includes(p) ? " (as it was pinned)" : ""}`);
+  }
+  if (mcp) writeMcpJson(lockFile);
   return 0;
 }
 var warnDeprecated = (service, note) => console.log(`warning: ${service} is deprecated${note ? ` - ${note}` : ""}`);
@@ -27678,38 +27845,32 @@ function deprecationOf(manifestText) {
   const note = (0, import_yaml12.parse)(manifestText)?.deprecation;
   return typeof note === "string" ? note.trim().replace(/\s+/g, " ") : "";
 }
-function deprecationAt(repo, service, sha) {
-  const tmp = mkdtempSync4(path24.join(tmpdir4(), "sysspec-pin-"));
-  try {
-    const git3 = (...args) => run(["git", "-C", tmp, ...args]).status === 0;
-    const ok = run(["git", "init", "-q", tmp]).status === 0 && git3("remote", "add", "origin", repoUrl(repo)) && git3("sparse-checkout", "set", "--no-cone", `/specs/${service}/service.yaml`) && git3("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha) && git3("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD");
-    const manifest = path24.join(tmp, "specs", service, "service.yaml");
-    return ok && isFile(manifest) ? deprecationOf(readFileSync21(manifest, "utf-8")) : null;
-  } catch {
-    return null;
-  } finally {
-    rmSync7(tmp, { recursive: true, force: true });
-  }
-}
 function checkPin(repoFlag, lockFile) {
   const lock = readLock(lockFile);
   const repo = requireRepo(repoFlag, lockFile, "sysspec pin --check");
-  const sha = releaseTags(repo, lock.service).get(lock.version);
-  const tag = `${lock.service}/v${lock.version}`;
   const gate2 = "pin --check";
-  if (!sha) {
-    return refuse(gate2, [
-      { message: `${tag} is not a release tag in ${repoUrl(repo)}`, file: lockFile, service: lock.service, rule: "no-such-release" }
-    ]);
+  const released = lock.several ? allReleaseTags(repo) : /* @__PURE__ */ new Map([[lock.service, releaseTags(repo, lock.service)]]);
+  const found = [];
+  const moved = [];
+  for (const pin2 of lock.pins) {
+    const sha = released.get(pin2.name)?.get(pin2.version);
+    if (!sha) {
+      found.push({ message: `${tagOf(pin2)} is not a release tag in ${repoUrl(repo)}`, file: lockFile, service: pin2.name, rule: "no-such-release" });
+    } else if (sha !== pin2.sha) {
+      found.push({ message: `${lockFile} has sha ${pin2.sha}, but ${tagOf(pin2)} names ${sha}`, file: lockFile, service: pin2.name, rule: "sha-is-not-the-tag" });
+      moved.push(pin2);
+    }
   }
-  if (sha !== lock.sha) {
+  if (found.length) {
     return refuse(
       gate2,
-      [{ message: `${lockFile} has sha ${lock.sha}, but ${tag} names ${sha}`, file: lockFile, service: lock.service, rule: "sha-is-not-the-tag" }],
-      { advice: `Run 'sysspec pin ${lock.service}@${lock.version}' to write the commit the tag names, and never edit the sha by hand. If the tag was cut again, ask the spec repo why: a release is not moved.` }
+      found,
+      moved.length ? {
+        advice: `Run ${moved.map((p) => `'sysspec pin ${p.name}@${p.version}'`).join(" and ")} to write the commit the tag names, and never edit the sha by hand. If the tag was cut again, ask the spec repo why: a release is not moved.`
+      } : {}
     );
   }
-  return pass(gate2, `${tag} at ${sha}`);
+  return pass(gate2, lock.several ? `${lock.pins.length} pins, each at the commit its tag names: ${lock.pins.map(tagOf).join(", ")}` : `${tagOf(lock.pins[0])} at ${lock.sha}`);
 }
 function chmodTree(dir, writable) {
   if (!existsSync6(dir)) return;
@@ -27734,6 +27895,7 @@ function gitIn(dir, ...args) {
 function fetch2(repoFlag, lockFile, dir = CONTRACTS_DIR) {
   const lock = readLock(lockFile);
   const repo = requireRepo(repoFlag, lockFile, "sysspec fetch");
+  if (lock.several) return fetchSeveral(lock, repo, lockFile, dir);
   chmodTree(dir, true);
   rmSync7(dir, { recursive: true, force: true });
   const init = run(["git", "init", "-q", dir]);
@@ -27763,7 +27925,117 @@ function fetch2(repoFlag, lockFile, dir = CONTRACTS_DIR) {
   console.log(`fetched ${lock.service}/v${lock.version} (${lock.sha.slice(0, 12)}) into ${dir}/, read-only`);
   return 0;
 }
+var PINS_RECORD = "pins.json";
+function clientAgainstPins(lock, specs2) {
+  const client = lock.client;
+  const who = clientPin(lock) ? tagOf(clientPin(lock)) : client;
+  const pinned = new Map(servicePins(lock).map((p) => [p.name, p]));
+  const use = clientUse(loadYaml(path24.join(specs2, client, "client.yaml")) ?? {});
+  const out = [];
+  const unpinned = (service, what) => `${who} ${what}, and ${service} is not pinned - add it: sysspec pin ${service} --add`;
+  const disagree = (pin2, what) => `${who} ${what}, which ${tagOf(pin2)} does not have - the two pins disagree: move one (sysspec pin ${pin2.name}[@version])`;
+  for (const c of use.calls) {
+    const pin2 = pinned.get(c.service);
+    if (!pin2) out.push(unpinned(c.service, `calls ${c.service} ${c.operation}`));
+    else if (!operationIds(path24.join(specs2, c.service)).has(c.operation)) out.push(disagree(pin2, `calls ${c.service} ${c.operation}`));
+  }
+  for (const r of use.reads) {
+    const pin2 = pinned.get(r.service);
+    if (!pin2) {
+      out.push(unpinned(r.service, `reads ${r.service} ${r.path}`));
+      continue;
+    }
+    const declared = artifactFiles(path24.join(specs2, r.service), "data-contract").map(
+      (f) => path24.relative(path24.join(specs2, r.service), f).split(path24.sep).join("/")
+    );
+    if (!declared.includes(r.path)) out.push(disagree(pin2, `reads ${r.service} ${r.path}`));
+  }
+  const produced = /* @__PURE__ */ new Set();
+  for (const name of pinned.keys()) {
+    const manifest = loadYaml(path24.join(specs2, name, "service.yaml")) ?? {};
+    for (const address of Array.isArray(manifest.produces) ? manifest.produces : []) produced.add(String(address));
+  }
+  for (const address of use.consumes) {
+    if (!produced.has(address)) {
+      out.push(`${who} consumes ${address}, which no pinned release produces - pin the service that does (sysspec pin <service> --add), or move its pin`);
+    }
+  }
+  return out;
+}
+function fetchSeveral(lock, repo, lockFile, dir) {
+  const services = servicePins(lock);
+  const own = clientPin(lock);
+  if (services.length === 0) throw new Exit(`${lockFile} pins no service - a client's release is fetched with what it uses`);
+  chmodTree(dir, true);
+  rmSync7(dir, { recursive: true, force: true });
+  const init = run(["git", "init", "-q", dir]);
+  if (init.status !== 0) throw new Exit(`git init ${dir} failed: ${init.stderr.trim()}`);
+  gitIn(dir, "remote", "add", "origin", repoUrl(repo));
+  for (const sha of new Set(lock.pins.map((p) => p.sha))) gitIn(dir, "fetch", "-q", "--depth", "1", "origin", sha);
+  const has = (sha, rel) => run(["git", "-C", dir, "cat-file", "-e", `${sha}:${rel}`]).status === 0;
+  const take = (sha, ...paths) => {
+    if (paths.length) gitIn(dir, "checkout", "-q", sha, "--", ...paths);
+  };
+  const mocksOf = (pin2) => has(pin2.sha, "mocks") ? gitIn(dir, "ls-tree", "--name-only", pin2.sha, "mocks/").split("\n").filter((f) => f.slice("mocks/".length).startsWith(`${pin2.name}.`)) : [];
+  if (has(services[0].sha, "mocks")) take(services[0].sha, "mocks");
+  const laid = [];
+  for (const pin2 of services) {
+    if (!has(pin2.sha, `specs/${pin2.name}/service.yaml`)) {
+      throw new Exit(`${tagOf(pin2)} has no specs/${pin2.name}/service.yaml`);
+    }
+    const examples2 = mocksOf(pin2);
+    if (pin2 !== services[0]) {
+      const mocks = path24.join(dir, "mocks");
+      for (const f of isDir(mocks) ? readdirSync11(mocks).filter((f2) => f2.startsWith(`${pin2.name}.`)) : []) {
+        rmSync7(path24.join(mocks, f), { force: true });
+      }
+    }
+    take(pin2.sha, `specs/${pin2.name}`, ...pin2 === services[0] ? [] : examples2);
+    laid.push({ ...pin2, paths: [`specs/${pin2.name}/`, ...examples2] });
+  }
+  if (lock.client) {
+    const from = own ?? services[0];
+    if (!has(from.sha, `specs/${lock.client}/client.yaml`)) {
+      throw new Exit(`${tagOf(from)} has no specs/${lock.client}/client.yaml - the lock names it as its client`);
+    }
+    take(from.sha, `specs/${lock.client}`);
+    if (own) laid.unshift({ ...own, paths: [`specs/${lock.client}/`] });
+    const problems = clientAgainstPins(lock, path24.join(dir, "specs"));
+    if (problems.length) {
+      chmodTree(path24.join(dir, "specs"), false);
+      throw new Exit(
+        `${lockFile} pins releases that do not fit together:
+` + problems.map((p) => `  ${p}`).join("\n") + `
+${dir}/ is not to be built against until they do.`
+      );
+    }
+  }
+  writeFileSync11(path24.join(dir, PINS_RECORD), JSON.stringify({ repo: repoUrl(repo), pins: laid }, null, 2) + "\n");
+  chmodTree(path24.join(dir, "specs"), false);
+  for (const pin2 of services) {
+    const note = deprecationOf(readFileSync21(path24.join(dir, "specs", pin2.name, "service.yaml"), "utf-8"));
+    if (note !== null) warnDeprecated(pin2.name, note);
+  }
+  for (const pin2 of lock.pins) console.log(`fetched ${tagOf(pin2)} (${pin2.sha.slice(0, 12)}) into ${dir}/, read-only`);
+  return 0;
+}
+function laidOut(dir) {
+  try {
+    const doc = JSON.parse(readFileSync21(path24.join(dir, PINS_RECORD), "utf-8"));
+    return Array.isArray(doc.pins) ? doc.pins : null;
+  } catch {
+    return null;
+  }
+}
 function fetched(lock, dir) {
+  if (lock.several) {
+    const laid = laidOut(dir);
+    const same = laid !== null && laid.length === lock.pins.length && lock.pins.every((p) => laid.some((l) => l.name === p.name && l.version === p.version && l.sha === p.sha));
+    if (!same) {
+      throw new Usage(`${dir}/ is not the pinned ${lock.pins.map(tagOf).join(", ")} - run 'sysspec fetch' first`);
+    }
+    return;
+  }
   const head = isDir(path24.join(dir, ".git")) ? run(["git", "-C", dir, "rev-parse", "HEAD"]) : null;
   if (!head || head.status !== 0 || head.stdout.trim() !== lock.sha) {
     throw new Usage(
@@ -27772,7 +28044,7 @@ function fetched(lock, dir) {
   }
 }
 function runSuite(cmd, env, timeout) {
-  return new Promise((resolve) => {
+  return new Promise((resolve2) => {
     const child = spawn3(cmd[0], cmd.slice(1), {
       stdio: ["inherit", isJson() ? 2 : "inherit", "inherit"],
       env: { ...process.env, ...env }
@@ -27780,16 +28052,16 @@ function runSuite(cmd, env, timeout) {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       console.log(`verify: the suite exceeded ${timeout}s`);
-      resolve(1);
+      resolve2(1);
     }, timeout * 1e3);
     child.on("exit", (code) => {
       clearTimeout(timer);
-      resolve(code ?? 1);
+      resolve2(code ?? 1);
     });
     child.on("error", (err) => {
       clearTimeout(timer);
       console.log(`verify: cannot run '${cmd[0]}': ${err.message}`);
-      resolve(1);
+      resolve2(1);
     });
   });
 }
@@ -27834,6 +28106,11 @@ async function verify(opts) {
     };
   } else {
     const pinned = readLock(opts.lockFile);
+    if (pinned.several) {
+      throw new Usage(
+        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}), and verify does not run a suite against several yet`
+      );
+    }
     fetched(pinned, dir);
     lock = pinned;
     specsDir = path24.join(dir, "specs");
@@ -27900,7 +28177,7 @@ verify: ${name}`);
         return await runSuite(opts.suite, env, opts.timeout);
       } finally {
         served.closeAllConnections();
-        await new Promise((resolve) => served.close(() => resolve()));
+        await new Promise((resolve2) => served.close(() => resolve2()));
       }
     });
     await step("null service - the suite against a service that answers 200 {}", async () => {
@@ -28008,6 +28285,11 @@ function contractDir(serviceDir, lockFile, dir = CONTRACTS_DIR) {
     return serviceDir;
   }
   const lock = readLock(lockFile);
+  if (lock.several) {
+    throw new Usage(
+      `${lockFile} holds several pins (${servicePins(lock).map(tagOf).join(", ")}) - say which service: --service-dir ${dir}/specs/<service>`
+    );
+  }
   fetched(lock, dir);
   return path24.join(dir, "specs", lock.service);
 }
@@ -30131,7 +30413,7 @@ function runMcp(args, specsDefault2) {
     env: { ...process.env, SPECS_DIR: specsDir, SYSSPEC_MCP_AS: "sysspec mcp" }
   });
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     child.on("error", reject);
     child.on("exit", (code) => {
       if (help) {
@@ -30139,7 +30421,7 @@ function runMcp(args, specsDefault2) {
           "\n  --specs-dir      the suite to serve (default specs; env: SPECS_DIR)\n\nThe server is the one the sysspec-mcp package publishes, at the version\nthis sysspec was built with."
         );
       }
-      resolve(code ?? 1);
+      resolve2(code ?? 1);
     });
   });
 }
@@ -30764,7 +31046,7 @@ function serve3(dir, base) {
     });
     res.end(body);
   });
-  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+  return new Promise((resolve2) => server.listen(0, "127.0.0.1", () => resolve2(server)));
 }
 function moduleRoots() {
   const roots = [path37.join(process.cwd(), "noop.js")];
@@ -30840,10 +31122,10 @@ ${String(e).split("\n")[0]}`
       await page.waitForLoadState("networkidle").catch(() => {
       });
       await page.evaluate(
-        () => new Promise((resolve) => {
+        () => new Promise((resolve2) => {
           const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 1);
-          idle(() => idle(() => resolve()));
-          setTimeout(resolve, 1500);
+          idle(() => idle(() => resolve2()));
+          setTimeout(resolve2, 1500);
         })
       );
       const overflow = await page.evaluate(
@@ -30867,11 +31149,11 @@ ${String(e).split("\n")[0]}`
       }
       if (full) {
         await page.evaluate(
-          () => new Promise((resolve) => {
+          () => new Promise((resolve2) => {
             const frame = (fn) => requestAnimationFrame(() => fn());
             const idle = (fn) => window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 3e3 }) : setTimeout(fn, 1);
-            frame(() => frame(() => setTimeout(() => idle(() => frame(resolve)), 350)));
-            setTimeout(resolve, 5e3);
+            frame(() => frame(() => setTimeout(() => idle(() => frame(resolve2)), 350)));
+            setTimeout(resolve2, 5e3);
           })
         );
         await page.addScriptTag({ content: tools.axeSource });
@@ -32638,6 +32920,7 @@ flags:
   --format <text|json>      json: one document on stdout, as for check
                             (default text)`,
   pin: `usage: sysspec pin <service>[@version] [flags]
+       sysspec pin --client <name> [flags]
        sysspec pin --check
 
   Writes contracts.lock: the service's newest release tag (or the version
@@ -32645,15 +32928,27 @@ flags:
   and writes .mcp.json beside the lock (or adds a sysspec server to the
   one there) so the MCP tools answer from the pinned release.
 
+  A lock holds one pin, or several. --client <name> with no service
+  writes them all for a client that has a release: its own tag, and the
+  newest release of each service it calls, consumes from or reads. A
+  client's name in place of a service's does the same, at the version
+  named, and keeps the service pins the lock already has. In a lock of
+  several, pinning one of them moves that pin and leaves the rest.
+
 flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
                         repo the lock already names)
   --lock <file>         default contracts.lock
-  --client <name>       a client of the spec repo: fetch brings its
-                        journeys (specs/<name>/) with the pin, and a
-                        later pin keeps it
+  --client <name>       a client of the spec repo. Alone: its release and
+                        every service it uses. With a service: fetch
+                        brings the client's journeys (specs/<name>/) from
+                        that service's commit, for a client that has no
+                        release, and a later pin keeps it
+  --add                 put this pin beside the ones the lock has; a pin
+                        of another service otherwise replaces a lock's
+                        one pin
   --no-mcp              leave .mcp.json alone
-  --check               change nothing: fail unless the lock's sha is the
+  --check               change nothing: fail unless each pin's sha is the
                         commit its tag names
   --format <text|json>  with --check: json is one document on stdout, as
                         for check`,
@@ -32662,6 +32957,11 @@ flags:
   Checks out specs/<service> and mocks/ at the pinned commit into
   .contracts/, replacing what is there, with the specs write-protected.
   A lock that names a client brings specs/<client>/ too: its journeys.
+
+  With several pins, each service's specs and mock examples come from
+  that service's own commit, and the client's directory from the
+  client's. What the client says it uses is then held to the releases
+  pinned beside it: pins that do not fit together are refused by name.
 
 flags:
   --repo <owner/repo>   default: the repo the lock names
@@ -33189,7 +33489,7 @@ async function dispatch2(argv) {
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check", "client", "no-mcp", "format");
+    args.only("repo", "lock", "check", "client", "add", "no-mcp", "format");
     const lock = args.get("lock", "contracts.lock");
     if (args.bool("check")) {
       if (sub) throw new Usage("sysspec pin --check: takes no service - it checks the lock as written");
@@ -33197,7 +33497,7 @@ async function dispatch2(argv) {
       return checkPin(args.get("repo"), lock);
     }
     if (args.given("format")) throw new Usage("sysspec pin: --format goes with --check");
-    return pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"));
+    return pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"), args.bool("add"));
   }
   if (command === "fetch") {
     args.only("repo", "lock", "dir");
@@ -33309,9 +33609,9 @@ async function dispatch2(argv) {
       eventsUrl: args.get("events-url")
     });
     console.log(`recording proxy on ${proxy.url} -> ${args.get("base-url")}, run record in ${record} (Ctrl-C to stop)`);
-    await new Promise((resolve) => {
-      process.once("SIGINT", resolve);
-      process.once("SIGTERM", resolve);
+    await new Promise((resolve2) => {
+      process.once("SIGINT", resolve2);
+      process.once("SIGTERM", resolve2);
     });
     await proxy.close();
     return 0;

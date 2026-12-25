@@ -11,7 +11,8 @@ before anything is fetched.
 A `contracts.lock` names a release and the commit that release was cut
 from. `sysspec pin --check` asks the spec repo what commit the tag
 names now, and refuses unless it is the one in the lock. It changes
-nothing.
+nothing. A lock of [several pins](/contracts-lock/#several-pins) is
+checked pin by pin, and a finding names the one that is wrong.
 
 That catches two things a fetch alone would not: a `sha` edited by
 hand, so that the build is held to something that was never released,
