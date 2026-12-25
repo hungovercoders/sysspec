@@ -646,6 +646,7 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
 
   const consumers = pySorted(new Set(channels.flatMap((c) => c.consumed_by)));
   const clients = pySorted(new Set([...clientReaders.values()].flat()));
+  const pin = await source.pinned();
   // A consumer declares the messages it receives too: its copy of what
   // the producer publishes. A change is the producer's to make, so the
   // answer says whose message this is and does not tell a consumer that
@@ -684,8 +685,8 @@ async function messageImpact(source: SpecSource, svc: ServiceEntry, message: str
     scenarios: await taggedScenarios(source, svc, operations),
     features: await featureMentions(source, [`"${message}"`, ...[...addresses].map((a) => `"${a}"`)]),
     data_contracts: records,
-    note: (await source.pinned())
-      ? "Only this service is visible here, so who consumes this message's channels cannot be said: ask the suite itself " +
+    note: pin
+      ? `Only ${pin.several ? "what this repository pins" : "this service"} is visible here, so who ${pin.several ? "else " : ""}consumes this message's channels cannot be said: ask the suite itself ` +
         "(its hosted endpoint, or its repository) who a change reaches. A change still takes the version gates."
       : consumers.length + clients.length === 0
         ? "No service or declared client consumes this message's channels; a change still takes the version gates."

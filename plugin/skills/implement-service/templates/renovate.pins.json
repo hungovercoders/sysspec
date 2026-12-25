@@ -1,0 +1,48 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Contract pin updates for a repository whose contracts.lock holds several pins: a client's own release and one of each service it uses (sysspec pin --client <name>), or several services (sysspec pin <service> --add). One rule follows every pin in the lock, each as its own update. Copy into the repository as renovate.json and replace every __SPECS_REPO__ with the spec repo's owner/repo: sed -i '' -e 's|__SPECS_REPO__|hungovercoders/sysspec|g' renovate.json. One-time setup: install the Renovate app and enable 'Allow auto-merge' on the repo, with branch protection requiring the contract-converge check.",
+  "extends": [
+    "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^contracts\\.lock$/"
+      ],
+      "matchStrings": [
+        "version: (?<pinned>[a-z0-9][a-z0-9-]*)\\/v(?<currentValue>[0-9.]+)\\s+sha: (?<currentDigest>[a-f0-9]{40})"
+      ],
+      "depNameTemplate": "sysspec/{{{pinned}}}",
+      "packageNameTemplate": "https://github.com/__SPECS_REPO__",
+      "datasourceTemplate": "git-tags",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^{{{pinned}}}/v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDepNames": [
+        "/^sysspec\\//"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true,
+      "platformAutomerge": true
+    },
+    {
+      "matchDepNames": [
+        "/^sysspec\\//"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "labels": [
+        "contract-major"
+      ]
+    }
+  ]
+}

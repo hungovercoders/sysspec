@@ -15,10 +15,10 @@ The versions this site describes:
 
 | Piece | Version | How a suite or a repository takes it |
 | --- | --- | --- |
-| `sysspec`: the CLI, the catalog's source and `sysspec mcp` | 0.65.49 | `sysspec@0.65.49` in `Taskfile.yml` and `.mcp.json` |
-| The MCP server inside it | 2.0.8 | with the CLI; the server names it to a client that connects |
-| `sysspec-mcp`: the same server, by itself | 2.0.8 | `npx -y sysspec-mcp@2.0.8`, or the container image |
-| The skills (the Claude Code plugin) | 3.0.21 | `/plugin marketplace update` |
+| `sysspec`: the CLI, the catalog's source and `sysspec mcp` | 0.65.50 | `sysspec@0.65.50` in `Taskfile.yml` and `.mcp.json` |
+| The MCP server inside it | 2.0.9 | with the CLI; the server names it to a client that connects |
+| `sysspec-mcp`: the same server, by itself | 2.0.9 | `npx -y sysspec-mcp@2.0.9`, or the container image |
+| The skills (the Claude Code plugin) | 3.0.22 | `/plugin marketplace update` |
 | The reusable workflows | `v0` | `@v0`, a tag that moves with each release of the CLI |
 
 <!-- generated:release-versions:end - task site:reference -->

@@ -128,6 +128,24 @@ test("pin --client writes the client's release and the newest release of each se
   );
 });
 
+test("the Renovate rule for a lock of several finds every pin the lock holds, and the one in a lock of one", () => {
+  const template = JSON.parse(
+    readFileSync(path.resolve(__dirname, "../../plugin/skills/implement-service/templates/renovate.pins.json"), "utf-8"),
+  );
+  const [manager] = template.customManagers;
+  expect(new RegExp(manager.managerFilePatterns[0].slice(1, -1)).test("contracts.lock")).toBe(true);
+  const found = (text: string) =>
+    [...text.matchAll(new RegExp(manager.matchStrings[0], "g"))].map((m) => `${m.groups!.pinned}/v${m.groups!.currentValue} ${m.groups!.currentDigest}`);
+  pin(undefined, repo, lock, "storefront");
+  expect(found(readFileSync(lock, "utf-8"))).toEqual(readLock(lock).pins.map((p) => `${p.name}/v${p.version} ${p.sha}`));
+  // Each pin is its own dependency, with its own tags: the name is in both templates.
+  expect(manager.depNameTemplate).toBe("sysspec/{{{pinned}}}");
+  expect(manager.extractVersionTemplate).toBe("^{{{pinned}}}/v(?<version>.+)$");
+  const single = path.join(work, "one.lock");
+  pin("orders", repo, single);
+  expect(found(readFileSync(single, "utf-8"))).toEqual([`orders/v1.1.0 ${shas["orders/v1.1.0"]}`]);
+});
+
 test("fetch lays each pin out from its own commit, read-only, with a record of what came from where", () => {
   pin(undefined, repo, lock, "storefront");
   logs.length = 0;

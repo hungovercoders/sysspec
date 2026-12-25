@@ -35,10 +35,40 @@ names, gitignores `.contracts/`, and writes `.mcp.json` (below). It warns
 when the service is deprecated: tell the user what the notice says before
 building on it. `sysspec fetch` checks out `specs/orders` and `mocks/` at
 that *commit* - a tag cut again cannot change what you build against -
-and write-protects the specs. A consumer that is a declared client pins
-with `--client <name>`, and the fetch brings its journeys to
-`.contracts/specs/<name>/features/`. Never write the lock or the checkout
-by hand, and never edit under `.contracts/`: every fetch wipes it.
+and write-protects the specs. Never write the lock or the checkout by
+hand, and never edit under `.contracts/`: every fetch wipes it.
+
+### A client, or a consumer of several services
+
+A lock holds one pin, or several. A consumer that is a declared client
+with a release of its own (`version` in its `client.yaml`, tagged
+`<client>/v<x.y.z>`) pins them all at once:
+
+```sh
+npx -y sysspec@<version> pin --client storefront --repo <owner>/<specs-repo>
+npx -y sysspec@<version> fetch
+```
+
+That writes the client's own release and the newest release of each
+service it calls, consumes from or reads, each a tag and its commit.
+The fetch brings each service's contracts and mock examples from that
+service's commit, and the client's journeys, from its own, to
+`.contracts/specs/<client>/features/`.
+
+- A pin then moves alone: `pin orders` (or `orders@5.5.0`) moves that
+  one and leaves the rest; `pin storefront@1.1.0` moves the client's.
+- `pin <service> --add` puts a pin beside the others. A consumer of two
+  services that is not a declared client pins the first and adds the
+  second.
+- Pins at different commits can disagree: the client's release may call
+  an operation the pinned release of a service does not have. `fetch`
+  refuses that by name and says which pin to move. Move it; never edit
+  the lock's sha.
+- A client with no `version` has no release. Pin one service and name
+  the client, `pin <service> --client <name>`: its journeys then come
+  from that service's commit, and only that service is fetched. Say so
+  to the user, and propose a version for the client in the spec repo
+  where it uses more than one service.
 
 What lands under `.contracts/specs/orders/`:
 
@@ -106,6 +136,9 @@ Copy in `renovate.json` and `contract-converge.yml` from
 `../implement-service/templates/`, substitute `__SERVICE__`,
 `__SPECS_REPO__` and `__SYSSPEC__` (the pinned CLI command from the
 Taskfile), and see their headers for the one-time repository settings.
+For a lock of several pins, copy `renovate.pins.json` as `renovate.json`
+instead: one rule follows every pin in the lock, each as its own update,
+and only `__SPECS_REPO__` is substituted.
 The converge workflow runs `sysspec pin --check` (the lock's sha is still
 the commit its tag names) and then the same two tasks, so nothing new
 exists only in CI.

@@ -1048,7 +1048,12 @@ export async function getSystem(source: SpecSource): Promise<object> {
       present: false,
       // A fetch holds one service and no system.yaml: that is not a suite without one.
       ...(serving.view === "pin"
-        ? { note: `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.` }
+        ? {
+            note:
+              "pins" in serving
+                ? `This is the fetch of ${serving.pins.map((p) => p.release).join(", ")}, which holds those and not the suite's system.yaml.`
+                : `This is the fetch of ${serving.release}, which holds that service and not the suite's system.yaml.`,
+          }
         : {}),
       serving,
       service_count: services.size,
@@ -1532,8 +1537,9 @@ export async function traceChannel(source: SpecSource, address: string): Promise
   // A fetch of one service cannot say who else uses a channel.
   const pin = await source.pinned();
   if (pin) {
+    const visible = pin.several ? pin.several.map((p) => p.name).join(", ") : pin.service;
     note =
-      `Only ${pin.service} is visible here, so this is not who produces and consumes the channel: ` +
+      `Only ${visible} ${pin.several ? "are" : "is"} visible here, so this is not who produces and consumes the channel: ` +
       "ask the suite itself (its hosted endpoint, or its repository) before changing the payload.";
   }
   const talk = await talkTo(source, pySorted(new Set([...producers, ...consumers])), clients);
