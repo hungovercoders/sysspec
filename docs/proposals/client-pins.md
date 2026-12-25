@@ -1,8 +1,8 @@
 # Proposal: a client can pin its own journeys, and everything it uses
 
-Status: for the owner's review. Nothing here is built. Covers #219 and
-#220. Each decision that is the owner's is marked **Question**, with my
-recommendation beside it.
+Status: accepted by the owner, with the recommended answer to each of
+the seven questions. Not built yet. Covers #219 and #220. Each decision
+that was the owner's is marked **Decided**.
 
 ## Recommendation
 
@@ -99,18 +99,16 @@ gate asks for a major. `bump` writes a minor; a patch is by choice;
 a major is the owner's to call and is never required. The version
 exists so that a change is a release, and a release can be pinned.
 
-**Question 1.** Does a client get a version and a release tag? This
-reverses a line of the model you wrote. _Recommendation: yes._
+**Decided 1.** A client gets a version and a release tag. This
+reverses a line of the model, which is reworded.
 
-**Question 2.** What moves it: a changed journey only, or also a change
-to `calls`, `consumes` and `reads`? _Recommendation: both. What a client
-uses decides what its repository must fetch, so the lock has to learn of
-it._
+**Decided 2.** A changed journey moves it, and so does a change to
+`calls`, `consumes` and `reads`. What a client uses decides what its
+repository must fetch, so the lock has to learn of it.
 
-**Question 3.** Do the demo's `storefront` and the course's `kiosk` get
-a version in the same change, and starting at what? The specs do not
-say. _Recommendation: yes, both at 1.0.0. For the demo it is a gated
-change to `storefront`._
+**Decided 3.** The demo's `storefront` and the course's `kiosk` get a
+version in the same change, both starting at 1.0.0. For the demo it is
+a gated change to `storefront`.
 
 ## Part 2: a lock with several pins
 
@@ -137,11 +135,10 @@ pins:
 and one service pin, as written today, keeps working: the journeys come
 from that service's commit.
 
-**Question 4.** One file with several pins, or a file per pinned
-service? _Recommendation: one file. A reader, a reviewer and
-`pin --check` then see in one place what the repository is built
-against. A file per service already half-exists and is what makes the
-gap easy to miss._
+**Decided 4.** One file with several pins, not a file per pinned
+service. A reader, a reviewer and `pin --check` then see in one place
+what the repository is built against. A file per service already
+half-exists and is what makes the gap easy to miss.
 
 ### pin
 
@@ -154,13 +151,12 @@ gap easy to miss._
 - `sysspec pin --check` checks every pin: each `sha` is the commit its
   tag names.
 
-**Question 5.** When `pin --client` writes the service pins, does it
-take each service's newest release, or the version each service was at
-on the commit of the client's release? _Recommendation: the newest.
-`lint manifest` already refuses a merge that removes an operation a
-client calls, so the newest of everything is consistent when taken
-together, and the check below catches the case where pins later move
-apart._
+**Decided 5.** When `pin --client` writes the service pins, it takes
+each service's newest release, not the version each service was at on
+the commit of the client's release. `lint manifest` already refuses a
+merge that removes an operation a client calls, so the newest of
+everything is consistent when taken together, and the check below
+catches the case where pins later move apart.
 
 ### fetch
 
@@ -200,8 +196,8 @@ With one pin, `SYSSPEC_REST_URL` and `SYSSPEC_EVENTS_URL` are set as
 today. With several they are not set, so a suite that reads them fails
 at once and not against the wrong service.
 
-**Question 6.** Are those the names? _Recommendation: yes: the service's
-name in upper case, with `-` as `_`._
+**Decided 6.** Those are the names: the service's name in upper case,
+with `-` as `_`.
 
 ### Staying in step
 
@@ -230,8 +226,8 @@ repository implements, and `verify` for an implementation would need
 the upstream's mocks beside the running service. I would build the
 client case first and return to this.
 
-**Question 7.** Is that order right, or does the insurance API's case
-need the service-to-service half sooner?
+**Decided 7.** That order: the client case first, the
+service-to-service half after it.
 
 ## How I would build it
 
@@ -239,8 +235,8 @@ Four pull requests, each green and useful by itself:
 
 1. **A client's version and tag**, in the spec repo: the manifest
    schema, `bump`, `check version`, `release`, the catalog's client page
-   and `get_client`. The demo's storefront and the course's kiosk, if
-   Question 3 is a yes.
+   and `get_client`. The demo's storefront and the course's kiosk get
+   their first version.
 2. **The lock with several pins**: reading and writing it, `pin`,
    `pin --check`, `fetch` with its record and its cross-check.
 3. **`verify --against-mocks` across several services.**
