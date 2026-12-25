@@ -35,7 +35,7 @@ in order:
 
 | Task | What it enforces |
 | --- | --- |
-| `check:branch` | branch is `main`, `<user>/gri-<number>-<slug>` (Linear convention), or `claude/<slug>` (agent sessions) |
+| `check:branch` | branch is `main`, `<user>/gri-<number>-<slug>` (Linear convention), `claude/<slug>` (agent sessions), or `dependabot/...` (Dependabot's updates) |
 | `lint:specs` | Spectral over the OpenAPI/AsyncAPI contracts, house naming rules included |
 | `lint:features` | gherkin-lint over the acceptance criteria |
 | `lint:datacontracts` | the ODCS 3.2 JSON Schema (vendored, strict) over the data contracts, then datacontract-cli, then Spectral for naming |
