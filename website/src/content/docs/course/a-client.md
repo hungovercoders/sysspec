@@ -152,6 +152,7 @@ or `badges` to change.
 ```bash title="in the spec repo"
 git commit -m "feat(kiosk): the screen at the door, and what a visitor does with it"
 git checkout main && git merge --ff-only kiosk
+git tag kiosk/v1.0.0
 ```
 
 ## 4. Ask the services' side
@@ -193,17 +194,51 @@ catalog gives the client a page with its journeys on it.
 ## 5. In the client's own repository
 
 The kiosk's code lives elsewhere, like any consumer's, and starts as
-lesson 7 did: pin, fetch, verify against the mocks. One flag is new:
+lesson 7 did, with one difference. That consumer used one service and
+pinned it. The kiosk uses two and has a release of its own, so it pins
+all three at once:
 
-```bash
-sysspec pin greeter --repo ../my-specs --client kiosk
+```bash title="in a new, empty directory beside the spec repo"
+sysspec pin --client kiosk --repo ../my-specs
+sysspec fetch
 ```
 
-The lock then names the client, and `sysspec fetch` brings
-`specs/kiosk/` with the service's contracts, so the journeys are there
-to bind step definitions to. They come from the commit of the service's
-pinned release: `pin` does not take the kiosk's own tag yet, so a
-journey written after that release is in the service's next one.
+```text
+pinned kiosk/v1.0.0 at c3a73b627fe5b7824d3a56f58d5626f1cf9db3e2 in contracts.lock
+  with badges/v1.2.0 at 8d2f13d572d2e23df391bf33825787be27e65e54
+  with greeter/v1.4.0 at 8d2f13d572d2e23df391bf33825787be27e65e54
+wrote .mcp.json: the sysspec MCP tools answer from the pinned release, once it is fetched (.contracts/specs)
+fetched kiosk/v1.0.0 (c3a73b627fe5) into .contracts/, read-only
+fetched badges/v1.2.0 (8d2f13d572d2) into .contracts/, read-only
+fetched greeter/v1.4.0 (8d2f13d572d2) into .contracts/, read-only
+```
+
+`pin` read the kiosk's manifest at its release and took the newest
+release of each service it uses. The lock holds the three pins, each a
+tag and its commit:
+
+```yaml
+# contract pins - each version is a release tag of the spec repo, sha its commit
+repo: ../my-specs
+client: kiosk
+pins:
+  - version: kiosk/v1.0.0
+    sha: c3a73b627fe5b7824d3a56f58d5626f1cf9db3e2
+  - version: badges/v1.2.0
+    sha: 8d2f13d572d2e23df391bf33825787be27e65e54
+  - version: greeter/v1.4.0
+    sha: 8d2f13d572d2e23df391bf33825787be27e65e54
+```
+
+Under `.contracts/` are `specs/kiosk/` from the kiosk's release, and
+each service's contracts and mock examples from its own. The journeys
+are there to bind step definitions to, with the contract of every
+operation they take.
+
+Each pin then moves alone: `sysspec pin greeter` when greeter releases,
+`sysspec pin kiosk` when a journey changes. Pins at different commits
+can disagree, so `fetch` holds what the kiosk says it uses to the
+contracts it fetched, and names the pin to move when they do not fit.
 
 ## 6. What is outside the suite
 

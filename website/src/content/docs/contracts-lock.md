@@ -42,6 +42,54 @@ at the fetch: an agent in this repository then reads the release the
 build is held to. A `sysspec` server already in the file is left alone,
 and `--no-mcp` leaves the file alone.
 
+### Several pins
+
+A lock holds one pin, or several. A client uses more than one service
+and has [a release of its own](/model/#a-clients-version), so its
+repository pins each:
+
+```bash title="in the client's repository"
+sysspec pin --client storefront --repo <owner>/<specs-repo>
+```
+
+```yaml
+# contract pins - each version is a release tag of the spec repo, sha its commit
+repo: <owner>/<specs-repo>
+client: storefront
+pins:
+  - version: storefront/v1.0.0
+    sha: 4be6b0f6d1a0c1f4e0a3a7b9b5b0f9d8a7c6e5d4
+  - version: fulfilment/v1.3.0
+    sha: a2b0ae88cc5b1c6e84a96a72d0f696144844a362
+  - version: orders/v5.4.0
+    sha: a2b0ae88cc5b1c6e84a96a72d0f696144844a362
+```
+
+It reads the client's manifest at the client's newest release and pins
+that tag with the newest release of each service the client `calls`,
+`consumes` from or `reads`. `client:` says which pin is the client's
+own. Every pin is still a release tag and the commit it names, and
+`pin --check` holds each.
+
+After that, a pin moves alone:
+
+| Command | What it does to a lock of several |
+| --- | --- |
+| `sysspec pin orders` (or `orders@5.5.0`) | Moves the `orders` pin and leaves the rest. |
+| `sysspec pin storefront@1.1.0` | Moves the client's pin, keeps the service pins it has, and adds the newest release of a service the client has started to use. |
+| `sysspec pin --client storefront` | Writes every pin again, each at its newest release. |
+| `sysspec pin payments --add` | Adds a pin beside the others. |
+
+A consumer of two services that is not a declared client pins the first
+and adds the second: `sysspec pin orders --repo …`, then
+`sysspec pin fulfilment --add`. Without `--add`, a pin of another
+service replaces a lock's one pin, as it always has.
+
+A lock with one pin is written as before, and nothing about it changes.
+A client that has no release is still pinned beside one service,
+`sysspec pin <service> --client <name>`, and its journeys then come from
+that service's commit.
+
 ## The fetch
 
 `sysspec fetch` checks out `specs/<service>` and `mocks/` at the pinned
@@ -53,6 +101,25 @@ sha into `.contracts/` (gitignored), then write-protects the specs:
   examples come from the pin; the commands that load and verify them are
   the `sysspec` version your repo pins, so one CLI release behaves the
   same against every pin.
+
+With several pins, each part of `.contracts/` comes from its own pin's
+commit: `specs/orders/` and the `orders` mock examples from the `orders`
+pin, `specs/storefront/` from the client's. `.contracts/pins.json`
+records which commit each came from.
+
+Pins at different commits can disagree: a client's release may call an
+operation that the pinned release of a service does not have. `fetch`
+holds what the client says it uses to the contracts it fetched, and
+refuses by name:
+
+```text
+contracts.lock pins releases that do not fit together:
+  storefront/v1.1.0 calls orders get_order_v6, which orders/v5.4.0 does not have - the two pins disagree: move one (sysspec pin orders[@version])
+.contracts/ is not to be built against until they do.
+```
+
+A service the client uses and the lock does not pin is said the same
+way, with the command that adds it.
 
 ## The verification
 

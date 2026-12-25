@@ -90,7 +90,15 @@ test("releaseTags lists one service's tags; an annotated tag names its commit", 
 
 test("pin writes the newest stable release, version and sha on adjacent lines", () => {
   expect(pin("orders", repo, lock)).toBe(0);
-  expect(readLock(lock)).toEqual({ repo, service: "orders", version: "1.2.0", sha: shas["orders/v1.2.0"] });
+  // One pin: the lock is about that service, and is not a list.
+  expect(readLock(lock)).toEqual({
+    repo,
+    service: "orders",
+    version: "1.2.0",
+    sha: shas["orders/v1.2.0"],
+    pins: [{ name: "orders", version: "1.2.0", sha: shas["orders/v1.2.0"] }],
+    several: false,
+  });
   expect(readFileSync(lock, "utf-8")).toMatch(
     new RegExp(`version: orders/v1\\.2\\.0\\nsha: ${shas["orders/v1.2.0"]}\\n`),
   );
