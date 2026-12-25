@@ -13,8 +13,8 @@ const used = (c: (typeof clients)[number]) => [...new Set([...c.calls.map((x) =>
 >
   <p>
     A client uses the system's contracts and publishes none of its own.
-    Nothing depends on it, so it has no version; what it depends on is
-    listed here, so a contract change can say who it reaches.
+    Nothing depends on it; what it depends on is listed here, so a
+    contract change can say who it reaches.
   </p>
   {sorted.length === 0 && (
     <p>

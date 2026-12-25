@@ -316,6 +316,9 @@ function addClient(name: string, opts: AddOptions, usage: string): string[] {
       "kind: Client",
       `name: ${name}`,
       `title: ${scalar(opts.title ?? titleOf(name))}`,
+      // Its release, <name>/v<version>: what its own repository pins. A
+      // changed journey, or a change to what it uses, moves it.
+      "version: 1.0.0",
       `type: ${opts.type}`,
       ...(opts.external ? ["external: true"] : []),
       ...(domain ? [`domain: ${domain.name}`] : []),

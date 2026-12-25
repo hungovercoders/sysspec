@@ -23,6 +23,11 @@
       "description": "The name people read.",
       "minLength": 1
     },
+    "version": {
+      "type": "string",
+      "description": "The client's version, x.y.z. Optional. With one, the client is released as <name>/v<version> for its own repository to pin, and a changed journey or a change to calls, consumes or reads moves it.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "summary": {
       "type": "string",
       "description": "What the client is and who uses it.",

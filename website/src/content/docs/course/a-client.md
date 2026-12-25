@@ -38,6 +38,7 @@ apiVersion: sysspec/v1
 kind: Client
 name: kiosk
 title: Kiosk
+version: 1.0.0
 type: ui
 domain: welcome
 owner: team-greeter
@@ -55,8 +56,9 @@ consumes:
 
 `type` is `ui`, `partner`, `report` or `job`. `calls` lists HTTP
 operations, `consumes` lists channels, and a report would list the data
-contracts it `reads`. The file ends with a comment about journeys, which
-is the next step.
+contracts it `reads`. `version` is the kiosk's own, and step 3 says what
+it is for. The file ends with a comment about journeys, which is the
+next step.
 
 ## 2. A journey
 
@@ -101,7 +103,7 @@ task lint:manifest
 ```
 
 ```text
-  specs/kiosk/client.yaml:14: kiosk: calls badges operation 'get_badges_v1', which its OpenAPI contracts do not define (get_badge_v1)  [lint-manifest]
+  specs/kiosk/client.yaml:15: kiosk: calls badges operation 'get_badges_v1', which its OpenAPI contracts do not define (get_badge_v1)  [lint-manifest]
   specs/kiosk/features/arrive.feature: kiosk: features/arrive.feature is tagged @operation:get_badge_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)  [lint-manifest]
   specs/kiosk/features/arrive.feature: kiosk: features/arrive.feature is tagged @operation:get_greeting_v1, which kiosk does not list under calls (get_badges_v1, greet_v1)  [lint-manifest]
 
@@ -132,12 +134,20 @@ task check:version
 
 ```text
 new journey: specs/kiosk/features/arrive.feature @ 1.0.0
+new client: kiosk @ 1.0.0
 
 sysspec check version: ok - 1 gated artifact(s) changed, all versioned correctly
 ```
 
-A journey is gated like any feature file. The client itself has no
-version: nobody pins a client.
+A journey is gated like any feature file. The kiosk has a version too,
+and it is the version of two things: what the kiosk does (its journeys)
+and what it uses (`calls`, `consumes`, `reads`). Change either and
+`check:version` asks for a bump, which `task bump` writes. Nobody builds
+against a kiosk, so it is never asked for a major.
+
+The version is there to be released. When this merges, the kiosk is
+tagged `kiosk/v1.0.0`, as a service is, without waiting for `greeter`
+or `badges` to change.
 
 ```bash title="in the spec repo"
 git commit -m "feat(kiosk): the screen at the door, and what a visitor does with it"
@@ -191,8 +201,9 @@ sysspec pin greeter --repo ../my-specs --client kiosk
 
 The lock then names the client, and `sysspec fetch` brings
 `specs/kiosk/` with the service's contracts, so the journeys are there
-to bind step definitions to. They come from the pinned release, like
-everything else: a journey written after a release is in the next one.
+to bind step definitions to. They come from the commit of the service's
+pinned release: `pin` does not take the kiosk's own tag yet, so a
+journey written after that release is in the service's next one.
 
 ## 6. What is outside the suite
 

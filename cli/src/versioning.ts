@@ -11,7 +11,7 @@ import { asScope, inScope } from "./scope.js";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { BASELINE_FILE, describe as describeOwed, grown, readBaseline } from "./baseline.js";
-import { CLIENT_FILE, journeyVersions } from "./clients.js";
+import { CLIENT_FILE, clientUseKey, clientVersion, journeyVersions, versionLine } from "./clients.js";
 import { Found, pass, refuse } from "./findings.js";
 
 const GATE = "check version";
@@ -303,18 +303,25 @@ export function runGate(
     }
   }
 
-  // A client's journeys are gated too. Nothing pins a client, so there
-  // is no surface version to move with them and one may be withdrawn.
+  // A client's journeys are gated too. A client that carries a version
+  // is released under it, and its own repository pins that release: the
+  // version moves with a journey and with what the client says it uses.
+  // One without a version is released by nobody, and nothing moves.
   for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
     const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     if (!inScope(scope, clientDir.split("/").pop()!)) continue;
     const clientText = readFileSync(manifestPath, "utf-8");
     const client = clientDir.split("/").pop()!;
+    const clientBase = atBase(manifestPath);
     const now = journeyVersions(clientText);
-    const before = journeyVersions(atBase(manifestPath));
+    const before = journeyVersions(clientBase);
+    // What the client's own version owes a bump for, when it has one.
+    const owes: string[] = [];
+    const carried = new Set<string>();
     for (const [rel, versionNow] of now) {
       const full = `${clientDir}/${rel}`;
       const was = (moved.get(full) ?? full).slice(clientDir.length + 1);
+      if (before.has(was)) carried.add(was);
       const versionBefore = before.get(was) ?? null;
       const fileChanged = changed.has(full);
       const wrong = notABump(versionNow, versionBefore);
@@ -330,6 +337,8 @@ export function runGate(
         });
         continue;
       }
+      if (versionBefore !== null && versionBefore !== versionNow) owes.push(`journey ${rel} moved to ${versionNow}`);
+      if (versionBefore === null && clientBase !== null) owes.push(`journey ${rel} is new`);
       if (!fileChanged) continue;
       checked += 1;
       if (versionBefore === null) console.log(`new journey: ${full} @ ${versionNow}`);
@@ -342,6 +351,37 @@ export function runGate(
           rule: "changed-without-bump",
         });
       } else console.log(`ok: ${full} ${versionBefore} -> ${versionNow}`);
+    }
+
+    const verNow = clientVersion(clientText);
+    const verBefore = clientVersion(clientBase);
+    if (verBefore === null) {
+      if (verNow !== null) console.log(`${clientBase === null ? "new client" : "new client version"}: ${client} @ ${verNow}`);
+      continue;
+    }
+    for (const rel of before.keys()) if (!now.has(rel) && !carried.has(rel)) owes.push(`journey ${rel} was withdrawn`);
+    if (clientUseKey(clientText) !== clientUseKey(clientBase)) owes.push("what it calls, consumes or reads changed");
+    const inClient = (message: string, rule: string): Found => ({
+      message,
+      file: manifestPath,
+      line: versionLine(clientText),
+      service: client,
+      rule,
+    });
+    const verWrong = notABump(verNow, verBefore, "version");
+    if (verWrong?.kind === "unordered") console.log(`note: ${client}: ${verWrong.message}`);
+    if (verWrong && verWrong.kind !== "unordered" && (verWrong.kind !== "same" || owes.length)) {
+      failures.push(inClient(`${client}: client ${verWrong.message} - its repository pins it`, `version-${verWrong.kind}`));
+    } else if (owes.length && verNow === verBefore) {
+      failures.push(
+        inClient(
+          `${client}: ${owes.join("; ")}, but the client's version stayed at ${verBefore} - ` +
+            "bump the top-level version, so its repository has a release to pin",
+          "client-version",
+        ),
+      );
+    } else if (verNow !== verBefore) {
+      console.log(`ok: ${client} client version ${verBefore} -> ${verNow}`);
     }
   }
 
@@ -384,7 +424,7 @@ export function runGate(
     return refuse(GATE, failures, {
       specsDir,
       advice:
-        "Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and " +
+        "Bump the version in service.yaml (client.yaml for a journey or a client), or revert. Contracts and " +
         "feature files are not edited to match implementations.",
     });
   }

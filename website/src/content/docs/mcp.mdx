@@ -61,8 +61,8 @@ connects where to start (its `instructions`).
 | `get_system()` | Describe the system these specs specify: its name, title, event namespace (org), summary and hosted MCP endpoint, and (externals) the systems outside it that its services depend on: what each sends and offers, which services use it, and the team to ask. |
 | `list_services(domain?, team?, status?, limit?, offset?)` | List every service in the specs with its domain, owner, version and summary. The version is the one consumers pin (&lt;service>/v&lt;version>). status is draft (not released, cannot be pinned), published, or deprecated (deprecation says what its consumers should do). |
 | `get_service(service)` | Describe one service: its artifact index, event dependencies, what it uses of systems outside the suite (uses_external), where its code is when the manifest says (implementation_repo), service level objectives (how available and how quick it must be) and, when the suite declares its teams, the owning team and how it is reached. |
-| `list_clients()` | List the clients of the system: what uses its contracts and publishes none of its own - a UI, a partner's integration, a report, a job. Each has its type, owner, domain and the services it uses; external marks one nobody here can change. |
-| `get_client(client, journey?)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to) - and its journeys: the gated feature files that say what its users do across those services, by scenario. |
+| `list_clients()` | List the clients of the system: what uses its contracts and publishes none of its own - a UI, a partner's integration, a report, a job. Each has its type, owner, domain and the services it uses; external marks one nobody here can change, and version is its release (null when it is not released). |
+| `get_client(client, journey?)` | Describe one client: what it is, the team that answers for it, and everything it uses - the HTTP operations it calls, the channels it consumes and the data contracts it reads - with the teams behind those services (talk_to) - and its journeys: the gated feature files that say what its users do across those services, by scenario. version is the client's own: it is released as &lt;client>/v&lt;version>, which its repository pins. |
 | `list_domains()` | List the business domains the system is divided into: each domain's title, the business problem it is (summary), the team that owns it and the services in it. |
 | `get_domain(domain)` | Describe one business domain: the problem it is, the team that owns it and how that team is reached, the services in it (each with its own owner, which may be another team), the channels those produce and consume, and the other domains on the far end of them (consumed_by_domains read what this domain publishes; depends_on_domains publish what it reads). |
 | `list_concepts(domain?)` | List the business concepts the suite declares: for each, the domain that defines it, what it is in a sentence, the service that is its source of truth (or that it is external), the field that identifies it and how many rules it has. |
@@ -226,7 +226,8 @@ before pulling any whole file.
 List the clients of the system: what uses its contracts and publishes
 none of its own - a UI, a partner's integration, a report, a job. Each
 has its type, owner, domain and the services it uses; external marks
-one nobody here can change.
+one nobody here can change, and version is its release (null when it
+is not released).
 
 Use for 'what is built on this' and 'who outside depends on us'.
 present is false when the suite declares no clients.
@@ -239,7 +240,9 @@ Describe one client: what it is, the team that answers for it, and
 everything it uses - the HTTP operations it calls, the channels it
 consumes and the data contracts it reads - with the teams behind those
 services (talk_to) - and its journeys: the gated feature files that say
-what its users do across those services, by scenario.
+what its users do across those services, by scenario. version is the
+client's own: it is released as <client>/v<version>, which its
+repository pins.
 
 Use before building or changing a client: it may use only what it
 declares. Pass journey (a path from journeys) for that journey's

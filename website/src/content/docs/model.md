@@ -349,15 +349,15 @@ manifests name, and `task check` holds it to them. See
 A service serves; a client only uses. A UI, a mobile app, a partner's
 integration, a report over a data contract and a scheduled job all use
 the system's contracts and publish none of their own. Nothing depends on
-a client, so it has no contracts, no version of its own and no
-compatibility to hold. What it has is a list of what it depends on, in
-`specs/<name>/client.yaml`:
+a client, so it has no contracts and no compatibility to hold. What it
+has is a list of what it depends on, in `specs/<name>/client.yaml`:
 
 ```yaml
 apiVersion: sysspec/v1
 kind: Client
 name: storefront
 title: Storefront
+version: 1.0.0                   # optional: its release, storefront/v1.0.0
 type: ui                         # ui, partner, report or job
 domain: commerce
 owner: team-commerce
@@ -383,6 +383,30 @@ The MCP tools answer with clients: `list_clients`, `get_client`, and on
 `impact`, `get_operation`, `get_service` and `trace_channel` the clients
 and services that use what you asked about.
 
+### A client's version
+
+A client may carry a `version`. It is the version of what the client
+says it does and what it uses, and it is what gets released: when it
+moves, [`sysspec release`](/cli/#release) tags the commit
+`<client>/v<version>`, as it tags a service's. Every state of a client's
+journeys then has a name, without waiting for a service to release.
+
+Two things move it, and [`check:version`](/gates/check-version/) holds
+both:
+
+- a journey is added, changed or withdrawn;
+- what the client `calls`, `consumes` or `reads` changes. The same list
+  in another order is not a change.
+
+`sysspec bump` writes it: the largest of its journeys' bumps, or
+`--level` when only what it uses changed. Nobody builds against a
+client, so no gate ever asks it for a major. A version only goes up, and
+a client that has one keeps it.
+
+A `client.yaml` without a `version` is valid: the client is released by
+nobody, and its journeys reach its repository with a service's release,
+as [below](#journeys). `sysspec add client` writes `version: 1.0.0`.
+
 ### Journeys
 
 A feature file belongs to one service, and a journey does not: placing
@@ -407,9 +431,10 @@ that every journey file is listed with a version, that every scenario is
 tagged with the operations it takes, and that each of those is an
 operation the client lists under `calls`, whichever service defines it.
 [`check:version`](/gates/check-version/) fails a changed journey whose
-version did not move, and `sysspec bump` writes it. Nothing pins a
-client, so a journey has no compatibility gate and no surface version to
-move with it.
+version did not move, and `sysspec bump` writes it. Nobody builds
+against a client, so a journey has no compatibility gate. Where the
+client has [a version](#a-clients-version), a changed journey moves that
+too.
 
 A journey says what the client does with the operations; what each
 operation promises stays in its service's feature files. The client's
@@ -419,6 +444,8 @@ operation names the journeys that take it. The client's
 own repository runs its journeys against the pinned mocks: name the
 client when pinning (`sysspec pin <service> --client <name>`) and
 `sysspec fetch` brings `specs/<name>/` with the service's contracts.
+`sysspec pin` does not take a client's own release yet, so the journeys
+still come from the commit of the service's release.
 
 ### Service or client
 

@@ -137,6 +137,7 @@ apiVersion: sysspec/v1
 kind: Client
 name: storefront
 title: Storefront
+version: 1.0.0
 type: ui
 external: false
 domain: commerce
@@ -168,6 +169,7 @@ journeys:
 | `kind` | `Client` | yes | What this file is. Always Client. |
 | `name` | text | yes | The client's name, lower-kebab-case. It is the name of its directory. |
 | `title` | text | yes | The name people read. |
+| `version` | text |  | The client's version, x.y.z. Optional. With one, the client is released as &lt;name>/v&lt;version> for its own repository to pin, and a changed journey or a change to calls, consumes or reads moves it. |
 | `summary` | text | yes | What the client is and who uses it. |
 | `type` | `ui`, `partner`, `report`, `job` | yes | What kind of client it is. |
 | `external` | true or false |  | Whether the client is run by someone outside the organisation. |

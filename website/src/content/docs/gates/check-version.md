@@ -15,8 +15,11 @@ service major. A service with `status: draft` is left alone until it is
 published.
 
 A client's [journey](/model/#journeys) is held the same way against its
-`version` in `client.yaml`. A client has no version of its own to move
-with it.
+`version` in `client.yaml`. A client that carries
+[a version of its own](/model/#a-clients-version) moves it with a
+journey that is added, changed or withdrawn, and with a change to what
+it `calls`, `consumes` or `reads`. A client without one has nothing to
+move.
 
 A consumer pins a version. If a contract could change under the same
 version, a pin would mean nothing.

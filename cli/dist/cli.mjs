@@ -8540,6 +8540,33 @@ function clientUse(manifest) {
     reads: list3(manifest.reads).filter((r) => text3(r.service) && text3(r.path)).map((r) => ({ service: r.service, path: r.path }))
   };
 }
+function clientVersion(manifestText) {
+  if (manifestText === null) return null;
+  try {
+    const doc = (0, import_yaml2.parse)(manifestText) ?? {};
+    return doc.version != null ? String(doc.version) : null;
+  } catch {
+    return null;
+  }
+}
+function clientUseKey(manifestText) {
+  let doc = {};
+  try {
+    doc = manifestText === null ? {} : (0, import_yaml2.parse)(manifestText) ?? {};
+  } catch {
+    doc = {};
+  }
+  const use = clientUse(doc);
+  return JSON.stringify({
+    calls: use.calls.map((c) => `${c.service} ${c.operation}`).sort(),
+    consumes: [...use.consumes].sort(),
+    reads: use.reads.map((r) => `${r.service} ${r.path}`).sort()
+  });
+}
+function versionLine(manifestText) {
+  const at2 = manifestText.split("\n").findIndex((line2) => /^version:/.test(line2));
+  return at2 < 0 ? null : at2 + 1;
+}
 function loadClients(specsDir) {
   const line2 = (v) => typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
   return clientDirs(specsDir).map((dir) => {
@@ -8553,6 +8580,7 @@ function loadClients(specsDir) {
       owner: line2(m.owner),
       domain: line2(m.domain),
       summary: line2(m.summary),
+      version: m.version != null ? String(m.version) : null,
       ...clientUse(m),
       journeys: (journeyList(m.journeys) ?? []).map((j) => {
         const file = path5.join(dir, j.path);
@@ -8719,10 +8747,13 @@ function lintClient(dir, specsDir, services, producedBy, teams, domains) {
       p.push(`${name}: domain '${m.domain}' is not a domain declared in ${DOMAINS_FILE} (${[...domains].sort().join(", ")})`);
     }
   }
-  for (const key of ["artifacts", "produces", "version"]) {
+  for (const key of ["artifacts", "produces"]) {
     if (m[key] !== void 0) {
       p.push(`${name}: a client has no '${key}' - it publishes nothing; something that does is a service`);
     }
+  }
+  if (m.version !== void 0 && (typeof m.version !== "string" || !/^\d+\.\d+\.\d+$/.test(m.version))) {
+    p.push(`${name}: version must be x.y.z (1.0.0), got ${pyRepr(m.version)} - it is released as ${name}/v<version>`);
   }
   const shape = (key, fields) => {
     const v = m[key];
@@ -9622,11 +9653,15 @@ function runGate(base, specsDir, allowMissingBase = false, only = null) {
     if (!inScope(scope, clientDir.split("/").pop())) continue;
     const clientText = readFileSync6(manifestPath, "utf-8");
     const client = clientDir.split("/").pop();
+    const clientBase = atBase(manifestPath);
     const now = journeyVersions(clientText);
-    const before = journeyVersions(atBase(manifestPath));
+    const before = journeyVersions(clientBase);
+    const owes2 = [];
+    const carried2 = /* @__PURE__ */ new Set();
     for (const [rel, versionNow] of now) {
       const full = `${clientDir}/${rel}`;
       const was = (moved.get(full) ?? full).slice(clientDir.length + 1);
+      if (before.has(was)) carried2.add(was);
       const versionBefore = before.get(was) ?? null;
       const fileChanged = changed.has(full);
       const wrong = notABump(versionNow, versionBefore);
@@ -9642,6 +9677,8 @@ function runGate(base, specsDir, allowMissingBase = false, only = null) {
         });
         continue;
       }
+      if (versionBefore !== null && versionBefore !== versionNow) owes2.push(`journey ${rel} moved to ${versionNow}`);
+      if (versionBefore === null && clientBase !== null) owes2.push(`journey ${rel} is new`);
       if (!fileChanged) continue;
       checked += 1;
       if (versionBefore === null) console.log(`new journey: ${full} @ ${versionNow}`);
@@ -9654,6 +9691,35 @@ function runGate(base, specsDir, allowMissingBase = false, only = null) {
           rule: "changed-without-bump"
         });
       } else console.log(`ok: ${full} ${versionBefore} -> ${versionNow}`);
+    }
+    const verNow = clientVersion(clientText);
+    const verBefore = clientVersion(clientBase);
+    if (verBefore === null) {
+      if (verNow !== null) console.log(`${clientBase === null ? "new client" : "new client version"}: ${client} @ ${verNow}`);
+      continue;
+    }
+    for (const rel of before.keys()) if (!now.has(rel) && !carried2.has(rel)) owes2.push(`journey ${rel} was withdrawn`);
+    if (clientUseKey(clientText) !== clientUseKey(clientBase)) owes2.push("what it calls, consumes or reads changed");
+    const inClient = (message, rule) => ({
+      message,
+      file: manifestPath,
+      line: versionLine(clientText),
+      service: client,
+      rule
+    });
+    const verWrong = notABump(verNow, verBefore, "version");
+    if (verWrong?.kind === "unordered") console.log(`note: ${client}: ${verWrong.message}`);
+    if (verWrong && verWrong.kind !== "unordered" && (verWrong.kind !== "same" || owes2.length)) {
+      failures.push(inClient(`${client}: client ${verWrong.message} - its repository pins it`, `version-${verWrong.kind}`));
+    } else if (owes2.length && verNow === verBefore) {
+      failures.push(
+        inClient(
+          `${client}: ${owes2.join("; ")}, but the client's version stayed at ${verBefore} - bump the top-level version, so its repository has a release to pin`,
+          "client-version"
+        )
+      );
+    } else if (verNow !== verBefore) {
+      console.log(`ok: ${client} client version ${verBefore} -> ${verNow}`);
     }
   }
   const baselineFile = `${specsDir}/${BASELINE_FILE}`;
@@ -9688,7 +9754,7 @@ function runGate(base, specsDir, allowMissingBase = false, only = null) {
     console.error("");
     return refuse(GATE, failures, {
       specsDir,
-      advice: "Bump the version in service.yaml (client.yaml for a journey), or revert. Contracts and feature files are not edited to match implementations."
+      advice: "Bump the version in service.yaml (client.yaml for a journey or a client), or revert. Contracts and feature files are not edited to match implementations."
     });
   }
   console.log("");
@@ -12765,6 +12831,15 @@ function buildChange(base, specsDir, opts = {}) {
     });
   }
   const journeys = [];
+  const movedClients = [];
+  const usesOf = (text6) => {
+    const use = clientUse(text6 === null ? {} : readYaml4(text6));
+    return [
+      ...use.calls.map((c) => `calls ${c.service} ${c.operation}`),
+      ...use.consumes.map((a) => `consumes ${a}`),
+      ...use.reads.map((r) => `reads ${r.service} ${r.path}`)
+    ];
+  };
   for (const dir of clientDirs(specsDir)) {
     if (!inScope(scope, path18.basename(dir))) continue;
     const manifestPath = `${dir}/${CLIENT_FILE}`;
@@ -12792,6 +12867,17 @@ function buildChange(base, specsDir, opts = {}) {
       noteRules(full, baseText, nowText, diff);
     }
     if (changedSet.has(manifestPath) && journeys.some((j) => j.client === who.client)) accounted.add(manifestPath);
+    const baseManifest = atBase(manifestPath);
+    const [verBefore, verNow] = [clientVersion(baseManifest), clientVersion(manifestText)];
+    const [usedBefore, usedNow] = [usesOf(baseManifest), usesOf(manifestText)];
+    const uses = {
+      added: usedNow.filter((u) => !usedBefore.includes(u)),
+      removed: baseManifest === null ? [] : usedBefore.filter((u) => !usedNow.includes(u))
+    };
+    if (verNow !== verBefore || (verNow ?? verBefore) !== null && baseManifest !== null && (uses.added.length || uses.removed.length)) {
+      movedClients.push({ ...who, version_before: verBefore, version_now: verNow, uses: baseManifest === null ? { added: [], removed: [] } : uses });
+      accounted.add(manifestPath);
+    }
   }
   const statements = /* @__PURE__ */ new Map();
   for (const [domain, file] of conceptFiles(specsDir)) {
@@ -12810,6 +12896,7 @@ function buildChange(base, specsDir, opts = {}) {
     gates,
     services,
     journeys,
+    clients: movedClients,
     rules: [...rules].sort(([a], [b]) => a.localeCompare(b)).map(([id, held]) => ({ id, statement: statements.get(id) ?? null, scenarios: held })),
     also_changed: changed.filter((f) => !accounted.has(f)).sort()
   };
@@ -12837,7 +12924,7 @@ No change to the specs against \`${report.base}\`: ${report.reason}.
   for (const g of [...failing, ...unknown]) {
     out.push(`<details><summary><code>${g.gate}</code></summary>`, "", "```text", ...g.lines.slice(0, 40), "```", "", "</details>", "");
   }
-  if (!report.services?.length && !report.journeys?.length) {
+  if (!report.services?.length && !report.journeys?.length && !report.clients?.length) {
     out.push("No gated artifact changed: no contract, feature file or journey, so no version moves and nobody is reached.", "");
   }
   for (const s of report.services ?? []) {
@@ -12881,6 +12968,15 @@ No change to the specs against \`${report.base}\`: ${report.reason}.
     for (const item of j.diff.removed) out.push(`- \u2212 \u201C${item}\u201D`);
     for (const item of j.diff.changed) out.push(`- ~ \u201C${item}\u201D`);
     out.push("");
+  }
+  for (const c of report.clients ?? []) {
+    out.push(`#### ${c.title} \`${arrow(c.version_before, c.version_now)}\` (client)${reachedBy(c.talk_to)}`, "");
+    for (const item of c.uses.added) out.push(`- + ${item}`);
+    for (const item of c.uses.removed) out.push(`- \u2212 ${item}`);
+    out.push(
+      c.version_now === null ? "It has no version now, so it is released by nobody." : c.version_now === c.version_before ? `What it uses changed and its version did not: its repository pins \`${c.client}/v${c.version_now}\`, which would not say so.` : `Released as \`${c.client}/v${c.version_now}\` when this merges: what its own repository pins.`,
+      ""
+    );
   }
   if (report.rules?.length) {
     out.push("**Rules touched**", "");
@@ -25038,14 +25134,29 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
     let manifest = read3(manifestPath);
     const before = journeyVersions(baseManifest);
     const journeys = journeyList(((0, import_yaml6.parseDocument)(manifest).toJS() ?? {}).journeys) ?? [];
+    const client = clientDir.split("/").pop();
+    let owed = null;
+    const raise = (l) => {
+      if (owed === null || RANK[l] > RANK[owed]) owed = l;
+    };
+    const carried2 = /* @__PURE__ */ new Set();
     journeys.forEach((j, index) => {
       const full = `${clientDir}/${j.path}`;
-      if (!changed.has(full)) return;
       const was = moved.get(full) ?? full;
-      const versionBefore = before.get(was.slice(clientDir.length + 1)) ?? null;
+      const relBefore = was.slice(clientDir.length + 1);
+      if (before.has(relBefore)) carried2.add(relBefore);
+      const versionBefore = before.get(relBefore) ?? null;
+      if (versionBefore !== null && j.version !== null && j.version !== versionBefore) {
+        raise(levelOf(versionBefore, j.version));
+      }
+      if (!changed.has(full)) {
+        if (versionBefore === null) raise(asked);
+        return;
+      }
       const baseText = blob(mb, was);
       if (versionBefore === null || baseText === null) {
         console.log(`new: ${full} @ ${j.version}`);
+        raise(asked);
         return;
       }
       if (j.version !== versionBefore) {
@@ -25060,8 +25171,25 @@ function runBump(base, only, specsDir, mocksDir, level, allowMissingBase = false
       if (edited === null) throw new Exit(`${manifestPath}: no version to set for ${j.path}`);
       manifest = edited;
       console.log(`bump: ${full} ${versionBefore} -> ${next} (${to})`);
+      raise(to);
       bumped += 1;
     });
+    const verBefore = clientVersion(baseManifest);
+    if (verBefore !== null) {
+      if ([...before.keys()].some((rel) => !carried2.has(rel))) raise(asked);
+      if (clientUseKey(manifest) !== clientUseKey(baseManifest)) raise(asked);
+      const verNow = clientVersion(manifest);
+      if (owed !== null && verNow !== null) {
+        if (verNow !== verBefore) {
+          console.log(`already bumped: ${client} ${verBefore} -> ${verNow}`);
+        } else {
+          const next = increment(verBefore, owed);
+          manifest = setScalar(manifest, ["version"], next);
+          console.log(`bump: ${client} ${verBefore} -> ${next} (${owed})`);
+          bumped += 1;
+        }
+      }
+    }
     if (manifest !== read3(manifestPath)) writes.set(manifestPath, manifest);
   }
   for (const [file, text6] of writes) writeFileSync3(file, text6);
@@ -26565,6 +26693,9 @@ function addClient(name, opts, usage) {
       "kind: Client",
       `name: ${name}`,
       `title: ${scalar(opts.title ?? titleOf(name))}`,
+      // Its release, <name>/v<version>: what its own repository pins. A
+      // changed journey, or a change to what it uses, moves it.
+      "version: 1.0.0",
       `type: ${opts.type}`,
       ...opts.external ? ["external: true"] : [],
       ...domain ? [`domain: ${domain.name}`] : [],
@@ -30418,8 +30549,8 @@ function tagsIn(listing) {
 function runRelease(specsDir, opts) {
   const sha = gitOrExit(["rev-parse", "--verify", "--quiet", `${opts.ref}^{commit}`], `'${opts.ref}' is not a commit here`).trim();
   const dir = specsDir.replace(/\/+$/, "");
-  const manifests = splitLines(gitOrExit(["ls-tree", "-r", "--name-only", sha, "--", `${dir}/`], `cannot read ${dir}/ at ${opts.ref}`)).filter((file) => file.startsWith(`${dir}/`) && /^[^/]+\/service\.yaml$/.test(file.slice(dir.length + 1))).sort();
-  if (manifests.length === 0) {
+  const manifests = splitLines(gitOrExit(["ls-tree", "-r", "--name-only", sha, "--", `${dir}/`], `cannot read ${dir}/ at ${opts.ref}`)).filter((file) => file.startsWith(`${dir}/`) && /^[^/]+\/(service|client)\.yaml$/.test(file.slice(dir.length + 1))).sort();
+  if (!manifests.some((file) => file.endsWith("/service.yaml"))) {
     throw new Exit(`${USAGE2}: no service manifests found under ${dir}/*/service.yaml at ${opts.ref}`, 2);
   }
   const local = tagsIn(run(["git", "show-ref", "--tags", "-d"]).stdout);
@@ -30437,10 +30568,13 @@ function runRelease(specsDir, opts) {
       problems.push({ service, message: `${file} is not readable YAML: ${String(err.message).split("\n")[0]}` });
       continue;
     }
-    if (doc?.status === "draft") {
+    const isClient = file.endsWith("/client.yaml");
+    if (isClient && (doc?.version === void 0 || doc?.version === null)) continue;
+    if (!isClient && doc?.status === "draft") {
       drafts.push(service);
       continue;
     }
+    const kind = isClient ? { kind: "client" } : {};
     const version = doc?.version;
     if (typeof version !== "string" || !parseSemver(version) || version.startsWith("v")) {
       problems.push({
@@ -30451,11 +30585,11 @@ function runRelease(specsDir, opts) {
     }
     const tag = `${service}/v${version}`;
     if (released.has(tag)) {
-      tags.push({ service, version, tag, state: "exists" });
+      tags.push({ service, ...kind, version, tag, state: "exists" });
       continue;
     }
     if (opts.dryRun) {
-      tags.push({ service, version, tag, state: "owed" });
+      tags.push({ service, ...kind, version, tag, state: "owed" });
       continue;
     }
     const here = local.get(tag);
@@ -30468,7 +30602,7 @@ function runRelease(specsDir, opts) {
     }
     if (here === void 0) gitOrExit(["tag", tag, sha], `cannot create the tag ${tag}`);
     if (opts.push) gitOrExit(["push", "--quiet", remote, `refs/tags/${tag}`], `cannot push the tag ${tag} to '${remote}'`);
-    tags.push({ service, version, tag, state: "created" });
+    tags.push({ service, ...kind, version, tag, state: "created" });
   }
   const count = (state) => tags.filter((t) => t.state === state).length;
   if (opts.format === "json") {
@@ -32445,8 +32579,10 @@ flags:
   The release tags a commit owes. A service's release is the git tag
   <service>/v<version>, which is what 'sysspec pin' resolves. For every
   service whose manifest, at the commit, has a version that no tag names
-  yet, the tag is created on that commit. A draft is not released. The
-  manifests are read at the commit, not from the working tree.
+  yet, the tag is created on that commit. A draft is not released. A
+  client that has a version is released the same way, as
+  <client>/v<version>. The manifests are read at the commit, not from the
+  working tree.
 
   --dry-run                create nothing: say what would be released
   --push                   push each tag created to the remote

@@ -622,7 +622,7 @@ test("a client is held to the operations, channels and data contracts that exist
 test("a client says what it is, who answers for it and what it uses - and publishes nothing", () => {
   const errs = captureErr();
   client(
-    "apiVersion: sysspec/v1\nkind: Client\nname: other\ntype: website\nexternal: maybe\nversion: 1.0.0\nproduces: [x.y.v1]\n",
+    "apiVersion: sysspec/v1\nkind: Client\nname: other\ntype: website\nexternal: maybe\nversion: v1.0\nproduces: [x.y.v1]\nartifacts: []\n",
   );
   expect(runLint(null, specs)).toBe(1);
   const out = errs.join("\n");
@@ -631,7 +631,10 @@ test("a client says what it is, who answers for it and what it uses - and publis
   expect(out).toContain("other: client type must be one of ui, partner, report, job, got 'website'");
   expect(out).toContain("other: external must be true or false");
   expect(out).toContain("other: client needs an owner");
-  expect(out).toContain("other: a client has no 'version' - it publishes nothing; something that does is a service");
+  // A version it may have: its release tag, so plain x.y.z.
+  expect(out).toContain("other: version must be x.y.z (1.0.0), got 'v1.0' - it is released as other/v<version>");
+  expect(out).not.toContain("a client has no 'version'");
+  expect(out).toContain("other: a client has no 'artifacts' - it publishes nothing; something that does is a service");
   expect(out).toContain("other: a client has no 'produces'");
   expect(out).toContain("other: a client declares what it uses - at least one of calls, consumes or reads");
 });

@@ -4,6 +4,9 @@ apiVersion: sysspec/v1
 kind: Client
 name: storefront
 title: Storefront
+# Its release, storefront/v<version>: what the storefront's own repository
+# pins. A changed journey, or a change to what it uses, moves it.
+version: 1.0.0
 type: ui
 domain: commerce
 owner: team-commerce

@@ -295,3 +295,112 @@ test("a journey whose existing scenario changed takes at least a minor, and neve
   expect(versionGate("base", "specs")).toBe(1);
   expect(errs.join("\n")).toContain("(journey) version moved backwards 1.0.0 -> 0.9.0");
 });
+
+// --- a client's own version --------------------------------------------------
+
+const CALLS = "calls:\n  - service: orders\n    operation: get_order_v1\n  - service: orders\n    operation: place_order_v1\n";
+const withVersionedClient = () => {
+  mkdirSync(file("specs/storefront/features"), { recursive: true });
+  writeFileSync(
+    file("specs/storefront/client.yaml"),
+    "kind: Client\nname: storefront\nversion: 3.0.0   # released\n" +
+      CALLS +
+      "journeys:\n  - path: features/buy.feature\n    version: 1.0.0   # gated\n    summary: Buying.\n",
+  );
+  writeFileSync(file("specs/storefront/features/buy.feature"), rules());
+  git("add", "-A");
+  git("commit", "-q", "-m", "a released client");
+  git("branch", "-f", "base");
+};
+const refused = () => {
+  const errs: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((m) => errs.push(String(m)));
+  expect(versionGate("base", "specs")).toBe(1);
+  vi.mocked(console.error).mockRestore();
+  return errs.join("\n");
+};
+const client = () => read("specs/storefront/client.yaml");
+
+test("a client that has a version moves it with a journey: the gate asks, and bump writes both", () => {
+  withVersionedClient();
+  expect(versionGate("base", "specs")).toBe(0);
+  writeFileSync(file("specs/storefront/features/buy.feature"), rules("10", "\n  Scenario: More\n    Then more\n"));
+  // The journey moved by hand and the client did not: the gate says which.
+  const before = client();
+  writeFileSync(file("specs/storefront/client.yaml"), before.replace("version: 1.0.0 ", "version: 1.0.1 "));
+  expect(refused()).toContain(
+    "storefront: journey features/buy.feature moved to 1.0.1, but the client's version stayed at 3.0.0 - " +
+      "bump the top-level version, so its repository has a release to pin  [client-version]",
+  );
+  // From nothing bumped, bump writes the journey and the client with it.
+  writeFileSync(file("specs/storefront/client.yaml"), before);
+  expect(bump("patch")).toBe(0);
+  expect(client()).toBe(before.replace("version: 1.0.0 ", "version: 1.0.1 ").replace("version: 3.0.0 ", "version: 3.0.1 "));
+  expect(logs.join("\n")).toContain("bump: storefront 3.0.0 -> 3.0.1 (patch)");
+  expect(versionGate("base", "specs")).toBe(0);
+  expect(logs.join("\n")).toContain("ok: storefront client version 3.0.0 -> 3.0.1");
+  // A second run has nothing left to write.
+  expect(bump("patch")).toBe(0);
+  expect(client()).toContain("version: 3.0.1 ");
+});
+
+test("what a client uses moves its version; the same list in another order does not", () => {
+  withVersionedClient();
+  const before = client();
+  // Reordered: it uses what it used.
+  const [first, second] = [CALLS.split("  - ")[1], CALLS.split("  - ")[2]];
+  writeFileSync(file("specs/storefront/client.yaml"), before.replace(CALLS, `calls:\n  - ${second}  - ${first}`));
+  expect(versionGate("base", "specs")).toBe(0);
+  expect(bump()).toBe(0);
+  expect(client()).toContain("version: 3.0.0 ");
+  // One call fewer: its repository must hear of it.
+  writeFileSync(file("specs/storefront/client.yaml"), before.replace("  - service: orders\n    operation: place_order_v1\n", ""));
+  expect(refused()).toContain("storefront: what it calls, consumes or reads changed, but the client's version stayed at 3.0.0");
+  expect(bump()).toBe(0);
+  expect(client()).toContain("version: 3.1.0 ");
+  expect(versionGate("base", "specs")).toBe(0);
+});
+
+test("a withdrawn journey and a new one each move the client's version", () => {
+  withVersionedClient();
+  const before = client();
+  writeFileSync(file("specs/storefront/features/follow.feature"), rules());
+  writeFileSync(
+    file("specs/storefront/client.yaml"),
+    before + "  - path: features/follow.feature\n    version: 1.0.0\n    summary: Following.\n",
+  );
+  git("add", "-A");
+  expect(refused()).toContain("storefront: journey features/follow.feature is new, but the client's version stayed at 3.0.0");
+  expect(bump()).toBe(0);
+  expect(client()).toContain("version: 3.1.0 ");
+  git("add", "-A");
+  git("commit", "-q", "-m", "a second journey");
+  git("branch", "-f", "base");
+  rmSync(file("specs/storefront/features/follow.feature"));
+  writeFileSync(file("specs/storefront/client.yaml"), client().replace(/  - path: features\/follow\.feature\n.*\n.*\n/, ""));
+  expect(refused()).toContain("storefront: journey features/follow.feature was withdrawn, but the client's version stayed at 3.1.0");
+  expect(bump("patch")).toBe(0);
+  expect(client()).toContain("version: 3.1.1 ");
+  expect(versionGate("base", "specs")).toBe(0);
+});
+
+test("a client's version only goes up and is never dropped; a client without one owes nothing", () => {
+  withVersionedClient();
+  const before = client();
+  writeFileSync(file("specs/storefront/client.yaml"), before.replace("version: 3.0.0 ", "version: 2.9.0 "));
+  expect(refused()).toContain("storefront: client version moved backwards 3.0.0 -> 2.9.0 - versions only go up - its repository pins it");
+  writeFileSync(file("specs/storefront/client.yaml"), before.replace("version: 3.0.0   # released\n", ""));
+  expect(refused()).toContain("storefront: client lost its version (was 3.0.0) - its repository pins it");
+  // Without a version at the base, it is released by nobody: a change to
+  // what it uses moves nothing, and giving it a version is its first release.
+  git("add", "-A");
+  git("commit", "-q", "-m", "no version");
+  git("branch", "-f", "base");
+  writeFileSync(file("specs/storefront/client.yaml"), client().replace("  - service: orders\n    operation: place_order_v1\n", ""));
+  expect(versionGate("base", "specs")).toBe(0);
+  expect(bump()).toBe(0);
+  expect(client()).not.toContain("version: 3");
+  writeFileSync(file("specs/storefront/client.yaml"), client().replace("name: storefront\n", "name: storefront\nversion: 1.0.0\n"));
+  expect(versionGate("base", "specs")).toBe(0);
+  expect(logs.join("\n")).toContain("new client version: storefront @ 1.0.0");
+});
