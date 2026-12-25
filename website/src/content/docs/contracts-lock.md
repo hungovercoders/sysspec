@@ -58,7 +58,7 @@ repo: <owner>/<specs-repo>
 client: storefront
 pins:
   - version: storefront/v1.0.0
-    sha: 4be6b0f6d1a0c1f4e0a3a7b9b5b0f9d8a7c6e5d4
+    sha: f6418016055960a379809a165ca2b38602d48959
   - version: fulfilment/v1.3.0
     sha: a2b0ae88cc5b1c6e84a96a72d0f696144844a362
   - version: orders/v5.4.0
