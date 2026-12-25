@@ -2,6 +2,7 @@ apiVersion: sysspec/v1
 kind: Client
 name: storefront
 title: Storefront
+version: 1.0.0
 type: ui
 external: false
 domain: commerce

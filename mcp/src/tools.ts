@@ -141,7 +141,8 @@ export const TOOLS: ToolSpec[] = [
       "List the clients of the system: what uses its contracts and publishes\n" +
       "none of its own - a UI, a partner's integration, a report, a job. Each\n" +
       "has its type, owner, domain and the services it uses; external marks\n" +
-      "one nobody here can change.\n\n" +
+      "one nobody here can change, and version is its release (null when it\n" +
+      "is not released).\n\n" +
       "Use for 'what is built on this' and 'who outside depends on us'.\n" +
       "present is false when the suite declares no clients.",
     args: [],
@@ -154,7 +155,9 @@ export const TOOLS: ToolSpec[] = [
       "everything it uses - the HTTP operations it calls, the channels it\n" +
       "consumes and the data contracts it reads - with the teams behind those\n" +
       "services (talk_to) - and its journeys: the gated feature files that say\n" +
-      "what its users do across those services, by scenario.\n\n" +
+      "what its users do across those services, by scenario. version is the\n" +
+      "client's own: it is released as <client>/v<version>, which its\n" +
+      "repository pins.\n\n" +
       "Use before building or changing a client: it may use only what it\n" +
       "declares. Pass journey (a path from journeys) for that journey's\n" +
       "Gherkin in full.",

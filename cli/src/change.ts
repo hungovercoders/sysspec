@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
-import { clientDirs, CLIENT_FILE, journeyVersions, loadClients } from "./clients.js";
+import { clientDirs, CLIENT_FILE, clientUse, clientVersion, journeyVersions, loadClients } from "./clients.js";
 import { runGate as compatGate, type CompatResult } from "./compat.js";
 import { conceptFiles } from "./concepts.js";
 import { loadManifests } from "./docs-gen.js";
@@ -107,6 +107,16 @@ export interface ChangeReport {
     version_before: string | null;
     version_now: string | null;
     diff: ElementDiff;
+  }[];
+  /** Clients whose own release moves, or whose list of what they use changed. */
+  clients?: {
+    client: string;
+    title: string;
+    talk_to?: Reach;
+    version_before: string | null;
+    version_now: string | null;
+    /** What it calls, consumes and reads, as one line each. */
+    uses: { added: string[]; removed: string[] };
   }[];
   rules?: { id: string; statement: string | null; scenarios: { path: string; scenario: string; what: string }[] }[];
   /** Changed under specs/ and not versioned: held by the linter. */
@@ -452,6 +462,15 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
 
   // -- journeys: gated like features, pinned by nobody -----------------------
   const journeys: NonNullable<ChangeReport["journeys"]> = [];
+  const movedClients: NonNullable<ChangeReport["clients"]> = [];
+  const usesOf = (text: string | null) => {
+    const use = clientUse(text === null ? {} : readYaml(text));
+    return [
+      ...use.calls.map((c) => `calls ${c.service} ${c.operation}`),
+      ...use.consumes.map((a) => `consumes ${a}`),
+      ...use.reads.map((r) => `reads ${r.service} ${r.path}`),
+    ];
+  };
   for (const dir of clientDirs(specsDir)) {
     if (!inScope(scope, path.basename(dir))) continue;
     const manifestPath = `${dir}/${CLIENT_FILE}`;
@@ -479,6 +498,18 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
       noteRules(full, baseText, nowText, diff);
     }
     if (changedSet.has(manifestPath) && journeys.some((j) => j.client === who.client)) accounted.add(manifestPath);
+    // The client's own release, where it has one: what its repository pins.
+    const baseManifest = atBase(manifestPath);
+    const [verBefore, verNow] = [clientVersion(baseManifest), clientVersion(manifestText)];
+    const [usedBefore, usedNow] = [usesOf(baseManifest), usesOf(manifestText)];
+    const uses = {
+      added: usedNow.filter((u) => !usedBefore.includes(u)),
+      removed: baseManifest === null ? [] : usedBefore.filter((u) => !usedNow.includes(u)),
+    };
+    if (verNow !== verBefore || ((verNow ?? verBefore) !== null && baseManifest !== null && (uses.added.length || uses.removed.length))) {
+      movedClients.push({ ...who, version_before: verBefore, version_now: verNow, uses: baseManifest === null ? { added: [], removed: [] } : uses });
+      accounted.add(manifestPath);
+    }
   }
 
   // -- the rules those scenarios hold ----------------------------------------
@@ -500,6 +531,7 @@ export function buildChange(base: string, specsDir: string, opts: ChangeOptions 
     gates,
     services,
     journeys,
+    clients: movedClients,
     rules: [...rules]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([id, held]) => ({ id, statement: statements.get(id) ?? null, scenarios: held })),
@@ -564,7 +596,7 @@ export function renderMarkdown(report: ChangeReport): string {
     out.push(`<details><summary><code>${g.gate}</code></summary>`, "", "```text", ...g.lines.slice(0, 40), "```", "", "</details>", "");
   }
 
-  if (!report.services?.length && !report.journeys?.length) {
+  if (!report.services?.length && !report.journeys?.length && !report.clients?.length) {
     out.push("No gated artifact changed: no contract, feature file or journey, so no version moves and nobody is reached.", "");
   }
   for (const s of report.services ?? []) {
@@ -609,6 +641,20 @@ export function renderMarkdown(report: ChangeReport): string {
     for (const item of j.diff.removed) out.push(`- − “${item}”`);
     for (const item of j.diff.changed) out.push(`- ~ “${item}”`);
     out.push("");
+  }
+
+  for (const c of report.clients ?? []) {
+    out.push(`#### ${c.title} \`${arrow(c.version_before, c.version_now)}\` (client)${reachedBy(c.talk_to)}`, "");
+    for (const item of c.uses.added) out.push(`- + ${item}`);
+    for (const item of c.uses.removed) out.push(`- − ${item}`);
+    out.push(
+      c.version_now === null
+        ? "It has no version now, so it is released by nobody."
+        : c.version_now === c.version_before
+          ? `What it uses changed and its version did not: its repository pins \`${c.client}/v${c.version_now}\`, which would not say so.`
+          : `Released as \`${c.client}/v${c.version_now}\` when this merges: what its own repository pins.`,
+      "",
+    );
   }
 
   if (report.rules?.length) {

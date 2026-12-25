@@ -6964,6 +6964,7 @@ async function clientIndex(source) {
     out.set(raw.name, {
       name: raw.name,
       title: str(raw.title) ? raw.title : raw.name,
+      version: raw.version != null ? String(raw.version) : null,
       type: str(raw.type) ? raw.type : "",
       external: raw.external === true,
       owner: str(raw.owner) ? raw.owner : "",
@@ -7019,6 +7020,7 @@ async function listClients(source) {
     clients: clients.map((c) => ({
       name: c.name,
       title: c.title,
+      version: c.version,
       type: c.type,
       ...c.external ? { external: true } : {},
       owner: c.owner,
@@ -7075,6 +7077,8 @@ async function getClient(source, wanted, journey = null) {
   return {
     name: client.name,
     title: client.title,
+    // Its release is <name>/v<version>; null when it is not released.
+    version: client.version,
     type: client.type,
     external: client.external,
     owner: client.owner,
@@ -7094,7 +7098,7 @@ async function getClient(source, wanted, journey = null) {
     depends_on: dependsOn,
     // The teams behind what it uses: who it hears from when a contract changes.
     talk_to: talk,
-    note: "A client publishes no contract. Everything it uses is listed here; a change to any of it reaches this client."
+    note: "A client publishes no contract. Everything it uses is listed here; a change to any of it reaches this client." + (client.version ? ` It is released as ${client.name}/v${client.version}: its own repository pins its journeys by that tag.` : "")
   };
 }
 var NO_TEAMS = "This suite has no teams.yaml, so a service's owner is a bare name. list_services gives each service's owner.";
@@ -10280,13 +10284,13 @@ var TOOLS = [
   },
   {
     name: "list_clients",
-    description: "List the clients of the system: what uses its contracts and publishes\nnone of its own - a UI, a partner's integration, a report, a job. Each\nhas its type, owner, domain and the services it uses; external marks\none nobody here can change.\n\nUse for 'what is built on this' and 'who outside depends on us'.\npresent is false when the suite declares no clients.",
+    description: "List the clients of the system: what uses its contracts and publishes\nnone of its own - a UI, a partner's integration, a report, a job. Each\nhas its type, owner, domain and the services it uses; external marks\none nobody here can change, and version is its release (null when it\nis not released).\n\nUse for 'what is built on this' and 'who outside depends on us'.\npresent is false when the suite declares no clients.",
     args: [],
     call: (source) => listClients(source)
   },
   {
     name: "get_client",
-    description: "Describe one client: what it is, the team that answers for it, and\neverything it uses - the HTTP operations it calls, the channels it\nconsumes and the data contracts it reads - with the teams behind those\nservices (talk_to) - and its journeys: the gated feature files that say\nwhat its users do across those services, by scenario.\n\nUse before building or changing a client: it may use only what it\ndeclares. Pass journey (a path from journeys) for that journey's\nGherkin in full.",
+    description: "Describe one client: what it is, the team that answers for it, and\neverything it uses - the HTTP operations it calls, the channels it\nconsumes and the data contracts it reads - with the teams behind those\nservices (talk_to) - and its journeys: the gated feature files that say\nwhat its users do across those services, by scenario. version is the\nclient's own: it is released as <client>/v<version>, which its\nrepository pins.\n\nUse before building or changing a client: it may use only what it\ndeclares. Pass journey (a path from journeys) for that journey's\nGherkin in full.",
     args: [
       { name: "client", type: "string", description: "The client's name, as list_clients gives it.", required: true, was: ["name"] },
       { name: "journey", type: "string", description: "The path of one of its journeys, for that feature file in full." }

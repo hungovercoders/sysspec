@@ -540,8 +540,10 @@ version the Taskfile pins, so there is one package for Renovate to move.
 A service's release is the git tag `<service>/v<version>`, which is what
 `sysspec pin` resolves. `sysspec release` creates the tags a commit owes:
 one for every service whose manifest, at that commit, has a version no
-tag names yet. A draft is not released. The manifests are read at the
-commit and not from the working tree, because a tag names a commit.
+tag names yet. A draft is not released. A client that carries
+[a version](/model/#a-clients-version) is released the same way, as
+`<client>/v<version>`; one without is skipped. The manifests are read at
+the commit and not from the working tree, because a tag names a commit.
 
 | Flag | Default | Effect |
 | --- | --- | --- |
@@ -549,7 +551,7 @@ commit and not from the working tree, because a tag names a commit.
 | `--push` | off | Push each tag created to the remote. |
 | `--remote <name>` | this clone's tags; `origin` with `--push` | The remote whose tags count as released. |
 | `--ref <commit>` | `HEAD` | The commit to release. |
-| `--format json` | text | One document: each service's tag and whether it is `owed`, `created` or already `exists`, the drafts, and what could not be released. |
+| `--format json` | text | One document: each tag and whether it is `owed`, `created` or already `exists`, the drafts, and what could not be released. A tag's `service` is the name of what it releases, and a client's tag also has `kind: client`. |
 
 A service whose manifest has no semantic version is reported, the others
 are released, and the exit is 1. A tag is never moved: one in the clone
@@ -566,7 +568,10 @@ for, so nobody works them out. For every gated artifact changed since
 least a minor where an existing scenario changed), and writes that
 number to `service.yaml`, to the contract's own
 `info.version` (ODCS `version`) and to the mock example files that name
-it; the service version takes the largest bump among its artifacts. Only
+it; the service version takes the largest bump among its artifacts. A
+client's journeys are bumped the same way in `client.yaml`, and a client
+that has a version takes the largest of them, or `--level` when only
+what it uses changed. Only
 the version scalars change: comments, quoting and layout stay as they
 were. Run it again and it reports nothing to bump. A breaking change to
 a contract (the same classifiers as `check compat`) it refuses, writing
@@ -1206,8 +1211,10 @@ usage: sysspec release [flags]
   The release tags a commit owes. A service's release is the git tag
   <service>/v<version>, which is what 'sysspec pin' resolves. For every
   service whose manifest, at the commit, has a version that no tag names
-  yet, the tag is created on that commit. A draft is not released. The
-  manifests are read at the commit, not from the working tree.
+  yet, the tag is created on that commit. A draft is not released. A
+  client that has a version is released the same way, as
+  <client>/v<version>. The manifests are read at the commit, not from the
+  working tree.
 
   --dry-run                create nothing: say what would be released
   --push                   push each tag created to the remote

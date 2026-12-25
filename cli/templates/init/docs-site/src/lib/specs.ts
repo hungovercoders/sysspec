@@ -215,6 +215,8 @@ export const services = data.services as Service[];
 export interface Client {
   name: string;
   title: string;
+  /** Its own version, when it has one: released as `<name>/v<version>`. */
+  version?: string | null;
   type: string;
   external: boolean;
   owner: string;
@@ -694,6 +696,14 @@ export interface ChangeReport {
     version_before: string | null;
     version_now: string | null;
     diff: ChangeDiff;
+  }[];
+  /** Clients whose own release moves, or whose list of what they use changed. */
+  clients?: {
+    client: string;
+    title: string;
+    version_before: string | null;
+    version_now: string | null;
+    uses: { added: string[]; removed: string[] };
   }[];
   rules?: { id: string; statement: string | null; scenarios: { path: string; scenario: string; what: string }[] }[];
   also_changed?: string[];

@@ -523,8 +523,10 @@ flags:
   The release tags a commit owes. A service's release is the git tag
   <service>/v<version>, which is what 'sysspec pin' resolves. For every
   service whose manifest, at the commit, has a version that no tag names
-  yet, the tag is created on that commit. A draft is not released. The
-  manifests are read at the commit, not from the working tree.
+  yet, the tag is created on that commit. A draft is not released. A
+  client that has a version is released the same way, as
+  <client>/v<version>. The manifests are read at the commit, not from the
+  working tree.
 
   --dry-run                create nothing: say what would be released
   --push                   push each tag created to the remote

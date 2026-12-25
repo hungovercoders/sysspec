@@ -5,6 +5,10 @@
  * A commit owes one for every service whose manifest, as that commit has
  * it, carries a version no tag yet names. A draft is released by nobody.
  *
+ * A client that carries a version is released the same way, as
+ * `<client>/v<version>`: its own repository pins its journeys by it. A
+ * client without one is released by nobody, and that is not a problem.
+ *
  * The manifests are read at the commit, not from the working tree: a tag
  * names a commit, so it says what that commit holds.
  */
@@ -26,7 +30,10 @@ export interface ReleaseOptions {
 
 type State = "owed" | "created" | "exists";
 interface Tag {
+  /** The name of what is released: a service, or a client. */
   service: string;
+  /** Present on a client's tag; a service's has none. */
+  kind?: "client";
   version: string;
   tag: string;
   state: State;
@@ -65,9 +72,9 @@ export function runRelease(specsDir: string, opts: ReleaseOptions): number {
   const sha = gitOrExit(["rev-parse", "--verify", "--quiet", `${opts.ref}^{commit}`], `'${opts.ref}' is not a commit here`).trim();
   const dir = specsDir.replace(/\/+$/, "");
   const manifests = splitLines(gitOrExit(["ls-tree", "-r", "--name-only", sha, "--", `${dir}/`], `cannot read ${dir}/ at ${opts.ref}`))
-    .filter((file) => file.startsWith(`${dir}/`) && /^[^/]+\/service\.yaml$/.test(file.slice(dir.length + 1)))
+    .filter((file) => file.startsWith(`${dir}/`) && /^[^/]+\/(service|client)\.yaml$/.test(file.slice(dir.length + 1)))
     .sort();
-  if (manifests.length === 0) {
+  if (!manifests.some((file) => file.endsWith("/service.yaml"))) {
     throw new Exit(`${USAGE}: no service manifests found under ${dir}/*/service.yaml at ${opts.ref}`, 2);
   }
 
@@ -90,10 +97,14 @@ export function runRelease(specsDir: string, opts: ReleaseOptions): number {
       problems.push({ service, message: `${file} is not readable YAML: ${String((err as Error).message).split("\n")[0]}` });
       continue;
     }
-    if (doc?.status === "draft") {
+    const isClient = file.endsWith("/client.yaml");
+    // A client without a version is not released, and owes nothing.
+    if (isClient && (doc?.version === undefined || doc?.version === null)) continue;
+    if (!isClient && doc?.status === "draft") {
       drafts.push(service);
       continue;
     }
+    const kind = isClient ? { kind: "client" as const } : {};
     const version = doc?.version;
     if (typeof version !== "string" || !parseSemver(version) || version.startsWith("v")) {
       problems.push({
@@ -107,11 +118,11 @@ export function runRelease(specsDir: string, opts: ReleaseOptions): number {
     }
     const tag = `${service}/v${version}`;
     if (released.has(tag)) {
-      tags.push({ service, version, tag, state: "exists" });
+      tags.push({ service, ...kind, version, tag, state: "exists" });
       continue;
     }
     if (opts.dryRun) {
-      tags.push({ service, version, tag, state: "owed" });
+      tags.push({ service, ...kind, version, tag, state: "owed" });
       continue;
     }
     // A tag this clone has and the remote has not: it is pushed as it is
@@ -126,7 +137,7 @@ export function runRelease(specsDir: string, opts: ReleaseOptions): number {
     }
     if (here === undefined) gitOrExit(["tag", tag, sha], `cannot create the tag ${tag}`);
     if (opts.push) gitOrExit(["push", "--quiet", remote!, `refs/tags/${tag}`], `cannot push the tag ${tag} to '${remote}'`);
-    tags.push({ service, version, tag, state: "created" });
+    tags.push({ service, ...kind, version, tag, state: "created" });
   }
 
   const count = (state: State) => tags.filter((t) => t.state === state).length;

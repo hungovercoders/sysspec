@@ -517,6 +517,7 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       {
         name: "storefront",
         title: "Storefront",
+        version: "1.0.0",
         type: "ui",
         owner: "team-commerce",
         domain: "commerce",
@@ -534,6 +535,9 @@ describe.each(sources)("%s source", (_label, makeSource) => {
       { service: "fulfilment", operation: "get_shipment_v1" },
     ]);
     expect(out.depends_on).toEqual(["fulfilment", "orders"]);
+    // Its own release, which its repository pins.
+    expect(out.version).toBe("1.0.0");
+    expect(out.note).toContain("released as storefront/v1.0.0");
     expect(out.team.name).toBe("team-commerce");
     expect(out.talk_to.map((t: any) => [t.service, t.team.name])).toEqual([
       ["fulfilment", "team-commerce"],

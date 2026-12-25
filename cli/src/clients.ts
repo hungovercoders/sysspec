@@ -3,11 +3,11 @@
  * partner's integration, a report over a data contract, a scheduled job.
  *
  * A service serves; a client only uses. Nothing depends on a client, so
- * it has no contracts, no version of its own and no compatibility to
- * hold. What it does have is a list of what it depends on, and that is
- * what makes a contract change able to say it reaches one. `lint
- * manifest` holds the list: every operation it calls, channel it
- * consumes and data contract it reads is one a service declares.
+ * it has no contracts and no compatibility to hold. What it does have is
+ * a list of what it depends on, and that is what makes a contract change
+ * able to say it reaches one. `lint manifest` holds the list: every
+ * operation it calls, channel it consumes and data contract it reads is
+ * one a service declares.
  *
  * A client may also state journeys: feature files under its `features/`
  * that cross the services it calls (place an order, pay, see it paid).
@@ -15,6 +15,13 @@
  * service's feature file - `check version` fails a changed journey whose
  * version did not move - and every scenario is tagged with the
  * operations it takes, each one the client lists under `calls`.
+ *
+ * A client may carry a `version` of its own. It is the version of what
+ * the client says it does and what it uses: a changed journey moves it,
+ * and so does a change to `calls`, `consumes` or `reads`. It is released
+ * as the tag `<client>/v<version>`, as a service is, so the client's own
+ * repository has something to pin. Nobody builds against a client, so no
+ * gate ever asks it for a major.
  *
  * Something that publishes a contract of its own - a backend-for-
  * frontend, a distribution API - is a service, not a client.
@@ -93,7 +100,44 @@ export function clientUse(manifest: Dict): ClientUse {
   };
 }
 
+/** A client's own version, as its manifest text states it; null when it
+ * has none (or the text is not YAML). */
+export function clientVersion(manifestText: string | null): string | null {
+  if (manifestText === null) return null;
+  try {
+    const doc = (parse(manifestText) ?? {}) as Dict;
+    return doc.version != null ? String(doc.version) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What a client manifest says it uses, in one comparable string: two
+ * manifests that list the same things in another order use the same. */
+export function clientUseKey(manifestText: string | null): string {
+  let doc: Dict = {};
+  try {
+    doc = manifestText === null ? {} : ((parse(manifestText) ?? {}) as Dict);
+  } catch {
+    doc = {};
+  }
+  const use = clientUse(doc);
+  return JSON.stringify({
+    calls: use.calls.map((c) => `${c.service} ${c.operation}`).sort(),
+    consumes: [...use.consumes].sort(),
+    reads: use.reads.map((r) => `${r.service} ${r.path}`).sort(),
+  });
+}
+
+/** The line of a manifest that states its top-level version. */
+export function versionLine(manifestText: string): number | null {
+  const at = manifestText.split("\n").findIndex((line) => /^version:/.test(line));
+  return at < 0 ? null : at + 1;
+}
+
 export interface ClientEntry extends ClientUse {
+  /** Its own version, when it has one: released as `<name>/v<version>`. */
+  version: string | null;
   /** Its journeys, by scenario, as the catalog lists them. */
   journeys: { path: string; version: string | null; summary: string; scenarios: { name: string; operations: string[] }[] }[];
   name: string;
@@ -120,6 +164,7 @@ export function loadClients(specsDir: string): ClientEntry[] {
       owner: line(m.owner),
       domain: line(m.domain),
       summary: line(m.summary),
+      version: m.version != null ? String(m.version) : null,
       ...clientUse(m),
       journeys: (journeyList(m.journeys) ?? []).map((j) => {
         const file = path.join(dir, j.path);
@@ -333,10 +378,14 @@ export function lintClient(
     }
   }
   // A client is not a service: it has nothing others build against.
-  for (const key of ["artifacts", "produces", "version"]) {
+  for (const key of ["artifacts", "produces"]) {
     if (m[key] !== undefined) {
       p.push(`${name}: a client has no '${key}' - it publishes nothing; something that does is a service`);
     }
+  }
+  // Its version is its release tag, <name>/v<version>: plain x.y.z.
+  if (m.version !== undefined && (typeof m.version !== "string" || !/^\d+\.\d+\.\d+$/.test(m.version))) {
+    p.push(`${name}: version must be x.y.z (1.0.0), got ${pyRepr(m.version)} - it is released as ${name}/v<version>`);
   }
 
   const shape = (key: string, fields: [string, string]) => {

@@ -216,6 +216,8 @@ test("a client says what it is and what it uses", () => {
     kind: "Client",
     name: "storefront",
     title: "Storefront",
+    // Its first release: what its own repository pins.
+    version: "1.0.0",
     type: "ui",
     external: true,
     domain: "commerce",

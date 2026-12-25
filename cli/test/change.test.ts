@@ -353,6 +353,37 @@ describe("sysspec change", () => {
     expect(report.also_changed).toEqual([]);
   });
 
+  test("a client's own release is reported: a first version, and what it stopped using", () => {
+    const manifest = () => readFileSync(path.join(repo, "specs/web/client.yaml"), "utf-8");
+    // Without a version it is released by nobody, and a change to it is the linter's.
+    put("specs/web/client.yaml", manifest().replace("type: ui", "type: ui\nsummary: The shop."));
+    expect(buildChange("main", "specs")).toMatchObject({ clients: [], also_changed: ["specs/web/client.yaml"] });
+    // Its first version: its first release.
+    put("specs/web/client.yaml", manifest().replace("title: Web shop", "title: Web shop\nversion: 1.0.0"));
+    let report = buildChange("main", "specs");
+    expect(report.allowed).toBe(true);
+    expect(report.clients).toMatchObject([{ client: "web", version_before: null, version_now: "1.0.0", uses: { added: [], removed: [] } }]);
+    expect(report.also_changed).toEqual([]);
+    expect(renderMarkdown(report)).toContain("#### Web shop `new → 1.0.0` (client)");
+    expect(renderMarkdown(report)).toContain("Released as `web/v1.0.0` when this merges: what its own repository pins.");
+    expect(renderMarkdown(report)).not.toContain("No gated artifact changed");
+
+    g("add", "-A");
+    g("-c", "user.email=t@e.c", "-c", "user.name=t", "commit", "-qm", "feat: web 1.0.0");
+    // It starts to listen, with no bump: the gate refuses, and the report says what moved.
+    put("specs/web/client.yaml", manifest().replace("calls:", "consumes:\n  - shop.placed.v1\ncalls:"));
+    report = buildChange("main", "specs");
+    expect(report.allowed).toBe(false);
+    expect(report.clients).toMatchObject([
+      { client: "web", version_before: "1.0.0", version_now: "1.0.0", uses: { added: ["consumes shop.placed.v1"], removed: [] } },
+    ]);
+    expect(renderMarkdown(report)).toContain("- + consumes shop.placed.v1");
+    put("specs/web/client.yaml", manifest().replace("version: 1.0.0\n", "version: 1.1.0\n"));
+    report = buildChange("main", "specs");
+    expect(report.allowed).toBe(true);
+    expect(renderMarkdown(report)).toContain("#### Web shop `1.0.0 → 1.1.0` (client)");
+  });
+
   test("no gated artifact in the change: it says so, allowed", () => {
     put("specs/teams.yaml", readFileSync(path.join(repo, "specs/teams.yaml"), "utf-8").replace("#mail", "#post"));
     const report = buildChange("main", "specs");

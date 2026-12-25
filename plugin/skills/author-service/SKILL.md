@@ -24,7 +24,9 @@ and on the three things that are not services:
 - **A client** - something that only uses the system: a UI, a partner's
   integration, a report, a job. It is a `specs/<name>/client.yaml`
   (`kind: Client`): type, owner, domain and what it `calls`, `consumes`
-  and `reads`. It has no contracts and no version of its own. What its
+  and `reads`. It has no contracts. It may carry a `version`, which is
+  its release (`<name>/v<version>`): a changed journey moves it, and so
+  does a change to what it uses, and `sysspec bump` writes it. What its
   users do across services is a journey: a feature file under its
   `features/`, listed under `journeys` with a version and a summary, each
   scenario tagged `@operation:<id>` with operations the client `calls`.

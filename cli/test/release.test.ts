@@ -115,6 +115,43 @@ describe("sysspec release", () => {
     expect(git("tag", "-l").split("\n")).toEqual(["orders/v1.2.0", "payments/v2.0.0"]);
   });
 
+  test("a client that has a version is released as a service is; one without is nobody's release", () => {
+    const client = (name: string, lines: string) => {
+      mkdirSync(path.join(repo, "specs", name), { recursive: true });
+      writeFileSync(path.join(repo, "specs", name, "client.yaml"), `kind: Client\nname: ${name}\n${lines}\n`);
+    };
+    client("storefront", "version: 1.4.0");
+    client("kiosk", "title: Kiosk");
+    client("portal", "version: one");
+    const sha = commit("feat: three clients");
+    const dry = sysspec("--dry-run", "--format", "json");
+    expect(dry.code).toBe(1);
+    const doc = JSON.parse(dry.out);
+    // The client's tag says it is one; a service's is as it was.
+    expect(doc.tags).toEqual([
+      { service: "orders", version: "1.2.0", tag: "orders/v1.2.0", state: "owed" },
+      { service: "payments", version: "2.0.0", tag: "payments/v2.0.0", state: "owed" },
+      { service: "storefront", kind: "client", version: "1.4.0", tag: "storefront/v1.4.0", state: "owed" },
+    ]);
+    expect(doc.problems).toEqual([
+      { service: "portal", message: 'specs/portal/client.yaml: version "one" is not a semantic version (1.2.3)' },
+    ]);
+    const res = sysspec("--push");
+    expect(res.out).toContain(`released: storefront/v1.4.0 at ${sha.slice(0, 7)}, pushed to origin`);
+    expect(res.out).not.toContain("kiosk");
+    expect(remoteTags()["storefront/v1.4.0"]).toBe(sha);
+  });
+
+  test("clients alone are not a suite: there must be a service", () => {
+    rmSync(path.join(repo, "specs"), { recursive: true });
+    mkdirSync(path.join(repo, "specs", "storefront"), { recursive: true });
+    writeFileSync(path.join(repo, "specs", "storefront", "client.yaml"), "kind: Client\nname: storefront\nversion: 1.0.0\n");
+    commit("feat: only a client");
+    const res = sysspec("--dry-run");
+    expect(res.code).toBe(2);
+    expect(res.err).toContain("no service manifests found under specs/*/service.yaml at HEAD");
+  });
+
   test("a tag is never moved: one here that names another commit is refused", () => {
     const first = git("rev-parse", "HEAD");
     manifest("orders", "version: 1.3.0");

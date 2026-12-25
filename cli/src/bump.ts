@@ -19,7 +19,7 @@ import { asScope, inScope } from "./scope.js";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isScalar, parseDocument } from "yaml";
-import { CLIENT_FILE, journeyList, journeyVersions } from "./clients.js";
+import { CLIENT_FILE, clientUseKey, clientVersion, journeyList, journeyVersions } from "./clients.js";
 import { CLASSIFIERS, nextMajorFile, removeTmp, writeTmp } from "./compat.js";
 import { behaviourChanges } from "./features.js";
 import {
@@ -210,7 +210,10 @@ export function runBump(
     if (manifest !== read(manifestPath)) writes.set(manifestPath, manifest);
   }
 
-  // A client's journeys: the same arithmetic, with no surface version.
+  // A client's journeys: the same arithmetic. A client that carries a
+  // version takes the largest of its journeys' bumps, and --level when
+  // only what it uses changed. Nobody builds against a client, so nothing
+  // here makes a change a major: one is taken only when asked for.
   for (const manifestPath of splitLines(git("ls-files", `${specsDir}/*/${CLIENT_FILE}`)).sort()) {
     const clientDir = manifestPath.slice(0, manifestPath.lastIndexOf("/"));
     if (!inScope(asScope(only), clientDir.split("/").pop()!)) continue;
@@ -219,14 +222,30 @@ export function runBump(
     let manifest = read(manifestPath);
     const before = journeyVersions(baseManifest);
     const journeys = journeyList((parseDocument(manifest).toJS() ?? {}).journeys) ?? [];
+    const client = clientDir.split("/").pop()!;
+    let owed: Level | null = null;
+    const raise = (l: Level) => {
+      if (owed === null || RANK[l] > RANK[owed]) owed = l;
+    };
+    const carried = new Set<string>();
     journeys.forEach((j, index) => {
       const full = `${clientDir}/${j.path}`;
-      if (!changed.has(full)) return;
       const was = moved.get(full) ?? full;
-      const versionBefore = before.get(was.slice(clientDir.length + 1)) ?? null;
+      const relBefore = was.slice(clientDir.length + 1);
+      if (before.has(relBefore)) carried.add(relBefore);
+      const versionBefore = before.get(relBefore) ?? null;
+      if (versionBefore !== null && j.version !== null && j.version !== versionBefore) {
+        // Moved already, with or without a change to its file.
+        raise(levelOf(versionBefore, j.version));
+      }
+      if (!changed.has(full)) {
+        if (versionBefore === null) raise(asked);
+        return;
+      }
       const baseText = blob(mb, was);
       if (versionBefore === null || baseText === null) {
         console.log(`new: ${full} @ ${j.version}`);
+        raise(asked);
         return;
       }
       if (j.version !== versionBefore) {
@@ -241,8 +260,27 @@ export function runBump(
       if (edited === null) throw new Exit(`${manifestPath}: no version to set for ${j.path}`);
       manifest = edited;
       console.log(`bump: ${full} ${versionBefore} -> ${next} (${to})`);
+      raise(to);
       bumped += 1;
     });
+
+    // The client's own version, where it had one to move from.
+    const verBefore = clientVersion(baseManifest);
+    if (verBefore !== null) {
+      if ([...before.keys()].some((rel) => !carried.has(rel))) raise(asked); // a journey withdrawn
+      if (clientUseKey(manifest) !== clientUseKey(baseManifest)) raise(asked);
+      const verNow = clientVersion(manifest);
+      if (owed !== null && verNow !== null) {
+        if (verNow !== verBefore) {
+          console.log(`already bumped: ${client} ${verBefore} -> ${verNow}`);
+        } else {
+          const next = increment(verBefore, owed);
+          manifest = setScalar(manifest, ["version"], next)!;
+          console.log(`bump: ${client} ${verBefore} -> ${next} (${owed})`);
+          bumped += 1;
+        }
+      }
+    }
     if (manifest !== read(manifestPath)) writes.set(manifestPath, manifest);
   }
 

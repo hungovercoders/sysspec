@@ -56,6 +56,12 @@ const headings = [
 >
   <Breadcrumbs trail={[{ label: 'Clients', href: '/clients/' }, { label: client.title }]} kind="Client" name={client.title} />
   <p class="sc-page-meta">
+    {client.version && (
+      <>
+        <span class="sc-version" title={`Released as ${client.name}/v${client.version}: what its own repository pins`}>v{client.version}</span>
+        <span class="sc-sep">·</span>
+      </>
+    )}
     <span>{kind}</span>
     {client.external && <span class="sc-chip" title="Nobody here can change it">external</span>}
     {client.domain && (
@@ -147,6 +153,7 @@ const headings = [
       <p>
         What its users do, across the services it calls. A journey is gated:
         changing one is a versioned change, like a service's acceptance criteria.
+        {client.version && <> They are released together as <code>{client.name}/v{client.version}</code>, which the client's own repository pins.</>}
       </p>
       {(client.journeys ?? []).map((j) => (
         <>

@@ -485,6 +485,8 @@ export interface Call {
 export interface Client {
   name: string;
   title: string;
+  /** Its own version, when it has one: released as `<name>/v<version>`. */
+  version: string | null;
   type: string;
   external: boolean;
   owner: string;
@@ -576,6 +578,7 @@ export async function clientIndex(source: SpecSource): Promise<Map<string, Clien
     out.set(raw.name, {
       name: raw.name,
       title: str(raw.title) ? raw.title : raw.name,
+      version: raw.version != null ? String(raw.version) : null,
       type: str(raw.type) ? raw.type : "",
       external: raw.external === true,
       owner: str(raw.owner) ? raw.owner : "",
@@ -662,6 +665,7 @@ export async function listClients(source: SpecSource): Promise<object> {
     clients: clients.map((c) => ({
       name: c.name,
       title: c.title,
+      version: c.version,
       type: c.type,
       ...(c.external ? { external: true } : {}),
       owner: c.owner,
@@ -727,6 +731,8 @@ export async function getClient(source: SpecSource, wanted: string, journey: str
   return {
     name: client.name,
     title: client.title,
+    // Its release is <name>/v<version>; null when it is not released.
+    version: client.version,
     type: client.type,
     external: client.external,
     owner: client.owner,
@@ -748,7 +754,10 @@ export async function getClient(source: SpecSource, wanted: string, journey: str
     talk_to: talk,
     note:
       "A client publishes no contract. Everything it uses is listed here; a change to any of " +
-      "it reaches this client.",
+      "it reaches this client." +
+      (client.version
+        ? ` It is released as ${client.name}/v${client.version}: its own repository pins its journeys by that tag.`
+        : ""),
   };
 }
 
