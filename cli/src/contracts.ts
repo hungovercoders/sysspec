@@ -823,11 +823,35 @@ function surface(specs: string, opts: Pick<VerifyOptions, "microcksUrl" | "minio
   };
 }
 
+/** A service's name as it stands in a variable's: upper case, - as _. */
+const envName = (service: string) => service.toUpperCase().replaceAll("-", "_");
+
+/** The addresses a consumer's suite is handed: a pair per service, by
+ * name, and the unqualified pair where there is one service for them to
+ * mean. With several they are taken away, so a suite that reads them
+ * fails at once and not against the wrong service. */
+function suiteAddresses(
+  services: string[],
+  address: (service: string) => { rest: string; events: string },
+): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = {};
+  for (const service of services) {
+    const at = address(service);
+    env[`SYSSPEC_REST_URL_${envName(service)}`] = at.rest;
+    env[`SYSSPEC_EVENTS_URL_${envName(service)}`] = at.events;
+  }
+  const one = services.length === 1 ? address(services[0]) : null;
+  env.BASE_URL = one?.rest;
+  env.SYSSPEC_REST_URL = one?.rest;
+  env.SYSSPEC_EVENTS_URL = one?.events;
+  return env;
+}
+
 /** The pinned examples as mocks this process serves. The served engine
  * refuses what it cannot answer exactly as Microcks would (a templated
  * payload, cases a URI cannot tell apart); the stack is still there for
  * a suite that needs those. */
-function pinnedBundle(service: string, specsDir: string, mocksDir: string) {
+function pinnedBundle(service: string | null, specsDir: string, mocksDir: string) {
   try {
     return buildBundle(service, specsDir, mocksDir);
   } catch (err) {
@@ -847,6 +871,12 @@ export async function verify(opts: VerifyOptions): Promise<number> {
   let lock: Pick<Lock, "service" | "version">;
   let specsDir: string;
   let mocksDir: string;
+  // The services a consumer's suite runs against: the one, or every
+  // service a lock of several pins.
+  let services: string[];
+  // What the verdict is about, as release tags, and whose it is.
+  let subject: string;
+  let whose: string;
   if (opts.serviceDir) {
     const serviceDir = contractDir(opts.serviceDir, opts.lockFile, dir);
     const manifest = loadYaml(path.join(serviceDir, "service.yaml")) as { name?: unknown; version?: unknown } | null;
@@ -856,18 +886,28 @@ export async function verify(opts: VerifyOptions): Promise<number> {
       service: typeof manifest?.name === "string" ? manifest.name : path.basename(path.resolve(serviceDir)),
       version: String(manifest?.version ?? "0.0.0"),
     };
+    services = [lock.service];
+    subject = `${lock.service}/v${lock.version}`;
+    whose = lock.service;
   } else {
     const pinned = readLock(opts.lockFile);
-    if (pinned.several) {
+    if (pinned.several && !opts.againstMocks) {
       throw new Usage(
-        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}), and verify does not run a suite against several yet`,
+        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}) - an implementation is held to one service's contract, so say which: --service-dir ${dir}/specs/<service>. A consumer of them all runs --against-mocks`,
       );
     }
     fetched(pinned, dir);
     lock = pinned;
     specsDir = path.join(dir, "specs");
     mocksDir = path.join(dir, "mocks");
+    services = pinned.several ? servicePins(pinned).map((p) => p.name) : [pinned.service];
+    const own = clientPin(pinned);
+    subject = pinned.several
+      ? (own ? `${tagOf(own)} with ` : "") + servicePins(pinned).map(tagOf).join(", ")
+      : `${lock.service}/v${lock.version}`;
+    whose = own?.name ?? lock.service;
   }
+  const several = services.length > 1;
   const sfc = surface(path.join(specsDir, lock.service), opts);
   const nullUrl = `http://127.0.0.1:${opts.nullPort}`;
   const usage = "sysspec verify";
@@ -899,17 +939,18 @@ export async function verify(opts: VerifyOptions): Promise<number> {
   };
   const load = () =>
     mocks.load(
-      lock.service, specsDir, mocksDir, opts.microcksUrl, opts.minionUrl,
+      several ? null : lock.service, specsDir, mocksDir, opts.microcksUrl, opts.minionUrl,
       mocks.composeFile(opts.composeFile),
     );
 
   if (opts.againstMocks) {
-    const env = {
-      BASE_URL: sfc.rest ?? "",
-      SYSSPEC_REST_URL: sfc.rest ?? "",
-      SYSSPEC_EVENTS_URL: sfc.events ?? "",
-      SYSSPEC_RESULTS: opts.results,
-    };
+    // Where each service's mocks answer, on the mock server at these two origins.
+    const mocksAt = (at: Pick<VerifyOptions, "microcksUrl" | "minionUrl">) =>
+      suiteAddresses(services, (service) => {
+        const of = surface(path.join(specsDir, service), at);
+        return { rest: of.rest ?? "", events: of.events ?? "" };
+      });
+    const env: Record<string, string | undefined> = { ...mocksAt(opts), SYSSPEC_RESULTS: opts.results };
     // The mocks are served by this command from the pin unless the
     // Microcks stack is asked for: the same examples on the same URL
     // shapes, with nothing to start. The null run below still needs the
@@ -919,14 +960,19 @@ export async function verify(opts: VerifyOptions): Promise<number> {
         await load();
         return runSuite(opts.suite, env, opts.timeout);
       }
-      const { bundle, gaps } = pinnedBundle(lock.service, specsDir, mocksDir);
+      const { bundle, gaps } = pinnedBundle(several ? null : lock.service, specsDir, mocksDir);
       const served = await serveMocks(bundle, 0, "127.0.0.1");
       const origin = `http://127.0.0.1:${(served.address() as AddressInfo).port}`;
-      const at = surface(path.join(specsDir, lock.service), { microcksUrl: origin, minionUrl: origin });
-      env.BASE_URL = env.SYSSPEC_REST_URL = at.rest ?? "";
-      env.SYSSPEC_EVENTS_URL = at.events ?? "";
-      const source = opts.serviceDir ? mocksDir : "the pin";
+      Object.assign(env, mocksAt({ microcksUrl: origin, minionUrl: origin }));
+      const source = opts.serviceDir ? mocksDir : several ? "the pins" : "the pin";
       console.log(`mocks: served from ${source} at ${origin} (no Docker; --microcks for the Microcks stack)`);
+      if (several) {
+        // One address would mean the wrong service for all but one.
+        console.log(`  ${services.length} services, each at its own address - the suite reads them by name:`);
+        for (const [name, value] of Object.entries(env)) {
+          if (/^SYSSPEC_(REST|EVENTS)_URL_/.test(name) && value) console.log(`    ${name}=${value}`);
+        }
+      }
       for (const gap of gaps) console.log(`  note: ${gap}`);
       try {
         return await runSuite(opts.suite, env, opts.timeout);
@@ -938,9 +984,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     await step("null service - the suite against a service that answers 200 {}", async () => {
       const nullEnv = {
         ...env,
-        BASE_URL: nullUrl,
-        SYSSPEC_REST_URL: nullUrl,
-        SYSSPEC_EVENTS_URL: nullUrl.replace("http", "ws"),
+        ...suiteAddresses(services, () => ({ rest: nullUrl, events: nullUrl.replace("http", "ws") })),
       };
       rmSync(opts.results, { force: true });
       const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, nullEnv);
@@ -1018,7 +1062,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     }
   }
 
-  console.log(`\nverify: ${lock.service}/v${lock.version}`);
+  console.log(`\nverify: ${subject}`);
   for (const [name, verdict, why] of verdicts) {
     console.log(`  ${verdict.padEnd(7)} ${name}${why ? ` - ${why}` : ""}`);
   }
@@ -1026,12 +1070,12 @@ export async function verify(opts: VerifyOptions): Promise<number> {
   if (failed.length) {
     return refuse(
       "verify",
-      failed.map(([name]) => ({ message: `failed: ${name}`, service: lock.service, rule: "check-failed" })),
+      failed.map(([name]) => ({ message: `failed: ${name}`, service: whose, rule: "check-failed" })),
       // The table above is the list; what each check found is under its own heading.
-      { listed: true, summary: `${failed.length} of ${verdicts.length} checks failed against ${lock.service}/v${lock.version}` },
+      { listed: true, summary: `${failed.length} of ${verdicts.length} checks failed against ${subject}` },
     );
   }
-  return pass("verify", `this repository satisfies ${lock.service}/v${lock.version}`);
+  return pass("verify", `this repository satisfies ${subject}`);
 }
 
 /** The directory of the service a command works against: the one named,

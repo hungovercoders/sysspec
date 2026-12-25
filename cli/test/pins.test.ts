@@ -4,7 +4,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -249,18 +249,26 @@ test("a client with no release cannot be pinned by itself, and the message says 
   expect(existsSync(lock)).toBe(false);
 });
 
+const verifyOptions = (dir: string) => ({
+  lockFile: lock, dir, serviceDir: null, mocksDir: null, againstMocks: true, microcks: false, baseUrl: null,
+  restEndpoint: null, asyncEndpoint: null, eventsUrl: null, proxyPort: 0, record: path.join(work, "r.json"),
+  results: path.join(work, "n.json"), nullPort: 9195, timeout: 30,
+  // A stack address nothing listens on: the served path must not touch it.
+  microcksUrl: "http://127.0.0.1:1", minionUrl: "http://127.0.0.1:1", composeFile: null, suite: ["true"],
+});
+
 test("a lock of several is a list of pins or nothing else, and a command for one service asks which", async () => {
   pin(undefined, repo, lock, "storefront");
   const dir = path.join(work, ".contracts");
   // Not fetched: nothing to build against.
   expect(() => contractDir(null, lock, dir)).toThrow(/holds several pins \(fulfilment\/v1\.0\.0, orders\/v1\.1\.0\) - say which service: --service-dir/);
-  await expect(
-    verify({
-      lockFile: lock, dir, serviceDir: null, mocksDir: null, againstMocks: true, microcks: false, baseUrl: null,
-      restEndpoint: null, asyncEndpoint: null, eventsUrl: null, proxyPort: 0, record: "r.json", results: "n.json",
-      nullPort: 0, timeout: 5, microcksUrl: "", minionUrl: "", composeFile: null, suite: ["true"],
-    }),
-  ).rejects.toThrow(/holds several pins/);
+  // An implementation is one service's: several pins do not say which.
+  await expect(verify({ ...verifyOptions(dir), againstMocks: false, baseUrl: "http://127.0.0.1:1" })).rejects.toThrow(
+    /holds several pins .* an implementation is held to one service's contract, so say which: --service-dir .*specs\/<service>\. A consumer of them all runs --against-mocks/,
+  );
+  await expect(verify(verifyOptions(dir))).rejects.toThrow(
+    /is not the pinned storefront\/v1\.1\.0, fulfilment\/v1\.0\.0, orders\/v1\.1\.0 - run 'sysspec fetch' first/,
+  );
   const text = readFileSync(lock, "utf-8");
   writeFileSync(lock, text + `version: orders/v1.1.0\nsha: ${shas["orders/v1.1.0"]}\n`);
   expect(() => readLock(lock)).toThrow(/has both pins and a version/);
@@ -268,6 +276,64 @@ test("a lock of several is a list of pins or nothing else, and a command for one
   expect(() => readLock(lock)).toThrow(/orders is pinned more than once/);
   writeFileSync(lock, "pins: []\n");
   expect(() => readLock(lock)).toThrow(/pins must be a list, each a version and its sha/);
+});
+
+test("verify --against-mocks serves every pinned service and hands the suite an address for each", { timeout: 90_000 }, async () => {
+  // The demo suite, released as it stands: a storefront that calls orders and fulfilment.
+  const demo = path.join(tmp, "demo");
+  const root = path.resolve(__dirname, "../..");
+  cpSync(path.join(root, "specs"), path.join(demo, "specs"), { recursive: true });
+  cpSync(path.join(root, "mocks"), path.join(demo, "mocks"), { recursive: true });
+  git(demo, "init", "-q", "-b", "main");
+  git(demo, "add", "-A");
+  git(demo, "commit", "-q", "-m", "the demo");
+  const tags: Record<string, string> = {};
+  for (const [name, file] of [["orders", "service.yaml"], ["fulfilment", "service.yaml"], ["storefront", "client.yaml"]]) {
+    const version = /^version: (\S+)$/m.exec(readFileSync(path.join(demo, "specs", name, file), "utf-8"))![1];
+    tags[name] = `${name}/v${version}`;
+    git(demo, "tag", tags[name]);
+  }
+  const dir = path.join(work, ".contracts");
+  expect(pin(undefined, demo, lock, "storefront")).toBe(0);
+  expect(fetch(null, lock, dir)).toBe(0);
+  const subject = `${tags.storefront} with ${tags.fulfilment}, ${tags.orders}`;
+
+  // What a client's suite does: call each service at the address it was
+  // handed for it, and check what came back. The one address a consumer
+  // of one service reads must not be there to be read by mistake.
+  const suite = (check: string) => [
+    process.execPath,
+    "-e",
+    `const id = "11111111-1111-1111-1111-111111111111";
+     const get = (url) => fetch(url).then((r) => r.json());
+     if (process.env.BASE_URL !== undefined || process.env.SYSSPEC_REST_URL !== undefined) process.exit(3);
+     Promise.all([
+       get(process.env.SYSSPEC_REST_URL_ORDERS + "/v5/orders/" + id),
+       get(process.env.SYSSPEC_REST_URL_FULFILMENT + "/v1/shipments/" + id),
+     ]).then(([order, shipment]) => process.exit(${check} ? 0 : 1), () => process.exit(1))`,
+  ];
+  const before = { ...process.env };
+  process.env.BASE_URL = "http://127.0.0.1:1";
+  process.env.SYSSPEC_REST_URL = "http://127.0.0.1:1";
+  try {
+    logs.length = 0;
+    expect(await verify({ ...verifyOptions(dir), suite: suite('order.order_id === id && shipment.carrier === "Royal Mail"') })).toBe(0);
+    expect(logs.some((l) => /^mocks: served from the pins at http:\/\/127\.0\.0\.1:\d+ \(no Docker/.test(l))).toBe(true);
+    expect(logs.filter((l) => /^ {4}SYSSPEC_/.test(l)).map((l) => l.trim().split("=")[0])).toEqual([
+      "SYSSPEC_REST_URL_FULFILMENT",
+      "SYSSPEC_EVENTS_URL_FULFILMENT",
+      "SYSSPEC_REST_URL_ORDERS",
+      "SYSSPEC_EVENTS_URL_ORDERS",
+    ]);
+    expect(logs).toContain(`\nverify: ${subject}`);
+    expect(logs.at(-1)).toBe(`sysspec verify: ok - this repository satisfies ${subject}`);
+
+    // A suite that checks nothing is caught by the null service, as with one pin.
+    expect(await verify({ ...verifyOptions(dir), suite: suite("true") })).toBe(1);
+    expect(errs.at(-1)).toBe(`\nsysspec verify: REFUSED - 1 of 2 checks failed against ${subject}`);
+  } finally {
+    process.env = before;
+  }
 });
 
 test("the command line: --client alone, --add, and a note where a client named beside a service has a release", async () => {

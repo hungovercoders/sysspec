@@ -186,6 +186,42 @@ refuse an example (a templated payload, two cases a URL cannot tell
 apart) it says so, and `--microcks` runs the suite against the Microcks
 stack instead.
 
+### A suite against several services
+
+With [several pins](#several-pins), `verify --against-mocks` serves the
+mocks of every pinned service from one address and hands the suite an
+address per service, by name:
+
+```text
+mocks: served from the pins at http://127.0.0.1:45957 (no Docker; --microcks for the Microcks stack)
+  2 services, each at its own address - the suite reads them by name:
+    SYSSPEC_REST_URL_FULFILMENT=http://127.0.0.1:45957/rest/Fulfilment+API/1.1.0
+    SYSSPEC_EVENTS_URL_FULFILMENT=ws://127.0.0.1:45957/api/ws/Fulfilment/1.0.0
+    SYSSPEC_REST_URL_ORDERS=http://127.0.0.1:45957/rest/Orders+API/5.0.0
+    SYSSPEC_EVENTS_URL_ORDERS=ws://127.0.0.1:45957/api/ws/Orders/4.2.0
+```
+
+The name is the service's in upper case, with `-` as `_`. A variable is
+empty for a service with nothing of that kind to serve. `BASE_URL`,
+`SYSSPEC_REST_URL` and `SYSSPEC_EVENTS_URL` are not set, and are taken
+out of the suite's environment if they were: one address would mean the
+wrong service for all but one, so a suite that reads it fails at once.
+
+With one pin the names per service are set too, beside the three, so a
+suite can read `SYSSPEC_REST_URL_ORDERS` from the start and not change
+when a second service is pinned.
+
+The null service then answers at every one of those addresses, and the
+verdict names every pin:
+
+```text
+sysspec verify: ok - this repository satisfies storefront/v1.0.0 with fulfilment/v1.3.0, orders/v5.4.0
+```
+
+An implementation is held to one service's contract, so `verify
+--base-url` with a lock of several asks which:
+`--service-dir .contracts/specs/<service>`.
+
 ## Staying current
 
 Renovate watches the spec repo's tags and bumps `contracts.lock` like any

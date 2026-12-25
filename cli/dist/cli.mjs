@@ -28081,6 +28081,20 @@ function surface(specs2, opts) {
     events: asyncDocs[0] ? `${opts.minionUrl.replace(/^http/, "ws")}/api/ws/${mockPath(asyncDocs[0])}` : null
   };
 }
+var envName = (service) => service.toUpperCase().replaceAll("-", "_");
+function suiteAddresses(services, address) {
+  const env = {};
+  for (const service of services) {
+    const at2 = address(service);
+    env[`SYSSPEC_REST_URL_${envName(service)}`] = at2.rest;
+    env[`SYSSPEC_EVENTS_URL_${envName(service)}`] = at2.events;
+  }
+  const one = services.length === 1 ? address(services[0]) : null;
+  env.BASE_URL = one?.rest;
+  env.SYSSPEC_REST_URL = one?.rest;
+  env.SYSSPEC_EVENTS_URL = one?.events;
+  return env;
+}
 function pinnedBundle(service, specsDir, mocksDir) {
   try {
     return buildBundle(service, specsDir, mocksDir);
@@ -28095,6 +28109,9 @@ async function verify(opts) {
   let lock;
   let specsDir;
   let mocksDir;
+  let services;
+  let subject;
+  let whose;
   if (opts.serviceDir) {
     const serviceDir = contractDir(opts.serviceDir, opts.lockFile, dir);
     const manifest = loadYaml(path24.join(serviceDir, "service.yaml"));
@@ -28104,18 +28121,26 @@ async function verify(opts) {
       service: typeof manifest?.name === "string" ? manifest.name : path24.basename(path24.resolve(serviceDir)),
       version: String(manifest?.version ?? "0.0.0")
     };
+    services = [lock.service];
+    subject = `${lock.service}/v${lock.version}`;
+    whose = lock.service;
   } else {
     const pinned = readLock(opts.lockFile);
-    if (pinned.several) {
+    if (pinned.several && !opts.againstMocks) {
       throw new Usage(
-        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}), and verify does not run a suite against several yet`
+        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}) - an implementation is held to one service's contract, so say which: --service-dir ${dir}/specs/<service>. A consumer of them all runs --against-mocks`
       );
     }
     fetched(pinned, dir);
     lock = pinned;
     specsDir = path24.join(dir, "specs");
     mocksDir = path24.join(dir, "mocks");
+    services = pinned.several ? servicePins(pinned).map((p) => p.name) : [pinned.service];
+    const own = clientPin(pinned);
+    subject = pinned.several ? (own ? `${tagOf(own)} with ` : "") + servicePins(pinned).map(tagOf).join(", ") : `${lock.service}/v${lock.version}`;
+    whose = own?.name ?? lock.service;
   }
+  const several = services.length > 1;
   const sfc = surface(path24.join(specsDir, lock.service), opts);
   const nullUrl = `http://127.0.0.1:${opts.nullPort}`;
   const usage = "sysspec verify";
@@ -28145,7 +28170,7 @@ verify: ${name}`);
     verdicts.push([name, rc === 0 ? "pass" : "FAIL", ""]);
   };
   const load2 = () => load(
-    lock.service,
+    several ? null : lock.service,
     specsDir,
     mocksDir,
     opts.microcksUrl,
@@ -28153,25 +28178,28 @@ verify: ${name}`);
     composeFile(opts.composeFile)
   );
   if (opts.againstMocks) {
-    const env = {
-      BASE_URL: sfc.rest ?? "",
-      SYSSPEC_REST_URL: sfc.rest ?? "",
-      SYSSPEC_EVENTS_URL: sfc.events ?? "",
-      SYSSPEC_RESULTS: opts.results
-    };
+    const mocksAt = (at2) => suiteAddresses(services, (service) => {
+      const of = surface(path24.join(specsDir, service), at2);
+      return { rest: of.rest ?? "", events: of.events ?? "" };
+    });
+    const env = { ...mocksAt(opts), SYSSPEC_RESULTS: opts.results };
     await step(`the suite against the ${opts.serviceDir ? "service's" : "pinned"} mocks`, async () => {
       if (opts.microcks) {
         await load2();
         return runSuite(opts.suite, env, opts.timeout);
       }
-      const { bundle, gaps } = pinnedBundle(lock.service, specsDir, mocksDir);
+      const { bundle, gaps } = pinnedBundle(several ? null : lock.service, specsDir, mocksDir);
       const served = await serve(bundle, 0, "127.0.0.1");
       const origin = `http://127.0.0.1:${served.address().port}`;
-      const at2 = surface(path24.join(specsDir, lock.service), { microcksUrl: origin, minionUrl: origin });
-      env.BASE_URL = env.SYSSPEC_REST_URL = at2.rest ?? "";
-      env.SYSSPEC_EVENTS_URL = at2.events ?? "";
-      const source = opts.serviceDir ? mocksDir : "the pin";
+      Object.assign(env, mocksAt({ microcksUrl: origin, minionUrl: origin }));
+      const source = opts.serviceDir ? mocksDir : several ? "the pins" : "the pin";
       console.log(`mocks: served from ${source} at ${origin} (no Docker; --microcks for the Microcks stack)`);
+      if (several) {
+        console.log(`  ${services.length} services, each at its own address - the suite reads them by name:`);
+        for (const [name, value] of Object.entries(env)) {
+          if (/^SYSSPEC_(REST|EVENTS)_URL_/.test(name) && value) console.log(`    ${name}=${value}`);
+        }
+      }
       for (const gap of gaps) console.log(`  note: ${gap}`);
       try {
         return await runSuite(opts.suite, env, opts.timeout);
@@ -28183,9 +28211,7 @@ verify: ${name}`);
     await step("null service - the suite against a service that answers 200 {}", async () => {
       const nullEnv = {
         ...env,
-        BASE_URL: nullUrl,
-        SYSSPEC_REST_URL: nullUrl,
-        SYSSPEC_EVENTS_URL: nullUrl.replace("http", "ws")
+        ...suiteAddresses(services, () => ({ rest: nullUrl, events: nullUrl.replace("http", "ws") }))
       };
       rmSync7(opts.results, { force: true });
       const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, nullEnv);
@@ -28262,7 +28288,7 @@ verify: ${name}`);
     }
   }
   console.log(`
-verify: ${lock.service}/v${lock.version}`);
+verify: ${subject}`);
   for (const [name, verdict, why] of verdicts) {
     console.log(`  ${verdict.padEnd(7)} ${name}${why ? ` - ${why}` : ""}`);
   }
@@ -28270,12 +28296,12 @@ verify: ${lock.service}/v${lock.version}`);
   if (failed.length) {
     return refuse(
       "verify",
-      failed.map(([name]) => ({ message: `failed: ${name}`, service: lock.service, rule: "check-failed" })),
+      failed.map(([name]) => ({ message: `failed: ${name}`, service: whose, rule: "check-failed" })),
       // The table above is the list; what each check found is under its own heading.
-      { listed: true, summary: `${failed.length} of ${verdicts.length} checks failed against ${lock.service}/v${lock.version}` }
+      { listed: true, summary: `${failed.length} of ${verdicts.length} checks failed against ${subject}` }
     );
   }
-  return pass("verify", `this repository satisfies ${lock.service}/v${lock.version}`);
+  return pass("verify", `this repository satisfies ${subject}`);
 }
 function contractDir(serviceDir, lockFile, dir = CONTRACTS_DIR) {
   if (serviceDir) {
@@ -32984,7 +33010,12 @@ flags:
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
-  SYSSPEC_EVENTS_URL. Against an implementation it gets
+  SYSSPEC_EVENTS_URL, and the same two per service, by name:
+  SYSSPEC_REST_URL_<SERVICE> and SYSSPEC_EVENTS_URL_<SERVICE> (upper
+  case, - as _). A lock of several pins has every pinned service's mocks
+  served, and then only the names per service are set: BASE_URL and the
+  two unqualified names would mean the wrong service for all but one.
+  Against an implementation it gets
   SYSSPEC_EVIDENCE_URL: POST { operation, payload } to
   $SYSSPEC_EVIDENCE_URL/delivered for each message it delivers, and to
   /published for an event seen on a transport the proxy cannot listen to.
