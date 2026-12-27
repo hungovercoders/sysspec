@@ -665,8 +665,17 @@ function fetchSeveral(lock: Lock, repo: string, lockFile: string, dir: string): 
       : [];
 
   // What the mocks share (the stack's compose file) comes with the first
-  // service; each service's own examples come from its own commit.
-  if (has(services[0].sha, "mocks")) take(services[0].sha, "mocks");
+  // service; each service's own examples come from its own commit. The
+  // examples of a service the lock does not pin are left behind: at this
+  // commit they are nobody's pin, and nothing is to be built against them.
+  if (has(services[0].sha, "mocks")) {
+    take(services[0].sha, "mocks");
+    const pinned = new Set(services.map((p) => p.name));
+    const mocks = path.join(dir, "mocks");
+    for (const f of readdirSync(mocks)) {
+      if (f.endsWith(".examples.yaml") && !pinned.has(f.split(".")[0])) rmSync(path.join(mocks, f), { force: true });
+    }
+  }
   const laid: { name: string; version: string; sha: string; paths: string[] }[] = [];
   for (const pin of services) {
     if (!has(pin.sha, `specs/${pin.name}/service.yaml`)) {

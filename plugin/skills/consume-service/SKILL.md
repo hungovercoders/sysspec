@@ -200,8 +200,11 @@ tagged, and the templates in `../implement-service/templates/`
 (`renovate.json`, or `renovate.pins.json` for a lock of several pins, and
 `contract-converge.yml`) drive it. Copy them in,
 substitute the placeholders, and replace the gates step's
-start-the-implementation lines with nothing: a consumer's
-`contracts:verify` is `sysspec verify --against-mocks`. Additive minors
+start-the-implementation lines with nothing (and its
+`task contracts:verify` arguments: a consumer's takes none): a consumer's
+`contracts:verify` is `sysspec verify --against-mocks`. In the agent's
+prompt, say what the repository is - a consumer of which services - in
+place of "the `__SERVICE__` service this repo implements". Additive minors
 go green and auto-merge, bringing new mocks and new fixtures with no
 human involved. A red run or a major bump means the surface moved under
 you, and only then does an agent wake to converge the consumer, with the

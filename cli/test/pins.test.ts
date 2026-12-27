@@ -79,6 +79,8 @@ beforeEach(() => {
   // Two services, released together.
   service("orders", "1.0.0", ["place_order_v1"], ["orders.placed.v1"]);
   service("fulfilment", "1.0.0", ["get_shipment_v1"]);
+  // A service the storefront does not use, and no lock here pins.
+  service("payments", "1.0.0", ["get_payment_v1"]);
   put("mocks/docker-compose.yml", "services: {}\n");
   commit("services", "orders/v1.0.0", "fulfilment/v1.0.0");
   // A client declared after them: no service has a reason to release.
@@ -159,6 +161,9 @@ test("fetch lays each pin out from its own commit, read-only, with a record of w
   expect(read(".contracts/mocks/orders.rest.examples.yaml")).toBe("# orders 1.1.0\n");
   expect(read(".contracts/mocks/fulfilment.rest.examples.yaml")).toBe("# fulfilment 1.0.0\n");
   expect(existsSync(path.join(work, ".contracts/mocks/docker-compose.yml"))).toBe(true);
+  // The examples of a service that is not pinned are not there to be built against.
+  expect(existsSync(path.join(work, ".contracts/mocks/payments.rest.examples.yaml"))).toBe(false);
+  expect(existsSync(path.join(work, ".contracts/specs/payments"))).toBe(false);
   for (const rel of ["specs/orders/service.yaml", "specs/storefront/client.yaml"]) {
     expect(statSync(path.join(work, ".contracts", rel)).mode & 0o222, rel).toBe(0);
   }
