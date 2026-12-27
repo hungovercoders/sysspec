@@ -27977,7 +27977,14 @@ function fetchSeveral(lock, repo, lockFile, dir) {
     if (paths.length) gitIn(dir, "checkout", "-q", sha, "--", ...paths);
   };
   const mocksOf = (pin2) => has(pin2.sha, "mocks") ? gitIn(dir, "ls-tree", "--name-only", pin2.sha, "mocks/").split("\n").filter((f) => f.slice("mocks/".length).startsWith(`${pin2.name}.`)) : [];
-  if (has(services[0].sha, "mocks")) take(services[0].sha, "mocks");
+  if (has(services[0].sha, "mocks")) {
+    take(services[0].sha, "mocks");
+    const pinned = new Set(services.map((p) => p.name));
+    const mocks = path24.join(dir, "mocks");
+    for (const f of readdirSync11(mocks)) {
+      if (f.endsWith(".examples.yaml") && !pinned.has(f.split(".")[0])) rmSync7(path24.join(mocks, f), { force: true });
+    }
+  }
   const laid = [];
   for (const pin2 of services) {
     if (!has(pin2.sha, `specs/${pin2.name}/service.yaml`)) {

@@ -2,7 +2,9 @@
 # (step 6). Replace every __SERVICE__ with the service name, every
 # __SPECS_REPO__ with the spec repo's owner/repo and every __SYSSPEC__
 # with the pinned CLI command your Taskfile uses (npx -y sysspec@<version>)
-# when copying.
+# when copying. For a consumer, and for a lock of several pins
+# (sysspec pin --client), the consume-service skill says what to change:
+# nothing is started, and the prompt names what the repository is.
 #
 # The pull half of the contract sync loop: Renovate bumps contracts.lock
 # when the spec repo tags a new __SERVICE__/v<x.y.z>; this workflow runs the
@@ -68,7 +70,8 @@ jobs:
       - name: Verify the lock against the spec tag
         id: lock
         run: |
-          echo "version=$(awk '/^version:/{print $2}' contracts.lock)" >> "$GITHUB_OUTPUT"
+          # Every release the lock pins: its one version, or each of a list of pins.
+          echo "version=$(awk '$1 == "version:" || ($1 == "-" && $2 == "version:") {print $NF}' contracts.lock | paste -sd' ' -)" >> "$GITHUB_OUTPUT"
           # The lock's sha must be the commit its tag names. A mismatch is
           # red; the agent fixes the sha line (never the version) and pushes.
           if __SYSSPEC__ pin --check --repo __SPECS_REPO__; then
@@ -145,9 +148,8 @@ jobs:
             never regenerate.
 
             1. If the verify step reported a lock sha mismatch, correct ONLY
-               the sha line of contracts.lock to the commit the step named
-               for ${{ steps.lock.outputs.version }}. Never change the
-               version line.
+               the sha line of contracts.lock under the version the step
+               named, to the commit it named. Never change a version line.
             2. Run `task contracts:fetch`, then diff .contracts/ against the
                previous pin (fetch it from the base branch's contracts.lock)
                to scope your changes; leave everything the contract diff does
