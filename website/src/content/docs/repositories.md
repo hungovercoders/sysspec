@@ -32,10 +32,12 @@ emulator and the CI. One is public:
 
 - [template-aws-api](https://github.com/hungovercoders/template-aws-api):
   an AWS Lambda API, driven by an OpenAPI contract and Gherkin feature
-  files in the same dialect as sysspec. Today it keeps its specs in its
-  own `specs/` folder, which suits
-  [one API in one repository](#one-api-one-repository); it does not yet
-  take a `contracts.lock` pin of a spec repo.
+  files in the same dialect as sysspec. It keeps its specs in its own
+  `specs/` folder, which suits
+  [one API in one repository](#one-api-one-repository), and a repository
+  made from it becomes an implementation repo by
+  [taking a pin](/template-protocol/#how-a-template-takes-a-pin):
+  `task spec:pin` makes `specs/` the pinned release of a service.
 
 Any repository can be an implementation without a template:
 [the template protocol](/template-protocol/) is the list of what it has
@@ -77,7 +79,9 @@ That is the right start for a single service.
 It stops being right when a second service or a client depends on it. Two
 repositories that each hold "the" contract will drift, and nothing can
 check one against the other. Move the specs into a spec repo then, and
-have the API pin them like every other implementation.
+have the API pin them like every other implementation: in a repository
+made from a stack template, `task spec:pin` does that, and takes the copy
+that was committed out of git.
 
 ## One spec repo, many teams
 
