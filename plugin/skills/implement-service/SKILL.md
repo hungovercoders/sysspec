@@ -323,22 +323,30 @@ restructure what the template built.
   definition of done.
 - **What to build is still the pinned release.** The ground rules above
   hold: the specs are never edited to make the implementation pass.
-- **The pin does not reach a template's `specs/` yet.** A template reads
-  its requirement from `specs/` in its own repository. Until it can read
-  a pin, pin and fetch as in step 2, then bring the fetched surface in
-  with a command, never by typing it, and hold it to the fetch in CI:
+- **The template takes the pin itself.** It reads its requirement from
+  `specs/`, and with a `contracts.lock` that folder is the pinned
+  release. Where `task --list` has `spec:pin`, step 2 is one command,
+  and nothing is copied by hand:
 
   ```sh
-  cp -R .contracts/specs/orders/contracts/. specs/contracts/
-  cp -R .contracts/specs/orders/features/. specs/features/
-  diff -r .contracts/specs/orders/contracts specs/contracts
-  diff -r .contracts/specs/orders/features specs/features
+  task spec:pin -- orders --repo <owner>/<specs-repo>   # orders@5.4.0 names a release
   ```
 
-  Tell the user the copy exists and that the two `diff`s are what keeps
-  it honest. When the lock moves, copy again. If one of the template's
-  spec gates refuses the copy, the suite and the template disagree on a
-  rule: that is a finding for the user, never an edit to the copy.
+  It writes the lock as `sysspec pin` does, takes a spec that was
+  committed out of git, and fetches the release into `.contracts/` and
+  `specs/`, read-only. `task spec:pin:check` is then a gate of `task ci`,
+  every task fetches a pin that has moved, and the template's
+  compatibility gates are skipped: versions are held in the spec repo.
+  When a release follows, `task spec:pin` moves the pin.
+- **A template gate that refuses the pinned release is a finding.** The
+  template's lint and service-level rules still run on it. One that
+  fails means the suite and the template disagree on a rule, or the
+  release asks for something that stack does not do. Tell the user
+  which rule and which file; never edit the copy or relax the rule.
+- **A template without `spec:pin`** is an older one: pin and fetch as in
+  step 2, bring `.contracts/specs/<service>/` into `specs/` with `cp -R`,
+  never by typing, and hold it with `diff -r` in CI. Tell the user the
+  copy exists.
 - **Step 4 still applies** where the template can run its feature suite
   against an address you give it: `sysspec verify` adds the evidence
   check and the null service to the template's own run. Where it cannot,

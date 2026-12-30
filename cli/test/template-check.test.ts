@@ -86,6 +86,42 @@ test("with a peer, a stack-neutral file that differs or is on one side only is d
   expect(templateProblems({ dir: template(), peer: without }).join("\n")).toMatch(/only .* has it/);
 });
 
+test("a repository with no contracts.lock keeps a spec of its own, and the pin asks nothing of it", () => {
+  expect(templateProblems({ dir: template() })).toEqual([]);
+});
+
+test("a pinned repository's specs/ is the release the lock pins", () => {
+  const lock = `repo: acme/specs\nversion: quotes/v1.4.0\nsha: ${"a".repeat(40)}\n`;
+  const pinned = (manifest: string | null, text = lock) =>
+    templateProblems({
+      dir: template((files) => {
+        files["contracts.lock"] = text;
+        if (manifest !== null) files["specs/service.yaml"] = manifest;
+      }),
+    });
+  expect(pinned("name: quotes\nversion: 1.4.0\n")).toEqual([]);
+  expect(pinned(null)).toEqual([expect.stringMatching(/^specs\/service\.yaml is missing - contracts\.lock pins quotes\/v1\.4\.0, .*task spec:fetch/)]);
+  expect(pinned("name: quotes\nversion: 1.3.0\n")).toEqual([
+    expect.stringMatching(/^specs\/service\.yaml is quotes\/v1\.3\.0, and contracts\.lock pins quotes\/v1\.4\.0/),
+  ]);
+  expect(pinned("name: claims\nversion: 1.4.0\n")[0]).toMatch(/is claims\/v1\.4\.0/);
+});
+
+test("a lock of several releases, or one that is no pin, is not what a template builds", () => {
+  const with_ = (text: string) => templateProblems({ dir: template((files) => (files["contracts.lock"] = text)) });
+  const sha = "a".repeat(40);
+  expect(with_(`repo: acme/specs\npins:\n  - version: quotes/v1.4.0\n    sha: ${sha}\n  - version: claims/v2.0.0\n    sha: ${sha}\n`)).toEqual([
+    expect.stringMatching(/^contracts\.lock pins 2 releases - a template builds one service's/),
+  ]);
+  expect(with_("repo: acme/specs\nversion: quotes\nsha: abc\n")).toEqual([expect.stringMatching(/^contracts\.lock is not a pin: .*release tag/)]);
+});
+
+test("the protocol names the tasks a template takes a pin with, and the script that is the same on every stack", () => {
+  expect(Object.keys(protocol.tasks)).toEqual(expect.arrayContaining(["spec:pin", "spec:fetch", "spec:pin:check"]));
+  expect(protocol.shared.files).toContain("scripts/spec-pin.ts");
+  expect(protocol.pin.lock).toBe("contracts.lock");
+});
+
 test("the command says it as every gate does, and --format json is the same document", () => {
   const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "cli.mjs");
   const run = (dir: string, ...flags: string[]) =>
