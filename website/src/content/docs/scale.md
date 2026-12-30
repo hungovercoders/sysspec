@@ -80,8 +80,9 @@ by domain, so that no page grows with the suite:
   filter over name, domain, team and summary; `?q=` in its address
   carries the filter. From the overview a service is a domain away, or
   one word in that filter or in the search.
-- **The overview** has a card for each domain. Its graph starts with
-  every domain folded to one node and is fetched when the page is open;
+- **The overview** has a card for each domain. Its graph is fetched when
+  the page is open, and starts with every domain folded to one node (as
+  it does past 12 services, where there is more than one domain);
   the graph as a table is a page of its own (`/connections/`).
 - **A service's graph** carries that service's neighbourhood and no
   more, as it always drew.

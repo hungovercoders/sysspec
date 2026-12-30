@@ -14,6 +14,7 @@ import {
 } from '@xyflow/react';
 import dagre from '@dagrejs/dagre';
 import '@xyflow/react/dist/style.css';
+import { BUSY, startsFolded, trace } from '../lib/graph';
 
 interface GraphService {
   name: string;
@@ -88,7 +89,7 @@ interface Info {
   text?: string;
   href?: string;
   hrefText?: string;
-  lists: { title: string; items: { text: string; href?: string }[] }[];
+  lists: { title: string; items: { text: string; href?: string; note?: string }[] }[];
 }
 
 const NODE = { width: 176, height: 56 };
@@ -96,11 +97,6 @@ const NODE = { width: 176, height: 56 };
  * read, so a large graph opens on its middle at this size and is panned,
  * folded or filtered from there. Zooming out further by hand still works. */
 const READABLE = 0.55;
-/** More services than this and the graph starts out simplified. */
-const BUSY = 12;
-/** More than this and it starts with every domain folded to one node:
- * the system's shape first, a domain's services when it is unfolded. */
-const PACKED = 30;
 const KINDS: [string, string][] = [
   ['channel', 'Channels'],
   ['data', 'Data products'],
@@ -299,6 +295,10 @@ function buildGraph(props: Props, view: View) {
       style: { ...nodeStyle(kind, accent, id === props.focus), width, height, boxSizing: 'border-box' },
       width,
       height,
+      // The size again, as measured: without it the library forgets where
+      // a node's arrows attach each time the graph is drawn again, and a
+      // redraw at the wrong moment left every arrow out.
+      measured: { width, height },
       ariaLabel: `${about.kind}: ${about.title}`,
     });
     info.set(id, about);
@@ -307,6 +307,25 @@ function buildGraph(props: Props, view: View) {
 
   const serviceLink = (s: GraphService) => ({ text: s.title, href: `${props.base}/services/${s.name}/` });
   const channelLink = (address: string) => ({ text: address, href: `${props.base}/channels/${slug(address)}/` });
+
+  // Who is at the other end of a channel, for the panel: a service is
+  // changed for whoever listens, and the channel's name does not say who.
+  const listenersOf = (address: string) => [
+    ...new Set([
+      ...props.edges.filter((e) => e.channel === address).map((e) => titleOf(e.to)),
+      ...(props.clients ?? []).filter((c) => c.consumes.includes(address)).map((c) => c.title),
+    ]),
+  ];
+  const publisherOf = (address: string) =>
+    (props.edges.find((e) => e.channel === address)?.from ?? props.unconsumed.find((u) => u.channel === address)?.producer);
+  const publishedTo = (address: string) => ({
+    ...channelLink(address),
+    note: `to ${listenersOf(address).join(', ') || 'nobody yet'}`,
+  });
+  const heardFrom = (address: string) => {
+    const from = publisherOf(address);
+    return { ...channelLink(address), note: from && `from ${titleOf(from)}` };
+  };
 
   for (const s of services) {
     const accent = colorOf(s.domain);
@@ -356,8 +375,8 @@ function buildGraph(props: Props, view: View) {
         href: `${props.base}/services/${s.name}/`,
         hrefText: `Open ${s.title}`,
         lists: [
-          { title: 'Publishes', items: publishes.map(channelLink) },
-          { title: 'Listens to', items: listens.map(channelLink) },
+          { title: 'Publishes', items: publishes.map(publishedTo) },
+          { title: 'Listens to', items: listens.map(heardFrom) },
           {
             title: 'HTTP operations',
             items: s.operations.map((o) => ({ text: `${o.method ?? ''} ${o.path ?? ''} (${o.op_id})`.trim() })),
@@ -403,7 +422,7 @@ function buildGraph(props: Props, view: View) {
               title: `Uses ${titleOf(u.service)}`,
               items: [...u.operations, ...u.reads].map((text) => ({ text })),
             })),
-            { title: 'Listens to', items: c.consumes.map(channelLink) },
+            { title: 'Listens to', items: c.consumes.map(heardFrom) },
           ],
         },
       );
@@ -683,22 +702,37 @@ function buildGraph(props: Props, view: View) {
   return { nodes, edges, info, names, domains, height: size.height ?? 400, width: size.width ?? 600 };
 }
 
+const domainsOf = (services: GraphService[]) => [...new Set(services.map((s) => s.domain).filter(Boolean))].sort();
+
+/** The domain that a node is inside of while that domain is folded. */
+function domainHolding(props: Props, id: string): string | undefined {
+  const channel = id.startsWith('chan-') ? id.slice('chan-'.length) : null;
+  const producer =
+    channel &&
+    (props.edges.find((e) => e.channel === channel)?.from ?? props.unconsumed.find((u) => u.channel === channel)?.producer);
+  return props.services.find(
+    (s) => s.name === id || s.name === producer || s.data_products.some((d) => id === `dp-${s.name}-${d.stem}`),
+  )?.domain;
+}
+
 /** The view a link asked for. */
-function readView(services: number, domains: string[]): { view: View; selected: string | null } {
+function readView(props: Props): { view: View; selected: string | null } {
+  const services = props.focus ? 0 : props.services.length;
+  const domains = domainsOf(props.services);
   // Past a dozen services a pill per channel is more ink than a reader can
   // follow, so the arrows go service to service until channels are asked for.
   const crowded = () => new Set<string>(services > BUSY ? ['channel'] : []);
-  const packed = () => new Set<string>(services > PACKED ? domains : []);
+  const packed = () => new Set<string>(startsFolded(services, domains.length) ? domains : []);
   if (typeof window === 'undefined') return { view: { hidden: crowded(), folded: packed() }, selected: null };
   const q = new URLSearchParams(window.location.search);
   const set = (key: string) => new Set((q.get(key) ?? '').split(',').filter((v) => v && v !== 'none'));
-  return {
-    view: { hidden: q.has('hide') ? set('hide') : crowded(), folded: q.has('fold') ? set('fold') : packed() },
-    selected: q.get('node'),
-  };
+  const selected = q.get('node');
+  const folded = q.has('fold') ? set('fold') : packed();
+  // A link to a node opens the domain it is in: the node is what was sent.
+  const holding = selected && domainHolding(props, selected);
+  if (holding) folded.delete(holding);
+  return { view: { hidden: q.has('hide') ? set('hide') : crowded(), folded }, selected };
 }
-
-const domainsOf = (services: GraphService[]) => [...new Set(services.map((s) => s.domain).filter(Boolean))].sort();
 
 type GraphData = Pick<Props, 'services' | 'clients' | 'calls' | 'channels' | 'edges' | 'unconsumed'>;
 
@@ -737,7 +771,7 @@ export default function SystemGraph(props: Omit<Props, keyof GraphData> & Partia
 }
 
 function Graph(props: Props) {
-  const initial = useMemo(() => readView(props.focus ? 0 : props.services.length, domainsOf(props.services)), []);
+  const initial = useMemo(() => readView(props), []);
   const [view, setView] = useState<View>(initial.view);
   const [selected, setSelected] = useState<string | null>(initial.selected);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -747,6 +781,7 @@ function Graph(props: Props) {
   // touch screen one finger belongs to the page and two to the graph.
   const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
   const flow = useRef<ReactFlowInstance | null>(null);
+  const canvas = useRef<HTMLDivElement | null>(null);
   const graph = useMemo(() => buildGraph(props, view), [props, view]);
   const { nodes, edges, info, names } = graph;
 
@@ -769,7 +804,7 @@ function Graph(props: Props) {
     const hide = [...view.hidden].sort().join(',');
     put('hide', crowded ? (hide === 'channel' ? '' : hide || 'none') : hide);
     // A packed graph opens folded, so the address says only what differs.
-    const packed = !props.focus && props.services.length > PACKED;
+    const packed = !props.focus && startsFolded(props.services.length, domainsOf(props.services).length);
     const fold = [...view.folded].sort().join(',');
     put('fold', packed ? (fold === domainsOf(props.services).join(',') ? '' : fold || 'none') : fold);
     if (url.href !== window.location.href) window.history.replaceState(null, '', url);
@@ -783,25 +818,30 @@ function Graph(props: Props) {
 
   const chosen = selected && info.has(selected) ? selected : null;
 
-  const connected = useMemo(() => {
-    if (!chosen) return null;
-    const ids = new Set([chosen]);
-    for (const e of edges) {
-      if (e.source === chosen || e.target === chosen) {
-        ids.add(e.source);
-        ids.add(e.target);
-      }
-    }
-    return ids;
-  }, [chosen, edges]);
+  const traced = useMemo(
+    () => (chosen ? trace(chosen, edges, (id) => id.startsWith('chan-')) : null),
+    [chosen, edges],
+  );
+  const connected = traced?.nodes ?? null;
 
   // On a graph too big to read whole, choosing a node brings it and its
   // neighbours up to a size that can be read.
   useEffect(() => {
     if (!connected || !ready || !flow.current) return;
     const timer = window.setTimeout(() => {
-      if (!flow.current || flow.current.getZoom() >= 0.7) return;
-      flow.current.fitView({ nodes: [...connected].map((id) => ({ id })), padding: 0.2, maxZoom: 1.1, duration: 250 });
+      const el = canvas.current;
+      if (!flow.current || !el || flow.current.getZoom() >= 0.7) return;
+      const lit = nodes.filter((n) => connected.has(n.id));
+      const box = flow.current.getNodesBounds(lit);
+      const zoom = Math.min(el.clientWidth / box.width, el.clientHeight / box.height) / 1.2;
+      const node = nodes.find((n) => n.id === chosen);
+      // Too spread out to be read together: the chosen node, in the middle.
+      if (zoom < READABLE && node) {
+        const { x, y } = node.position;
+        flow.current.setCenter(x + (node.width ?? 0) / 2, y + (node.height ?? 0) / 2, { zoom: READABLE, duration: 250 });
+        return;
+      }
+      flow.current.fitView({ nodes: lit.map(({ id }) => ({ id })), padding: 0.2, maxZoom: 1.1, duration: 250 });
     }, 80);
     return () => window.clearTimeout(timer);
   }, [connected, ready]);
@@ -825,7 +865,7 @@ function Graph(props: Props) {
   });
   const shownEdges = edges.map((e) => {
     const touches = e.source === chosen || e.target === chosen;
-    const active = !connected || touches;
+    const active = !traced || traced.arrows.has(e.id);
     // An arrow says what it carries once somebody asks about its end.
     const carries = (e.data as { carries?: string })?.carries;
     return {
@@ -859,15 +899,20 @@ function Graph(props: Props) {
     const hit =
       all.find(([id, label]) => label.toLowerCase() === wanted || id.toLowerCase() === wanted) ??
       all.find(([, label]) => label.toLowerCase().includes(wanted));
-    if (!hit) return;
-    setSelected(hit[0]);
+    if (hit) return setSelected(hit[0]);
+    // Not drawn, because its domain is folded: open that, and choose it.
+    const inside =
+      props.services.find((s) => s.title.toLowerCase() === wanted || s.name.toLowerCase() === wanted) ??
+      props.services.find((s) => s.title.toLowerCase().includes(wanted));
+    if (!inside || !view.folded.has(inside.domain)) return;
+    toggle('folded', inside.domain);
+    setSelected(inside.name);
   };
 
   // Two fingers on a touch screen: pinch zooms about the point between
   // them and moving both pans. The library's own touch handling is off
   // there (panOnDrag), because it would also take the one finger that
   // scrolls the page.
-  const canvas = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = canvas.current;
     if (!touch || !el) return;
@@ -934,7 +979,7 @@ function Graph(props: Props) {
             />
           </label>
           <datalist id={listId}>
-            {[...new Set(names.values())].sort().map((n) => (
+            {[...new Set([...names.values(), ...(props.focus ? [] : props.services.map((s) => s.title))])].sort().map((n) => (
               <option key={n} value={n} />
             ))}
           </datalist>
@@ -1030,7 +1075,10 @@ function Graph(props: Props) {
                     <p className="sc-graph-panel-kind">{l.title}</p>
                     <ul>
                       {l.items.map((i) => (
-                        <li key={i.text}>{i.href ? <a href={i.href}>{i.text}</a> : i.text}</li>
+                        <li key={i.text}>
+                          {i.href ? <a href={i.href}>{i.text}</a> : i.text}
+                          {i.note && <> {i.note}</>}
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -1047,8 +1095,8 @@ function Graph(props: Props) {
             <>
               <p className="sc-graph-panel-kind">Nothing selected</p>
               <p>
-                Select a node to see what it is, who owns it and what it carries; its neighbours stay
-                lit and the rest fades. Tab reaches every node and Enter selects it.
+                Select a node to see what it is, who owns it and what it carries; what it
+                reaches stays lit, through its channels to who listens, and the rest fades. Tab reaches every node and Enter selects it.
               </p>
               <p>The address of this page keeps the selection and the filters, so a view can be shared.</p>
             </>
