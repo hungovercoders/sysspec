@@ -1,6 +1,6 @@
 {
   "$comment": "The template protocol: what every stack template of an API offers, whatever it is built on. 'sysspec template check' holds a template, or a repository made from one, to it. Derived from what template-aws-api and template-cloudflare-api already share; a change here is a new protocol version, and a breaking one a new file beside this.",
-  "protocol": "1.0.0",
+  "protocol": "1.1.0",
   "tasks": {
     "install": {
       "means": "Install what the repository needs"
@@ -43,6 +43,15 @@
     },
     "spec:compat": {
       "means": "Changes since the last published contract are listed and versioned"
+    },
+    "spec:pin": {
+      "means": "Build a release of a service in a spec repo in place of a spec written here: write contracts.lock, or move the pin there is"
+    },
+    "spec:fetch": {
+      "means": "Put specs/ back as the release contracts.lock pins"
+    },
+    "spec:pin:check": {
+      "means": "With a contracts.lock, specs/ is the release it pins, unedited and not committed, and the release's tag still names the pinned commit"
     },
     "steps:check": {
       "means": "Every step definition is used by a sentence in the feature files"
@@ -87,6 +96,13 @@
     "skeleton.lock": "the files that are the same for every API",
     "skills.json": "the skills the repository carries"
   },
+  "pin": {
+    "$comment": "How a template takes a pin. With no contracts.lock, specs/ is the repository's own and none of this applies.",
+    "lock": "contracts.lock",
+    "holds": "one release: repo, version (<service>/v<version>, a release tag of the spec repo) and sha (the commit the tag names), as 'sysspec pin' writes it",
+    "specs": "specs/ is specs/<service>/ of the spec repo at the pinned commit: fetched, read-only and never committed",
+    "manifest": "specs/service.yaml"
+  },
   "components": {
     "file": "components.json",
     "each": [
@@ -114,6 +130,7 @@
       "scripts/scaffold.ts",
       "scripts/spec-baseline.ts",
       "scripts/spec-compat.ts",
+      "scripts/spec-pin.ts",
       "scripts/steps-check.ts",
       "rules/asyncapi.yaml"
     ]

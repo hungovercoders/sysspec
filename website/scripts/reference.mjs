@@ -272,6 +272,11 @@ async function generated() {
 /** Tasks an implementation or consumer repo is told to write. */
 const THEIR_TASKS = new Set(['contracts:fetch', 'contracts:verify']);
 
+/** Tasks a repository made from a stack template has: the template
+ * protocol that ships with the CLI is the list of them. */
+const templateTasks = () =>
+  Object.keys(JSON.parse(readFileSync(path.join(repo, 'cli', 'templates', 'protocol', 'template.v1.json'), 'utf8')).tasks);
+
 function shippedFiles() {
   const skills = path.join(repo, 'plugin', 'skills');
   const init = path.join(repo, 'cli', 'templates', 'init');
@@ -325,7 +330,7 @@ async function named() {
   // The names its arguments have now: one they used to have is not for a page to teach.
   const tools = new Map((await mcpTools()).map((t) => [t.name, new Set(argsOf(t).map((a) => a.name))]));
   const taskfile = parse(readFileSync(path.join(repo, 'cli', 'templates', 'init', 'Taskfile.yml'), 'utf8'));
-  const tasks = new Set([...Object.keys(taskfile.tasks), ...THEIR_TASKS]);
+  const tasks = new Set([...Object.keys(taskfile.tasks), ...THEIR_TASKS, ...templateTasks()]);
   const groups = new Set([...tasks].filter((t) => t.includes(':')).map((t) => t.split(':')[0]));
 
   const problems = [];
@@ -377,11 +382,11 @@ async function named() {
           }
         }
         for (const m of row.matchAll(/(?:^|[\s;&|(`])task ([a-z][a-z0-9:-]*)/g)) {
-          if (!tasks.has(m[1])) say(`'task ${m[1]}' is not a task of a scaffolded suite`);
+          if (!tasks.has(m[1])) say(`'task ${m[1]}' is not a task of a scaffolded suite, nor one the template protocol names`);
         }
         const whole = row.trim();
         if (/^[a-z]+(?::[a-z][a-z-]*)+$/.test(whole) && groups.has(whole.split(':')[0]) && !tasks.has(whole)) {
-          say(`'${whole}' is not a task of a scaffolded suite`);
+          say(`'${whole}' is not a task of a scaffolded suite, nor one the template protocol names`);
         }
       }
     }

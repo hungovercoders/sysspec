@@ -31279,11 +31279,11 @@ function ruleOf2(message) {
 }
 
 // src/template-check.ts
-init_findings();
-init_util();
 import { existsSync as existsSync12, readFileSync as readFileSync31 } from "fs";
 import path38 from "path";
 import { fileURLToPath as fileURLToPath11 } from "url";
+init_findings();
+init_util();
 function protocolFile() {
   return path38.join(path38.dirname(fileURLToPath11(import.meta.url)), "..", "templates", "protocol", "template.v1.json");
 }
@@ -31307,6 +31307,7 @@ function templateProblems(opts) {
       else if (!String(tasks[name]?.desc ?? "").trim()) problems.push(`task ${name} has no desc - a task says what it is for`);
     }
   }
+  problems.push(...pinProblems(opts.dir, protocol));
   const componentsFile = at2(protocol.components.file);
   if (existsSync12(componentsFile)) {
     try {
@@ -31363,6 +31364,38 @@ function templateProblems(opts) {
     }
   }
   return problems;
+}
+function pinProblems(dir, protocol) {
+  const lockFile = path38.join(dir, protocol.pin.lock);
+  if (!existsSync12(lockFile)) return [];
+  let lock;
+  try {
+    lock = readLock(lockFile);
+  } catch (e) {
+    return [`${protocol.pin.lock} is not a pin: ${e.message.split("\n")[0]}`];
+  }
+  if (lock.several) {
+    return [
+      `${protocol.pin.lock} pins ${lock.pins.length} releases - a template builds one service's: pin that service alone (task spec:pin -- <service> --repo <owner>/<repo>)`
+    ];
+  }
+  const manifestFile = path38.join(dir, protocol.pin.manifest);
+  const tag = `${lock.service}/v${lock.version}`;
+  if (!existsSync12(manifestFile)) {
+    return [`${protocol.pin.manifest} is missing - ${protocol.pin.lock} pins ${tag}, and specs/ is that release once it is fetched (task spec:fetch)`];
+  }
+  let manifest = {};
+  try {
+    manifest = loadYaml(manifestFile) ?? {};
+  } catch (e) {
+    return [`${protocol.pin.manifest} does not parse: ${e.message.split("\n")[0]}`];
+  }
+  if (manifest.name !== lock.service || String(manifest.version) !== lock.version) {
+    return [
+      `${protocol.pin.manifest} is ${manifest.name ?? "?"}/v${manifest.version ?? "?"}, and ${protocol.pin.lock} pins ${tag} - specs/ is not the pinned release (task spec:fetch)`
+    ];
+  }
+  return [];
 }
 function runTemplateCheck(opts) {
   if (!existsSync12(opts.dir)) throw new Usage(`sysspec template check: no such directory ${opts.dir}`);

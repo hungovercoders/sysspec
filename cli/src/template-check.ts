@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
+import { readLock } from "./contracts.js";
 import { Found, pass, refuse } from "./findings.js";
 import { Exit, loadYaml, Usage } from "./util.js";
 
@@ -21,6 +22,7 @@ export interface Protocol {
   protocol: string;
   tasks: Record<string, { means: string }>;
   layout: Record<string, string>;
+  pin: { lock: string; holds: string; specs: string; manifest: string };
   components: { file: string; each: string[]; oneOf: string[] };
   runRecord: { file: string; format: string; pattern: string };
   shared: { files: string[] };
@@ -61,6 +63,8 @@ export function templateProblems(opts: TemplateCheckOptions): string[] {
       else if (!String(tasks[name]?.desc ?? "").trim()) problems.push(`task ${name} has no desc - a task says what it is for`);
     }
   }
+
+  problems.push(...pinProblems(opts.dir, protocol));
 
   const componentsFile = at(protocol.components.file);
   if (existsSync(componentsFile)) {
@@ -121,6 +125,42 @@ export function templateProblems(opts: TemplateCheckOptions): string[] {
     }
   }
   return problems;
+}
+
+/** A repository made from a template that has taken a pin: its specs/
+ * is then one service's release, and says which. Nothing is fetched
+ * here; the template's own gate holds specs/ to the pinned commit. */
+function pinProblems(dir: string, protocol: Protocol): string[] {
+  const lockFile = path.join(dir, protocol.pin.lock);
+  if (!existsSync(lockFile)) return [];
+  let lock;
+  try {
+    lock = readLock(lockFile);
+  } catch (e) {
+    return [`${protocol.pin.lock} is not a pin: ${(e as Error).message.split("\n")[0]}`];
+  }
+  if (lock.several) {
+    return [
+      `${protocol.pin.lock} pins ${lock.pins.length} releases - a template builds one service's: pin that service alone (task spec:pin -- <service> --repo <owner>/<repo>)`,
+    ];
+  }
+  const manifestFile = path.join(dir, protocol.pin.manifest);
+  const tag = `${lock.service}/v${lock.version}`;
+  if (!existsSync(manifestFile)) {
+    return [`${protocol.pin.manifest} is missing - ${protocol.pin.lock} pins ${tag}, and specs/ is that release once it is fetched (task spec:fetch)`];
+  }
+  let manifest: Dict = {};
+  try {
+    manifest = (loadYaml(manifestFile) ?? {}) as Dict;
+  } catch (e) {
+    return [`${protocol.pin.manifest} does not parse: ${(e as Error).message.split("\n")[0]}`];
+  }
+  if (manifest.name !== lock.service || String(manifest.version) !== lock.version) {
+    return [
+      `${protocol.pin.manifest} is ${manifest.name ?? "?"}/v${manifest.version ?? "?"}, and ${protocol.pin.lock} pins ${tag} - specs/ is not the pinned release (task spec:fetch)`,
+    ];
+  }
+  return [];
 }
 
 export function runTemplateCheck(opts: TemplateCheckOptions): number {
