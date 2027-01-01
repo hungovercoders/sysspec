@@ -3,6 +3,7 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import SystemGraph from '../components/SystemGraph';
 import GraphLegend from '../components/GraphLegend.astro';
 import GraphTable from '../components/GraphTable.astro';
+import { startsFolded } from '../lib/graph';
 import { allReleases, domainHref, externals, graphData, graphRows, manyServices, services, servicesByDomain, system, teamByName,
   unconsumed, unfilled, withBase } from '../lib/specs';
 
@@ -182,7 +183,7 @@ const headings = [
     Producer → channel → consumer, down the page; colour follows the
     domain. Select a node to trace its connections and read what it is;
     double-click to open it.
-    {manyServices && ' Each domain starts as one node: unfold one above the graph to see its services.'}
+    {startsFolded(services.length, new Set(services.map((s) => s.domain).filter(Boolean)).size) && ' Each domain starts as one node: unfold one above the graph to see its services.'}
   </p>
   <GraphLegend
     ops={services.some((s) => s.operations.length > 0)}

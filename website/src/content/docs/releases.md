@@ -15,7 +15,7 @@ The versions this site describes:
 
 | Piece | Version | How a suite or a repository takes it |
 | --- | --- | --- |
-| `sysspec`: the CLI, the catalog's source and `sysspec mcp` | 0.65.52 | `sysspec@0.65.52` in `Taskfile.yml` and `.mcp.json` |
+| `sysspec`: the CLI, the catalog's source and `sysspec mcp` | 0.65.53 | `sysspec@0.65.53` in `Taskfile.yml` and `.mcp.json` |
 | The MCP server inside it | 2.0.9 | with the CLI; the server names it to a client that connects |
 | `sysspec-mcp`: the same server, by itself | 2.0.9 | `npx -y sysspec-mcp@2.0.9`, or the container image |
 | The skills (the Claude Code plugin) | 3.0.24 | `/plugin marketplace update` |
