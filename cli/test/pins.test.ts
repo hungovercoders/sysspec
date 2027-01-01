@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { main } from "../src/cli.js";
-import { checkPin, clientPin, contractDir, fetch, pin, PINS_RECORD, readLock, servicePins, verify } from "../src/contracts.js";
+import { checkPin, clientPin, contractDir, fetch, pin, pinSystem, PINS_RECORD, readLock, servicePins, verify } from "../src/contracts.js";
 
 let tmp: string;
 let repo: string;
@@ -374,4 +374,116 @@ test("the command line: --client alone, --add, and a note where a client named b
   expect(await main(["pin", "fulfilment", "--add", "--lock", other, "--no-mcp"])).toBe(0);
   expect(readLock(other).pins.map((p) => p.name)).toEqual(["orders", "fulfilment"]);
   await expect(main(["pin", "--lock", path.join(work, "none.lock"), "--repo", repo])).rejects.toThrow(/a service is required/);
+});
+
+// ---- the whole system --------------------------------------------------
+
+const asyncapi = (name: string, action: "send" | "receive", address: string, message: string, required: string[], properties: string[]) =>
+  put(
+    `specs/${name}/contracts/asyncapi.v1.yaml`,
+    `asyncapi: 3.0.0\ninfo: { title: ${name}, version: 1.0.0 }\n` +
+      `channels:\n  c:\n    address: ${address}\n    messages:\n      ${message}: { $ref: '#/components/messages/${message}' }\n` +
+      `operations:\n  ${action}_${message}:\n    action: ${action}\n    channel: { $ref: '#/channels/c' }\n    messages:\n      - $ref: '#/channels/c/messages/${message}'\n` +
+      `components:\n  messages:\n    ${message}:\n      payload:\n        type: object\n        required: [${required.join(", ")}]\n` +
+      `        properties:\n${properties.map((p) => `          ${p}: { type: string }\n`).join("")}`,
+  );
+const extend = (name: string, text: string) => put(`specs/${name}/service.yaml`, readFileSync(path.join(repo, `specs/${name}/service.yaml`), "utf-8") + text);
+const withEvents = (name: string) =>
+  put(
+    `specs/${name}/service.yaml`,
+    readFileSync(path.join(repo, `specs/${name}/service.yaml`), "utf-8").replace(
+      "artifacts:\n",
+      "artifacts:\n  - kind: asyncapi\n    path: contracts/asyncapi.v1.yaml\n    version: 1.0.0\n",
+    ),
+  );
+
+test("pin --all writes every released service the suite still has, and fetch lays them out", async () => {
+  // payments is in the suite and was never tagged; drafts and retired services are not the system's.
+  service("ideas", "0.1.0", []);
+  extend("ideas", "status: draft\n");
+  service("old", "1.0.0", []);
+  commit("an old service", "old/v1.0.0");
+  rmSync(path.join(repo, "specs/old"), { recursive: true });
+  commit("retired");
+  expect(await main(["pin", "--all", "--repo", repo, "--lock", lock, "--no-mcp"])).toBe(0);
+  expect(readFileSync(lock, "utf-8")).toBe(
+    "# contract pins - each version is a release tag of the spec repo, sha its commit\n" +
+      `repo: ${repo}\n` +
+      "system: true\n" +
+      "pins:\n" +
+      `  - version: fulfilment/v1.0.0\n    sha: ${shas["fulfilment/v1.0.0"]}\n` +
+      `  - version: orders/v1.1.0\n    sha: ${shas["orders/v1.1.0"]}\n`,
+  );
+  expect(logs).toEqual([
+    `pinned the system in ${lock}: 2 services, at releases that fit together`,
+    `  fulfilment/v1.0.0 at ${shas["fulfilment/v1.0.0"]}`,
+    `  orders/v1.1.0 at ${shas["orders/v1.1.0"]}`,
+    "note: ideas is a draft, so it has no release to pin",
+    "note: payments has no release tag yet, so it is not pinned",
+  ]);
+  expect(checkPin(null, lock)).toBe(0);
+  const dir = path.join(work, ".contracts");
+  expect(fetch(null, lock, dir)).toBe(0);
+  expect(read(".contracts/specs/orders/service.yaml")).toContain("version: 1.1.0");
+  // One service's directory is what an implementation in this repository is held to.
+  expect(contractDir(path.join(dir, "specs/orders"), lock, dir)).toBe(path.join(dir, "specs/orders"));
+  // A pin moved stays one of the system's, and a service released since is added by pinning all again.
+  expect(pin("orders@1.0.0", null, lock)).toBe(0);
+  expect(readLock(lock)).toMatchObject({ system: true, several: true });
+  git(repo, "tag", "payments/v1.0.0");
+  expect(await main(["pin", "--all", "--lock", lock, "--no-mcp"])).toBe(0);
+  expect(readLock(lock).pins.map((p) => `${p.name}/v${p.version}`)).toEqual(["fulfilment/v1.0.0", "orders/v1.1.0", "payments/v1.0.0"]);
+});
+
+test("pin --all refuses releases that do not fit together, by name, and writes no lock", () => {
+  // fulfilment calls an operation orders has on main and has not released.
+  service("fulfilment", "1.1.0", ["get_shipment_v1"]);
+  extend("fulfilment", "calls:\n  - service: orders\n    operation: cancel_order_v1\n  - service: payments\n    operation: get_payment_v1\nconsumes:\n  - payments.settled.v1\n  - carrier.scanned.v1\n");
+  put("specs/carrier/external.yaml", "kind: External\nname: carrier\nchannels:\n  - address: carrier.scanned.v1\n    summary: A parcel was scanned.\n");
+  commit("fulfilment ahead of orders", "fulfilment/v1.1.0");
+  service("orders", "1.2.0", ["place_order_v1", "get_order_v1", "cancel_order_v1"], ["orders.placed.v1"]);
+  commit("orders 1.2.0, and no tag");
+  expect(() => pinSystem(repo, lock)).toThrow(
+    `the newest releases of ${repo} do not fit together, so ${lock} is not written:\n` +
+      "  fulfilment/v1.1.0 calls orders cancel_order_v1, which orders/v1.1.0 does not have\n" +
+      "  fulfilment/v1.1.0 calls payments get_payment_v1, and no release of payments is pinned\n" +
+      // What an external system sends is no pin's to have.
+      "  fulfilment/v1.1.0 consumes payments.settled.v1, which no pinned release produces\n" +
+      "The spec repo is where that is fixed",
+  );
+  expect(logs).toContain("note: orders is at 1.2.0 on the default branch, which has no release tag yet");
+  expect(existsSync(lock)).toBe(false);
+});
+
+test("a system's pins moved apart are refused by fetch, a drifted copy of a message included", () => {
+  withEvents("orders");
+  asyncapi("orders", "send", "orders.placed.v1", "order_placed_v1", ["order_id"], ["order_id"]);
+  commit("orders says what it sends", "orders/v1.1.1");
+  service("orders", "1.2.0", ["place_order_v1", "get_order_v1"], ["orders.placed.v1"]);
+  withEvents("orders");
+  asyncapi("orders", "send", "orders.placed.v1", "order_placed_v1", ["order_id", "postcode"], ["order_id", "postcode"]);
+  service("fulfilment", "1.1.0", ["get_shipment_v1"]);
+  withEvents("fulfilment");
+  extend("fulfilment", "consumes:\n  - orders.placed.v1\n");
+  asyncapi("fulfilment", "receive", "orders.placed.v1", "order_placed_v1", ["postcode"], ["postcode"]);
+  commit("fulfilment reads the postcode", "orders/v1.2.0", "fulfilment/v1.1.0");
+  expect(pinSystem(repo, lock)).toBe(0);
+  expect(pin("orders@1.1.1", null, lock)).toBe(0);
+  const dir = path.join(work, ".contracts");
+  expect(() => fetch(null, lock, dir)).toThrow(/do not fit together:\n  fulfilment: asyncapi\.v1\.yaml receive_order_placed_v1 .* has drifted from orders's .*postcode is required by the copy, and not in the producer's contract\nMove one .* or pin them all again \(sysspec pin --all\)\./);
+  expect(existsSync(path.join(dir, PINS_RECORD))).toBe(false);
+});
+
+test("a system's lock names no client, and --all takes nothing else", async () => {
+  expect(pinSystem(repo, lock)).toBe(0);
+  const text = readFileSync(lock, "utf-8");
+  expect(() => pin("storefront", null, lock)).toThrow(/pins the whole system, its services and no client - .*sysspec pin --client storefront --lock <file>/);
+  expect(() => pin("orders", null, lock, "storefront")).toThrow(/pins the whole system/);
+  expect(readFileSync(lock, "utf-8")).toBe(text);
+  writeFileSync(lock, text.replace("system: true", "system: true\nclient: storefront"));
+  expect(() => readLock(lock)).toThrow(/names both system and client/);
+  for (const extra of [["orders"], ["--client", "storefront"], ["--add"]]) {
+    await expect(main(["pin", ...extra, "--all", "--repo", repo, "--lock", lock])).rejects.toThrow(/--all: takes no service, --client or --add/);
+  }
+  await expect(main(["pin", "--check", "--all", "--lock", lock])).rejects.toThrow(/takes no --all/);
 });

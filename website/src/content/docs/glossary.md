@@ -51,7 +51,7 @@ and a check keeps them out.
 | --- | --- |
 | **implementation repo** | The repository that builds a service. |
 | **consumer repo** | The repository that builds something that uses a service: a client, or another service. |
-| **pin** | The one release a repository builds against, recorded in `contracts.lock` ([contracts.lock](/contracts-lock/)). |
+| **pin** | The one release a repository builds against, recorded in `contracts.lock` ([contracts.lock](/contracts-lock/)). A lock can hold several: a client's, or [the whole system's](/contracts-lock/#the-whole-system). |
 | **fetch** | The pinned specs and mocks, checked out read-only into `.contracts/`. |
 | **verify** | `sysspec verify`: the definition of done for a repository with a pin. |
 | **run record** | What `verify` saw the suite exchange with the implementation, which the evidence check reads. |

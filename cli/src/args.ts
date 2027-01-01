@@ -16,6 +16,7 @@ export const PRESENCE_FLAGS = new Set([
   "changed",
   "sample",
   "no-mcp",
+  "all",
   "protocol",
   "require-record",
   "http",
