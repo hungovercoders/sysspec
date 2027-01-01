@@ -255,8 +255,9 @@ What each check proves, in order:
 1. **Contract tests.** Only when asked for, with `--rest-endpoint` or `--async-endpoint`: the Microcks stack replays the mock examples against the implementation and holds what comes back to the schemas. It is the one check that needs Docker, and those two addresses are how the Microcks containers reach the implementation (`host.docker.internal`, not `localhost`).
 2. **The bound feature suite, through the recording proxy.** The suite command runs with `BASE_URL` set to a proxy in front of the implementation: every pinned scenario, strict. The proxy holds each exchange to the contract as it passes and writes the run record.
 3. **Evidence.** The run record must show every response the contract documents returned to a scenario, every event it says is published seen, and every message it says is received delivered. A scenario that names a response without reaching it fails here. What red looks like and how to fix it: https://sysspec.dev/gates/evidence-check/
-4. **The null service.** The same suite, replayed against a service that answers `200 {}` to everything and publishes nothing, must fail entirely. Strict binding catches a step with no code behind it; this catches a step whose code checks nothing. What red looks like and how to fix it: https://sysspec.dev/gates/null-run/
-5. **Schema fuzz.** For a service with an OpenAPI contract, generated requests check that paths no example covers still answer as the schemas say.
+4. **Data contract rows.** With `--rows <table>=<file>`, the rows the implementation holds once the suite has run are held to the data contract: columns, types, allowed values and keys. Without it, a service that has a data contract is told that nothing looked at its tables.
+5. **The null service.** The same suite, replayed against a service that answers `200 {}` to everything and publishes nothing, must fail entirely. Strict binding catches a step with no code behind it; this catches a step whose code checks nothing. What red looks like and how to fix it: https://sysspec.dev/gates/null-run/
+6. **Schema fuzz.** For a service with an OpenAPI contract, generated requests check that paths no example covers still answer as the schemas say.
 
 <!-- generated:verify-checks:end - task site:reference -->
 

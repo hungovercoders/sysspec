@@ -682,6 +682,10 @@ flags:
   --events-url <ws-url>    where its events can be listened for, one
                            socket per send operation at <url>/<operation>;
                            or <service>=<ws-url>,... for the services together
+  --rows <table>=<file>,...
+                           hold the rows the implementation has after the
+                           suite to its data contract: a file for each
+                           table it declares, JSON Lines or a JSON array
   --proxy-port <n>         the recording proxy (default 9098)
   --record <file>          the run record (default .sysspec/run-record.json)
   --rest-endpoint <url>    replay the mock examples too: how the Microcks
@@ -1231,7 +1235,7 @@ async function dispatch(argv: string[]): Promise<number> {
   if (command === "verify") {
     args.only(
       "base-url", "rest-endpoint", "async-endpoint", "against-mocks", "microcks", "results", "null-port",
-      "events-url", "proxy-port", "record",
+      "events-url", "proxy-port", "record", "rows",
       "timeout", "lock", "dir", "service-dir", "mocks-dir", "compose-file", "microcks-url", "async-minion-url",
       "format",
     );
@@ -1257,6 +1261,7 @@ async function dispatch(argv: string[]): Promise<number> {
       restEndpoint: args.get("rest-endpoint"),
       asyncEndpoint: args.get("async-endpoint"),
       eventsUrl: args.get("events-url"),
+      rows: args.get("rows"),
       proxyPort: args.given("proxy-port") ? args.int("proxy-port", 9098) : undefined,
       record: args.get("record", DEFAULT_RECORD)!,
       results: args.get("results", ".null-results.json")!,

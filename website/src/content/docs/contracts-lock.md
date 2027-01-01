@@ -220,6 +220,32 @@ and a link to their page ([verify](/gates/verify/),
 [evidence check](/gates/evidence-check/), [null run](/gates/null-run/)),
 and `--format json` prints the same as one document for a script.
 
+### The rows behind a data contract
+
+A [data contract](/model/) promises a table, and the suite's requests
+never show one. Write out what the implementation holds after the suite,
+a JSON object for each row, and name the file for each table:
+
+```bash title="in the implementation repo"
+sysspec verify --base-url http://localhost:3000 \
+  --rows dog_holds=dog_holds.jsonl \
+  -- <suite command>
+```
+
+The file is JSON Lines or one JSON array, written by the implementation
+or by the suite as it ends (`select row_to_json(t) from dog_holds t` in
+Postgres). It is read after the suite and before the null service and
+the fuzz, so start from an empty table: a row left by an earlier run is
+held too.
+
+Refused: a required column that is missing or null, a column the
+contract does not declare, a value of the wrong type or format, outside
+its bounds or not one of its `enum`, a repeated primary key or `unique`
+column, and a table with no row to show. A finding names the line and
+the column and never prints the value. `quality` rules and relationships
+to other tables are not checked: they are queries for the database that
+has the data.
+
 Consumers run `sysspec verify --against-mocks -- <suite command>`: the
 suite against the pinned mocks (`SYSSPEC_REST_URL`, `SYSSPEC_EVENTS_URL`),
 then against the null service. The command serves the mocks itself from

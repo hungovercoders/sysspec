@@ -206,7 +206,7 @@ export function documented(op: HttpOperation, status: number): string | null {
 
 type Validate = (schema: Dict, instance: unknown) => string | null;
 
-async function validator(): Promise<Validate> {
+export async function validator(): Promise<Validate> {
   const mod: any = await import("ajv/dist/2020.js");
   const Ajv = mod.Ajv2020 ?? mod.default?.default ?? mod.default;
   const ajv = new Ajv({ strict: false, validateFormats: false, allErrors: false });

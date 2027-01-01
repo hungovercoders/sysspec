@@ -41,6 +41,7 @@ import * as mocks from "./mocks.js";
 import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS } from "./pins.js";
+import { checkRows, rowFiles, tables } from "./rows.js";
 import { ownVersion } from "./scaffold.js";
 import { checkEvidence, DEFAULT_RECORD, type Proxy, readContract, type RunRecord, startProxy } from "./proxy.js";
 import { addressesByName, linkUp, togetherProblems } from "./together.js";
@@ -940,6 +941,8 @@ export interface VerifyOptions {
   asyncEndpoint: string | null;
   /** ws(s)://... where each published event can be listened for, at /<operation>. */
   eventsUrl?: string | null;
+  /** `<table>=<file>,...`: the rows the implementation holds after the suite. */
+  rows?: string | null;
   proxyPort?: number;
   record?: string;
   results: string;
@@ -1027,7 +1030,7 @@ async function verifyTogether(opts: VerifyOptions, at: Map<string, string>): Pro
   const not = [
     ["--against-mocks", opts.againstMocks], ["--service-dir", opts.serviceDir], ["--microcks", opts.microcks],
     ["--rest-endpoint", opts.restEndpoint], ["--async-endpoint", opts.asyncEndpoint],
-    ["--proxy-port", opts.proxyPort !== undefined],
+    ["--rows", opts.rows], ["--proxy-port", opts.proxyPort !== undefined],
   ].find(([, given]) => given);
   if (not) throw new Usage(`${usage}: ${not[0]} is not for services verified together (--base-url <service>=<url>,...)`);
   const lock = readLock(opts.lockFile);
@@ -1198,8 +1201,10 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     if (opts.baseUrl || opts.restEndpoint || opts.asyncEndpoint) {
       throw new Usage(`${usage}: --against-mocks takes no --base-url, --rest-endpoint or --async-endpoint`);
     }
+    if (opts.rows) throw new Usage(`${usage}: --rows is for an implementation - a consumer writes none of the service's tables`);
   } else {
     if (!opts.baseUrl) throw new Usage(`${usage}: --base-url is required (or --against-mocks for a consumer)`);
+    if (opts.rows) rowFiles(opts.rows, tables(path.join(specsDir, lock.service)), lock.service);
     if (opts.microcks) throw new Usage(`${usage}: --microcks goes with --against-mocks`);
   }
 
@@ -1307,6 +1312,15 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     await step("evidence - every exchange valid, every documented response, event and message reached", async () =>
       checkEvidence(contract, recordFile),
     );
+    // Read before the null run and the fuzz: these are the suite's rows.
+    const declared = tables(path.join(specsDir, lock.service));
+    const rowsStep = "data contract - the rows the implementation holds are as it says";
+    if (opts.rows) {
+      const files = rowFiles(opts.rows, declared, lock.service);
+      await step(rowsStep, () => checkRows(files, declared, lock.service));
+    } else if (declared.length) {
+      verdicts.push([rowsStep, "not run", `no --rows; nothing here looks at ${declared.map((t) => t.name).join(", ")}`]);
+    }
     await step("null service - the suite against a service that answers 200 {}", () =>
       runNull(opts.nullPort, opts.results, opts.timeout, opts.suite, {
         BASE_URL: nullUrl,
