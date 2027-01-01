@@ -17,6 +17,9 @@ pin - are in the [glossary](/glossary/).)
 | **An implementation repo**, one for each service | The service's code, and a [`contracts.lock`](/contracts-lock/) pinning the release it implements | Fetches the pinned contracts read-only, and proves itself with `sysspec verify` |
 | **A consumer repo**, one for each UI, integration, report or job | The client's code, and a `contracts.lock` pinning the releases it uses | Builds against the pinned mocks; is declared in the spec repo as a [client](/model/#clients) |
 
+A repository that builds every service itself pins them all in one lock,
+with [`sysspec pin --all`](/contracts-lock/#the-whole-system).
+
 Start the spec repo with [`sysspec init`](/getting-started/). An
 implementation repo is usually made from a stack template, which follows
 [the template protocol](/template-protocol/); what it builds against is

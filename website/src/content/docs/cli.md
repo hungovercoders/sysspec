@@ -41,6 +41,7 @@ commands:
 
 in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
+  pin --all --repo <owner/repo>                 the same, for every released service of the suite
   fetch                                         the pinned surface, read-only, into .contracts/
   verify --base-url <url> -- <suite command>    the definition of done
   proxy --base-url <url>                        hold a suite's exchanges to the contract, and record them
@@ -620,9 +621,10 @@ has the whole loop.
 | --- | --- |
 | `pin <service>[@version] --repo <owner/repo>` | Writes `contracts.lock`: the newest `<service>/v<x.y.z>` tag, or the one named, and the commit it names. `--repo` also takes a git URL or path, and defaults to the repo the lock already names. Warns when the service is deprecated; a draft has no release tag to pin. |
 | `pin --client <name> --repo <owner/repo>` | For a client that has [a release](/model/#a-clients-version): writes a lock of [several pins](/contracts-lock/#several-pins), the client's own tag and the newest release of each service it uses. `pin <client>[@version]` does the same at a version, and keeps the service pins the lock has. |
+| `pin --all --repo <owner/repo>` | For a repository that builds or runs [the whole system](/contracts-lock/#the-whole-system): writes one lock with every released service of the suite, each at its newest release. They are held to each other first, and releases that do not fit together are refused by name and not written. |
 | `pin <service> --add` | Puts the pin beside the ones the lock has. Without it, a pin of another service replaces a lock's one pin; in a lock of several, pinning one of them moves that pin and leaves the rest. |
 | `pin --check` | Changes nothing; fails unless each pin's sha is the commit its tag names. |
-| `fetch` | Checks out `specs/<service>` and `mocks/` at the pinned commit into `.contracts/` (`--dir`), specs write-protected. `--lock` names another lock file. With several pins, each comes from its own commit, and a client's release is held to the service releases pinned beside it. |
+| `fetch` | Checks out `specs/<service>` and `mocks/` at the pinned commit into `.contracts/` (`--dir`), specs write-protected. `--lock` names another lock file. With several pins, each comes from its own commit, and a client's release is held to the service releases pinned beside it. In a lock of the whole system every service is held to the others. |
 | `verify --base-url <url> [--events-url <ws-url>] -- <suite>` | An implementation: the suite run through the recording proxy, the evidence gate over the run record, the suite against the null service, schemathesis. With `--rest-endpoint` / `--async-endpoint`, the mock examples are replayed against it too. |
 | `proxy --base-url <url>` | Serves the recording proxy on its own (`--port`, default 9098) until interrupted: point any suite's base URL at it. Every exchange is held to the contract and added to the run record (`--record`, default `.sysspec/run-record.json`). `--service-dir specs/<service>` reads a spec repo's own specs instead of the pinned fetch. |
 | `evidence check` | Reads the run record: fails unless every exchange was valid, every documented response was returned, every published event was seen and every received message was delivered. |
@@ -1349,6 +1351,7 @@ flags:
 ```text
 usage: sysspec pin <service>[@version] [flags]
        sysspec pin --client <name> [flags]
+       sysspec pin --all [flags]
        sysspec pin --check
 
   Writes contracts.lock: the service's newest release tag (or the version
@@ -1363,6 +1366,12 @@ usage: sysspec pin <service>[@version] [flags]
   named, and keeps the service pins the lock already has. In a lock of
   several, pinning one of them moves that pin and leaves the rest.
 
+  --all pins the whole system: every released service the spec repo's
+  default branch has, each at its newest release. What each service
+  calls, listens to and reads of a message is held to the other releases
+  first, and a set that does not fit together is refused by name and not
+  written. Drafts, retired services and clients are not pinned.
+
 flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
                         repo the lock already names)
@@ -1372,6 +1381,7 @@ flags:
                         brings the client's journeys (specs/<name>/) from
                         that service's commit, for a client that has no
                         release, and a later pin keeps it
+  --all                 every released service, in one lock
   --add                 put this pin beside the ones the lock has; a pin
                         of another service otherwise replaces a lock's
                         one pin
@@ -1395,6 +1405,8 @@ usage: sysspec fetch [flags]
   that service's own commit, and the client's directory from the
   client's. What the client says it uses is then held to the releases
   pinned beside it: pins that do not fit together are refused by name.
+  A lock of the whole system (pin --all) has every service held to
+  the others the same way.
 
 flags:
   --repo <owner/repo>   default: the repo the lock names

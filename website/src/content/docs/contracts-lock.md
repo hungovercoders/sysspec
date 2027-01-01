@@ -90,6 +90,49 @@ A client that has no release is still pinned beside one service,
 `sysspec pin <service> --client <name>`, and its journeys then come from
 that service's commit.
 
+### The whole system
+
+`--all` pins every released service of the suite at once, for a
+repository that builds or runs all of them: one that holds every
+implementation, or an environment the services are deployed to together.
+
+```bash title="in a repository that builds the whole system"
+sysspec pin --all --repo <owner>/<specs-repo>
+```
+
+```text
+pinned the system in contracts.lock: 4 services, at releases that fit together
+  fulfilment/v1.3.0 at a2b0ae88cc5b1c6e84a96a72d0f696144844a362
+  notifications/v1.1.0 at f07a8b923903958ec0510ddb1ef6ea43e03af6db
+  orders/v5.4.0 at a2b0ae88cc5b1c6e84a96a72d0f696144844a362
+  payments/v4.4.1 at 67076bd00f49202206e9122b53d4c936b296a896
+```
+
+The services are the ones on the spec repo's default branch, each at its
+newest release. A draft and a service with no release yet are named and
+left out, and a retired service is not part of the system, though its
+tags are still there. Clients are not pinned: each has a lock of its own.
+
+The releases are held to each other before the lock is written:
+
+- an operation one service calls is in the pinned release of the other;
+- a channel a service listens to is produced by a pinned release, or
+  sent by an external system the suite declares;
+- a service's copy of a message still accepts what the pinned release of
+  its producer sends.
+
+Releases that do not fit are refused by name, and nothing is written.
+
+The lock is a list of pins with `system: true`, so the same commands
+work on it: `sysspec pin orders@5.3.0` moves one, and `sysspec pin --all`
+writes them all again, which is also how a new service joins. Every
+`fetch` holds the releases to each other again, so pins moved apart are
+refused before anything is built against them. Each implementation in
+the repository is then verified against its own service:
+`sysspec verify --service-dir .contracts/specs/<service> --base-url …`.
+That shows each service keeps its own contract. It does not run the
+services together.
+
 ## The fetch
 
 `sysspec fetch` checks out `specs/<service>` and `mocks/` at the pinned

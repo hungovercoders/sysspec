@@ -70,6 +70,30 @@ service's commit, and the client's journeys, from its own, to
   to the user, and propose a version for the client in the spec repo
   where it uses more than one service.
 
+### The whole system
+
+A repository that builds or runs every service pins them all at once:
+
+```sh
+npx -y sysspec@<version> pin --all --repo <owner>/<specs-repo>
+npx -y sysspec@<version> fetch
+```
+
+That writes the newest release of every released service, once they are
+held to each other: what one calls, listens to or reads of a message,
+another pinned release has. Releases that do not fit are refused by name
+and no lock is written. Tell the user which they are: the fix is a
+release or a change in the spec repo, not an edit to the lock. Drafts,
+retired services and clients are not pinned.
+
+- `pin <service>[@version]` moves one of them, and `fetch` checks the
+  fit again. `pin --all` writes them all again, and adds a service
+  released since.
+- Build and verify one service at a time, each against its own
+  directory: `verify --service-dir .contracts/specs/<service>
+  --base-url <url> -- <suite command>`. Green for each says each keeps
+  its contract; it does not say they were run together.
+
 What lands under `.contracts/specs/orders/`:
 
 - `contracts/openapi.v<N>.yaml` - the synchronous interface of one major:

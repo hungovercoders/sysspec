@@ -76,6 +76,7 @@ commands:
 
 in the repository of an implementation or a consumer:
   pin <service>[@version] --repo <owner/repo>   write contracts.lock
+  pin --all --repo <owner/repo>                 the same, for every released service of the suite
   fetch                                         the pinned surface, read-only, into .contracts/
   verify --base-url <url> -- <suite command>    the definition of done
   proxy --base-url <url>                        hold a suite's exchanges to the contract, and record them
@@ -583,6 +584,7 @@ flags:
                             (default text)`,
   pin: `usage: sysspec pin <service>[@version] [flags]
        sysspec pin --client <name> [flags]
+       sysspec pin --all [flags]
        sysspec pin --check
 
   Writes contracts.lock: the service's newest release tag (or the version
@@ -597,6 +599,12 @@ flags:
   named, and keeps the service pins the lock already has. In a lock of
   several, pinning one of them moves that pin and leaves the rest.
 
+  --all pins the whole system: every released service the spec repo's
+  default branch has, each at its newest release. What each service
+  calls, listens to and reads of a message is held to the other releases
+  first, and a set that does not fit together is refused by name and not
+  written. Drafts, retired services and clients are not pinned.
+
 flags:
   --repo <owner/repo>   the spec repo, or a git URL or path (default: the
                         repo the lock already names)
@@ -606,6 +614,7 @@ flags:
                         brings the client's journeys (specs/<name>/) from
                         that service's commit, for a client that has no
                         release, and a later pin keeps it
+  --all                 every released service, in one lock
   --add                 put this pin beside the ones the lock has; a pin
                         of another service otherwise replaces a lock's
                         one pin
@@ -624,6 +633,8 @@ flags:
   that service's own commit, and the client's directory from the
   client's. What the client says it uses is then held to the releases
   pinned beside it: pins that do not fit together are refused by name.
+  A lock of the whole system (pin --all) has every service held to
+  the others the same way.
 
 flags:
   --repo <owner/repo>   default: the repo the lock names
@@ -1181,14 +1192,21 @@ async function dispatch(argv: string[]): Promise<number> {
     );
   }
   if (command === "pin") {
-    args.only("repo", "lock", "check", "client", "add", "no-mcp", "format");
+    args.only("repo", "lock", "check", "client", "all", "add", "no-mcp", "format");
     const lock = args.get("lock", "contracts.lock")!;
     if (args.bool("check")) {
       if (sub) throw new Usage("sysspec pin --check: takes no service - it checks the lock as written");
+      if (args.bool("all")) throw new Usage("sysspec pin --check: takes no --all - it checks the lock as written");
       verdictFormat(args, "sysspec pin --check");
       return contracts.checkPin(args.get("repo"), lock);
     }
     if (args.given("format")) throw new Usage("sysspec pin: --format goes with --check");
+    if (args.bool("all")) {
+      if (sub || args.given("client") || args.given("add")) {
+        throw new Usage("sysspec pin --all: takes no service, --client or --add - it pins every released service");
+      }
+      return contracts.pinSystem(args.get("repo"), lock, !args.bool("no-mcp"));
+    }
     return contracts.pin(sub, args.get("repo"), lock, args.get("client"), !args.bool("no-mcp"), args.bool("add"));
   }
   if (command === "fetch") {
