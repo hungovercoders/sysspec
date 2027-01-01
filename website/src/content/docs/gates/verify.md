@@ -36,6 +36,23 @@ mocks itself, of every service the lock pins
 
 <!-- generated:verify-checks-consume:end - task site:reference -->
 
+For the services of a system running together (`--base-url` with a name
+for each, over a lock of [several pins](/contracts-lock/#several-pins)):
+
+1. **The suite against the running services.** One suite over them all,
+   which reads each address by name (`SYSSPEC_REST_URL_<SERVICE>`). Each
+   address is a recording proxy in front of that service.
+2. **Together.** Every exchange is held to the contract of the service
+   that answered. Every event is held to its producer's contract and to
+   what each pinned consumer reads. Every service with an HTTP API was
+   asked something, and every channel between two of them carried an
+   event.
+3. **The null service.** The same suite against services that answer
+   `200 {}`, where it must fail.
+
+[The services together](/contracts-lock/#the-services-together) shows a
+run, and what it does not see.
+
 It refuses to start unless `.contracts/` is the commit the lock names.
 [contracts.lock and .contracts/](/contracts-lock/#the-verification) has
 each check in full.

@@ -25412,14 +25412,18 @@ function recordMessage(contract2, record, validate, action, operation, payload) 
     return `${operation} is not a ${action} operation of ${contract2.service} (${known.join(", ") || "it has none"})`;
   }
   bump(action === "send" ? record.published : record.delivered, op.id);
-  if (op.payloads.length) {
-    const wrongs = op.payloads.map((schema) => validate(schema, payload));
-    if (wrongs.every((w) => w !== null)) {
-      const problem = `payload does not match its message schema: ${wrongs[0]}`;
-      if (!record.violations.some((v) => v.operation === op.id && v.problem === problem)) {
-        record.violations.push({ operation: op.id, where: op.address ?? op.id, problem });
-      }
+  const hold = (payloads, say) => {
+    if (!payloads.length) return;
+    const wrongs = payloads.map((schema) => validate(schema, payload));
+    if (wrongs.some((w) => w === null)) return;
+    const problem = say(wrongs[0]);
+    if (!record.violations.some((v) => v.operation === op.id && v.problem === problem)) {
+      record.violations.push({ operation: op.id, where: op.address ?? op.id, problem });
     }
+  };
+  hold(op.payloads, (wrong) => `payload does not match its message schema: ${wrong}`);
+  for (const reader of op.readers ?? []) {
+    hold(reader.payloads, (wrong) => `payload is not one ${reader.service} can read (${reader.operation}): ${wrong}`);
   }
   return null;
 }
@@ -25526,6 +25530,7 @@ async function startProxy(opts) {
     server.listen(opts.port, "127.0.0.1", () => resolve2());
   });
   const sockets = [];
+  const settled = [];
   if (opts.eventsUrl) {
     const { default: WebSocket2 } = await Promise.resolve().then(() => (init_wrapper(), wrapper_exports));
     for (const op of opts.contract.events.filter((e) => e.action === "send")) {
@@ -25542,8 +25547,15 @@ async function startProxy(opts) {
       });
       ws.on("error", (err) => console.log(`sysspec proxy: cannot listen for ${op.id} (${err.message})`));
       sockets.push(ws);
+      settled.push(
+        new Promise((resolve2) => {
+          const late = setTimeout(resolve2, 5e3);
+          for (const event of ["open", "error"]) ws.once(event, () => (clearTimeout(late), resolve2()));
+        })
+      );
     }
   }
+  await Promise.all(settled);
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : opts.port;
   return {
@@ -27645,6 +27657,71 @@ function walk(dir) {
   );
 }
 
+// src/together.ts
+init_util();
+function addressesByName(flag, value) {
+  const named = /^([a-z0-9][a-z0-9-]*)=(.+)$/;
+  const parts = value.split(",").map((p) => p.trim()).filter(Boolean);
+  if (!named.test(parts[0] ?? "")) return null;
+  const out = /* @__PURE__ */ new Map();
+  for (const part of parts) {
+    const m = named.exec(part);
+    if (!m) throw new Usage(`sysspec verify: --${flag}: '${part}' is not <service>=<url>`);
+    if (out.has(m[1])) throw new Usage(`sysspec verify: --${flag} names ${m[1]} more than once`);
+    try {
+      new URL(m[2]);
+    } catch {
+      throw new Usage(`sysspec verify: --${flag}: '${m[2]}' is not a URL`);
+    }
+    out.set(m[1], m[2]);
+  }
+  return out;
+}
+function linkUp(contracts) {
+  const links = [];
+  for (const contract2 of contracts) {
+    for (const send of contract2.events.filter((e) => e.action === "send" && e.address !== null)) {
+      const readers = contracts.filter((c) => c !== contract2).flatMap(
+        (c) => c.events.filter((e) => e.action === "receive" && e.address === send.address).map((e) => ({ service: c.service, operation: e.id, payloads: e.payloads }))
+      );
+      if (!readers.length) continue;
+      send.readers = readers;
+      links.push({
+        address: send.address,
+        producer: contract2.service,
+        operation: send.id,
+        consumers: [...new Set(readers.map((r) => r.service))]
+      });
+    }
+  }
+  return links;
+}
+function togetherProblems(contracts, links, records) {
+  const found = [];
+  for (const { service, http: http3 } of contracts) {
+    const record = records.get(service);
+    for (const v of record.violations) {
+      found.push({ message: `${service} ${v.operation}: ${v.problem} (${v.where})`, service, rule: "invalid-exchange" });
+    }
+    if (http3.length && Object.keys(record.responses).length === 0) {
+      found.push({
+        message: `${service} was never asked anything - the suite reads its address from its own variable, and a scenario has to reach it`,
+        service,
+        rule: "service-not-reached"
+      });
+    }
+  }
+  for (const link of links) {
+    if (records.get(link.producer).published[link.operation]) continue;
+    found.push({
+      message: `${link.address} carried nothing from ${link.producer} to ${link.consumers.join(", ")} (${link.operation}) - add a scenario that causes the event, and name where it is heard in --events-url or report it to the service's /__sysspec/published`,
+      service: link.producer,
+      rule: "link-not-seen"
+    });
+  }
+  return found;
+}
+
 // src/contracts.ts
 init_util();
 var CONTRACTS_DIR = ".contracts";
@@ -28352,8 +28429,120 @@ function pinnedBundle(service, specsDir, mocksDir) {
 (the mocks this command serves could not be built from the pin; --microcks runs the suite against the Microcks stack instead, which needs Docker)`);
   }
 }
+async function verifyTogether(opts, at2) {
+  const usage = "sysspec verify";
+  const dir = opts.dir ?? CONTRACTS_DIR;
+  const not = [
+    ["--against-mocks", opts.againstMocks],
+    ["--service-dir", opts.serviceDir],
+    ["--microcks", opts.microcks],
+    ["--rest-endpoint", opts.restEndpoint],
+    ["--async-endpoint", opts.asyncEndpoint],
+    ["--proxy-port", opts.proxyPort !== void 0]
+  ].find(([, given2]) => given2);
+  if (not) throw new Usage(`${usage}: ${not[0]} is not for services verified together (--base-url <service>=<url>,...)`);
+  const lock = readLock(opts.lockFile);
+  if (!lock.several) {
+    throw new Usage(`${usage}: --base-url names services, and ${opts.lockFile} pins one (${tagOf(lock.pins[0])}) - pass its URL alone, or pin them all: sysspec pin --all`);
+  }
+  fetched(lock, dir);
+  const pins = servicePins(lock);
+  const services = pins.map((p) => p.name);
+  const contracts = pins.map((p) => readContract(path25.join(dir, "specs", p.name)));
+  const heard = opts.eventsUrl ? addressesByName("events-url", opts.eventsUrl) : /* @__PURE__ */ new Map();
+  if (heard === null) throw new Usage(`${usage}: --events-url says whose it is, as --base-url does: <service>=<ws-url>,...`);
+  for (const [flag, names3] of [["base-url", at2], ["events-url", heard]]) {
+    const stranger = [...names3.keys()].find((name) => !services.includes(name));
+    if (stranger) throw new Usage(`${usage}: --${flag} names ${stranger}, which ${opts.lockFile} does not pin (${services.join(", ")})`);
+  }
+  const missing2 = contracts.filter((c) => c.http.length && !at2.has(c.service)).map((c) => c.service);
+  if (missing2.length) throw new Usage(`${usage}: --base-url names no address for ${missing2.join(", ")}, which ${opts.lockFile} pins - the services are verified together or not at all`);
+  if (opts.suite.length === 0) throw new Usage(`${usage}: the suite command is required after -- (it reads SYSSPEC_REST_URL_<SERVICE>)`);
+  const links = linkUp(contracts);
+  const own = clientPin(lock);
+  const subject = (own ? `${tagOf(own)} with ` : "") + pins.map(tagOf).join(", ");
+  const verdicts = [];
+  const records = /* @__PURE__ */ new Map();
+  const proxies = [];
+  const env = { SYSSPEC_RESULTS: opts.results };
+  console.log(`
+verify: the suite against the running services, each through its own recording proxy`);
+  let rc;
+  try {
+    const urls = /* @__PURE__ */ new Map();
+    for (const contract2 of contracts) {
+      const service = contract2.service;
+      const proxy = await startProxy({
+        target: at2.get(service) ?? "http://127.0.0.1:1",
+        port: 0,
+        contract: contract2,
+        recordFile: path25.join(path25.dirname(opts.record ?? DEFAULT_RECORD), "together", `${service}.json`),
+        eventsUrl: heard.get(service)
+      });
+      proxies.push(proxy);
+      records.set(service, proxy.record);
+      urls.set(service, proxy.url);
+      env[`SYSSPEC_EVIDENCE_URL_${envName(service)}`] = `${proxy.url}/__sysspec`;
+      console.log(`  ${service}: ${at2.has(service) ? `${proxy.url} -> ${at2.get(service)}` : "no HTTP API"}${heard.has(service) ? `, events at ${heard.get(service)}` : ""}`);
+    }
+    Object.assign(
+      env,
+      suiteAddresses(services, (service) => ({ rest: at2.has(service) ? urls.get(service) : "", events: heard.get(service) ?? "" }))
+    );
+    rc = await runSuite(opts.suite, env, opts.timeout);
+  } finally {
+    await Promise.all(proxies.map((p) => p.close()));
+  }
+  verdicts.push(["the suite against the running services", rc === 0]);
+  console.log(`
+verify: together - every exchange valid, every service reached, every channel between them carrying events`);
+  const problems = togetherProblems(contracts, links, records);
+  for (const link of links) {
+    const n = records.get(link.producer).published[link.operation] ?? 0;
+    console.log(`  ${link.producer} -> ${link.consumers.join(", ")} on ${link.address}: ${n} event(s)`);
+  }
+  for (const p of problems) console.log(`  ${p.message}  [${p.rule}]`);
+  for (const pin2 of pins) {
+    const manifest = loadYaml(path25.join(dir, "specs", pin2.name, "service.yaml")) ?? {};
+    for (const c of callList(manifest.calls) ?? []) {
+      console.log(`  note: ${pin2.name} calls ${c.service} ${c.operation} itself, and a call between services is not seen here`);
+    }
+  }
+  verdicts.push(["together - every exchange valid, every service reached, every channel between them carrying events", problems.length === 0]);
+  console.log(`
+verify: null service - the suite against services that answer 200 {}`);
+  const nullUrl = `http://127.0.0.1:${opts.nullPort}`;
+  const nullEnv = {
+    ...env,
+    ...suiteAddresses(services, () => ({ rest: nullUrl, events: nullUrl.replace("http", "ws") }))
+  };
+  for (const service of services) nullEnv[`SYSSPEC_EVIDENCE_URL_${envName(service)}`] = `${nullUrl}/__sysspec`;
+  verdicts.push(["null service - the suite against services that answer 200 {}", await nullVerdict(opts, nullEnv) === 0]);
+  console.log(`
+verify: ${subject}, together`);
+  for (const [name, ok] of verdicts) console.log(`  ${(ok ? "pass" : "FAIL").padEnd(7)} ${name}`);
+  const failed = verdicts.filter(([, ok]) => !ok);
+  if (failed.length) {
+    return refuse("verify", [...failed.map(([name]) => ({ message: `failed: ${name}`, rule: "check-failed" })), ...problems], {
+      listed: true,
+      summary: `${failed.length} of ${verdicts.length} checks failed against ${subject}, together`
+    });
+  }
+  return pass("verify", `the running services work together as ${subject}`);
+}
+async function nullVerdict(opts, env) {
+  rmSync7(opts.results, { force: true });
+  const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, env);
+  if (rc === null) return 1;
+  if (existsSync6(opts.results)) return check(opts.results);
+  return rc !== 0 ? pass("null run", `no cucumber JSON at ${opts.results}, but the suite failed against the null service`) : refuse("null run", [
+    { message: "the suite passed against a service that answers 200 {} - it checks nothing", rule: "suite-passed" }
+  ]);
+}
 async function verify(opts) {
   const dir = opts.dir ?? CONTRACTS_DIR;
+  const named = opts.baseUrl ? addressesByName("base-url", opts.baseUrl) : null;
+  if (named) return verifyTogether(opts, named);
   let lock;
   let specsDir;
   let mocksDir;
@@ -28376,7 +28565,7 @@ async function verify(opts) {
     const pinned = readLock(opts.lockFile);
     if (pinned.several && !opts.againstMocks) {
       throw new Usage(
-        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}) - an implementation is held to one service's contract, so say which: --service-dir ${dir}/specs/<service>. A consumer of them all runs --against-mocks`
+        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}) - an implementation is held to one service's contract, so say which: --service-dir ${dir}/specs/<service>. A consumer of them all runs --against-mocks, and the services running together are named: --base-url <service>=<url>,...`
       );
     }
     fetched(pinned, dir);
@@ -28461,13 +28650,7 @@ verify: ${name}`);
         ...env,
         ...suiteAddresses(services, () => ({ rest: nullUrl, events: nullUrl.replace("http", "ws") }))
       };
-      rmSync7(opts.results, { force: true });
-      const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, nullEnv);
-      if (rc === null) return 1;
-      if (existsSync6(opts.results)) return check(opts.results);
-      return rc !== 0 ? pass("null run", `no cucumber JSON at ${opts.results}, but the suite failed against the null service`) : refuse("null run", [
-        { message: "the suite passed against a service that answers 200 {} - it checks nothing", rule: "suite-passed" }
-      ]);
+      return nullVerdict(opts, nullEnv);
     });
   } else {
     const contract2 = readContract(path25.join(specsDir, lock.service));
@@ -33163,6 +33346,7 @@ flags:
   --dir <dir>           default .contracts`,
   verify: `usage: sysspec verify --base-url <url> [flags] -- <suite command>
        sysspec verify --against-mocks [flags] -- <suite command>
+       sysspec verify --base-url <service>=<url>,... [flags] -- <suite command>
 
   An implementation (--base-url): the suite passes against it, run
   through a recording proxy that holds every exchange to the contract;
@@ -33175,6 +33359,14 @@ flags:
   mocks, and fails against the service that answers 200 {}. The mocks
   are served by this command from the pin, with no Docker; --microcks
   runs it against the Microcks stack instead.
+  The services together (--base-url with a name for each): every service
+  of a lock of several pins, running and wired to each other. The suite
+  passes against them; every exchange is held to the contract of the
+  service that answered, and every event to its producer's contract and
+  to what each pinned consumer reads; each service was reached, and each
+  channel between two of them carried an event; and the suite fails
+  against services that answer 200 {}. A call one service makes to
+  another is not seen.
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
@@ -33189,9 +33381,11 @@ flags:
   /published for an event seen on a transport the proxy cannot listen to.
 
 flags:
-  --base-url <url>         how this machine reaches the implementation
+  --base-url <url>         how this machine reaches the implementation; or
+                           <service>=<url>,... for the services together
   --events-url <ws-url>    where its events can be listened for, one
-                           socket per send operation at <url>/<operation>
+                           socket per send operation at <url>/<operation>;
+                           or <service>=<ws-url>,... for the services together
   --proxy-port <n>         the recording proxy (default 9098)
   --record <file>          the run record (default .sysspec/run-record.json)
   --rest-endpoint <url>    replay the mock examples too: how the Microcks
@@ -33754,7 +33948,7 @@ async function dispatch2(argv) {
       restEndpoint: args.get("rest-endpoint"),
       asyncEndpoint: args.get("async-endpoint"),
       eventsUrl: args.get("events-url"),
-      proxyPort: args.int("proxy-port", 9098),
+      proxyPort: args.given("proxy-port") ? args.int("proxy-port", 9098) : void 0,
       record: args.get("record", DEFAULT_RECORD),
       results: args.get("results", ".null-results.json"),
       nullPort: args.int("null-port", 9099),

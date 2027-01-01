@@ -130,8 +130,8 @@ writes them all again, which is also how a new service joins. Every
 refused before anything is built against them. Each implementation in
 the repository is then verified against its own service:
 `sysspec verify --service-dir .contracts/specs/<service> --base-url …`.
-That shows each service keeps its own contract. It does not run the
-services together.
+That shows each service keeps its own contract. To show that they work
+with each other, verify [the services together](#the-services-together).
 
 ## The fetch
 
@@ -264,6 +264,50 @@ sysspec verify: ok - this repository satisfies storefront/v1.0.0 with fulfilment
 An implementation is held to one service's contract, so `verify
 --base-url` with a lock of several asks which:
 `--service-dir .contracts/specs/<service>`.
+
+### The services together
+
+Each implementation verified alone is verified with a stand-in for
+whatever it depends on. With [the whole system](#the-whole-system)
+pinned and its services running, wired to each other as they are when
+deployed, name them all:
+
+```bash title="in a repository that runs the whole system"
+sysspec verify \
+  --base-url holds=http://localhost:4000,visits=http://localhost:4001 \
+  --events-url holds=ws://localhost:4000/events \
+  -- <suite command>
+```
+
+```text
+verify: together - every exchange valid, every service reached, every channel between them carrying events
+  holds -> visits on holds.moved.v1: 1 event(s)
+...
+verify: holds/v1.0.0, visits/v1.0.0, together
+  pass    the suite against the running services
+  pass    together - every exchange valid, every service reached, every channel between them carrying events
+  pass    null service - the suite against services that answer 200 {}
+sysspec verify: ok - the running services work together as holds/v1.0.0, visits/v1.0.0
+```
+
+`verify` starts none of them: start them first, as you would to try the
+system by hand. Every service the lock pins that has an HTTP API has to
+be named. A client's lock works the same way, and runs the client's
+journeys against the real services and not their mocks.
+
+The suite reads `SYSSPEC_REST_URL_<SERVICE>` and
+`SYSSPEC_EVENTS_URL_<SERVICE>`, as it does against several mocks. An
+event on a transport `--events-url` cannot listen to is reported to
+`$SYSSPEC_EVIDENCE_URL_<SERVICE>/published`. The run records are
+`.sysspec/together/<service>.json`.
+
+Two things it cannot see, so the suite has to:
+
+- **That a consumer acted on an event.** The channel carried it, and it
+  was one the consumer can read. Ask the consumer: after Holds moves a
+  hold, does Visits have a visit?
+- **A call one service makes to another.** It does not pass a proxy, so
+  each is listed in a note. Check what the caller did with the answer.
 
 ## Staying current
 

@@ -53,6 +53,9 @@ export interface EventOperation {
   address: string | null;
   /** The payload schemas of the messages it carries. */
   payloads: Dict[];
+  /** Who reads what a send operation publishes, and the shapes each
+   * reads: set when services are verified together (together.ts). */
+  readers?: { service: string; operation: string; payloads: Dict[] }[];
 }
 
 export interface Contract {
@@ -280,14 +283,18 @@ export function recordMessage(
     return `${operation} is not a ${action} operation of ${contract.service} (${known.join(", ") || "it has none"})`;
   }
   bump(action === "send" ? record.published : record.delivered, op.id);
-  if (op.payloads.length) {
-    const wrongs = op.payloads.map((schema) => validate(schema, payload));
-    if (wrongs.every((w) => w !== null)) {
-      const problem = `payload does not match its message schema: ${wrongs[0]}`;
-      if (!record.violations.some((v) => v.operation === op.id && v.problem === problem)) {
-        record.violations.push({ operation: op.id, where: op.address ?? op.id, problem });
-      }
+  const hold = (payloads: Dict[], say: (wrong: string) => string) => {
+    if (!payloads.length) return;
+    const wrongs = payloads.map((schema) => validate(schema, payload));
+    if (wrongs.some((w) => w === null)) return;
+    const problem = say(wrongs[0]!);
+    if (!record.violations.some((v) => v.operation === op.id && v.problem === problem)) {
+      record.violations.push({ operation: op.id, where: op.address ?? op.id, problem });
     }
+  };
+  hold(op.payloads, (wrong) => `payload does not match its message schema: ${wrong}`);
+  for (const reader of op.readers ?? []) {
+    hold(reader.payloads, (wrong) => `payload is not one ${reader.service} can read (${reader.operation}): ${wrong}`);
   }
   return null;
 }
@@ -417,6 +424,7 @@ export async function startProxy(opts: ProxyOptions): Promise<Proxy> {
 
   // Listen for every event the contract says is published.
   const sockets: { close(): void; terminate(): void }[] = [];
+  const settled: Promise<void>[] = [];
   if (opts.eventsUrl) {
     const { default: WebSocket } = await import("ws");
     for (const op of opts.contract.events.filter((e) => e.action === "send")) {
@@ -433,8 +441,16 @@ export async function startProxy(opts: ProxyOptions): Promise<Proxy> {
       });
       ws.on("error", (err) => console.log(`sysspec proxy: cannot listen for ${op.id} (${err.message})`));
       sockets.push(ws);
+      // An event the suite's first request causes is not to be missed.
+      settled.push(
+        new Promise((resolve) => {
+          const late = setTimeout(resolve, 5000);
+          for (const event of ["open", "error"]) ws.once(event, () => (clearTimeout(late), resolve()));
+        }),
+      );
     }
   }
+  await Promise.all(settled);
 
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : opts.port;

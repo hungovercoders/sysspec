@@ -92,7 +92,14 @@ retired services and clients are not pinned.
 - Build and verify one service at a time, each against its own
   directory: `verify --service-dir .contracts/specs/<service>
   --base-url <url> -- <suite command>`. Green for each says each keeps
-  its contract; it does not say they were run together.
+  its contract.
+- Then run them wired to each other and verify them together: `verify
+  --base-url holds=<url>,visits=<url> --events-url holds=<ws-url> --
+  <suite command>`, every service named. The suite reads
+  `SYSSPEC_REST_URL_<SERVICE>` and crosses the services: cause an event
+  in one, and ask the other what it did about it. That a consumer acted
+  on an event, and a call one service makes to another, are not seen by
+  `verify`, so the suite has to assert on them.
 
 What lands under `.contracts/specs/orders/`:
 

@@ -642,6 +642,7 @@ flags:
   --dir <dir>           default .contracts`,
   verify: `usage: sysspec verify --base-url <url> [flags] -- <suite command>
        sysspec verify --against-mocks [flags] -- <suite command>
+       sysspec verify --base-url <service>=<url>,... [flags] -- <suite command>
 
   An implementation (--base-url): the suite passes against it, run
   through a recording proxy that holds every exchange to the contract;
@@ -654,6 +655,14 @@ flags:
   mocks, and fails against the service that answers 200 {}. The mocks
   are served by this command from the pin, with no Docker; --microcks
   runs it against the Microcks stack instead.
+  The services together (--base-url with a name for each): every service
+  of a lock of several pins, running and wired to each other. The suite
+  passes against them; every exchange is held to the contract of the
+  service that answered, and every event to its producer's contract and
+  to what each pinned consumer reads; each service was reached, and each
+  channel between two of them carried an event; and the suite fails
+  against services that answer 200 {}. A call one service makes to
+  another is not seen.
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
@@ -668,9 +677,11 @@ flags:
   /published for an event seen on a transport the proxy cannot listen to.
 
 flags:
-  --base-url <url>         how this machine reaches the implementation
+  --base-url <url>         how this machine reaches the implementation; or
+                           <service>=<url>,... for the services together
   --events-url <ws-url>    where its events can be listened for, one
-                           socket per send operation at <url>/<operation>
+                           socket per send operation at <url>/<operation>;
+                           or <service>=<ws-url>,... for the services together
   --proxy-port <n>         the recording proxy (default 9098)
   --record <file>          the run record (default .sysspec/run-record.json)
   --rest-endpoint <url>    replay the mock examples too: how the Microcks
@@ -1246,7 +1257,7 @@ async function dispatch(argv: string[]): Promise<number> {
       restEndpoint: args.get("rest-endpoint"),
       asyncEndpoint: args.get("async-endpoint"),
       eventsUrl: args.get("events-url"),
-      proxyPort: args.int("proxy-port", 9098),
+      proxyPort: args.given("proxy-port") ? args.int("proxy-port", 9098) : undefined,
       record: args.get("record", DEFAULT_RECORD)!,
       results: args.get("results", ".null-results.json")!,
       nullPort: args.int("null-port", 9099),

@@ -42,7 +42,8 @@ import { buildBundle, serve as serveMocks } from "./mocks-serve.js";
 import { againstNull, check as checkNull, runNull } from "./nullsvc.js";
 import { SCHEMATHESIS } from "./pins.js";
 import { ownVersion } from "./scaffold.js";
-import { checkEvidence, DEFAULT_RECORD, readContract, startProxy } from "./proxy.js";
+import { checkEvidence, DEFAULT_RECORD, type Proxy, readContract, type RunRecord, startProxy } from "./proxy.js";
+import { addressesByName, linkUp, togetherProblems } from "./together.js";
 import { artifactFiles, compareVersions, Exit, isDir, isFile, loadYaml, parseSemver, run, serviceStatus, Usage } from "./util.js";
 
 export const CONTRACTS_DIR = ".contracts";
@@ -1016,10 +1017,134 @@ function pinnedBundle(service: string | null, specsDir: string, mocksDir: string
 
 type Verdict = "pass" | "FAIL" | "not run";
 
+/** `sysspec verify --base-url <service>=<url>,...`: the real services of
+ * a lock of several pins, running and wired to each other, and one suite
+ * over them all. Each was held to its own contract by a verify of its
+ * own; this shows the system they make (together.ts). */
+async function verifyTogether(opts: VerifyOptions, at: Map<string, string>): Promise<number> {
+  const usage = "sysspec verify";
+  const dir = opts.dir ?? CONTRACTS_DIR;
+  const not = [
+    ["--against-mocks", opts.againstMocks], ["--service-dir", opts.serviceDir], ["--microcks", opts.microcks],
+    ["--rest-endpoint", opts.restEndpoint], ["--async-endpoint", opts.asyncEndpoint],
+    ["--proxy-port", opts.proxyPort !== undefined],
+  ].find(([, given]) => given);
+  if (not) throw new Usage(`${usage}: ${not[0]} is not for services verified together (--base-url <service>=<url>,...)`);
+  const lock = readLock(opts.lockFile);
+  if (!lock.several) {
+    throw new Usage(`${usage}: --base-url names services, and ${opts.lockFile} pins one (${tagOf(lock.pins[0])}) - pass its URL alone, or pin them all: sysspec pin --all`);
+  }
+  fetched(lock, dir);
+  const pins = servicePins(lock);
+  const services = pins.map((p) => p.name);
+  const contracts = pins.map((p) => readContract(path.join(dir, "specs", p.name)));
+  const heard = opts.eventsUrl ? addressesByName("events-url", opts.eventsUrl) : new Map<string, string>();
+  if (heard === null) throw new Usage(`${usage}: --events-url says whose it is, as --base-url does: <service>=<ws-url>,...`);
+  for (const [flag, names] of [["base-url", at], ["events-url", heard]] as const) {
+    const stranger = [...names.keys()].find((name) => !services.includes(name));
+    if (stranger) throw new Usage(`${usage}: --${flag} names ${stranger}, which ${opts.lockFile} does not pin (${services.join(", ")})`);
+  }
+  const missing = contracts.filter((c) => c.http.length && !at.has(c.service)).map((c) => c.service);
+  if (missing.length) throw new Usage(`${usage}: --base-url names no address for ${missing.join(", ")}, which ${opts.lockFile} pins - the services are verified together or not at all`);
+  if (opts.suite.length === 0) throw new Usage(`${usage}: the suite command is required after -- (it reads SYSSPEC_REST_URL_<SERVICE>)`);
+
+  const links = linkUp(contracts);
+  const own = clientPin(lock);
+  const subject = (own ? `${tagOf(own)} with ` : "") + pins.map(tagOf).join(", ");
+  const verdicts: [string, boolean][] = [];
+  const records = new Map<string, RunRecord>();
+  const proxies: Proxy[] = [];
+  const env: Record<string, string | undefined> = { SYSSPEC_RESULTS: opts.results };
+
+  console.log(`\nverify: the suite against the running services, each through its own recording proxy`);
+  let rc: number;
+  try {
+    const urls = new Map<string, string>();
+    for (const contract of contracts) {
+      const service = contract.service;
+      // A service with no HTTP API has a proxy too: it takes the events
+      // the suite reports, and there is nothing behind it to ask.
+      const proxy = await startProxy({
+        target: at.get(service) ?? "http://127.0.0.1:1",
+        port: 0,
+        contract,
+        recordFile: path.join(path.dirname(opts.record ?? DEFAULT_RECORD), "together", `${service}.json`),
+        eventsUrl: heard.get(service),
+      });
+      proxies.push(proxy);
+      records.set(service, proxy.record);
+      urls.set(service, proxy.url);
+      env[`SYSSPEC_EVIDENCE_URL_${envName(service)}`] = `${proxy.url}/__sysspec`;
+      console.log(`  ${service}: ${at.has(service) ? `${proxy.url} -> ${at.get(service)}` : "no HTTP API"}${heard.has(service) ? `, events at ${heard.get(service)}` : ""}`);
+    }
+    Object.assign(
+      env,
+      suiteAddresses(services, (service) => ({ rest: at.has(service) ? urls.get(service)! : "", events: heard.get(service) ?? "" })),
+    );
+    rc = await runSuite(opts.suite, env, opts.timeout);
+  } finally {
+    await Promise.all(proxies.map((p) => p.close()));
+  }
+  verdicts.push(["the suite against the running services", rc === 0]);
+
+  console.log(`\nverify: together - every exchange valid, every service reached, every channel between them carrying events`);
+  const problems = togetherProblems(contracts, links, records);
+  for (const link of links) {
+    const n = records.get(link.producer)!.published[link.operation] ?? 0;
+    console.log(`  ${link.producer} -> ${link.consumers.join(", ")} on ${link.address}: ${n} event(s)`);
+  }
+  for (const p of problems) console.log(`  ${p.message}  [${p.rule}]`);
+  for (const pin of pins) {
+    const manifest = (loadYaml(path.join(dir, "specs", pin.name, "service.yaml")) ?? {}) as Record<string, unknown>;
+    for (const c of callList(manifest.calls) ?? []) {
+      console.log(`  note: ${pin.name} calls ${c.service} ${c.operation} itself, and a call between services is not seen here`);
+    }
+  }
+  verdicts.push(["together - every exchange valid, every service reached, every channel between them carrying events", problems.length === 0]);
+
+  console.log(`\nverify: null service - the suite against services that answer 200 {}`);
+  const nullUrl = `http://127.0.0.1:${opts.nullPort}`;
+  const nullEnv: Record<string, string | undefined> = {
+    ...env,
+    ...suiteAddresses(services, () => ({ rest: nullUrl, events: nullUrl.replace("http", "ws") })),
+  };
+  for (const service of services) nullEnv[`SYSSPEC_EVIDENCE_URL_${envName(service)}`] = `${nullUrl}/__sysspec`;
+  verdicts.push(["null service - the suite against services that answer 200 {}", (await nullVerdict(opts, nullEnv)) === 0]);
+
+  console.log(`\nverify: ${subject}, together`);
+  for (const [name, ok] of verdicts) console.log(`  ${(ok ? "pass" : "FAIL").padEnd(7)} ${name}`);
+  const failed = verdicts.filter(([, ok]) => !ok);
+  if (failed.length) {
+    return refuse("verify", [...failed.map(([name]) => ({ message: `failed: ${name}`, rule: "check-failed" })), ...problems], {
+      listed: true,
+      summary: `${failed.length} of ${verdicts.length} checks failed against ${subject}, together`,
+    });
+  }
+  return pass("verify", `the running services work together as ${subject}`);
+}
+
+/** The suite against the null service, judged by the scenarios it wrote,
+ * or by its exit code where it wrote none. */
+async function nullVerdict(opts: VerifyOptions, env: NodeJS.ProcessEnv): Promise<number> {
+  rmSync(opts.results, { force: true });
+  const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, env);
+  if (rc === null) return 1;
+  if (existsSync(opts.results)) return checkNull(opts.results);
+  // No cucumber JSON to count scenarios in: the suite must at least
+  // go red as a whole against a service that does nothing.
+  return rc !== 0
+    ? pass("null run", `no cucumber JSON at ${opts.results}, but the suite failed against the null service`)
+    : refuse("null run", [
+        { message: "the suite passed against a service that answers 200 {} - it checks nothing", rule: "suite-passed" },
+      ]);
+}
+
 /** `sysspec verify`: the definition of done for the repo that holds a
  * contracts.lock. Every check runs; one red check is a red verify. */
 export async function verify(opts: VerifyOptions): Promise<number> {
   const dir = opts.dir ?? CONTRACTS_DIR;
+  const named = opts.baseUrl ? addressesByName("base-url", opts.baseUrl) : null;
+  if (named) return verifyTogether(opts, named);
   // What is verified against: the pinned fetch, or - where the
   // implementation lives beside its specs - the service's own directory.
   let lock: Pick<Lock, "service" | "version">;
@@ -1047,7 +1172,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
     const pinned = readLock(opts.lockFile);
     if (pinned.several && !opts.againstMocks) {
       throw new Usage(
-        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}) - an implementation is held to one service's contract, so say which: --service-dir ${dir}/specs/<service>. A consumer of them all runs --against-mocks`,
+        `sysspec verify: ${opts.lockFile} holds several pins (${pinned.pins.map(tagOf).join(", ")}) - an implementation is held to one service's contract, so say which: --service-dir ${dir}/specs/<service>. A consumer of them all runs --against-mocks, and the services running together are named: --base-url <service>=<url>,...`,
       );
     }
     fetched(pinned, dir);
@@ -1140,17 +1265,7 @@ export async function verify(opts: VerifyOptions): Promise<number> {
         ...env,
         ...suiteAddresses(services, () => ({ rest: nullUrl, events: nullUrl.replace("http", "ws") })),
       };
-      rmSync(opts.results, { force: true });
-      const rc = await againstNull(opts.nullPort, opts.timeout, opts.suite, nullEnv);
-      if (rc === null) return 1;
-      if (existsSync(opts.results)) return checkNull(opts.results);
-      // No cucumber JSON to count scenarios in: the suite must at least
-      // go red as a whole against a service that does nothing.
-      return rc !== 0
-        ? pass("null run", `no cucumber JSON at ${opts.results}, but the suite failed against the null service`)
-        : refuse("null run", [
-            { message: "the suite passed against a service that answers 200 {} - it checks nothing", rule: "suite-passed" },
-          ]);
+      return nullVerdict(opts, nullEnv);
     });
   } else {
     const contract = readContract(path.join(specsDir, lock.service));
