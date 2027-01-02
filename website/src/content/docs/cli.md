@@ -626,6 +626,8 @@ has the whole loop.
 | `pin --check` | Changes nothing; fails unless each pin's sha is the commit its tag names. |
 | `fetch` | Checks out `specs/<service>` and `mocks/` at the pinned commit into `.contracts/` (`--dir`), specs write-protected. `--lock` names another lock file. With several pins, each comes from its own commit, and a client's release is held to the service releases pinned beside it. In a lock of the whole system every service is held to the others. |
 | `verify --base-url <url> [--events-url <ws-url>] -- <suite>` | An implementation: the suite run through the recording proxy, the evidence gate over the run record, the suite against the null service, schemathesis. With `--rest-endpoint` / `--async-endpoint`, the mock examples are replayed against it too. |
+| `verify … --rows <table>=<file>,…` | An implementation's rows, too: what it holds after the suite, as JSON Lines or a JSON array, [held to its data contract](/contracts-lock/#the-rows-behind-a-data-contract). |
+| `verify --base-url <service>=<url>,… [--events-url <service>=<ws-url>,…] -- <suite>` | [The services together](/contracts-lock/#the-services-together): one suite over every running service of a lock of several pins. Each exchange and event is held to the contracts, every service has to be reached and every channel between them has to carry an event, and the suite has to fail against the null service. |
 | `proxy --base-url <url>` | Serves the recording proxy on its own (`--port`, default 9098) until interrupted: point any suite's base URL at it. Every exchange is held to the contract and added to the run record (`--record`, default `.sysspec/run-record.json`). `--service-dir specs/<service>` reads a spec repo's own specs instead of the pinned fetch. |
 | `evidence check` | Reads the run record: fails unless every exchange was valid, every documented response was returned, every published event was seen and every received message was delivered. |
 | `template check [--dir <dir>] [--peer <dir>]` | Holds a stack template, or a repository made from one, to [the template protocol](/template-protocol/): the tasks every template offers, where the specs live, `components.json`, the run record and, where the repository has [taken a pin](/template-protocol/#how-a-template-takes-a-pin), that `specs/` is the release it pins. With `--peer`, the stack-neutral files must be the same in both templates. `--protocol` prints the manifest. |
@@ -1419,6 +1421,7 @@ flags:
 ```text
 usage: sysspec verify --base-url <url> [flags] -- <suite command>
        sysspec verify --against-mocks [flags] -- <suite command>
+       sysspec verify --base-url <service>=<url>,... [flags] -- <suite command>
 
   An implementation (--base-url): the suite passes against it, run
   through a recording proxy that holds every exchange to the contract;
@@ -1431,6 +1434,14 @@ usage: sysspec verify --base-url <url> [flags] -- <suite command>
   mocks, and fails against the service that answers 200 {}. The mocks
   are served by this command from the pin, with no Docker; --microcks
   runs it against the Microcks stack instead.
+  The services together (--base-url with a name for each): every service
+  of a lock of several pins, running and wired to each other. The suite
+  passes against them; every exchange is held to the contract of the
+  service that answered, and every event to its producer's contract and
+  to what each pinned consumer reads; each service was reached, and each
+  channel between two of them carried an event; and the suite fails
+  against services that answer 200 {}. A call one service makes to
+  another is not seen.
 
   The suite command reads BASE_URL and writes cucumber JSON to
   $SYSSPEC_RESULTS; against mocks it also gets SYSSPEC_REST_URL and
@@ -1445,9 +1456,15 @@ usage: sysspec verify --base-url <url> [flags] -- <suite command>
   /published for an event seen on a transport the proxy cannot listen to.
 
 flags:
-  --base-url <url>         how this machine reaches the implementation
+  --base-url <url>         how this machine reaches the implementation; or
+                           <service>=<url>,... for the services together
   --events-url <ws-url>    where its events can be listened for, one
-                           socket per send operation at <url>/<operation>
+                           socket per send operation at <url>/<operation>;
+                           or <service>=<ws-url>,... for the services together
+  --rows <table>=<file>,...
+                           hold the rows the implementation has after the
+                           suite to its data contract: a file for each
+                           table it declares, JSON Lines or a JSON array
   --proxy-port <n>         the recording proxy (default 9098)
   --record <file>          the run record (default .sysspec/run-record.json)
   --rest-endpoint <url>    replay the mock examples too: how the Microcks

@@ -38,6 +38,7 @@ test("each check a journey lists is one verify prints, under the name verify giv
     "Contract tests",
     "The bound feature suite, through the recording proxy",
     "Evidence",
+    "Data contract rows",
     "The null service",
     "Schema fuzz",
   ]);

@@ -50,6 +50,11 @@
         "text": "The run record must show every response the contract documents returned to a scenario, every event it says is published seen, and every message it says is received delivered. A scenario that names a response without reaching it fails here."
       },
       {
+        "label": "data contract - the rows the implementation holds are as it says",
+        "title": "Data contract rows",
+        "text": "With `--rows <table>=<file>`, the rows the implementation holds once the suite has run are held to the data contract: columns, types, allowed values and keys. Without it, a service that has a data contract is told that nothing looked at its tables."
+      },
+      {
         "label": "null service - the suite against a service that answers 200 {}",
         "title": "The null service",
         "page": "null-run",
